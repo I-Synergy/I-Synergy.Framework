@@ -1,6 +1,9 @@
 ---
 name: vertical-slices
 description: Translates use cases and user stories into vertical slice blueprint JSON for feature-by-feature implementation. Use after solution-generator to plan each feature as a self-contained vertical slice spanning all layers. Trigger whenever the user says "vertical slice", "feature blueprint", "implement feature by feature", or wants to break down user stories into implementable slices.
+requires:
+  - usecase-specification
+  - user-story
 ---
 
 # Vertical Slices
@@ -42,11 +45,11 @@ For each feature:
     { "name": "{PropertyName}", "type": "{CSharpType}" }
   ],
   "files_to_create": [
-    "{Solution}.Domain.{Domain}/Features/{Entity}/Commands/{Operation}{Entity}/{Operation}{Entity}Command.cs",
-    "{Solution}.Domain.{Domain}/Features/{Entity}/Commands/{Operation}{Entity}/{Operation}{Entity}CommandHandler.cs",
-    "{Solution}.Domain.{Domain}/Features/{Entity}/Commands/{Operation}{Entity}/{Operation}{Entity}Response.cs",
-    "{Solution}.Services.{Domain}/Endpoints/{Entity}/{Operation}{Entity}Endpoint.cs",
-    "{Solution}.{Domain}.Tests/{Entity}/{Operation}{Entity}CommandHandlerTests.cs"
+    "{Solution}.Domains/Features/{Entities}/Commands/{Operation}{Entity}/{Operation}{Entity}Command.cs",
+    "{Solution}.Domains/Features/{Entities}/Commands/{Operation}{Entity}/{Operation}{Entity}CommandHandler.cs",
+    "{Solution}.Domains/Features/{Entities}/Commands/{Operation}{Entity}/{Operation}{Entity}Response.cs",
+    "{Solution}.Services/Endpoints/{Entities}Endpoints.cs",
+    "{Solution}.Domains.Tests/Handlers/{Entities}/{Operation}{Entity}CommandHandlerTests.cs"
   ],
   "source": {
     "use_cases": ["UC-{Domain}-{NNN}"],

@@ -53,6 +53,11 @@
       "origin": "template"
     },
     {
+      "path": ".ai/scripts/scaffold-solution.py",
+      "sha256": "9ede18a4fdf58e590a3ac5c0006e81342a300155b59c52a591f1862455f5be0b",
+      "origin": "template"
+    },
+    {
       "path": ".ai/scripts/sync-agents.py",
       "sha256": "850c404b055d6c65caa38dacf00fc592f6e4ef6049af62c3edd16f8a7b86c01b",
       "origin": "template"
@@ -84,17 +89,17 @@
     },
     {
       "path": ".ai/tests/QUICK-REFERENCE.md",
-      "sha256": "9e2456373bd3c74c356bef72cc4b15a61d4941619607218eb1aba522431a5be8",
+      "sha256": "6e7e739e0e2ca385c6eced43d71801a90dcba3afbe0d39800b2621ffc0935ddd",
       "origin": "template"
     },
     {
       "path": ".ai/tests/README.md",
-      "sha256": "6a88bb1ee79036f0a3fffda684783942b50ddc2f04eb614f1e4959ceb83769e6",
+      "sha256": "5a189f5d846a20cf08ee91d3399fd406666515aa776559e9f299af8388e9c252",
       "origin": "template"
     },
     {
       "path": ".ai/tests/TESTING-GUIDE.md",
-      "sha256": "aad41cabc969cfcb3bea67b0cf56b7a80f0f221a8c3e6a1902afa26fb1de2c21",
+      "sha256": "ce40cfc5029ed3ef11ecfad5f8e8e9e06985474c0f22ca04c5ab812a1590de2f",
       "origin": "template"
     },
     {
@@ -104,7 +109,7 @@
     },
     {
       "path": ".ai/tests/run-all-tests.sh",
-      "sha256": "55cfc9d162067f4a5ad353025e2751e1e0937b8f4b08ece8f83ecbcc5d787fbd",
+      "sha256": "38d11bc2a0f43af074203ea37fd5c62f6879aea50e8ea9de420dff2ed537512e",
       "origin": "template"
     },
     {
@@ -134,7 +139,7 @@
     },
     {
       "path": ".ai/tests/test_suite.py",
-      "sha256": "6c52d39e127e4fec3a4f89eb75b405038522957be61527712767bb06d27bc62e",
+      "sha256": "0bf3ca081c2fc101d272d5a4eb25b256711a30f35287c491a24fdf76b32182dd",
       "origin": "template"
     },
     {
@@ -174,7 +179,12 @@
     },
     {
       "path": ".ai/tests/validate-release.py",
-      "sha256": "5397048115c4a9d274bb84e9bf5ad11633aed2881a140c20ffa965ffca1d2eb4",
+      "sha256": "1af0e91b918ffd6347d37b0211f32ead6ecb2a875ca262c8aa08cdb7d67bb903",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-scaffold.py",
+      "sha256": "a78d712f805544808d690238eb9d8e0728110eb8af3ce847abffb2c932acba47",
       "origin": "template"
     },
     {
@@ -218,5 +228,5 @@
       "origin": "template"
     }
   ],
-  "ref": "2026.11119.11416"
+  "ref": "2026.11123.10256"
 }
