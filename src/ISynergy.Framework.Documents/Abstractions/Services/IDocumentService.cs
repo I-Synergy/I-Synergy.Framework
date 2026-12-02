@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Documents.Models;
 
 namespace ISynergy.Framework.Documents.Abstractions.Services;
@@ -13,7 +14,7 @@ public interface IDocumentService
     /// <param name="spreadsheetRequest"></param>
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
-    Task<Stream> GenerateExcelSheetAsync<T>(SpreadsheetRequest<T> spreadsheetRequest, CancellationToken cancellationToken = default);
+    Task<Stream> GenerateExcelSheetAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(SpreadsheetRequest<T> spreadsheetRequest, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Generates a Microsoft Word or Pdf document stream.

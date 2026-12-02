@@ -135,7 +135,7 @@ public abstract class Application : ComponentBase, IDisposable
 
             // Prefer constructor-injected configuration (DIP compliance)
             // Fall back to ServiceLocator only if not provided via constructor
-            var environmentFromConfig = _configuration.GetValue<string?>(nameof(Environment), null);
+            var environmentFromConfig = _configuration[nameof(Environment)];
 
             if (!string.IsNullOrEmpty(environmentFromConfig))
             {

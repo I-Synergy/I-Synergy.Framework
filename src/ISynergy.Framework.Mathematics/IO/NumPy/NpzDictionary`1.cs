@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Data;
 using System.IO.Compression;
+using System.Diagnostics.CodeAnalysis;
 
 
 namespace ISynergy.Framework.Mathematics.IO.NumPy;
@@ -25,6 +26,8 @@ public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICo
     ///     Initializes a new instance of the <see cref="NpzDictionary{T}" /> class.
     /// </summary>
     /// <param name="stream">The stream from where the arrays should be loaded from.</param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public NpzDictionary(Stream stream)
     {
         this.stream = stream;
@@ -207,6 +210,14 @@ public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICo
             yield return new KeyValuePair<string, T>(entry.Name, OpenEntry(entry));
     }
 
+    // NpzDictionary<T> can only be obtained through its constructor and the NpzFormat.Load* creators, which carry
+    // RequiresUnreferencedCode/RequiresDynamicCode, so a caller has already accepted the contract by the time an
+    // entry is opened. The members that reach this method implement IDisposable / IReadOnlyDictionary / ICollection<T>
+    // and therefore cannot carry the attributes themselves.
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "The instance is only reachable through annotated constructors/creators (see comment).")]
+    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
+        Justification = "The instance is only reachable through annotated constructors/creators (see comment).")]
     private T OpenEntry(ZipArchiveEntry entry)
     {
         T array;
@@ -222,6 +233,8 @@ public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICo
     /// <summary>
     ///     Loads the array from the specified stream.
     /// </summary>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     protected virtual T Load(Stream s)
     {
         return NpyFormat.Load<T>(s);

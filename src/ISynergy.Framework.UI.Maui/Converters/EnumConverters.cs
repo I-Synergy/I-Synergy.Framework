@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Extensions;
+using ISynergy.Framework.Core.Utilities;
 using ISynergy.Framework.UI.Extensions;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -81,7 +82,7 @@ public class EnumToArrayConverter : IValueConverter
     {
         var list = new List<KeyValuePair<int, string>>();
 
-        if (value is Enum) list.AddRange(from Enum item in Enum.GetValues(value.GetType()) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), item.GetLocalizedDescription()));
+        if (value is Enum) list.AddRange(from item in EnumUtility.GetValues(value.GetType()) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), item.GetLocalizedDescription()));
 
         return list;
     }

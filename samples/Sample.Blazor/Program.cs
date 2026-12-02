@@ -31,7 +31,7 @@ public static class Program
                 infoService,
                 services =>
                 {
-                    builder.Services.AddSingleton((s) => DefaultJsonSerializers.Web);
+                    builder.Services.AddSingleton((s) => DefaultJsonSerializers.CreateWeb());
 
                     builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 

@@ -4,6 +4,7 @@ using ISynergy.Framework.Mvvm.Commands;
 using ISynergy.Framework.Mvvm.Events;
 using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mvvm.ViewModels;
 
@@ -59,6 +60,13 @@ public abstract class ViewModelCollection<TModel> : ViewModelSelectable<TModel>
     /// </summary>
     /// <param name="commonServices">The common services.</param>
     /// <param name="logger">The logger.</param>
+    // The edit command clones the selected model through reflection-based JSON. TModel is a model the
+    // application instantiates, so the trimmer preserves it; callers that publish with Native AOT should
+    // derive from this class and clone through the JsonSerializerContext overload instead.
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "TModel is instantiated by the application and therefore preserved by the trimmer.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
+        Justification = "TModel is instantiated by the application; its serialization metadata is part of the application's type graph.")]
     protected ViewModelCollection(
         ICommonServices commonServices,
         ILogger<ViewModelCollection<TModel>> logger)

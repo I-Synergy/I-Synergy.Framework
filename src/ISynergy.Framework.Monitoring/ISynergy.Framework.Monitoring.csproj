@@ -5,6 +5,7 @@
 		<PackageId>I-Synergy.Framework.Monitoring</PackageId>
 		<Description>I-Synergy Framework Monitoring</Description>
 		<PackageTags>I-Synergy, Framework, Monitoring</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 		<GenerateLibraryLayout>true</GenerateLibraryLayout>
   </PropertyGroup>
 </Project>

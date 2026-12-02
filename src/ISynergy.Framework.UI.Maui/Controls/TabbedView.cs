@@ -28,7 +28,7 @@ public abstract class TabbedView : TabbedPage, IView
         set
         {
             BindingContext = value;
-            SetBinding(View.TitleProperty, new Binding(nameof(value.Title)));
+            this.SetBinding(View.TitleProperty, static (IViewModel viewModel) => viewModel.Title, BindingMode.OneWay);
         }
     }
 

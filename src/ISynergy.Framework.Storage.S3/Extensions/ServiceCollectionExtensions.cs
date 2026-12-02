@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.Storage.Abstractions.Services;
 using ISynergy.Framework.Storage.S3.Options;
@@ -38,8 +39,17 @@ public static class ServiceCollectionExtensions
         Argument.IsNotNull(configuration);
 
         services.AddOptions();
-        services.Configure<S3StorageOptions>(configuration.GetSection($"{prefix}{nameof(S3StorageOptions)}"));
+        services.ConfigureFromSection<S3StorageOptions>(configuration.GetSection($"{prefix}{nameof(S3StorageOptions)}"), BindOptions, watchChanges: true);
         services.TryAddSingleton<IStorageService, S3StorageService>();
         return services;
+    }
+
+    private static void BindOptions(S3StorageOptions o, IConfiguration s)
+    {
+        o.ServiceUrl = s.GetNullableString(nameof(S3StorageOptions.ServiceUrl), o.ServiceUrl);
+        o.AccessKey = s.GetString(nameof(S3StorageOptions.AccessKey), o.AccessKey);
+        o.SecretKey = s.GetString(nameof(S3StorageOptions.SecretKey), o.SecretKey);
+        o.Region = s.GetString(nameof(S3StorageOptions.Region), o.Region);
+        o.ForcePathStyle = s.GetParsable(nameof(S3StorageOptions.ForcePathStyle), o.ForcePathStyle);
     }
 }

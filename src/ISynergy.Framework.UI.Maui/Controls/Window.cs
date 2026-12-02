@@ -28,7 +28,7 @@ public partial class Window : ContentPage, IWindow
             if (value is not null)
                 value.Closed += OnViewModelClosed;
 
-            SetBinding(View.TitleProperty, new Binding(nameof(value.Title)));
+            this.SetBinding(View.TitleProperty, static (IViewModel viewModel) => viewModel.Title, BindingMode.OneWay);
         }
     }
 

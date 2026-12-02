@@ -254,6 +254,8 @@ public static class CollectionExtensions
     /// <param name="collection">The collection.</param>
     /// <param name="elementType">Type of the array elements.</param>
     /// <returns>An array containing the collection items.</returns>
+    [RequiresDynamicCode("Creates an array of a runtime element type; the type is not known at compile time.")]
+    [RequiresUnreferencedCode("Creates an array of a runtime element type; the element type's members may be trimmed.")]
     public static Array ToArray(this IEnumerable? collection, Type elementType)
     {
         Argument.IsNotNull(elementType);
@@ -349,7 +351,7 @@ public static class CollectionExtensions
     /// <param name="collection">The collection to convert.</param>
     /// <param name="tableName">The name for the DataTable.</param>
     /// <returns>A DataTable representation of the collection.</returns>
-    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(this ICollection<T> collection, string tableName) =>
+    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(this ICollection<T> collection, string tableName) =>
         collection.ToDataTableBase<T>(tableName);
 
     /// <summary>
@@ -359,6 +361,6 @@ public static class CollectionExtensions
     /// <param name="type">The type of items in the collection.</param>
     /// <param name="tableName">The name for the DataTable.</param>
     /// <returns>A DataTable representation of the collection.</returns>
-    public static DataTable ToDataTable(this ICollection collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type, string tableName) =>
+    public static DataTable ToDataTable(this ICollection collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] Type type, string tableName) =>
         collection.ToDataTableBase(tableName, type);
 }

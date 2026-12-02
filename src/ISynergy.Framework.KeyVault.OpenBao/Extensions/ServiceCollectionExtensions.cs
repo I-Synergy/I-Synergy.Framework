@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.KeyVault.Abstractions.Services;
 using ISynergy.Framework.KeyVault.OpenBao.Services;
 using ISynergy.Framework.KeyVault.Options;
@@ -36,8 +37,8 @@ public static class ServiceCollectionExtensions
     /// </remarks>
     public static IServiceCollection AddOpenBaoKeyVaultIntegration(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<KeyVaultOptions>(configuration.GetSection(nameof(KeyVaultOptions)));
-        services.Configure<VaultStateOptions>(configuration.GetSection(nameof(VaultStateOptions)));
+        services.ConfigureFromSection<KeyVaultOptions>(configuration.GetSection(nameof(KeyVaultOptions)), BindOptions, watchChanges: true);
+        services.ConfigureFromSection<VaultStateOptions>(configuration.GetSection(nameof(VaultStateOptions)), BindOptions, watchChanges: true);
 
         services.TryAddSingleton<IVaultTokenProvider, OpenBaoVaultTokenProvider>();
         services.TryAddSingleton<IKeyVaultService>(sp =>
@@ -54,5 +55,16 @@ public static class ServiceCollectionExtensions
             return new OpenBaoKeyVaultService(client);
         });
         return services;
+    }
+
+    private static void BindOptions(KeyVaultOptions o, IConfiguration s)
+    {
+        o.Uri = s.GetString(nameof(KeyVaultOptions.Uri), o.Uri);
+        o.Token = s.GetString(nameof(KeyVaultOptions.Token), o.Token);
+    }
+
+    private static void BindOptions(VaultStateOptions o, IConfiguration s)
+    {
+        o.StateDirectory = s.GetString(nameof(VaultStateOptions.StateDirectory), o.StateDirectory);
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.MessageBus.Abstractions.Messages.Base;
 using ISynergy.Framework.MessageBus.Extensions;
@@ -35,7 +36,7 @@ public static class ServiceCollectionExtensions
         where TQueuePublishMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<RabbitMQPublisherOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQPublisherOptions)}").Bind);
+        services.ConfigureFromSection<RabbitMQPublisherOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQPublisherOptions)}"), BindOptions);
         services.AddPublishingQueueMessageBus<TQueuePublishMessage, PublisherServiceBus<TQueuePublishMessage, RabbitMQPublisherOptions>>(
             sp => new PublisherServiceBus<TQueuePublishMessage, RabbitMQPublisherOptions>(
                 sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RabbitMQPublisherOptions>>(),
@@ -57,6 +58,8 @@ public static class ServiceCollectionExtensions
     /// compatible with Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/>
     /// for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public static IServiceCollection AddRabbitMQMessageBusPublishIntegration<TQueuePublishMessage>(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -64,7 +67,7 @@ public static class ServiceCollectionExtensions
         where TQueuePublishMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<RabbitMQPublisherOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQPublisherOptions)}").Bind);
+        services.ConfigureFromSection<RabbitMQPublisherOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQPublisherOptions)}"), BindOptions);
         services.AddPublishingQueueMessageBus<TQueuePublishMessage, PublisherServiceBus<TQueuePublishMessage, RabbitMQPublisherOptions>>();
         return services;
     }
@@ -90,7 +93,7 @@ public static class ServiceCollectionExtensions
         where TQueueSubscribeMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<RabbitMQSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQSubscriberOptions)}").Bind);
+        services.ConfigureFromSection<RabbitMQSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQSubscriberOptions)}"), BindOptions);
         services.AddSubscribingQueueMessageBus<TQueueSubscribeMessage, SubscriberServiceBus<TQueueSubscribeMessage, RabbitMQSubscriberOptions>>();
         return services;
     }
@@ -108,6 +111,8 @@ public static class ServiceCollectionExtensions
     /// compatible with Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/>
     /// for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public static IServiceCollection AddRabbitMQMessageBusSubscribeIntegration<TQueueSubscribeMessage>(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -115,8 +120,24 @@ public static class ServiceCollectionExtensions
         where TQueueSubscribeMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<RabbitMQSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQSubscriberOptions)}").Bind);
+        services.ConfigureFromSection<RabbitMQSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(RabbitMQSubscriberOptions)}"), BindOptions);
         services.AddSubscribingQueueMessageBus<TQueueSubscribeMessage, SubscriberServiceBus<TQueueSubscribeMessage, RabbitMQSubscriberOptions>>();
         return services;
+    }
+
+    private static void BindOptions(RabbitMQPublisherOptions o, IConfiguration s)
+    {
+        o.ConnectionString = s.GetString(nameof(RabbitMQPublisherOptions.ConnectionString), o.ConnectionString);
+        o.QueueName = s.GetString(nameof(RabbitMQPublisherOptions.QueueName), o.QueueName);
+        o.ExchangeName = s.GetString(nameof(RabbitMQPublisherOptions.ExchangeName), o.ExchangeName);
+        o.ExchangeType = s.GetString(nameof(RabbitMQPublisherOptions.ExchangeType), o.ExchangeType);
+    }
+
+    private static void BindOptions(RabbitMQSubscriberOptions o, IConfiguration s)
+    {
+        o.ConnectionString = s.GetString(nameof(RabbitMQSubscriberOptions.ConnectionString), o.ConnectionString);
+        o.QueueName = s.GetString(nameof(RabbitMQSubscriberOptions.QueueName), o.QueueName);
+        o.ExchangeName = s.GetString(nameof(RabbitMQSubscriberOptions.ExchangeName), o.ExchangeName);
+        o.ExchangeType = s.GetString(nameof(RabbitMQSubscriberOptions.ExchangeType), o.ExchangeType);
     }
 }

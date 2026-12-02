@@ -3,6 +3,7 @@ using Azure.Storage.Blobs.Models;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
+using ISynergy.Framework.EventSourcing.Storage.Azure.Serialization;
 using Microsoft.Extensions.Logging;
 using System.Text;
 using System.Text.Json;
@@ -19,12 +20,6 @@ public sealed class AzureBlobEventArchiveStorage : IEventArchiveStorage
 {
     private readonly BlobServiceClient _blobServiceClient;
     private readonly ILogger<AzureBlobEventArchiveStorage> _logger;
-
-    private static readonly JsonSerializerOptions s_jsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = false
-    };
 
     /// <summary>Initializes a new instance of <see cref="AzureBlobEventArchiveStorage"/>.</summary>
     /// <param name="blobServiceClient">
@@ -65,7 +60,7 @@ public sealed class AzureBlobEventArchiveStorage : IEventArchiveStorage
         var blobPath = $"{streamType}/{streamId}/{versionFrom}-{versionTo}.json";
         var blobClient = containerClient.GetBlobClient(blobPath);
 
-        var json = JsonSerializer.Serialize(events, s_jsonOptions);
+        var json = JsonSerializer.Serialize(events, EventArchiveJsonContext.Default.IReadOnlyListEventRecord);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
 
         await blobClient.UploadAsync(stream, overwrite: true, cancellationToken: ct)
@@ -90,7 +85,7 @@ public sealed class AzureBlobEventArchiveStorage : IEventArchiveStorage
         var response = await blobClient.DownloadContentAsync(ct).ConfigureAwait(false);
         var json = response.Value.Content.ToString();
 
-        var events = JsonSerializer.Deserialize<List<EventRecord>>(json, s_jsonOptions);
+        var events = JsonSerializer.Deserialize(json, EventArchiveJsonContext.Default.ListEventRecord);
         return events ?? [];
     }
 

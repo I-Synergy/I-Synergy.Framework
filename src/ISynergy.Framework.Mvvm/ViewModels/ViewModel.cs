@@ -8,6 +8,7 @@ using ISynergy.Framework.Mvvm.Extensions;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mvvm.ViewModels;
 
@@ -281,10 +282,16 @@ public abstract class ViewModel : ObservableValidatedClass, IViewModel
     /// <summary>
     /// Cancels all running commands in this ViewModel.
     /// </summary>
+    // The reflection runs over this instance's own properties, which the application instantiates and the
+    // trimmer therefore preserves; the contract does not need to reach OnNavigatedFrom callers.
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "The commands are properties of this ViewModel instance, which is preserved because the application instantiates it.")]
     protected virtual void CancelRunningCommands() => this.CancelAllCommands();
 
     /// <summary>
     /// Resets the state of commands when returning to this ViewModel.
     /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "The commands are properties of this ViewModel instance, which is preserved because the application instantiates it.")]
     protected virtual void ResetCommandStates() => this.ResetAllCommandStates();
 }

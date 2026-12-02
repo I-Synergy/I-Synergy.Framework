@@ -5,6 +5,7 @@ using ISynergy.Framework.Mathematics.Vectors;
 using System.Data;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Diagnostics.CodeAnalysis;
 
 
 
@@ -15,6 +16,7 @@ public static partial class Matrix
     /// <summary>
     ///     Converts a jagged-array into a multidimensional array.
     /// </summary>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array DeepToMatrix(this Array array)
     {
         var shape = array.GetLength();
@@ -541,6 +543,8 @@ public static partial class Matrix
     /// </summary>
     /// <typeparam name="TOutput">The type of the output.</typeparam>
     /// <param name="array">The vector or array to be converted.</param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static TOutput To<TOutput>(this Array array)
     {
         return To(array, typeof(TOutput)).To<TOutput>();
@@ -553,6 +557,8 @@ public static partial class Matrix
     /// </summary>
     /// <param name="array">The vector or array to be converted.</param>
     /// <param name="outputType">The type of the output.</param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static object To(this Array array, Type outputType)
     {
         if (array.GetType() == outputType)
@@ -582,6 +588,8 @@ public static partial class Matrix
     /// </summary>
     /// <param name="source">The array whose elements should be copied from.</param>
     /// <param name="destination">The array where elements will be written to.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     public static void Copy(this Array source, Array destination)
     {
         var outputElementType = destination.GetInnerMostType();
@@ -589,7 +597,7 @@ public static partial class Matrix
         if (source.GetType() == destination.GetType() && source.IsMatrix() && destination.IsMatrix())
         {
             if (outputElementType.IsPrimitive)
-                Buffer.BlockCopy(source, 0, destination, 0, source.Length * Marshal.SizeOf(outputElementType));
+                Buffer.BlockCopy(source, 0, destination, 0, source.Length * ElementSize.Of(outputElementType));
             else
                 Array.Copy(source, destination, source.Length);
         }
@@ -707,6 +715,7 @@ public static partial class Matrix
     ///     A one-dimensional array of 32-bit integers that represent
     ///     the indexes specifying the position of the element to set.
     /// </param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static void SetValue(this Array array, object value, bool deep, int[] indices)
     {
         if (deep && array.IsJagged())
@@ -736,6 +745,8 @@ public static partial class Matrix
         }
     }
 
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private static object convertValue(Type outputElementType, object inputValue)
     {
         var inputArray = inputValue as Array;
@@ -832,6 +843,7 @@ public static partial class Matrix
     /// DataTable dataTable = data.ToTable();
     /// </code>
     /// </example>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     public static DataTable ToTable(this Matrix<object> values)
     {
         var columnNames = new string[values.Array.Columns()];
@@ -866,6 +878,7 @@ public static partial class Matrix
     /// DataTable dataTable = data.ToTable();
     /// </code>
     /// </example>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     public static DataTable ToTable(this Matrix<object> matrix, string[] columnNames)
     {
         var matrixArray = matrix.Array;

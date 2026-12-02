@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ISynergy.Framework.OpenTelemetry.Sentry.Converters;
 
@@ -60,6 +61,13 @@ public sealed class KeyValuePairJsonConverterFactory : JsonConverterFactory
 /// <summary>
 /// JSON converter for a specific <see cref="KeyValuePair{TKey, TValue}"/> type.
 /// </summary>
+/// <remarks>
+/// Reflection-free: <see cref="string"/>, <see cref="bool"/>, numbers, dates, <see cref="Guid"/> and <see cref="object"/>
+/// values are read and written directly. Any other value goes through
+/// <see cref="JsonSerializerOptions.GetTypeInfo(Type)"/>, which resolves metadata from the options' own resolver (the
+/// reflection resolver on the JIT, a source-generated context when trimming or publishing with Native AOT) and throws
+/// <see cref="NotSupportedException"/> if the resolver does not know the type.
+/// </remarks>
 public sealed class KeyValuePairJsonConverter<TKey, TValue> : JsonConverter<KeyValuePair<TKey, TValue>>
 {
     /// <inheritdoc />
@@ -89,11 +97,11 @@ public sealed class KeyValuePairJsonConverter<TKey, TValue> : JsonConverter<KeyV
             switch (propertyName)
             {
                 case "Key":
-                    key = JsonSerializer.Deserialize<TKey>(ref reader, options)!;
+                    key = ReadValue<TKey>(ref reader, options)!;
                     keySet = true;
                     break;
                 case "Value":
-                    value = JsonSerializer.Deserialize<TValue>(ref reader, options)!;
+                    value = ReadValue<TValue>(ref reader, options)!;
                     valueSet = true;
                     break;
                 default:
@@ -113,9 +121,58 @@ public sealed class KeyValuePairJsonConverter<TKey, TValue> : JsonConverter<KeyV
     {
         writer.WriteStartObject();
         writer.WritePropertyName("Key");
-        JsonSerializer.Serialize(writer, value.Key, options);
+        WriteValue(writer, value.Key, options);
         writer.WritePropertyName("Value");
-        JsonSerializer.Serialize(writer, value.Value, options);
+        WriteValue(writer, value.Value, options);
         writer.WriteEndObject();
+    }
+
+    private static T? ReadValue<T>(ref Utf8JsonReader reader, JsonSerializerOptions options)
+    {
+        if (typeof(T) == typeof(string))
+            return (T?)(object?)reader.GetString();
+
+        if (typeof(T) == typeof(bool))
+            return (T)(object)reader.GetBoolean();
+
+        if (typeof(T) == typeof(object))
+        {
+            if (reader.TokenType == JsonTokenType.Null)
+                return default;
+
+            // Same shape the object converter produces: a detached JsonElement.
+            using var document = JsonDocument.ParseValue(ref reader);
+            return (T)(object)document.RootElement.Clone();
+        }
+
+        return JsonSerializer.Deserialize(ref reader, (JsonTypeInfo<T>)options.GetTypeInfo(typeof(T)));
+    }
+
+    private static void WriteValue<T>(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    {
+        switch (value)
+        {
+            case null: writer.WriteNullValue(); return;
+            case string text: writer.WriteStringValue(text); return;
+            case bool flag: writer.WriteBooleanValue(flag); return;
+            case int number: writer.WriteNumberValue(number); return;
+            case long number: writer.WriteNumberValue(number); return;
+            case double number: writer.WriteNumberValue(number); return;
+            case float number: writer.WriteNumberValue(number); return;
+            case decimal number: writer.WriteNumberValue(number); return;
+            case short number: writer.WriteNumberValue(number); return;
+            case byte number: writer.WriteNumberValue(number); return;
+            case sbyte number: writer.WriteNumberValue(number); return;
+            case uint number: writer.WriteNumberValue(number); return;
+            case ulong number: writer.WriteNumberValue(number); return;
+            case ushort number: writer.WriteNumberValue(number); return;
+            case DateTime date: writer.WriteStringValue(date); return;
+            case DateTimeOffset date: writer.WriteStringValue(date); return;
+            case Guid guid: writer.WriteStringValue(guid); return;
+            case JsonElement element: element.WriteTo(writer); return;
+        }
+
+        // Serialize by the runtime type, as the object converter does, using the options' own resolver.
+        JsonSerializer.Serialize(writer, value, options.GetTypeInfo(value.GetType()));
     }
 }

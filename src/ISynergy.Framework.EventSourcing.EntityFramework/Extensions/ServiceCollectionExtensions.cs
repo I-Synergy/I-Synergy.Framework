@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.Aggregates;
@@ -43,6 +44,8 @@ public static class ServiceCollectionExtensions
     /// <c>ISynergy.Framework.AspNetCore.MultiTenancy</c>).
     /// </para>
     /// </remarks>
+    [RequiresUnreferencedCode("Registers DefaultEventTypeResolver and JsonReflectionEventSerializer, which rely on reflection; use the overload that accepts a JsonSerializerContext and an event type map when trimming.")]
+    [RequiresDynamicCode("Registers JsonReflectionEventSerializer, which relies on the reflection-based JSON resolver; use the overload that accepts a JsonSerializerContext and an event type map when publishing with Native AOT.")]
     public static IServiceCollection AddEventSourcingEntityFramework(
         this IServiceCollection services,
         Action<DbContextOptionsBuilder> optionsAction)

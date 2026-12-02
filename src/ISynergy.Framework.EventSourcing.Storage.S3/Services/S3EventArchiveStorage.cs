@@ -3,6 +3,7 @@ using Amazon.S3.Model;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
+using ISynergy.Framework.EventSourcing.Storage.S3.Serialization;
 using Microsoft.Extensions.Logging;
 using System.Text;
 using System.Text.Json;
@@ -20,12 +21,6 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
     private readonly AmazonS3Client _client;
     private readonly string _bucketNamePrefix;
     private readonly ILogger<S3EventArchiveStorage> _logger;
-
-    private static readonly JsonSerializerOptions s_jsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = false
-    };
 
     /// <summary>Initializes a new instance of <see cref="S3EventArchiveStorage"/>.</summary>
     /// <param name="client">
@@ -69,7 +64,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         // Tenant identity is already encoded in the bucket name, so the object key
         // only needs stream coordinates.
         var key = $"{streamType}/{streamId}/{versionFrom}-{versionTo}.json";
-        var json = JsonSerializer.Serialize(events, s_jsonOptions);
+        var json = JsonSerializer.Serialize(events, EventArchiveJsonContext.Default.IReadOnlyListEventRecord);
 
         var request = new PutObjectRequest
         {
@@ -109,7 +104,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         await response.ResponseStream.CopyToAsync(stream, ct).ConfigureAwait(false);
 
         var json = Encoding.UTF8.GetString(stream.ToArray());
-        var events = JsonSerializer.Deserialize<List<EventRecord>>(json, s_jsonOptions);
+        var events = JsonSerializer.Deserialize(json, EventArchiveJsonContext.Default.ListEventRecord);
 
         _logger.LogDebug(
             "Downloaded {Count} events from S3 {Bucket}/{Key}",

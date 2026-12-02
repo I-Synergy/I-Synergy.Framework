@@ -1,4 +1,4 @@
-using ISynergy.Framework.Core.Extensions;
+using System.Numerics;
 
 
 
@@ -26,7 +26,7 @@ public static class Constants
     /// 
     public static T One<T>()
     {
-        return 1.To<T>();
+        return FromInt32<T>(1);
     }
 
     /// <summary>
@@ -35,7 +35,33 @@ public static class Constants
     ///
     public static T Zero<T>()
     {
-        return 0.To<T>();
+        return FromInt32<T>(0);
+    }
+
+    // Reflection-free conversion of a small integer to T. The numeric types the library is used with are matched
+    // explicitly (the JIT/AOT compiler folds the typeof checks away); other IConvertible types go through
+    // Convert.ChangeType, which is trim-safe.
+    private static T FromInt32<T>(int value)
+    {
+        if (typeof(T) == typeof(double)) return (T)(object)(double)value;
+        if (typeof(T) == typeof(float)) return (T)(object)(float)value;
+        if (typeof(T) == typeof(int)) return (T)(object)value;
+        if (typeof(T) == typeof(long)) return (T)(object)(long)value;
+        if (typeof(T) == typeof(decimal)) return (T)(object)(decimal)value;
+        if (typeof(T) == typeof(short)) return (T)(object)(short)value;
+        if (typeof(T) == typeof(sbyte)) return (T)(object)(sbyte)value;
+        if (typeof(T) == typeof(byte)) return (T)(object)(byte)value;
+        if (typeof(T) == typeof(ushort)) return (T)(object)(ushort)value;
+        if (typeof(T) == typeof(uint)) return (T)(object)(uint)value;
+        if (typeof(T) == typeof(ulong)) return (T)(object)(ulong)value;
+        if (typeof(T) == typeof(Half)) return (T)(object)(Half)value;
+        if (typeof(T) == typeof(Complex)) return (T)(object)new Complex(value, 0);
+
+        var target = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+        if (typeof(IConvertible).IsAssignableFrom(target))
+            return (T)System.Convert.ChangeType(value, target, System.Globalization.CultureInfo.InvariantCulture);
+
+        throw new NotSupportedException($"The constant {value} cannot be represented as '{typeof(T)}'.");
     }
 
     /// <summary>

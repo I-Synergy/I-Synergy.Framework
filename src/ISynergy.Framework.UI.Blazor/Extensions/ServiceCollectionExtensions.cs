@@ -18,6 +18,7 @@ using ISynergy.Framework.UI.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
 
@@ -26,7 +27,48 @@ namespace ISynergy.Framework.UI.Extensions;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all services.
+    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all services without scanning
+    /// assemblies. Views and view models must be registered explicitly in <paramref name="action"/>.
+    /// Trim- and AOT-safe.
+    /// </summary>
+    /// <typeparam name="TContext">The application context type.</typeparam>
+    /// <typeparam name="TCommonServices">The common services type.</typeparam>
+    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
+    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
+    /// <typeparam name="TResource">The resource type for localization.</typeparam>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configuration">The application configuration.</param>
+    /// <param name="infoService">The application info service.</param>
+    /// <param name="action">Additional service configuration action.</param>
+    /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
+#pragma warning disable S2436 // Public DI extension method: the generic arity is fixed by the public API surface it configures.
+    public static IServiceCollection ConfigureServices<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
+        TResource>(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IInfoService infoService,
+        Action<IServiceCollection> action)
+        where TContext : class, IContext
+        where TCommonServices : class, ICommonServices
+        where TExceptionHandlerService : class, IExceptionHandlerService
+        where TSettingsService : class, ISettingsService
+        where TResource : class
+#pragma warning restore S2436
+    {
+        AddFrameworkServices<TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(services, configuration, infoService);
+
+        action.Invoke(services);
+
+        return services;
+    }
+
+    /// <summary>
+    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all services, scanning
+    /// <paramref name="assembly"/> for ViewModels and Views.
     /// </summary>
     /// <typeparam name="TContext">The application context type.</typeparam>
     /// <typeparam name="TCommonServices">The common services type.</typeparam>
@@ -40,8 +82,18 @@ public static class ServiceCollectionExtensions
     /// <param name="assembly">The assembly to scan for ViewModels and Views.</param>
     /// <param name="assemblyFilter">A filter function for assembly names.</param>
     /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
+    /// <remarks>
+    /// Not trim-compatible because of the assembly scan. Use the overload without <c>assembly</c> and
+    /// <c>assemblyFilter</c> and register views and view models explicitly when trimming.
+    /// </remarks>
+    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors; not trim-compatible. Use the overload without assembly scanning when trimming.")]
 #pragma warning disable S2436 // Public DI extension method: the generic arity is fixed by the public API surface it configures.
-    public static IServiceCollection ConfigureServices<TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(
+    public static IServiceCollection ConfigureServices<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
+        TResource>(
         this IServiceCollection services,
         IConfiguration configuration,
         IInfoService infoService,
@@ -55,10 +107,49 @@ public static class ServiceCollectionExtensions
         where TResource : class
 #pragma warning restore S2436
     {
+        AddFrameworkServices<TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(services, configuration, infoService);
+
+        services.RegisterAssemblies(assembly, assemblyFilter);
+
+        action.Invoke(services);
+
+        return services;
+    }
+
+    private static void AddFrameworkServices<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
+        TResource>(
+        IServiceCollection services,
+        IConfiguration configuration,
+        IInfoService infoService)
+        where TContext : class, IContext
+        where TCommonServices : class, ICommonServices
+        where TExceptionHandlerService : class, IExceptionHandlerService
+        where TSettingsService : class, ISettingsService
+        where TResource : class
+    {
         services.AddOptions();
 
-        services.Configure<ClientApplicationOptions>(configuration.GetSection(nameof(ClientApplicationOptions)).Bind);
-        services.Configure<AnalyticOptions>(configuration.GetSection(nameof(AnalyticOptions)).Bind);
+        // Manual, trim-safe binding via the IConfigurationSection string indexer (case-insensitive,
+        // same as ConfigurationBinder.Bind). NOTE: any property added to these option types later
+        // must be bound explicitly here.
+        var clientSection = configuration.GetSection(nameof(ClientApplicationOptions));
+        services.Configure<ClientApplicationOptions>(options =>
+        {
+            options.ClientId = clientSection[nameof(ClientApplicationOptions.ClientId)];
+            options.ClientSecret = clientSection[nameof(ClientApplicationOptions.ClientSecret)];
+            options.Endpoint = clientSection[nameof(ClientApplicationOptions.Endpoint)];
+        });
+
+        var analyticSection = configuration.GetSection(nameof(AnalyticOptions));
+        services.Configure<AnalyticOptions>(options =>
+        {
+            options.GoogleAnalyticsMeasurementId = analyticSection[nameof(AnalyticOptions.GoogleAnalyticsMeasurementId)];
+            options.MicrosoftClarityProjectId = analyticSection[nameof(AnalyticOptions.MicrosoftClarityProjectId)];
+        });
 
         var languageService = LanguageService.Default;
         languageService.AddResourceManager(typeof(TResource));
@@ -94,12 +185,6 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IFormFactorService, FormFactorService>();
         services.TryAddSingleton<RequestCancellationService>();
         services.TryAddScoped<IThemeService, ThemeService>();
-
-        services.RegisterAssemblies(assembly, assemblyFilter);
-
-        action.Invoke(services);
-
-        return services;
     }
 
     /// <summary>

@@ -5,6 +5,7 @@
 		<PackageId>I-Synergy.Framework.Automations</PackageId>
 		<Description>I-Synergy Automations Framework</Description>
 		<PackageTags>I-Synergy, Framework, Automations</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 	</PropertyGroup>
 
 	<ItemGroup>

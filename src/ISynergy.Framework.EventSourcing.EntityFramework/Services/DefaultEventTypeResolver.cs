@@ -19,7 +19,17 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 public sealed class DefaultEventTypeResolver : IEventTypeResolver
 {
     /// <inheritdoc />
-    [RequiresUnreferencedCode("Scans all loaded assemblies for a type matching the stored event type name; not trim-compatible. Use DictionaryEventTypeResolver instead under NativeAOT/trimming.")]
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DefaultEventTypeResolver"/> class.
+    /// </summary>
+    [RequiresUnreferencedCode("Resolves event types by scanning all loaded assemblies; not trim-compatible. Use DictionaryEventTypeResolver instead under NativeAOT/trimming.")]
+    public DefaultEventTypeResolver()
+    {
+    }
+
+    /// <inheritdoc />
+    [UnconditionalSuppressMessage("Trimming", "IL2057:UnrecognizedReflectionPattern", Justification = "The instance can only be created through the annotated constructor, which already carries this requirement; the members implement an interface and cannot carry the attributes themselves.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode", Justification = "The instance can only be created through the annotated constructor, which already carries this requirement; the members implement an interface and cannot carry the attributes themselves.")]
     public Type? Resolve(string eventTypeName)
     {
         // Fast path: assembly-qualified or fully-qualified name already resolvable.

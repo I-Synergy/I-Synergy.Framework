@@ -299,6 +299,10 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
     /// <item><description>Back navigation: disposes the current frame (scope + ViewModel + scoped dependencies).</description></item>
     /// </list>
     /// </summary>
+    // The ViewModel is resolved from the frame's scope, so the application instantiates it and the
+    // trimmer preserves its command properties.
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "The ViewModel is instantiated by the application and therefore preserved by the trimmer.")]
     protected virtual void HandleCurrentFrame(bool backNavigation)
     {
         if (_currentFrame is null)

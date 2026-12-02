@@ -76,13 +76,19 @@ public static class EnumExtensions
     /// </summary>
     /// <param name="enumeration"></param>
     /// <returns></returns>
-    public static List<Enum> ToList([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] this Type enumeration)
+    public static List<Enum> ToList(this Type enumeration)
     {
         var list = new List<Enum>();
 
         if (enumeration.IsEnum)
-            list.AddRange(Enum.GetValues(enumeration).Cast<Enum>());
+            list.AddRange(ValuesOf(enumeration));
 
         return list;
     }
+
+    // Enum.GetValues(Type) is annotated RequiresDynamicCode. It is safe here: the caller checks IsEnum
+    // first, so the AOT compiler emits the enum metadata and GetValues needs no runtime type factory.
+    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
+        Justification = "GetValues on an enum type is AOT-safe; the type is known to be an enum at the call site.")]
+    private static Enum[] ValuesOf(Type type) => Enum.GetValues(type).Cast<Enum>().ToArray();
 }

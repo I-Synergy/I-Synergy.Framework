@@ -239,8 +239,10 @@ jobs:
         shell: pwsh
         run: |
           $failed = @()
+          # The trim smoke test is a console app, not an MSTest project: it is published trimmed and run
+          # by the "Trim smoke test" step below, so `dotnet test` must not pick it up here.
           $projects = Get-ChildItem -Path 'tests' -Filter *.csproj -Recurse |
-            Where-Object { $_.Name -ne 'ISynergy.Framework.UI.Maui.Mac.Tests.csproj' }
+            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj') }
           foreach ($project in $projects) {
             Write-Host "::group::$($project.Name)"
             dotnet test $project.FullName `
@@ -253,6 +255,29 @@ jobs:
             Write-Host "::endgroup::"
           }
           if ($failed.Count -gt 0) { throw "Test failures in: $($failed -join ', ')" }
+
+      # Runs the certified libraries from a *trimmed* publish. `dotnet test` runs on the JIT and cannot
+      # observe members that the trimmer removed, so reflection over them only fails here. A non-zero
+      # exit code from the published binary fails the build.
+      - name: Trim smoke test
+        shell: pwsh
+        run: |
+          $project = 'tests/ISynergy.Framework.TrimSmokeTests/ISynergy.Framework.TrimSmokeTests.csproj'
+          dotnet publish $project `
+            -c $env:BUILD_CONFIGURATION `
+            -r win-x64 `
+            -p:PublishTrimmed=true `
+            -p:TrimMode=full `
+            -p:GeneratePackageOnBuild=false `
+            -nodeReuse:false
+          if ($LASTEXITCODE -ne 0) { throw "Trim smoke test publish failed" }
+
+          $exe = Join-Path 'tests/ISynergy.Framework.TrimSmokeTests/bin' "$env:BUILD_CONFIGURATION/*/win-x64/publish/ISynergy.Framework.TrimSmokeTests.exe"
+          $binary = Get-ChildItem -Path $exe | Select-Object -First 1
+          if (-not $binary) { throw "Trim smoke test binary not found" }
+
+          & $binary.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Trim smoke test failed with exit code $LASTEXITCODE" }
 
       # Runs on failure too, so the partial analysis is uploaded instead of leaving the
       # project stuck in its previous state.

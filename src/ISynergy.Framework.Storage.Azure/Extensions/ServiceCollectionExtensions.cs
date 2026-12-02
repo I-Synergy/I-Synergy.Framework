@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Extensions;
 using Azure.Core;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.Storage.Abstractions.Services;
@@ -55,12 +56,21 @@ public static class ServiceCollectionExtensions
         Argument.IsNotNull(configuration);
 
         services.AddOptions();
-        services.Configure<AzureStorageOptions>(configuration.GetSection($"{prefix}{nameof(AzureStorageOptions)}"));
+        services.ConfigureFromSection<AzureStorageOptions>(configuration.GetSection($"{prefix}{nameof(AzureStorageOptions)}"), BindOptions, watchChanges: true);
 
         if (credential is not null)
             services.TryAddSingleton(credential);
 
         services.TryAddSingleton<IStorageService, AzureStorageService>();
         return services;
+    }
+
+    private static void BindOptions(AzureStorageOptions o, IConfiguration s)
+    {
+        o.ConnectionString = s.GetNullableString(nameof(AzureStorageOptions.ConnectionString), o.ConnectionString);
+        o.AccountName = s.GetNullableString(nameof(AzureStorageOptions.AccountName), o.AccountName);
+        o.AccountKey = s.GetNullableString(nameof(AzureStorageOptions.AccountKey), o.AccountKey);
+        o.ServiceEndpoint = s.GetNullableString(nameof(AzureStorageOptions.ServiceEndpoint), o.ServiceEndpoint);
+        o.ManagedIdentityClientId = s.GetNullableString(nameof(AzureStorageOptions.ManagedIdentityClientId), o.ManagedIdentityClientId);
     }
 }

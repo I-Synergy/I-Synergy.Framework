@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.MessageBus.Abstractions.Messages.Base;
 using ISynergy.Framework.MessageBus.Azure.Options.Queue;
@@ -35,7 +36,7 @@ public static class ServiceCollectionExtensions
         where TQueuePublishMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<AzurePublisherOptions>(configuration.GetSection($"{prefix}{nameof(AzurePublisherOptions)}").Bind);
+        services.ConfigureFromSection<AzurePublisherOptions>(configuration.GetSection($"{prefix}{nameof(AzurePublisherOptions)}"), BindOptions);
         services.AddPublishingQueueMessageBus<TQueuePublishMessage, PublisherServiceBus<TQueuePublishMessage, AzurePublisherOptions>>(
             sp => new PublisherServiceBus<TQueuePublishMessage, AzurePublisherOptions>(
                 sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AzurePublisherOptions>>(),
@@ -56,6 +57,8 @@ public static class ServiceCollectionExtensions
     /// compatible with Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/>
     /// for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public static IServiceCollection AddAzureMessageBusPublishIntegration<TQueuePublishMessage>(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -63,7 +66,7 @@ public static class ServiceCollectionExtensions
         where TQueuePublishMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<AzurePublisherOptions>(configuration.GetSection($"{prefix}{nameof(AzurePublisherOptions)}").Bind);
+        services.ConfigureFromSection<AzurePublisherOptions>(configuration.GetSection($"{prefix}{nameof(AzurePublisherOptions)}"), BindOptions);
         services.AddPublishingQueueMessageBus<TQueuePublishMessage, PublisherServiceBus<TQueuePublishMessage, AzurePublisherOptions>>();
         return services;
     }
@@ -89,7 +92,7 @@ public static class ServiceCollectionExtensions
         where TQueueSubscribeMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<AzureSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(AzureSubscriberOptions)}").Bind);
+        services.ConfigureFromSection<AzureSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(AzureSubscriberOptions)}"), BindOptions);
         services.AddSubscribingQueueMessageBus<TQueueSubscribeMessage, SubscriberServiceBus<TQueueSubscribeMessage, AzureSubscriberOptions>>();
         return services;
     }
@@ -107,6 +110,8 @@ public static class ServiceCollectionExtensions
     /// compatible with Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/>
     /// for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public static IServiceCollection AddAzureMessageBusSubscribeIntegration<TQueueSubscribeMessage>(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -114,8 +119,24 @@ public static class ServiceCollectionExtensions
         where TQueueSubscribeMessage : class, IBaseMessage
     {
         services.AddOptions();
-        services.Configure<AzureSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(AzureSubscriberOptions)}").Bind);
+        services.ConfigureFromSection<AzureSubscriberOptions>(configuration.GetSection($"{prefix}{nameof(AzureSubscriberOptions)}"), BindOptions);
         services.AddSubscribingQueueMessageBus<TQueueSubscribeMessage, SubscriberServiceBus<TQueueSubscribeMessage, AzureSubscriberOptions>>();
         return services;
+    }
+
+    private static void BindOptions(AzurePublisherOptions o, IConfiguration s)
+    {
+        o.ConnectionString = s.GetString(nameof(AzurePublisherOptions.ConnectionString), o.ConnectionString);
+        o.QueueName = s.GetString(nameof(AzurePublisherOptions.QueueName), o.QueueName);
+        o.FullyQualifiedNamespace = s.GetNullableString(nameof(AzurePublisherOptions.FullyQualifiedNamespace), o.FullyQualifiedNamespace);
+        o.ManagedIdentityClientId = s.GetNullableString(nameof(AzurePublisherOptions.ManagedIdentityClientId), o.ManagedIdentityClientId);
+    }
+
+    private static void BindOptions(AzureSubscriberOptions o, IConfiguration s)
+    {
+        o.ConnectionString = s.GetString(nameof(AzureSubscriberOptions.ConnectionString), o.ConnectionString);
+        o.QueueName = s.GetString(nameof(AzureSubscriberOptions.QueueName), o.QueueName);
+        o.FullyQualifiedNamespace = s.GetNullableString(nameof(AzureSubscriberOptions.FullyQualifiedNamespace), o.FullyQualifiedNamespace);
+        o.ManagedIdentityClientId = s.GetNullableString(nameof(AzureSubscriberOptions.ManagedIdentityClientId), o.ManagedIdentityClientId);
     }
 }

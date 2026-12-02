@@ -5,6 +5,7 @@
         <PackageId>I-Synergy.Framework.Financial</PackageId>
         <Description>I-Synergy Financial Framework</Description>
         <PackageTags>I-Synergy, Financial, Framework</PackageTags>
+        <IsAotCompatible>true</IsAotCompatible>
     </PropertyGroup>
 
     <ItemGroup>

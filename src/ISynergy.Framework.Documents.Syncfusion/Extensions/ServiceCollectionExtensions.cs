@@ -34,10 +34,15 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddDocumentsIntegration(this IServiceCollection services, IConfiguration configuration, string prefix = "")
     {
         services.AddOptions();
-        services.Configure<SyncfusionLicenseOptions>(configuration.GetSection($"{prefix}{nameof(SyncfusionLicenseOptions)}").Bind);
+        services.ConfigureFromSection<SyncfusionLicenseOptions>(configuration.GetSection($"{prefix}{nameof(SyncfusionLicenseOptions)}"), BindOptions);
         services.TryAddSingleton<ILanguageService, LanguageService>();
         services.TryAddSingleton<IDocumentService, DocumentService>();
 
         return services;
+    }
+
+    private static void BindOptions(SyncfusionLicenseOptions o, IConfiguration s)
+    {
+        o.LicenseKey = s.GetString(nameof(SyncfusionLicenseOptions.LicenseKey), o.LicenseKey);
     }
 }

@@ -29,6 +29,16 @@
 		<WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
 		<AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
 		<NuGetAuditMode>all</NuGetAuditMode>
+		<!--
+			Trim and AOT analyzers run for every project so that reflection and dynamic-code usage is
+			reported instead of silently breaking under trimming or Native AOT. This only enables the
+			analyzers; each library opts in to the IsAotCompatible/IsTrimmable contract on its own, so a
+			library that is not certified yet still builds. Disable with -p:EnableAotAnalyzers=false.
+			See docs/AOT-READINESS-REVIEW.md.
+		-->
+		<EnableAotAnalyzers Condition="'$(EnableAotAnalyzers)' == ''">true</EnableAotAnalyzers>
+		<EnableTrimAnalyzer Condition="'$(EnableAotAnalyzers)' == 'true'">true</EnableTrimAnalyzer>
+		<EnableAotAnalyzer Condition="'$(EnableAotAnalyzers)' == 'true'">true</EnableAotAnalyzer>
 		<!-- Target framework the sample apps run on. Override with -p:SampleTargetFramework=net11.0 (or as env var). -->
 		<SampleTargetFramework Condition="'$(SampleTargetFramework)' == ''">net11.0</SampleTargetFramework>
 		<AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And '$(ANDROID_HOME)' != ''">$(ANDROID_HOME)</AndroidSdkDirectory>

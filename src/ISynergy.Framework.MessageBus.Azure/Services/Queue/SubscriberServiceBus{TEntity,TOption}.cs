@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Azure.Core;
 using Azure.Messaging.ServiceBus;
 using ISynergy.Framework.Core.Validation;
@@ -31,6 +32,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// The JSON type info used for AOT-safe deserialization.
     /// </summary>
     protected readonly JsonTypeInfo<TEntity>? _jsonTypeInfo;
+
+    private readonly Func<string, TEntity?> _deserialize;
 
     private readonly TokenCredential? _credential;
 
@@ -75,6 +78,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
 
         _logger = logger;
         _jsonTypeInfo = jsonTypeInfo;
+        _deserialize = body => JsonSerializer.Deserialize(body, jsonTypeInfo);
         _credential = credential;
     }
 
@@ -91,6 +95,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     protected SubscriberServiceBus(
         IOptions<TOption> options,
         ILogger<SubscriberServiceBus<TEntity, TOption>> logger,
@@ -102,6 +108,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         ValidateAuthenticationConfiguration();
 
         _logger = logger;
+        _deserialize = static body => JsonSerializer.Deserialize<TEntity>(body, CachedJsonOptions);
         _credential = credential;
     }
 
@@ -193,9 +200,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         var message = arg.Message;
         var body = Encoding.UTF8.GetString(message.Body.ToArray());
 
-        var data = _jsonTypeInfo is not null
-            ? JsonSerializer.Deserialize(body, _jsonTypeInfo)
-            : JsonSerializer.Deserialize<TEntity>(body, CachedJsonOptions);
+        var data = _deserialize(body);
 
         if (data is not null && ValidateMessage(data))
         {

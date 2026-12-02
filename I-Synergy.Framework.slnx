@@ -143,6 +143,7 @@
     <Project Path="tests/ISynergy.Framework.EventSourcing.EntityFramework.Tests/ISynergy.Framework.EventSourcing.EntityFramework.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EventSourcing.Storage.Azure.Tests/ISynergy.Framework.EventSourcing.Storage.Azure.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EventSourcing.Storage.S3.Tests/ISynergy.Framework.EventSourcing.Storage.S3.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.EventSourcing.Storage.Tests/ISynergy.Framework.EventSourcing.Storage.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EventSourcing.Tests/ISynergy.Framework.EventSourcing.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Financial.Tests/ISynergy.Framework.Financial.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Geography.Tests/ISynergy.Framework.Geography.Tests.csproj" />

@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.OpenTelemetry.Constants;
 using ISynergy.Framework.OpenTelemetry.Models;
@@ -42,19 +43,19 @@ public static class SentryTelemetryExtensions
         // Sentry entirely with no error anywhere. Read each value explicitly instead.
         var options = new SentryOptions();
         var telemetrySection = telemetryBuilder.Configuration.GetSection(TelemetryConstants.TelemetrySection);
-        options.Dsn = telemetrySection.GetValue<string?>(nameof(SentryOptions.Dsn), options.Dsn);
-        options.Environment = telemetrySection.GetValue<string?>(nameof(SentryOptions.Environment), options.Environment);
-        options.Release = telemetrySection.GetValue<string?>(nameof(SentryOptions.Release), options.Release);
-        options.SampleRate = telemetrySection.GetValue<float?>(nameof(SentryOptions.SampleRate), options.SampleRate);
-        options.TracesSampleRate = telemetrySection.GetValue<double?>(nameof(SentryOptions.TracesSampleRate), options.TracesSampleRate);
-        options.MaxBreadcrumbs = telemetrySection.GetValue(nameof(SentryOptions.MaxBreadcrumbs), options.MaxBreadcrumbs);
-        options.Debug = telemetrySection.GetValue(nameof(SentryOptions.Debug), options.Debug);
-        options.AttachStacktrace = telemetrySection.GetValue(nameof(SentryOptions.AttachStacktrace), options.AttachStacktrace);
-        options.SendDefaultPii = telemetrySection.GetValue(nameof(SentryOptions.SendDefaultPii), options.SendDefaultPii);
-        options.IsGlobalModeEnabled = telemetrySection.GetValue(nameof(SentryOptions.IsGlobalModeEnabled), options.IsGlobalModeEnabled);
-        options.DeduplicateMode = telemetrySection.GetValue(nameof(SentryOptions.DeduplicateMode), options.DeduplicateMode);
-        options.MaxQueueItems = telemetrySection.GetValue(nameof(SentryOptions.MaxQueueItems), options.MaxQueueItems);
-        options.ShutdownTimeout = telemetrySection.GetValue(nameof(SentryOptions.ShutdownTimeout), options.ShutdownTimeout);
+        options.Dsn = telemetrySection.GetNullableString(nameof(SentryOptions.Dsn), options.Dsn);
+        options.Environment = telemetrySection.GetNullableString(nameof(SentryOptions.Environment), options.Environment);
+        options.Release = telemetrySection.GetNullableString(nameof(SentryOptions.Release), options.Release);
+        options.SampleRate = telemetrySection.GetNullableParsable<float>(nameof(SentryOptions.SampleRate), options.SampleRate);
+        options.TracesSampleRate = telemetrySection.GetNullableParsable<double>(nameof(SentryOptions.TracesSampleRate), options.TracesSampleRate);
+        options.MaxBreadcrumbs = telemetrySection.GetParsable(nameof(SentryOptions.MaxBreadcrumbs), options.MaxBreadcrumbs);
+        options.Debug = telemetrySection.GetParsable(nameof(SentryOptions.Debug), options.Debug);
+        options.AttachStacktrace = telemetrySection.GetParsable(nameof(SentryOptions.AttachStacktrace), options.AttachStacktrace);
+        options.SendDefaultPii = telemetrySection.GetParsable(nameof(SentryOptions.SendDefaultPii), options.SendDefaultPii);
+        options.IsGlobalModeEnabled = telemetrySection.GetParsable(nameof(SentryOptions.IsGlobalModeEnabled), options.IsGlobalModeEnabled);
+        options.DeduplicateMode = telemetrySection.GetEnum(nameof(SentryOptions.DeduplicateMode), options.DeduplicateMode);
+        options.MaxQueueItems = telemetrySection.GetParsable(nameof(SentryOptions.MaxQueueItems), options.MaxQueueItems);
+        options.ShutdownTimeout = telemetrySection.GetParsable(nameof(SentryOptions.ShutdownTimeout), options.ShutdownTimeout);
 
         telemetryExporterOptions?.Invoke(options);
 

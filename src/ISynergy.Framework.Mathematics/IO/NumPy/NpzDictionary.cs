@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 
 
 namespace ISynergy.Framework.Mathematics.IO.NumPy;
@@ -19,6 +21,8 @@ public class NpzDictionary : NpzDictionary<Array>
     ///     Pass true to deserialize matrices as jagged matrices. Pass false
     ///     to deserialize them as multi-dimensional matrices.
     /// </param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public NpzDictionary(Stream stream, bool jagged)
         : base(stream)
     {
@@ -28,6 +32,8 @@ public class NpzDictionary : NpzDictionary<Array>
     /// <summary>
     ///     Loads the array from the specified stream.
     /// </summary>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     protected override Array Load(Stream s)
     {
         if (jagged)

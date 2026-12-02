@@ -5,6 +5,7 @@
 		<PackageId>I-Synergy.Framework.Physics</PackageId>
 		<Description>I-Synergy Framework Physics</Description>
 		<PackageTags>I-Synergy, Framework, Physics</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 	</PropertyGroup>
 
 	<ItemGroup>

@@ -63,6 +63,10 @@ public static class BinaryReaderExtensions
     ///   Reads a <c>struct</c> from a stream.
     /// </summary>
     ///
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "T is a compile-time struct type, so its members are preserved by the trimmer.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
+        Justification = "T is a compile-time struct type; the array type is known to the AOT compiler.")]
     public static T[,] ReadMatrix<T>(this BinaryReader stream, int rows, int columns)
         where T : struct
     {
@@ -73,6 +77,8 @@ public static class BinaryReaderExtensions
     ///   Reads a <c>struct</c> from a stream.
     /// </summary>
     /// 
+    [RequiresDynamicCode("Creates an array of a runtime type and computes its marshalled size; the element type is not known at compile time.")]
+    [RequiresUnreferencedCode("Creates an array of a runtime type; the element type's members may be trimmed.")]
     public static Array ReadMatrix(this BinaryReader stream, Type type, params int[] lengths)
     {
         int size = Marshal.SizeOf(type);

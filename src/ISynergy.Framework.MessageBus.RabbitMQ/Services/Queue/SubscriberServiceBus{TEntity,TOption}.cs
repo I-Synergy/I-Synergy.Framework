@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Serializers;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.MessageBus.Abstractions;
@@ -35,6 +36,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// </summary>
     protected readonly JsonTypeInfo<TEntity>? _jsonTypeInfo;
 
+    private readonly Func<byte[], TEntity?> _deserialize;
+
     private IConnection? _connection;
     private IChannel? _channel;
     private bool _disposed;
@@ -61,6 +64,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
 
         _logger = logger;
         _jsonTypeInfo = jsonTypeInfo;
+        _deserialize = body => JsonSerializer.Deserialize(body, jsonTypeInfo);
     }
 
     /// <summary>
@@ -73,6 +77,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     protected SubscriberServiceBus(
         IOptions<TOption> options,
         ILogger<SubscriberServiceBus<TEntity, TOption>> logger)
@@ -83,6 +89,9 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         Argument.IsNotNullOrEmpty(_option.QueueName);
 
         _logger = logger;
+
+        var jsonOptions = DefaultJsonSerializers.CreateWeb();
+        _deserialize = body => JsonSerializer.Deserialize<TEntity>(body, jsonOptions);
     }
 
     /// <inheritdoc />
@@ -172,9 +181,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         {
             var body = args.Body.ToArray();
 
-            var data = _jsonTypeInfo is not null
-                ? JsonSerializer.Deserialize(body, _jsonTypeInfo)
-                : JsonSerializer.Deserialize<TEntity>(body, DefaultJsonSerializers.Web);
+            var data = _deserialize(body);
 
             if (data is not null && ValidateMessage(data))
             {

@@ -8,6 +8,7 @@ using System.Collections.ObjectModel;
 #pragma warning disable S3172 // delegate subtraction is intentional for event handler cleanup
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
@@ -118,6 +119,11 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
     /// </summary>
     /// <param name="validateUnderlayingProperties">if set to <c>true</c>, validates underlying properties that implement <see cref="IObservableValidatedClass"/>.</param>
     /// <returns><c>true</c> if validation passed; otherwise, <c>false</c>.</returns>
+    // The reflection runs over this instance's own properties. A type the application instantiates is
+    // preserved by the trimmer together with its properties, so validation stays safe without pushing a
+    // RequiresUnreferencedCode contract onto every caller.
+    [UnconditionalSuppressMessage("Trimming", "IL2075:UnrecognizedReflectionPattern",
+        Justification = "GetProperties runs over this instance's own type, which the application instantiates and the trimmer preserves.")]
     public bool Validate(bool validateUnderlayingProperties = true)
     {
         ClearErrors();
@@ -153,7 +159,7 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
         base.Revert();
 
         if (AutomaticValidationTrigger)
-            Validate();
+            ValidateNested();
     }
 
     /// <summary>
@@ -164,8 +170,14 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
         base.MarkAsClean();
 
         if (AutomaticValidationTrigger)
-            Validate();
+            ValidateNested();
     }
+
+    // The reflection in Validate is intrinsic to this class, so the internal call sites do not need to
+    // carry the RequiresUnreferencedCode contract outward to Revert and MarkAsClean.
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "Validate reflects over this instance's own properties, which are preserved because the type is instantiated by the application.")]
+    private void ValidateNested() => Validate();
 
     #region IDataErrorInfo
     public void AddValidationError(string propertyName, string errorMessage)

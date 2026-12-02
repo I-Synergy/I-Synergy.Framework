@@ -1,6 +1,7 @@
 using ISynergy.Framework.Mathematics.Matrices;
 using System.Collections;
 using System.Text;
+using System.Diagnostics.CodeAnalysis;
 
 
 namespace ISynergy.Framework.Mathematics.IO.NumPy;
@@ -17,6 +18,8 @@ public static partial class NpyFormat
     /// <typeparam name="T">The type to be loaded from the npy-formatted file.</typeparam>
     /// <param name="bytes">The bytes that contain the matrix to be loaded.</param>
     /// <returns>The array to be returned.</returns>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static T Load<T>(byte[] bytes)
         where T : class,
         ICloneable,
@@ -37,6 +40,8 @@ public static partial class NpyFormat
     ///     need of specifying a generic argument to this function.
     /// </param>
     /// <returns>The array to be returned.</returns>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static T Load<T>(byte[] bytes, out T value)
         where T : class,
         ICloneable,
@@ -56,6 +61,8 @@ public static partial class NpyFormat
     ///     need of specifying a generic argument to this function.
     /// </param>
     /// <returns>The array to be returned.</returns>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static T Load<T>(string path, out T value)
         where T : class,
         ICloneable,
@@ -75,6 +82,8 @@ public static partial class NpyFormat
     ///     need of specifying a generic argument to this function.
     /// </param>
     /// <returns>The array to be returned.</returns>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static T Load<T>(Stream stream, out T value)
         where T : class,
         ICloneable,
@@ -89,6 +98,8 @@ public static partial class NpyFormat
     /// </summary>
     /// <param name="path">The path to the file containing the matrix to be loaded.</param>
     /// <returns>The array to be returned.</returns>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static T Load<T>(string path)
         where T : class,
         ICloneable,
@@ -107,6 +118,8 @@ public static partial class NpyFormat
     /// <typeparam name="T">The type to be loaded from the npy-formatted file.</typeparam>
     /// <param name="stream">The stream containing the matrix to be loaded.</param>
     /// <returns>The array to be returned.</returns>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static T Load<T>(Stream stream)
         where T : class,
         ICloneable,
@@ -122,6 +135,7 @@ public static partial class NpyFormat
     /// </summary>
     /// <param name="bytes">The bytes that contain the matrix to be loaded.</param>
     /// <returns>A multi-dimensional array containing the values available in the given stream.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array LoadMatrix(byte[] bytes)
     {
         using (var stream = new MemoryStream(bytes))
@@ -135,6 +149,7 @@ public static partial class NpyFormat
     /// </summary>
     /// <param name="path">The path to the file containing the matrix to be loaded.</param>
     /// <returns>A multi-dimensional array containing the values available in the given stream.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array LoadMatrix(string path)
     {
         using (var stream = new FileStream(path, FileMode.Open))
@@ -148,6 +163,7 @@ public static partial class NpyFormat
     /// </summary>
     /// <param name="stream">The stream containing the matrix to be loaded.</param>
     /// <returns>A multi-dimensional array containing the values available in the given stream.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array LoadMatrix(Stream stream)
     {
         using (var reader = new BinaryReader(stream, Encoding.ASCII
@@ -173,6 +189,8 @@ public static partial class NpyFormat
     /// </summary>
     /// <param name="bytes">The bytes that contain the matrix to be loaded.</param>
     /// <returns>A jagged array containing the values available in the given stream.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     public static Array LoadJagged(byte[] bytes)
     {
         using (var stream = new MemoryStream(bytes))
@@ -186,6 +204,8 @@ public static partial class NpyFormat
     /// </summary>
     /// <param name="path">The path to the file containing the matrix to be loaded.</param>
     /// <returns>A jagged array containing the values available in the given stream.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     public static Array LoadJagged(string path)
     {
         using (var stream = new FileStream(path, FileMode.Open))
@@ -200,6 +220,8 @@ public static partial class NpyFormat
     /// <param name="stream">The stream containing the matrix to be loaded.</param>
     /// <param name="trim">Pass true to remove null or empty elements from the loaded array.</param>
     /// <returns>A jagged array containing the values available in the given stream.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     public static Array LoadJagged(Stream stream, bool trim = true)
     {
         using (var reader = new BinaryReader(stream, Encoding.ASCII
@@ -270,6 +292,7 @@ public static partial class NpyFormat
         return matrix;
     }
 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private static Array readStringMatrix(BinaryReader reader, Array matrix, int bytes)
     {
         if (bytes <= 0)

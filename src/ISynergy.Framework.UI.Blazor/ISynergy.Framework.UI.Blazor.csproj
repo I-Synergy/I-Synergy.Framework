@@ -9,6 +9,7 @@
 		<PackageTags>I-Synergy, Framework, UI, Blazor</PackageTags>
 		<GenerateLibraryLayout>true</GenerateLibraryLayout>
 		<IncludeSymbols>true</IncludeSymbols>
+		<IsAotCompatible>true</IsAotCompatible>
 		<StaticWebAssetSupport>true</StaticWebAssetSupport>
 		<EmbedUntrackedSources>true</EmbedUntrackedSources>
 	</PropertyGroup>

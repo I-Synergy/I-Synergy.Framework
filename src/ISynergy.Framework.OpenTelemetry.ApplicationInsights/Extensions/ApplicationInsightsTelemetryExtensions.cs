@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Extensions;
 using Azure.Core;
 using Azure.Identity;
 using Azure.Monitor.OpenTelemetry.Exporter;
@@ -55,16 +56,16 @@ public static class ApplicationInsightsTelemetryExtensions
         // aren't included here -- they keep whatever AzureMonitorExporterOptions defaults to.
         var options = new AzureMonitorExporterOptions();
         var telemetrySection = telemetryBuilder.Configuration.GetSection(TelemetryConstants.TelemetrySection);
-        options.ConnectionString = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.ConnectionString), options.ConnectionString);
-        options.SamplingRatio = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.SamplingRatio), options.SamplingRatio);
-        options.TracesPerSecond = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.TracesPerSecond), options.TracesPerSecond);
-        options.Version = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.Version), options.Version);
-        options.StorageDirectory = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.StorageDirectory), options.StorageDirectory);
-        options.DisableOfflineStorage = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.DisableOfflineStorage), options.DisableOfflineStorage);
-        options.EnableLiveMetrics = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.EnableLiveMetrics), options.EnableLiveMetrics);
-        options.EnableTraceBasedLogsSampler = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.EnableTraceBasedLogsSampler), options.EnableTraceBasedLogsSampler);
-        options.EnableStandardMetrics = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.EnableStandardMetrics), options.EnableStandardMetrics);
-        options.EnablePerformanceCounters = telemetrySection.GetValue(nameof(AzureMonitorExporterOptions.EnablePerformanceCounters), options.EnablePerformanceCounters);
+        options.ConnectionString = telemetrySection.GetNullableString(nameof(AzureMonitorExporterOptions.ConnectionString), options.ConnectionString);
+        options.SamplingRatio = telemetrySection.GetParsable(nameof(AzureMonitorExporterOptions.SamplingRatio), options.SamplingRatio);
+        options.TracesPerSecond = telemetrySection.GetNullableParsable<double>(nameof(AzureMonitorExporterOptions.TracesPerSecond), options.TracesPerSecond);
+        options.Version = telemetrySection.GetEnum(nameof(AzureMonitorExporterOptions.Version), options.Version);
+        options.StorageDirectory = telemetrySection.GetNullableString(nameof(AzureMonitorExporterOptions.StorageDirectory), options.StorageDirectory);
+        options.DisableOfflineStorage = telemetrySection.GetParsable(nameof(AzureMonitorExporterOptions.DisableOfflineStorage), options.DisableOfflineStorage);
+        options.EnableLiveMetrics = telemetrySection.GetParsable(nameof(AzureMonitorExporterOptions.EnableLiveMetrics), options.EnableLiveMetrics);
+        options.EnableTraceBasedLogsSampler = telemetrySection.GetParsable(nameof(AzureMonitorExporterOptions.EnableTraceBasedLogsSampler), options.EnableTraceBasedLogsSampler);
+        options.EnableStandardMetrics = telemetrySection.GetParsable(nameof(AzureMonitorExporterOptions.EnableStandardMetrics), options.EnableStandardMetrics);
+        options.EnablePerformanceCounters = telemetrySection.GetParsable(nameof(AzureMonitorExporterOptions.EnablePerformanceCounters), options.EnablePerformanceCounters);
         options.Credential = credential ?? CreateConfiguredCredential(telemetrySection);
 
         telemetryExporterOptions?.Invoke(options);
@@ -96,10 +97,10 @@ public static class ApplicationInsightsTelemetryExtensions
     /// </returns>
     private static TokenCredential? CreateConfiguredCredential(IConfigurationSection telemetrySection)
     {
-        if (!telemetrySection.GetValue("UseManagedIdentity", false))
+        if (!telemetrySection.GetParsable("UseManagedIdentity", false))
             return null;
 
-        var managedIdentityClientId = telemetrySection.GetValue<string?>("ManagedIdentityClientId", null);
+        var managedIdentityClientId = telemetrySection.GetNullableString("ManagedIdentityClientId", null);
 
         return string.IsNullOrWhiteSpace(managedIdentityClientId)
             ? new DefaultAzureCredential()

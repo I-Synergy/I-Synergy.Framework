@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 using System.Text.Json;
@@ -23,10 +24,25 @@ public sealed class JsonReflectionEventSerializer : IEventSerializer
     };
 
     /// <inheritdoc />
+    /// <summary>
+    /// Initializes a new instance of the <see cref="JsonReflectionEventSerializer"/> class.
+    /// </summary>
+    [RequiresUnreferencedCode("Serializes events with the reflection-based System.Text.Json resolver; use JsonSourceGeneratedEventSerializer when trimming.")]
+    [RequiresDynamicCode("Serializes events with the reflection-based System.Text.Json resolver; use JsonSourceGeneratedEventSerializer when publishing with Native AOT.")]
+    public JsonReflectionEventSerializer()
+    {
+    }
+
+    /// <inheritdoc />
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode", Justification = "The instance can only be created through the annotated constructor, which already carries this requirement; the members implement an interface and cannot carry the attributes themselves.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode", Justification = "The instance can only be created through the annotated constructor, which already carries this requirement; the members implement an interface and cannot carry the attributes themselves.")]
     public string Serialize(IDomainEvent @event) =>
         JsonSerializer.Serialize((object)@event, @event.GetType(), s_options);
 
     /// <inheritdoc />
+    /// <inheritdoc />
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode", Justification = "The instance can only be created through the annotated constructor, which already carries this requirement; the members implement an interface and cannot carry the attributes themselves.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode", Justification = "The instance can only be created through the annotated constructor, which already carries this requirement; the members implement an interface and cannot carry the attributes themselves.")]
     public IDomainEvent? Deserialize(string data, Type type) =>
         JsonSerializer.Deserialize(data, type, s_options) as IDomainEvent;
 }

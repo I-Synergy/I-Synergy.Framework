@@ -150,9 +150,15 @@ public static class ViewModelExtensions
         return result;
     }
 
+    // GetType() returns the runtime view type; a view that the application instantiates is preserved
+    // together with its interfaces, so resolving its related ViewModel name is safe.
+    [UnconditionalSuppressMessage("Trimming", "IL2072:UnrecognizedReflectionPattern",
+        Justification = "GetType() returns the runtime view type, which the application instantiates and the trimmer preserves with its interfaces.")]
     public static string GetRelatedViewModel(this IView view) =>
         view.GetType().GetRelatedViewModel();
 
+    [UnconditionalSuppressMessage("Trimming", "IL2072:UnrecognizedReflectionPattern",
+        Justification = "GetType() returns the runtime window type, which the application instantiates and the trimmer preserves with its interfaces.")]
     public static string GetRelatedViewModel(this IWindow window) =>
         window.GetType().GetRelatedViewModel();
 
@@ -218,6 +224,7 @@ public static class ViewModelExtensions
     /// It is not AOT-compatible. In AOT-published applications, suppress IL2026 with a justified pragma
     /// or implement explicit command cancellation in your ViewModel.
     /// </remarks>
+    [RequiresUnreferencedCode("Enumerates the ViewModel's public properties by reflection; they may be trimmed.")]
     public static void CancelAllCommands(this IViewModel viewModel)
     {
         if (viewModel == null) return;
@@ -245,6 +252,7 @@ public static class ViewModelExtensions
     /// It is not AOT-compatible. In AOT-published applications, suppress IL2026 with a justified pragma
     /// or implement explicit command state reset in your ViewModel.
     /// </remarks>
+    [RequiresUnreferencedCode("Enumerates the ViewModel's public properties by reflection; they may be trimmed.")]
     public static void ResetAllCommandStates(this IViewModel viewModel)
     {
         if (viewModel == null) return;

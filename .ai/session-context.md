@@ -1,3 +1,81 @@
+# Session Handoff - 2026-12-02 (Native AOT / trim readiness, Phases 2c-6)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Task Summary
+Continued `.ai/progress/native-aot-readiness.md`. **39 libraries** now carry `IsAotCompatible=true` with 0 own
+diagnostics (was 23). Done this session: Mathematics (92 -> 0), CQRS (18 -> 0), AspNetCore (42 -> 0), UI.Blazor (22 -> 0),
+a configuration-binding sweep (61 diagnostics, 11 libraries), the JSON group (30 diagnostics, 5 libraries certified),
+the one-offs (`EventArchiver`, `GenerateExcelSheetAsync<T>`) and the platform heads (UI.WPF / UI.WinUI / UI.Maui, 0 own
+diagnostics on every TFM buildable on Windows). Remaining analyzer diagnostics: 2 (EF Core `DbContext` ctor in
+EventSourcing.EntityFramework) plus EntityFramework itself (36, skipped on request, not re-measured).
+All affected test projects pass (e.g. Core 668, Mathematics 965, WinUI 184, WPF 85, MAUI-Windows 183).
+
+## Decisions Made
+- **Measure in Release, not Debug**: Mathematics has 44 `#if DEBUG` self-checks that inflate Debug counts; `Mathematics.csproj`
+  suppresses IL2026/IL3050 for Debug only.
+  - **Rationale**: Release is what is trimmed and published; a blind propagation of annotations in Debug produced 383 attributes.
+  - **Alternatives considered**: deleting the debug blocks (not mine to remove), annotating them (cascades into core numerics).
+- **Reflection-free configuration binding**: new `ConfigurationBindingExtensions` in Core (`GetString`, `GetParsable<T>`,
+  `GetEnum<T>`, `GetStringArray`, `ConfigureFromSection`); `Bind` / `GetValue<T>` / `Configure<T>(IConfiguration)` are no longer used in certified libraries.
+  - **Rationale**: 61 of 97 wrapper diagnostics were these calls; the pattern already existed in UI.Maui.
+  - **Alternatives considered**: annotating every `AddXxx` method (pushes the contract to every app).
+- **Additive JSON reshaping**: reflection overloads kept and annotated, `JsonTypeInfo<T>` / `JsonSerializerContext` siblings added.
+- **Mail.SendGrid, Documents.Syncfusion, EventSourcing.Storage are NOT certified** despite 0 own diagnostics
+  (Newtonsoft.Json in the SendGrid SDK; Syncfusion SDK documented as not AOT; EF Core). Mail.SendGrid was certified and then reverted.
+- **Platform heads are not marked `IsAotCompatible`** (WPF cannot be trimmed; WinUI / MAUI-on-Windows support is a platform question).
+
+## Open Questions
+- **OPEN**: EntityFramework contract - trim-safe only vs. documented as unsupported (blocks EntityFramework 36 + EventSourcing.EntityFramework 2 + EventSourcing.Storage certification).
+- **OPEN**: vendor-SDK policy for Mail.SendGrid and Documents.Syncfusion (certify with a caveat, or leave uncertified).
+- **OPEN**: should WinUI / MAUI claim trim support (needs real trimmed publishes on Android/iOS).
+- **ASSUMED**: wrappers around Azure SDK, AWSSDK, RabbitMQ.Client, VaultSharp, Graph and OpenTelemetry exporters are trim-safe - certified on own-code diagnostics only, not verified per SDK.
+- **BLOCKED**: `ios` / `maccatalyst` TFMs cannot be built or measured on this Windows host.
+
+## Files Modified
+- `src/ISynergy.Framework.Core/Extensions/ConfigurationBindingExtensions.cs` - Created, reflection-free configuration binding helpers
+- `src/ISynergy.Framework.Core/Utilities/EnumUtility.cs` - Added `GetValues(Type)` (AOT-safe `Enum.GetValues(Type)`)
+- `src/ISynergy.Framework.Mathematics/Common/ElementSize.cs` - Created, managed element sizes replace `Marshal.SizeOf(Type)`
+- `src/ISynergy.Framework.EventSourcing.Storage/Abstractions/IAggregateFactory.cs` - Created; `ReflectionAggregateFactory` / `DictionaryAggregateFactory` beside it
+- `src/ISynergy.Framework.UI.Maui/Controls/{BusyIndicator,TabbedView,Window}.cs` - string-path `Binding` -> typed `SetBinding` (6 sites)
+- `src/ISynergy.Framework.UI.WinUI/ViewModels/SplashScreenViewModel.cs` - implements `ICommandProvider`
+- `tests/ISynergy.Framework.EventSourcing.Storage.Tests/` - Created (new test project, added to `I-Synergy.Framework.slnx`)
+- `docs/AOT-READINESS-REVIEW.md`, `.ai/plans/native-aot-readiness.md`, `.ai/progress/native-aot-readiness.md` - review, plan, live progress
+- ~125 further files: `IsAotCompatible` markers, annotations, option binders, JSON contexts (see the commit)
+
+## Conditional Branches
+- **If a derived `SplashScreenViewModel` adds commands**: Then it must override `GetCommands()`; reflection no longer finds them.
+- **If a property is added to an options class bound by a `BindOptions` method**: Then bind it there too, or it silently stops being configurable.
+- **If EntityFramework is declared trim-safe only**: Then annotate `ApplyConfigurationsFromAssembly`, replace the `dynamic` path, document "trimming + ReadyToRun, not Native AOT", then certify or exclude the EF-bound libraries.
+
+## Cross-Document Relationships
+- `.ai/progress/native-aot-readiness.md` is the source of truth for counts, held-back libraries and caveats; `docs/AOT-READINESS-REVIEW.md` points to it.
+- Wrappers call `ConfigurationBindingExtensions` (Core); the heads call `EnumUtility.GetValues` (Core).
+- `EventArchiver` resolves aggregates through `IAggregateFactory`; the trim-safe registration is `AddEventArchiving(configuration, factories)`.
+
+## Next Actions (Priority Order)
+1. Get the EntityFramework decision, then measure/fix EntityFramework and settle EventSourcing.EntityFramework / EventSourcing.Storage.
+2. Decide the vendor-SDK policy; extend `tests/ISynergy.Framework.TrimSmokeTests` to cover more certified wrappers.
+3. Verify the platform heads on real targets (Android release trimmed build, iOS) before claiming trim support.
+
+## Files to Load Next Session
+- `.ai/progress/native-aot-readiness.md` - current state, held-back libraries, caveats
+- `docs/AOT-READINESS-REVIEW.md` - background and verification techniques
+- `.ai/project/preferences.md` - Environment -> Builds (never reuse MSBuild nodes)
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- User request (commit)
+
+## Session Notes
+Use `-c Release` and `-nodeReuse:false` (`MSBUILDDISABLENODEREUSE=1`) when measuring. The IL analyzer does not flag string-path MAUI `Binding`
+on MAUI 10/11, so search for `new Binding(nameof(` by hand. 
+
+---
+
 # Session Handoff - 2026-11-14 (removed the MAUI macOS/AppKit head)
 
 **Written By:** Reasonix Code

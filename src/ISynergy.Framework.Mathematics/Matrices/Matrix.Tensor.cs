@@ -1,5 +1,7 @@
+using ISynergy.Framework.Mathematics.Common;
 using ISynergy.Framework.Core.Extensions;
 using System.Runtime.InteropServices;
+using System.Diagnostics.CodeAnalysis;
 
 
 
@@ -12,6 +14,7 @@ public static partial class Matrix
     /// </summary>
     /// <param name="array">The array.</param>
     /// <param name="dimension">The index where the dimension should be added.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array ExpandDimensions(this Array array, int dimension)
     {
         var dimensions = array.GetLength().ToList();
@@ -25,6 +28,8 @@ public static partial class Matrix
     ///     Removes dimensions of length 1 from the array.
     /// </summary>
     /// <param name="array">The array.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
     public static Array Squeeze(this Array array)
     {
         var dimensions = array.GetLength().Where(x => x != 1).ToArray();
@@ -56,6 +61,7 @@ public static partial class Matrix
     ///     Pass 0 to perform a copy in column-major copy. Default is 1
     ///     (row-major, c-style order).
     /// </param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Flatten(this Array array, MatrixOrder order = MatrixOrder.CRowMajor)
     {
         var t = array.GetInnerMostType();
@@ -63,7 +69,7 @@ public static partial class Matrix
         if (order == MatrixOrder.CRowMajor)
         {
             var dst = Array.CreateInstance(t, array.Length);
-            Buffer.BlockCopy(array, 0, dst, 0, dst.Length * Marshal.SizeOf(t));
+            Buffer.BlockCopy(array, 0, dst, 0, dst.Length * ElementSize.Of(t));
             return dst;
         }
 
@@ -87,6 +93,7 @@ public static partial class Matrix
     ///     Pass 0 to perform a copy in column-major copy. Default is 1
     ///     (row-major, c-style order).
     /// </param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Reshape(this Array array, int[] shape, MatrixOrder order = MatrixOrder.CRowMajor)
     {
         var t = array.GetInnerMostType();
@@ -108,6 +115,8 @@ public static partial class Matrix
     /// </summary>
     /// <typeparam name="TOutput">The type of the output.</typeparam>
     /// <param name="array">The tensor to be converted.</param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Convert<TOutput>(this Array array)
     {
         return Convert(array, typeof(TOutput));
@@ -118,6 +127,8 @@ public static partial class Matrix
     /// </summary>
     /// <param name="type">The type of the output.</param>
     /// <param name="array">The tensor to be converted.</param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Convert(this Array array, Type type)
     {
         Array r = Matrix.Zeros(type, array.GetLength(true));
@@ -137,6 +148,7 @@ public static partial class Matrix
     /// <param name="source">The tensor to return the subvector from.</param>
     /// <param name="dimension">The dimension from which the indices should be extracted.</param>
     /// <param name="indices">Array of indices.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Get(this Array source, int dimension, int[] indices)
     {
         var lengths = source.GetLength();
@@ -157,6 +169,7 @@ public static partial class Matrix
     /// <param name="source">The tensor to return the subvector from.</param>
     /// <param name="dimension">The dimension from which the indices should be extracted.</param>
     /// <param name="index">The index.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Get(this Array source, int dimension, int index)
     {
         return Get(source, dimension, index, index + 1);
@@ -169,6 +182,7 @@ public static partial class Matrix
     /// <param name="dimension">The dimension from which the indices should be extracted.</param>
     /// <param name="start">The start index.</param>
     /// <param name="end">The end index.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Get(this Array source, int dimension, int start, int end)
     {
         if (dimension != 0)
@@ -187,8 +201,8 @@ public static partial class Matrix
         var type = source.GetInnerMostType();
         var r = Array.CreateInstance(type, length);
         var rowSize = source.Length / source.GetLength(dimension);
-        Buffer.BlockCopy(source, start * rowSize * Marshal.SizeOf(type), r, 0,
-            rows * rowSize * Marshal.SizeOf(type));
+        Buffer.BlockCopy(source, start * rowSize * ElementSize.Of(type), r, 0,
+            rows * rowSize * ElementSize.Of(type));
         return r;
     }
 
@@ -221,8 +235,8 @@ public static partial class Matrix
         var type = destination.GetInnerMostType();
         var rowSize = destination.Length / destination.GetLength(0);
         var length = end - start;
-        Buffer.BlockCopy(value, 0, destination, start * rowSize * Marshal.SizeOf(type),
-            length * rowSize * Marshal.SizeOf(type));
+        Buffer.BlockCopy(value, 0, destination, start * rowSize * ElementSize.Of(type),
+            length * rowSize * ElementSize.Of(type));
     }
 
     /// <summary>
@@ -242,6 +256,7 @@ public static partial class Matrix
     /// </summary>
     /// <param name="shape">The number of dimensions that the tensor should have.</param>
     /// <returns>A tensor of the specified shape.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Zeros<T>(params int[] shape)
     {
         return Array.CreateInstance(typeof(T), shape);
@@ -253,6 +268,7 @@ public static partial class Matrix
     /// <param name="type">The type of the elements to be contained in the tensor.</param>
     /// <param name="shape">The number of dimensions that the tensor should have.</param>
     /// <returns>A tensor of the specified shape.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Zeros(Type type, params int[] shape)
     {
         return Array.CreateInstance(type, shape);
@@ -264,6 +280,7 @@ public static partial class Matrix
     /// <param name="shape">The number of dimensions that the matrix should have.</param>
     /// <param name="value">The initial values for the vector.</param>
     /// <returns>A matrix of the specified size.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Create<T>(int[] shape, T value)
     {
         return Create(typeof(T), shape, value);
@@ -276,6 +293,7 @@ public static partial class Matrix
     /// <param name="shape">The number of dimensions that the matrix should have.</param>
     /// <param name="value">The initial values for the vector.</param>
     /// <returns>A matrix of the specified size.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Create(Type elementType, int[] shape, object value)
     {
         var arr = Array.CreateInstance(elementType, shape);

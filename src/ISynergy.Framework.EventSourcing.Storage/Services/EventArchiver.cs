@@ -8,8 +8,7 @@ using ISynergy.Framework.EventSourcing.Storage.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
-using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.Storage.Services;
 
@@ -31,6 +30,7 @@ public sealed class EventArchiver : IEventArchiver
     private readonly IEventTypeResolver _typeResolver;
     private readonly IEventSerializer _serializer;
     private readonly EventArchiveSettings _settings;
+    private readonly IAggregateFactory _aggregateFactory;
     private readonly ILogger<EventArchiver> _logger;
 
     /// <summary>Initializes a new instance of <see cref="EventArchiver"/>.</summary>
@@ -40,6 +40,7 @@ public sealed class EventArchiver : IEventArchiver
         IEventTypeResolver typeResolver,
         IEventSerializer serializer,
         IOptions<EventArchiveSettings> settings,
+        IAggregateFactory aggregateFactory,
         ILogger<EventArchiver> logger)
     {
         _context = context;
@@ -47,10 +48,26 @@ public sealed class EventArchiver : IEventArchiver
         _typeResolver = typeResolver;
         _serializer = serializer;
         _settings = settings.Value;
+        _aggregateFactory = aggregateFactory;
         _logger = logger;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Initializes a new instance of the <see cref="EventArchiver"/> class that discovers aggregate types by
+    /// scanning the loaded assemblies.
+    /// </summary>
+    [RequiresUnreferencedCode("Discovers aggregate types by scanning the loaded assemblies; not trim-compatible. Use the constructor that accepts an IAggregateFactory (for example DictionaryAggregateFactory) when trimming.")]
+    public EventArchiver(
+        EventSourcingDbContext context,
+        IEventArchiveStorage storage,
+        IEventTypeResolver typeResolver,
+        IEventSerializer serializer,
+        IOptions<EventArchiveSettings> settings,
+        ILogger<EventArchiver> logger)
+        : this(context, storage, typeResolver, serializer, settings, new ReflectionAggregateFactory(), logger)
+    {
+    }
+
     public async Task<EventArchiveResult> ArchiveOldEventsAsync(CancellationToken ct = default)
     {
         var cutoff = DateTimeOffset.UtcNow.AddDays(-_settings.RetentionDays);
@@ -215,7 +232,7 @@ public sealed class EventArchiver : IEventArchiver
             return true; // Snapshot already covers all events we are about to archive.
 
         // Instantiate a fresh aggregate.
-        var aggregate = CreateAggregate(aggregateType);
+        var aggregate = _aggregateFactory.Create(aggregateType);
         if (aggregate is null)
         {
             _logger.LogWarning(
@@ -277,67 +294,5 @@ public sealed class EventArchiver : IEventArchiver
         _context.Snapshots.Add(snapshot);
         // SaveChanges is called by the caller after all changes are staged.
         return true;
-    }
-
-    /// <summary>
-    /// Caches the aggregate type resolved from a stream type name. Resolution scans the loaded
-    /// assemblies, so the outcome (including a not-found <c>null</c>) is cached to avoid repeating the
-    /// scan for every archived stream.
-    /// </summary>
-    private static readonly ConcurrentDictionary<string, Type?> _aggregateTypeCache = new();
-
-    private static AggregateRoot<Guid>? CreateAggregate(string aggregateTypeName)
-    {
-        var type = _aggregateTypeCache.GetOrAdd(aggregateTypeName, static name => ResolveAggregateType(name));
-
-        if (type is null)
-            return null;
-
-        return Activator.CreateInstance(type) as AggregateRoot<Guid>;
-    }
-
-    /// <summary>
-    /// Resolves a concrete <see cref="AggregateRoot{TId}"/> type from a stream type name by scanning the
-    /// loaded assemblies. When several aggregates share the short name the match is chosen
-    /// deterministically (ordinal order of the full name) and the ambiguity is surfaced via trace,
-    /// rather than depending on assembly load order.
-    /// </summary>
-    private static Type? ResolveAggregateType(string aggregateTypeName)
-    {
-        var matches = AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(GetLoadableTypes)
-            .Where(t => t.Name == aggregateTypeName
-                && !t.IsAbstract
-                && typeof(AggregateRoot<Guid>).IsAssignableFrom(t))
-            .OrderBy(t => t.FullName, StringComparer.Ordinal)
-            .ToList();
-
-        if (matches.Count == 0)
-            return null;
-
-        if (matches.Count > 1)
-        {
-            System.Diagnostics.Trace.WriteLine(
-                $"EventArchiver: aggregate type name '{aggregateTypeName}' is ambiguous ({matches.Count} matches); " +
-                $"using '{matches[0].FullName}'.");
-        }
-
-        return matches[0];
-    }
-
-    /// <summary>
-    /// Gets the loadable types of an assembly, tolerating assemblies whose types cannot all be loaded.
-    /// </summary>
-    private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Trace.WriteLine($"EventArchiver.CreateAggregate could not enumerate types in '{assembly.FullName}': {ex}");
-            return [];
-        }
     }
 }

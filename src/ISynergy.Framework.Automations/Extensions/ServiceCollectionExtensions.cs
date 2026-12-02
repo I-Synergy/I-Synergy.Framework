@@ -7,6 +7,7 @@ using ISynergy.Framework.Core.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Automations.Extensions;
 
@@ -38,9 +39,11 @@ public static class ServiceCollectionExtensions
     /// </code>
     /// </para>
     /// </remarks>
+    [RequiresDynamicCode("Configuration binding to AutomationOptions uses reflection; provide an IConfigureOptions<AutomationOptions> (for example from the configuration binder source generator) when publishing with Native AOT.")]
+    [RequiresUnreferencedCode("Configuration binding to AutomationOptions uses reflection over its properties; they may be trimmed.")]
     public static void AddAutomationServices(this IServiceCollection services, IConfiguration configuration, string prefix = "")
     {
-        services.Configure<AutomationOptions>(configuration.GetSection($"{prefix}{nameof(AutomationOptions)}").Bind);
+        services.AddOptions<AutomationOptions>().BindConfiguration($"{prefix}{nameof(AutomationOptions)}");
 
         // Register compile-time action executor dispatch table (AOT-safe alternative to MakeGenericType).
         services.TryAddSingleton(sp =>

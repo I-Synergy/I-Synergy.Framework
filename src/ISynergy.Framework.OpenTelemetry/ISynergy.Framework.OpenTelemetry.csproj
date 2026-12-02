@@ -6,6 +6,7 @@
 		<PackageId>I-Synergy.Framework.OpenTelemetry</PackageId>
 		<Description>I-Synergy Framework OpenTelemetry library for .Net</Description>
 		<PackageTags>I-Synergy, Framework, OpenTelemetry</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 		<RootNamespace>ISynergy.Framework.OpenTelemetry</RootNamespace>
 		<GenerateLibraryLayout>true</GenerateLibraryLayout>
 		<EnableMsixTooling>true</EnableMsixTooling>

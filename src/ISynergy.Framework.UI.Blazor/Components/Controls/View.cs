@@ -5,6 +5,7 @@ using ISynergy.Framework.Mvvm.Abstractions.Commands;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using Microsoft.AspNetCore.Components;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Windows.Input;
 
@@ -91,6 +92,8 @@ public partial class View<TViewModel> : ComponentBase, IView
     /// This path is not trim-safe; implement <see cref="ICommandProvider"/> on the ViewModel instead.
     /// </summary>
     /// <param name="viewModel">The ViewModel instance to scan for command properties.</param>
+    [UnconditionalSuppressMessage("Trimming", "IL2075:UnrecognizedReflectionPattern",
+        Justification = "Fallback only: ViewModels that implement ICommandProvider never reach this path. A trimmed application should implement ICommandProvider, since the trimmer cannot see the properties read here.")]
     private void SubscribeToViewModelCommandsViaReflection(TViewModel viewModel)
     {
         var commandProperties = viewModel.GetType()

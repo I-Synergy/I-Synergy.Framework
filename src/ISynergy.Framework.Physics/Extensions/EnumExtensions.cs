@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Attributes;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace ISynergy.Framework.Physics.Extensions;
@@ -31,6 +32,10 @@ public static class EnumExtensions
     ///   that maps each enum value to its symbol string using compile-time-known string literals.
     /// </para>
     /// </remarks>
+    // GetType() returns the runtime enum type, which the trimmer preserves together with its fields and
+    // their attributes, so GetMember over its own fields is safe.
+    [UnconditionalSuppressMessage("Trimming", "IL2075:UnrecognizedReflectionPattern",
+        Justification = "GetType() returns the runtime enum type; an enum is preserved with its fields and attributes.")]
     public static string GetSymbol<T>(this T enumerationValue)
         where T : struct
     {

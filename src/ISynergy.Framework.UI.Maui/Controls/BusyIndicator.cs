@@ -152,15 +152,15 @@ public partial class BusyIndicator : ContentView
         IBusyService busyService = IPlatformApplication.Current!.Services.GetRequiredService<IBusyService>();
 
         _messageLabel.BindingContext = busyService;
-        _messageLabel.SetBinding(Label.TextProperty, new Binding(nameof(IBusyService.BusyMessage), BindingMode.OneWay));
-        _messageLabel.SetBinding(Label.IsVisibleProperty, new Binding(nameof(IBusyService.IsBusy), BindingMode.OneWay));
+        _messageLabel.SetBinding(Label.TextProperty, static (IBusyService service) => service.BusyMessage, BindingMode.OneWay);
+        _messageLabel.SetBinding(Label.IsVisibleProperty, static (IBusyService service) => service.IsBusy, BindingMode.OneWay);
 
         _activityIndicator.BindingContext = busyService;
-        _activityIndicator.SetBinding(ActivityIndicator.IsRunningProperty, new Binding(nameof(IBusyService.IsBusy), BindingMode.OneWay));
+        _activityIndicator.SetBinding(ActivityIndicator.IsRunningProperty, static (IBusyService service) => service.IsBusy, BindingMode.OneWay);
 
         // Bind the root visibility to busy state
         this.BindingContext = busyService;
-        this.SetBinding(IsVisibleProperty, new Binding(nameof(IBusyService.IsBusy), BindingMode.OneWay));
+        this.SetBinding(IsVisibleProperty, static (IBusyService service) => service.IsBusy, BindingMode.OneWay);
     }
 
     /// <summary>

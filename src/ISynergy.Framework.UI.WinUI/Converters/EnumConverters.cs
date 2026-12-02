@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Extensions;
+using ISynergy.Framework.Core.Utilities;
 using ISynergy.Framework.Globalization.Services;
 using ISynergy.Framework.UI.Extensions;
 using Microsoft.UI.Xaml.Data;
@@ -102,9 +103,9 @@ public partial class EnumToArrayConverter : IValueConverter
     /// <param name="language">The language.</param>
     /// <returns>A list of <see cref="KeyValuePair{TKey,TValue}"/> with the enum values and their descriptions.</returns>
     /// <remarks>
-    /// Uses <see cref="Enum.GetValues(Type)"/> with a runtime type argument, which requires enum type
-    /// metadata to be preserved by the trimmer. For NativeAOT compatibility, prefer
-    /// <c>Enum.GetValues&lt;TEnum&gt;()</c> in ViewModel code instead of this converter.
+    /// Reads the values with <see cref="EnumUtility.GetValues(Type)"/>, which does not create an array of the enum
+    /// type at run time, so it is safe for trimmed and NativeAOT applications. The enum type itself must be
+    /// referenced by the application.
     /// </remarks>
     public object Convert(object value, Type targetType, object parameter, string language)
     {
@@ -112,7 +113,7 @@ public partial class EnumToArrayConverter : IValueConverter
 
         if (value is Enum)
         {
-            list.AddRange(from Enum item in Enum.GetValues(value.GetType()) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), GetDescription(item)));
+            list.AddRange(from item in EnumUtility.GetValues(value.GetType()) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), GetDescription(item)));
         }
 
         return list;

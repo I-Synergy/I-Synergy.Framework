@@ -99,8 +99,14 @@ public static class EnumerableExtensions
     /// <returns>IEnumerable&lt;Enum&gt;.</returns>
     public static IEnumerable<Enum> GetFlags(this Enum value)
     {
-        return GetFlags(value, Enum.GetValues(value.GetType()).Cast<Enum>().ToArray());
+        return GetFlags(value, ValuesOf(value.GetType()));
     }
+
+    // Enum.GetValues(Type) is annotated RequiresDynamicCode. It is safe here: the type is an enum,
+    // so the AOT compiler emits the enum metadata and GetValues never needs a runtime type factory.
+    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
+        Justification = "GetValues on an enum type is AOT-safe; the type is known to be an enum at the call site.")]
+    private static Enum[] ValuesOf(Type type) => Enum.GetValues(type).Cast<Enum>().ToArray();
 
     /// <summary>
     /// Gets the individual flags.
@@ -150,7 +156,7 @@ public static class EnumerableExtensions
     private static IEnumerable<Enum> GetFlagValues(Type enumType)
     {
         ulong flag = 0x1;
-        foreach (var value in Enum.GetValues(enumType).Cast<Enum>().EnsureNotNull())
+        foreach (var value in ValuesOf(enumType).EnsureNotNull())
         {
             var bits = Convert.ToUInt64(value);
             if (bits == 0L)
@@ -179,7 +185,7 @@ public static class EnumerableExtensions
     /// <param name="collection">The collection.</param>
     /// <param name="tableName">Name of the table.</param>
     /// <returns>DataTable.</returns>
-    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(this IEnumerable<T> collection, string tableName) =>
+    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(this IEnumerable<T> collection, string tableName) =>
         collection.ToDataTableBase(tableName);
 
     /// <summary>
@@ -189,6 +195,6 @@ public static class EnumerableExtensions
     /// <param name="type">The type.</param>
     /// <param name="tableName">Name of the table.</param>
     /// <returns>DataTable.</returns>
-    public static DataTable ToDataTable(this IEnumerable collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type, string tableName) =>
+    public static DataTable ToDataTable(this IEnumerable collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] Type type, string tableName) =>
         collection.ToDataTableBase(tableName, type);
 }

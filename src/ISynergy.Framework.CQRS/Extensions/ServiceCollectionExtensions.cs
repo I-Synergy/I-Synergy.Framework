@@ -123,6 +123,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]
     private static void Decorate(this IServiceCollection services, Type serviceType, Type decoratorType)
     {
         var descriptors = services.Where(s => s.ServiceType == serviceType).ToList();
@@ -150,6 +151,7 @@ public static class ServiceCollectionExtensions
         }
     }
 
+    [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]
     private static object GetInstance(IServiceProvider serviceProvider, ServiceDescriptor descriptor)
     {
         if (descriptor.ImplementationInstance != null)
@@ -164,6 +166,7 @@ public static class ServiceCollectionExtensions
         return ActivatorUtilities.GetServiceOrCreateInstance(serviceProvider, descriptor.ImplementationType);
     }
 
+    [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]
     private static void RegisterCommandHandlers(IServiceCollection services, Assembly[] assemblies)
     {
         // Find all command handler implementations
@@ -183,6 +186,7 @@ public static class ServiceCollectionExtensions
         }
     }
 
+    [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]
     private static void RegisterQueryHandlers(IServiceCollection services, Assembly[] assemblies)
     {
         // Find all query handler implementations

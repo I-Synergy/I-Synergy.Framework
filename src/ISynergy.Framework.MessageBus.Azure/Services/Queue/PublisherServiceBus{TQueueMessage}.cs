@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Azure.Core;
 using Azure.Messaging.ServiceBus;
 using ISynergy.Framework.Core.Validation;
@@ -22,7 +23,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     where TOption : class, IAzureQueueOption, new()
 {
     private readonly TOption _option;
-    private readonly JsonTypeInfo<TQueueMessage>? _jsonTypeInfo;
+    private readonly Func<TQueueMessage, string> _serialize;
     private readonly TokenCredential? _credential;
 
     /// <summary>
@@ -47,7 +48,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
         ValidateAuthenticationConfiguration();
 
-        _jsonTypeInfo = jsonTypeInfo;
+        _serialize = message => JsonSerializer.Serialize(message, jsonTypeInfo);
         _credential = credential;
     }
 
@@ -64,6 +65,8 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public PublisherServiceBus(
         IOptions<TOption> options,
         ILogger<PublisherServiceBus<TQueueMessage, TOption>> logger,
@@ -74,6 +77,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
         ValidateAuthenticationConfiguration();
 
+        _serialize = static message => JsonSerializer.Serialize(message);
         _credential = credential;
     }
 
@@ -103,9 +107,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
             await using var client = AzureServiceBusClientFactory.Create(_option, _credential);
             var sender = client.CreateSender(_option.QueueName);
 
-            var body = _jsonTypeInfo is not null
-                ? JsonSerializer.Serialize(queueMessage, _jsonTypeInfo)
-                : JsonSerializer.Serialize(queueMessage);
+            var body = _serialize(queueMessage);
 
             var message = new ServiceBusMessage(Encoding.UTF8.GetBytes(body));
 

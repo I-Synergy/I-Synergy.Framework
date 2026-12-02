@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.MessageBus.Abstractions;
 using ISynergy.Framework.MessageBus.Abstractions.Messages.Base;
@@ -22,7 +23,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
 {
     private readonly TOption _option;
     private readonly ILogger _logger;
-    private readonly JsonTypeInfo<TQueueMessage>? _jsonTypeInfo;
+    private readonly Func<TQueueMessage, byte[]> _serialize;
 
     private IConnection? _connection;
     private IChannel? _channel;
@@ -49,7 +50,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
 
         _logger = logger;
-        _jsonTypeInfo = jsonTypeInfo;
+        _serialize = message => JsonSerializer.SerializeToUtf8Bytes(message, jsonTypeInfo);
     }
 
     /// <summary>
@@ -62,6 +63,8 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public PublisherServiceBus(
         IOptions<TOption> options,
         ILogger<PublisherServiceBus<TQueueMessage, TOption>> logger)
@@ -72,6 +75,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
 
         _logger = logger;
+        _serialize = static message => JsonSerializer.SerializeToUtf8Bytes(message);
     }
 
     private async Task EnsureConnectionAsync()
@@ -120,9 +124,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
             ? publisherOptions.ExchangeName
             : string.Empty;
 
-        var body = _jsonTypeInfo is not null
-            ? JsonSerializer.SerializeToUtf8Bytes(queueMessage, _jsonTypeInfo)
-            : JsonSerializer.SerializeToUtf8Bytes(queueMessage);
+        var body = _serialize(queueMessage);
 
         var props = new BasicProperties
         {

@@ -1,3 +1,4 @@
+using ISynergy.Framework.AspNetCore.Serialization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -29,10 +30,13 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, Prob
             statusCode: StatusCodes.Status500InternalServerError,
             detail: $"An unexpected error occurred. If the problem persists, contact support and provide trace ID: {httpContext.TraceIdentifier}.");
 
-        httpContext.Response.ContentType = MediaTypeNames.Application.ProblemJson;
         httpContext.Response.StatusCode = (int)problemDetails.Status!;
 
-        await httpContext.Response.WriteAsJsonAsync(problemDetails, cancellationToken);
+        await httpContext.Response.WriteAsJsonAsync(
+            problemDetails,
+            ProblemDetailsJsonContext.Default.ProblemDetails,
+            MediaTypeNames.Application.ProblemJson,
+            cancellationToken);
 
         return true;
     }

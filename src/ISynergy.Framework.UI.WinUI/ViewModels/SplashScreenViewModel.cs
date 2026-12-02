@@ -3,6 +3,7 @@ using ISynergy.Framework.Core.Attributes;
 using ISynergy.Framework.Core.Base;
 using ISynergy.Framework.Core.Enumerations;
 using ISynergy.Framework.Core.Validation;
+using ISynergy.Framework.Mvvm.Abstractions.Commands;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Commands;
 using ISynergy.Framework.Mvvm.Extensions;
@@ -12,11 +13,12 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Windows.Input;
 
 namespace ISynergy.Framework.UI.ViewModels;
 
 [Lifetime(Lifetimes.Singleton)]
-public partial class SplashScreenViewModel : ObservableValidatedClass, IViewModel
+public partial class SplashScreenViewModel : ObservableValidatedClass, IViewModel, ICommandProvider
 {
     private readonly ICommonServices _commonServices;
     private readonly ILogger _logger;
@@ -318,16 +320,41 @@ public partial class SplashScreenViewModel : ObservableValidatedClass, IViewMode
     }
 
     /// <summary>
-    /// Called when navigating away from this ViewModel.
-    /// Cancel any running commands if needed.
+    /// Returns the commands exposed by this ViewModel. Derived ViewModels that add commands should override this
+    /// and include them, so navigation can cancel and reset them without reflection.
     /// </summary>
-    public virtual void OnNavigatedFrom() => this.CancelAllCommands();
+    /// <returns>The commands of this ViewModel.</returns>
+    public virtual IEnumerable<ICommand> GetCommands()
+    {
+        yield return CloseCommand;
+        yield return CancelCommand;
+    }
+
+    /// <summary>
+    /// Called when navigating away from this ViewModel.
+    /// Cancels any running commands that support cancellation.
+    /// </summary>
+    public virtual void OnNavigatedFrom()
+    {
+        foreach (var command in GetCommands())
+        {
+            if (command is ICancellationAwareCommand { IsCancellationSupported: true } cancellable)
+                cancellable.Cancel();
+        }
+    }
 
     /// <summary>
     /// Called when navigating to this ViewModel.
-    /// Reset command states.
+    /// Resets command states.
     /// </summary>
-    public virtual void OnNavigatedTo() => this.ResetAllCommandStates();
+    public virtual void OnNavigatedTo()
+    {
+        foreach (var command in GetCommands())
+        {
+            if (command is IAsyncRelayCommand asyncCommand)
+                asyncCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     /// <summary>
     /// Determines if navigation away from this ViewModel is allowed.

@@ -18,7 +18,7 @@ public static class DataReaderExtensions
     /// <typeparam name="T"></typeparam>
     /// <param name="datareader">The datareader.</param>
     /// <returns>List&lt;T&gt;.</returns>
-    public static List<T> MapToList<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(this IDataReader datareader)
+    public static List<T> MapToList<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicConstructors)] T>(this IDataReader datareader)
     {
         var list = new List<T>();
 

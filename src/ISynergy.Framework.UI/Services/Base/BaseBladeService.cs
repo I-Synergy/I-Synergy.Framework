@@ -7,6 +7,7 @@ using ISynergy.Framework.Mvvm.Enumerations;
 using ISynergy.Framework.Mvvm.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.UI.Services.Base;
 
@@ -290,6 +291,10 @@ public abstract class BaseBladeService : IBladeService
     /// Prepares the owner for a new blade: cancels running commands, sets the blade owner,
     /// and wires up the <see cref="IViewModel.Closed"/> event for auto-removal.
     /// </summary>
+    // The ViewModel is resolved by the navigation container, so the application instantiates it and the
+    // trimmer preserves its command properties.
+    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
+        Justification = "The ViewModel is instantiated by the application and therefore preserved by the trimmer.")]
     protected void PrepareOwnerForBlade(IViewModelBladeView owner, IViewModelBlade bladeVm)
     {
         if (owner is IViewModel ownerVm)

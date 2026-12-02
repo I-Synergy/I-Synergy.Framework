@@ -5,6 +5,7 @@
         <PackageId>I-Synergy.Framework.Mvvm</PackageId>
         <Description>I-Synergy Framework Mvvm</Description>
         <PackageTags>I-Synergy, Framework, Mvvm</PackageTags>
+        <IsAotCompatible>true</IsAotCompatible>
     </PropertyGroup>
 
     <ItemGroup>

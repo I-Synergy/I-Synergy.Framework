@@ -47,12 +47,25 @@ public static class ServiceCollectionExtensions
         TokenCredential? credential = null)
     {
         services.AddOptions();
-        services.Configure<Microsoft365MailOptions>(configuration.GetSection($"{prefix}MailOptions").Bind);
+        services.ConfigureFromSection<Microsoft365MailOptions>(configuration.GetSection($"{prefix}MailOptions"), BindOptions);
 
         if (credential is not null)
             services.TryAddSingleton(credential);
 
         services.TryAddSingleton<IMailService, Microsoft365MailService>();
         return services;
+    }
+
+    private static void BindOptions(Microsoft365MailOptions o, IConfiguration s)
+    {
+        o.ClientId = s.GetNullableString(nameof(Microsoft365MailOptions.ClientId), o.ClientId);
+        o.ClientSecret = s.GetNullableString(nameof(Microsoft365MailOptions.ClientSecret), o.ClientSecret);
+        o.Endpoint = s.GetNullableString(nameof(Microsoft365MailOptions.Endpoint), o.Endpoint);
+        o.EmailAddress = s.GetString(nameof(Microsoft365MailOptions.EmailAddress), o.EmailAddress);
+        o.Sender = s.GetString(nameof(Microsoft365MailOptions.Sender), o.Sender);
+        o.TenantId = s.GetString(nameof(Microsoft365MailOptions.TenantId), o.TenantId);
+        o.Scopes = s.GetStringArray(nameof(Microsoft365MailOptions.Scopes), o.Scopes);
+        o.UseManagedIdentity = s.GetParsable(nameof(Microsoft365MailOptions.UseManagedIdentity), o.UseManagedIdentity);
+        o.ManagedIdentityClientId = s.GetNullableString(nameof(Microsoft365MailOptions.ManagedIdentityClientId), o.ManagedIdentityClientId);
     }
 }
