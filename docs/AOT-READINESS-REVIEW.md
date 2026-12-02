@@ -181,13 +181,21 @@ Remaining Mathematics work: replace `Array.CreateInstance(Type, …)`, `Marshal.
 
 This phase removes warnings from Core, Mathematics **and** every library that references them.
 
-### Phase 3 — EntityFramework (the hardest)
+### Phase 3 — EntityFramework — resolved (2026-12-02)
 
-`ModelBuilderExtensions` uses `dynamic` and runtime `Expression.Lambda`. EF Core itself is AOT-limited, so the realistic target here is **trim-safe, not AOT-safe**:
+The original plan was "trim-safe, not AOT-safe". That middle tier does not exist: EF Core's own `DbContext`
+constructor is annotated for **both** trimming (`IL2026`, "EF Core isn't fully compatible with trimming") and Native
+AOT (`IL3050`). The decision is therefore that the EF-backed libraries — `EntityFramework`,
+`EventSourcing.EntityFramework` and `EventSourcing.Storage` — follow EF Core's own contract and are **not certified**
+`IsAotCompatible`.
 
-- Keep `ApplyConfigurationsFromAssembly` but annotate it `[RequiresUnreferencedCode]`.
-- Replace the `dynamic` binder path with a generic overload — `dynamic` is not AOT-compatible at all.
-- Document that EF Core–backed apps use **trimming + ReadyToRun**, not Native AOT. This is a product decision, not a bug.
+What was done: the helpers that build the model at run time (`ApplyVersioning`, `ApplyTenantFilters`,
+`ApplySoftDeleteFilters`, `CombineQueryFilters`, both `ApplyModelBuilderConfigurations` overloads) carry
+`RequiresUnreferencedCode` / `RequiresDynamicCode`, and both `AddEventSourcingEntityFramework` overloads surface the
+same contract, so the warning appears at the caller (EntityFramework 18 → 0 own diagnostics, EventSourcing.EntityFramework
+2 → 0). The three readmes tell consumers to publish with ReadyToRun or plain JIT and **without trimming** — the earlier
+advice "trimming + ReadyToRun" was wrong, because EF Core does not support trimming either. The `dynamic` call and the
+expression-tree filters were deliberately not redesigned: EF Core is the blocker either way.
 
 ### Phase 4 — MAUI head
 
@@ -217,8 +225,8 @@ runner (see §5).
 | Mvvm, UI.Blazor, Automations | `IsAotCompatible=true` after enum/reflection fixes | medium |
 | AspNetCore (+ sub-packages) | `IsAotCompatible=true` after routing fixes | medium |
 | Core, Mathematics | `IsAotCompatible=true` after generics refactor | medium-high |
-| EntityFramework | **trim-safe only** — document the limit | high |
-| UI.Maui / UI.WinUI / UI.WPF | trim-safe; compiled bindings | medium |
+| EntityFramework | **not certified by design** — annotated, readme documents the EF Core limit (see Phase 3) | done |
+| UI.Maui / UI.WinUI / UI.WPF | 0 own diagnostics on every TFM buildable on Windows; not marked `IsAotCompatible` (see §2.3) | done |
 
 ---
 

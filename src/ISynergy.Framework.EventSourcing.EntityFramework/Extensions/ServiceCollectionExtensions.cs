@@ -99,8 +99,12 @@ public static class ServiceCollectionExtensions
     /// (<c>optionsAction</c> calling <c>UseModel(CompiledModel)</c>) or suppression of
     /// <c>IL2026</c>/<c>IL3050</c> if full AOT publishing is not required.
     /// See <see href="https://aka.ms/efcore-docs-trimming"/> for details.
+    /// This overload is annotated because EF Core is not trim or Native AOT compatible, so the warning appears
+    /// at the registration call instead of being hidden.
     /// </para>
     /// </remarks>
+    [RequiresUnreferencedCode("Registers EventSourcingDbContext; EF Core is not trim compatible.")]
+    [RequiresDynamicCode("Registers EventSourcingDbContext; EF Core is not Native AOT compatible.")]
     public static IServiceCollection AddEventSourcingEntityFramework(
         this IServiceCollection services,
         Action<DbContextOptionsBuilder> optionsAction,

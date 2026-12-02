@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EntityFramework.Extensions;
 
@@ -55,6 +56,7 @@ public static class ModelBuilderExtensions
     /// (<c>dotnet ef dbcontext optimize</c>) and register them via <c>UseModel()</c> in
     /// <c>OnConfiguring</c> to avoid runtime model-building reflection.
     /// </remarks>
+    [RequiresUnreferencedCode("Builds EF Core model configuration through reflection and expression trees; EF Core itself is not trim compatible.")]
     public static ModelBuilder ApplyVersioning(this ModelBuilder modelBuilder)
     {
         var clrTypes = modelBuilder.Model.GetEntityTypes()
@@ -85,6 +87,8 @@ public static class ModelBuilderExtensions
     /// in <c>OnModelCreating</c> using the strongly-typed
     /// <c>HasQueryFilter&lt;T&gt;(Expression&lt;Func&lt;T, bool&gt;&gt;)</c> overload instead of calling this helper.
     /// </remarks>
+    [RequiresUnreferencedCode("Builds EF Core model configuration through reflection and expression trees; EF Core itself is not trim compatible.")]
+    [RequiresDynamicCode("Builds EF Core model configuration through expression trees and dynamic binding at run time; EF Core itself is not Native AOT compatible.")]
     public static ModelBuilder ApplyTenantFilters(this ModelBuilder modelBuilder, Func<Guid> tenantId)
     {
         var clrTypes = modelBuilder.Model.GetEntityTypes().Select(et => et.ClrType).ToList();
@@ -135,6 +139,8 @@ public static class ModelBuilderExtensions
     /// in <c>OnModelCreating</c> using the strongly-typed
     /// <c>HasQueryFilter&lt;T&gt;(Expression&lt;Func&lt;T, bool&gt;&gt;)</c> overload instead of calling this helper.
     /// </remarks>
+    [RequiresUnreferencedCode("Builds EF Core model configuration through reflection and expression trees; EF Core itself is not trim compatible.")]
+    [RequiresDynamicCode("Builds EF Core model configuration through expression trees and dynamic binding at run time; EF Core itself is not Native AOT compatible.")]
     public static ModelBuilder ApplySoftDeleteFilters(this ModelBuilder modelBuilder)
     {
         var clrTypes = modelBuilder.Model.GetEntityTypes()
@@ -188,6 +194,7 @@ public static class ModelBuilderExtensions
     /// <remarks>
     /// This method constructs LINQ expression trees at runtime and is not AOT-safe.
     /// </remarks>
+    [RequiresDynamicCode("Builds EF Core model configuration through expression trees and dynamic binding at run time; EF Core itself is not Native AOT compatible.")]
     public static LambdaExpression CombineQueryFilters(Type entityType, IEnumerable<LambdaExpression> expressions)
     {
         var parameter = Expression.Parameter(entityType);
@@ -227,15 +234,16 @@ public static class ModelBuilderExtensions
     /// <param name="assemblies">The assemblies to scan for configuration types.</param>
     /// <returns>The <paramref name="modelBuilder"/> for chaining.</returns>
     /// <remarks>
-    /// This overload scans assemblies at runtime using <see cref="Assembly.GetExportedTypes()"/>, which is
-    /// an AOT blocker — the linker cannot determine which types are exported from unknown assemblies at trim time.
-    /// Prefer the <see cref="ApplyModelBuilderConfigurations(ModelBuilder, IReadOnlyList{Type})"/> overload
-    /// that accepts an explicit list of configuration types for AOT/trimming compatibility.
+    /// This overload scans assemblies at runtime using <see cref="Assembly.GetExportedTypes()"/>, which the
+    /// trimmer cannot analyse. Prefer the <see cref="ApplyModelBuilderConfigurations(ModelBuilder, IReadOnlyList{Type})"/>
+    /// overload that accepts an explicit list of configuration types, which avoids the assembly scan.
+    /// Both overloads rely on EF Core, which is not trim or Native AOT compatible.
     /// </remarks>
     // S1133: this overload is kept for backward compatibility (existing callers and binaries);
     // removal would be a breaking public API change.
     #pragma warning disable S1133 // obsolete public API kept for backward compatibility
-    [Obsolete("Prefer the overload accepting IReadOnlyList<Type> for AOT/trimming compatibility. This overload uses assembly scanning which is not AOT-safe.")]
+    [Obsolete("Prefer the overload accepting IReadOnlyList<Type>. This overload scans the exported types of the assemblies at run time.")]
+    [RequiresUnreferencedCode("Builds EF Core model configuration through reflection and expression trees; EF Core itself is not trim compatible.")]
     public static ModelBuilder ApplyModelBuilderConfigurations(this ModelBuilder modelBuilder, Assembly[] assemblies)
     {
         // Get the open generic type for IEntityTypeConfiguration
@@ -274,11 +282,13 @@ public static class ModelBuilderExtensions
     /// <returns>The <paramref name="modelBuilder"/> for chaining.</returns>
     /// <remarks>
     /// <para>
-    /// This overload is the AOT-preferred alternative to <see cref="ApplyModelBuilderConfigurations(ModelBuilder, Assembly[])"/>.
-    /// Because the type list is supplied by the caller, the linker can statically analyse which types are used.
+    /// This overload is the preferred alternative to <see cref="ApplyModelBuilderConfigurations(ModelBuilder, Assembly[])"/>:
+    /// the caller supplies the types, so no assembly scan is needed. It is still reflection-based and not trim or
+    /// Native AOT compatible, because EF Core is not.
     /// </para>
     /// <para>
-    /// <c>Activator.CreateInstance</c> is still used internally, so the method requires
+    /// <c>Activator.CreateInstance</c> is still used internally, so the method requires each configuration type to
+    /// have a public parameterless constructor.
     /// </para>
     /// <example>
     /// <code>
@@ -294,6 +304,8 @@ public static class ModelBuilderExtensions
     /// Thrown when a type in <paramref name="configurationTypes"/> does not implement
     /// <see cref="IEntityTypeConfiguration{TEntity}"/> or cannot be instantiated.
     /// </exception>
+    [RequiresUnreferencedCode("Builds EF Core model configuration through reflection and expression trees; EF Core itself is not trim compatible.")]
+    [RequiresDynamicCode("Builds EF Core model configuration through expression trees and dynamic binding at run time; EF Core itself is not Native AOT compatible.")]
     public static ModelBuilder ApplyModelBuilderConfigurations(this ModelBuilder modelBuilder, IReadOnlyList<Type> configurationTypes)
     {
         var configurationInterface = typeof(IEntityTypeConfiguration<>);

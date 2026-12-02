@@ -8,8 +8,8 @@ Continued `.ai/progress/native-aot-readiness.md`. **39 libraries** now carry `Is
 diagnostics (was 23). Done this session: Mathematics (92 -> 0), CQRS (18 -> 0), AspNetCore (42 -> 0), UI.Blazor (22 -> 0),
 a configuration-binding sweep (61 diagnostics, 11 libraries), the JSON group (30 diagnostics, 5 libraries certified),
 the one-offs (`EventArchiver`, `GenerateExcelSheetAsync<T>`) and the platform heads (UI.WPF / UI.WinUI / UI.Maui, 0 own
-diagnostics on every TFM buildable on Windows). Remaining analyzer diagnostics: 2 (EF Core `DbContext` ctor in
-EventSourcing.EntityFramework) plus EntityFramework itself (36, skipped on request, not re-measured).
+diagnostics on every TFM buildable on Windows). Remaining analyzer diagnostics: **0**. EntityFramework (18 in Release) and
+EventSourcing.EntityFramework (2) were resolved by annotation after the EF decision (follow EF Core's contract, not certified).
 All affected test projects pass (e.g. Core 668, Mathematics 965, WinUI 184, WPF 85, MAUI-Windows 183).
 
 ## Decisions Made
@@ -27,7 +27,7 @@ All affected test projects pass (e.g. Core 668, Mathematics 965, WinUI 184, WPF 
 - **Platform heads are not marked `IsAotCompatible`** (WPF cannot be trimmed; WinUI / MAUI-on-Windows support is a platform question).
 
 ## Open Questions
-- **OPEN**: EntityFramework contract - trim-safe only vs. documented as unsupported (blocks EntityFramework 36 + EventSourcing.EntityFramework 2 + EventSourcing.Storage certification).
+- **DECIDED (2026-12-02)**: EF-backed libraries (EntityFramework, EventSourcing.EntityFramework, EventSourcing.Storage) follow EF Core's contract: annotated, readme says ReadyToRun/JIT without trimming, **not** `IsAotCompatible`. "Trim-safe only" does not exist - EF Core's `DbContext` ctor warns for trimming and Native AOT.
 - **OPEN**: vendor-SDK policy for Mail.SendGrid and Documents.Syncfusion (certify with a caveat, or leave uncertified).
 - **OPEN**: should WinUI / MAUI claim trim support (needs real trimmed publishes on Android/iOS).
 - **ASSUMED**: wrappers around Azure SDK, AWSSDK, RabbitMQ.Client, VaultSharp, Graph and OpenTelemetry exporters are trim-safe - certified on own-code diagnostics only, not verified per SDK.
@@ -47,7 +47,7 @@ All affected test projects pass (e.g. Core 668, Mathematics 965, WinUI 184, WPF 
 ## Conditional Branches
 - **If a derived `SplashScreenViewModel` adds commands**: Then it must override `GetCommands()`; reflection no longer finds them.
 - **If a property is added to an options class bound by a `BindOptions` method**: Then bind it there too, or it silently stops being configurable.
-- **If EntityFramework is declared trim-safe only**: Then annotate `ApplyConfigurationsFromAssembly`, replace the `dynamic` path, document "trimming + ReadyToRun, not Native AOT", then certify or exclude the EF-bound libraries.
+- **If an EF-bound library gains a new runtime model-building helper**: Then annotate it `RequiresUnreferencedCode` / `RequiresDynamicCode` like the existing `ModelBuilderExtensions` helpers.
 
 ## Cross-Document Relationships
 - `.ai/progress/native-aot-readiness.md` is the source of truth for counts, held-back libraries and caveats; `docs/AOT-READINESS-REVIEW.md` points to it.
@@ -55,9 +55,8 @@ All affected test projects pass (e.g. Core 668, Mathematics 965, WinUI 184, WPF 
 - `EventArchiver` resolves aggregates through `IAggregateFactory`; the trim-safe registration is `AddEventArchiving(configuration, factories)`.
 
 ## Next Actions (Priority Order)
-1. Get the EntityFramework decision, then measure/fix EntityFramework and settle EventSourcing.EntityFramework / EventSourcing.Storage.
-2. Decide the vendor-SDK policy; extend `tests/ISynergy.Framework.TrimSmokeTests` to cover more certified wrappers.
-3. Verify the platform heads on real targets (Android release trimmed build, iOS) before claiming trim support.
+1. Decide the vendor-SDK policy for Mail.SendGrid and Documents.Syncfusion; extend `tests/ISynergy.Framework.TrimSmokeTests` to cover more certified wrappers.
+2. Verify the platform heads on real targets (Android release trimmed build, iOS) before claiming trim support.
 
 ## Files to Load Next Session
 - `.ai/progress/native-aot-readiness.md` - current state, held-back libraries, caveats

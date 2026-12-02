@@ -527,6 +527,18 @@ public class ProductServiceTests
 }
 ```
 
+## Trimming and Native AOT
+
+This package is built on EF Core, which is **not** trim or Native AOT compatible: EF Core's own `DbContext`
+constructor is annotated `RequiresUnreferencedCode` and `RequiresDynamicCode`. For that reason the package does not
+declare `IsAotCompatible`. Applications that use it should publish with ReadyToRun (or plain JIT) and **without**
+trimming or Native AOT.
+
+The helpers that build model configuration at run time carry the same annotations, so the warning appears at your
+call site instead of being hidden: `ApplyVersioning`, `ApplyTenantFilters`, `ApplySoftDeleteFilters`,
+`CombineQueryFilters` and both `ApplyModelBuilderConfigurations` overloads. They construct expression trees, scan
+types or invoke configurations by reflection, which is how EF Core builds its model.
+
 ## Dependencies
 
 - **ISynergy.Framework.Core** - Core abstractions and base classes

@@ -10,9 +10,9 @@
 | | Count |
 |---|---|
 | Libraries certified `IsAotCompatible` | **39** |
-| Libraries remaining (non-platform) | **5** — none has own diagnostics except EventSourcing.EntityFramework (2, EF-inherent); see below |
+| Libraries remaining (non-platform) | **0 with own diagnostics** — 5 are analyzer-clean but deliberately not certified (see below) |
 | Platform heads (UI.Maui / UI.WinUI / UI.WPF) | 0 own diagnostics; not certified (see below) |
-| Remaining own diagnostics (re-measured, excl. EntityFramework) | **2** |
+| Remaining own diagnostics | **0** |
 
 ## Steps
 
@@ -24,7 +24,7 @@
 - [x] Phase 5 — trim smoke-test console app + CI step
 - [x] Phase 2c — Mathematics: 92 → 0, certified. Generic code made reflection-free (`Constants.One/Zero<T>`, new internal `ElementSize.Of(Type)`); the type-erased `Array`/`Type` tensor layer + MAT/NPY/NPZ readers carry `RequiresDynamicCode`/`RequiresUnreferencedCode` (~190 lines, 15 files, all in `Matrices/` tensor files and `IO/`); `NpzDictionary<T>` keeps the contract on its ctor/creators and suppresses in `OpenEntry` (interface members cannot carry the attributes)
 - [x] Phase 4a — CQRS: 18 → 0, certified (private helpers in `ServiceCollectionExtensions` got `RequiresUnreferencedCode`; public entry points were already annotated; no new public surface)
-- [ ] Phase 4b — EntityFramework: 36 → 0 (trim-safe only; EF Core is not AOT-capable)
+- [x] Phase 4b — EntityFramework: 36 (Debug) / 18 (Release) → 0 own diagnostics by annotation; **not certified by design** (EF Core is neither trim nor AOT compatible)
 - [x] Phase 4c — AspNetCore: 42 → 0, certified. JSON reshaped additively: reflection overloads kept + annotated, new `JsonTypeInfo<T>` / `JsonSerializerContext` siblings (`ToResult`, `ToPaginatedResult`, `ReadAsAsync`, `ApplyDefaultJsonSerializerOptions`, `ConfigureDefaultJsonSerialization`); `GlobalExceptionHandler` uses an internal source-generated `ProblemDetailsJsonContext`; `AddControllerWithDefaultJsonSerialization` + object-attribute HTML helpers annotated only (MVC / reflection by nature)
 - [x] Phase 4d — UI.Blazor: 22 → 0, certified. Options bound manually (MAUI precedent); `Application` reads `_configuration[nameof(Environment)]`; `[DynamicallyAccessedMembers(PublicConstructors)]` on the four service generics; `ConfigureServices` split: new trim-safe overload **without** assembly scanning, scanning overload kept + `RequiresUnreferencedCode`; `View<T>` reflection fallback suppressed (ICommandProvider is the trim-safe path)
 - [x] Phase 4e — wrapper packages: all own diagnostics resolved except the 2 EF-inherent ones in EventSourcing.EntityFramework. Four libraries are at 0 but deliberately **not** certified (see below)
@@ -37,18 +37,18 @@
 `KeyVault`, `KeyVault.Azure`, `Mail`, `MessageBus`, `Monitoring`, `OpenTelemetry`, `Printer.Label`,
 `Printer.Label.Dymo`, `Storage`
 
-## Not certified — 0 (or EF-inherent) own diagnostics, held back on purpose
+## Not certified — analyzer-clean (0 own diagnostics), held back on purpose
 
 `IsAotCompatible` also promises that the dependencies work trimmed/AOT. A clean analyzer run on our own code does not
-prove that, so these are held back until the owner decides:
+prove that, so these stay uncertified:
 
 | Library | Own diagnostics | Why it is not certified |
 |---|---:|---|
 | Mail.SendGrid | 0 | SendGrid SDK depends on **Newtonsoft.Json** (reflection serializer, not trim-safe). Was certified earlier this session and **reverted**. |
 | Documents.Syncfusion | 0 | Syncfusion SDK is not AOT-compatible; the library's own docs already say `PublishAot` apps cannot use it. |
-| EventSourcing.Storage | 0 | Built on EF Core (`EventSourcingDbContext`, EF LINQ queries) — same EF trim-safe-only question. |
-| EventSourcing.EntityFramework | 2 | Only EF Core's own `DbContext(DbContextOptions)` ctor (IL2026/IL3050) — blocked on the EF decision. |
-| EntityFramework | not re-measured | Trim-safe-only contract undecided (skipped on request). |
+| EntityFramework | 0 (was 18 in Release) | EF Core is not trim or AOT compatible (its `DbContext` ctor warns for both). Decision 2026-12-02: follow EF's contract; runtime model-building helpers annotated; readme says ReadyToRun/JIT, no trimming. |
+| EventSourcing.EntityFramework | 0 (was 2) | Same. Both `AddEventSourcingEntityFramework` overloads annotated; `EventSourcingDbContext` ctor suppressed with that justification. |
+| EventSourcing.Storage | 0 | Built on EF Core via EventSourcing.EntityFramework; same contract (readme section added). |
 
 Resolved in this phase: `EventArchiver` now takes an `IAggregateFactory` (`ReflectionAggregateFactory` keeps the old
 assembly-scan behaviour, `DictionaryAggregateFactory` is reflection-free; `AddEventArchiving(configuration, factories)`
@@ -80,31 +80,17 @@ string-path form on MAUI 10/11 — look for `new Binding(nameof(` by hand in oth
 
 ## Suggested order for the next session
 
-1. **Decide the EntityFramework contract** (trim-safe only vs. document as unsupported), then measure/fix
-   EntityFramework (36) and certify or explicitly exclude EventSourcing.EntityFramework / EventSourcing.Storage.
-2. **Decide the vendor-SDK policy** for Mail.SendGrid and Documents.Syncfusion; extend `TrimSmokeTests` to cover more
-   certified wrappers.
+1. ~~Decide the EntityFramework contract~~ — done 2026-12-02 (follow EF Core's contract; not certified; see above).
+2. **Decide the vendor-SDK policy** for Mail.SendGrid and Documents.Syncfusion (certify with a documented caveat, or
+   leave uncertified); extend `TrimSmokeTests` to cover more certified wrappers.
 3. **Decide whether the platform heads should claim trim support** (WinUI / MAUI) and, if so, verify on real targets
    (Android release trimmed build, iOS) — not possible from this machine for iOS/Mac Catalyst.
 
-## Uncommitted state (nothing committed yet)
+## Commit state
 
-53 modified + 4 untracked files. Untracked:
-
-- `docs/AOT-READINESS-REVIEW.md` — the full review
-- `tests/ISynergy.Framework.TrimSmokeTests/` — the trim smoke-test console app
-- `.ai/plans/native-aot-readiness.md`, `.ai/progress/native-aot-readiness.md` — these files
-
-Modified groups:
-
-- `Directory.Build.props` — Phase 0 analyzers
-- `.github/workflows/ci.yml` — "Trim smoke test" step + exclude the console app from `dotnet test`
-- 23 `*.csproj` — `<IsAotCompatible>true</IsAotCompatible>`
-- `src/**` — the annotation / suppression / API changes listed in the plan
-- `samples/Sample.Blazor/Program.cs` — `DefaultJsonSerializers.Web` → `CreateWeb()`
-
-**Before continuing, run a build** — the last full-solution build was interrupted by a file lock and was
-never re-verified. Prefer per-project builds over a solution `-t:Rebuild`.
+Everything through Phase 6 was committed in `0aaef550b` (`feat(aot): make 39 libraries trim/AOT compatible and resolve
+the platform heads`). The EntityFramework decision (annotations in `EntityFramework` / `EventSourcing.EntityFramework`,
+three readme sections, review-doc and progress updates) is **not committed yet**.
 
 ## Notes
 
