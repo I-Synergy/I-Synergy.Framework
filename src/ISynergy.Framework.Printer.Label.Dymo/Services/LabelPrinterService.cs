@@ -10,11 +10,11 @@ namespace ISynergy.Framework.Printer.Label.Dymo.Services;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <strong>AOT/Trimming notice:</strong> DymoSDK uses COM interop and reflection for printer enumeration and
-/// label access. This service is Windows-only and is not compatible with Native AOT publishing. Applications
-/// targeting <c>&lt;PublishAot&gt;true&lt;/PublishAot&gt;</c> cannot use this library. For non-AOT Windows
-/// applications, suppress <c>IL2026</c> and <c>IL3050</c> warnings at the
-/// <c>AddPrinterLabelDymoIntegration</c> call site.
+/// <strong>AOT/Trimming notice:</strong> The library does not claim Native AOT or trimming compatibility and has
+/// not been run under either. The DYMO.Connect.SDK packages raise trim warnings (IL2026, IL2072, IL2075, IL2087,
+/// IL2091, IL3000) for assembly loading (<c>Assembly.LoadFile</c>, <c>Assembly.LoadFrom</c>),
+/// <c>Assembly.Location</c>, type scanning and reflection-based creation (<c>Activator.CreateInstance</c>).
+/// Use this library in an application published without Native AOT.
 /// </para>
 /// </remarks>
 internal class LabelPrinterService : ILabelPrinterService

@@ -1,6 +1,5 @@
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Serializers;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
@@ -8,9 +7,6 @@ using System.Text.Json.Serialization;
 
 namespace ISynergy.Framework.AspNetCore.Extensions;
 
-/// <summary>
-/// Extension methods for JSON serialization configuration
-/// </summary>
 /// <summary>
 /// Extension methods for JSON serialization configuration
 /// </summary>
@@ -118,14 +114,13 @@ public static class JsonSerializerExtensions
     }
 
     /// <summary>
-    /// Configures all JSON serialization options in the service collection to use the default settings
+    /// Configures the Minimal API JSON options to use the default web settings. Only Minimal API options are configured; MVC controllers are not supported and the MVC JSON options are not touched
     /// </summary>
     /// <param name="services">The service collection to configure</param>
-    /// <param name="includeControllers">Include registrations for mvc and controllers</param>
     /// <returns>The service collection for chaining</returns>
     [RequiresUnreferencedCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when trimming.")]
     [RequiresDynamicCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when publishing with Native AOT.")]
-    public static IServiceCollection ConfigureDefaultJsonSerialization(this IServiceCollection services, bool includeControllers = false)
+    public static IServiceCollection ConfigureDefaultJsonSerialization(this IServiceCollection services)
     {
         services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
                 options.ApplyDefaultJsonSerializerOptions());
@@ -151,33 +146,5 @@ public static class JsonSerializerExtensions
                 options.ApplyDefaultJsonSerializerOptions(context));
 
         return services;
-    }
-
-    /// <summary>
-    /// Configures all JSON serialization options in the service collection to use the default settings
-    /// </summary>
-    /// <param name="services">The service collection to configure</param>
-    /// <returns>The service collection for chaining</returns>
-    [RequiresUnreferencedCode("MVC controllers use reflection to discover and bind controllers and models; not trim-compatible.")]
-    [RequiresDynamicCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; not supported under Native AOT.")]
-    public static IMvcBuilder AddControllerWithDefaultJsonSerialization(this IServiceCollection services) =>
-        AddControllerWithDefaultJsonSerialization(services, null);
-
-    /// <summary>
-    /// Configures all JSON serialization options in the service collection to use the default settings
-    /// </summary>
-    /// <param name="services">The service collection to configure</param>
-    /// <param name="configure"></param>
-    /// <returns>The service collection for chaining</returns>
-    [RequiresUnreferencedCode("MVC controllers use reflection to discover and bind controllers and models; not trim-compatible.")]
-    [RequiresDynamicCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; not supported under Native AOT.")]
-    public static IMvcBuilder AddControllerWithDefaultJsonSerialization(this IServiceCollection services, Action<MvcOptions>? configure)
-    {
-        services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(options => options.ApplyDefaultJsonSerializerOptions());
-
-        var mvcBuilder = services.AddControllers(configure)
-            .AddJsonOptions(options => options.ApplyDefaultJsonSerializerOptions());
-
-        return mvcBuilder;
     }
 }

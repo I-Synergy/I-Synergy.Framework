@@ -9,7 +9,9 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Sample.Api.Data;
+using Sample.Api.Endpoints;
 using Sample.Api.Entities;
+using Sample.Api.Serialization;
 using System.Reflection;
 
 namespace Sample.Api;
@@ -84,7 +86,8 @@ public class Program
             .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"]);
 
         // Add services to the container.
-        builder.Services.AddControllerWithDefaultJsonSerialization();
+        builder.Services.ConfigureDefaultJsonSerialization(SampleJsonContext.Default);
+        builder.Services.AddAuthorization();
 
         builder.Services.AddDbContext<TestDbContext>(options =>
             options.UseInMemoryDatabase("TestDb"));
@@ -99,7 +102,11 @@ public class Program
 
         app.UseHttpsRedirection();
         app.UseAuthorization();
-        app.MapControllers();
+        app.MapAsynchronousEndpoints();
+        app.MapSynchronousEndpoints();
+        app.MapBadAsyncEndpoints();
+        app.MapTelemetryEndpoints();
+        app.MapWeatherForecastEndpoints();
 
         app.UseOpenApi();
         app.UseSwaggerUi();
