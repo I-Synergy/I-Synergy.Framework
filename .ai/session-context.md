@@ -125,7 +125,7 @@ Refactoring / trim and AOT compatibility
 
 ## Current state (2026-12-05, MVC opt-in removal and Sample.Api minimal APIs)
 
-**Written By:** Claude Code. Not committed. `Directory.Packages.props` has uncommitted version bumps that were not made in this task; it is untouched and not staged.
+**Written By:** Claude Code. Committed on `development`, not pushed: `64154423c` (library and sample), `a07b18146` (docs), `ed09fd1a3` (the user's version bumps of AWSSDK.S3 and CommunityToolkit.WinUI.Behaviors; checked before committing: Storage.S3 and UI.WinUI Release builds 0 warnings, EventSourcing.Storage.S3 tests 14/14; UI.WinUI was not run or smoke-tested with the new version). Next: phase 2 of `.ai/plans/aot-samples-and-tests.md`, WinUI and MAUI samples first.
 
 - **Removed (breaking):** `AddControllerWithDefaultJsonSerialization` (both overloads). `ConfigureDefaultJsonSerialization(IServiceCollection, bool includeControllers)` is now `ConfigureDefaultJsonSerialization(IServiceCollection)`, after the user approved removing the ignored parameter. It configures the Minimal API options only. The `ApplyDefaultJsonSerializerOptions(Mvc.JsonOptions)` overloads stay.
 - **samples/Sample.Api:** five controllers removed with `git rm` and replaced by `Endpoints/*Endpoints.cs` with explicit `.Produces`. `Serialization/SampleJsonContext.cs` is passed to `ConfigureDefaultJsonSerialization`: the context overload, because it is trim- and AOT-safe and minimal APIs resolve through it. `AddAuthorization()` is added because `UseAuthorization` needs it without MVC. The NSwag setup is unchanged.
