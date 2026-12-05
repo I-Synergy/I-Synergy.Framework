@@ -144,6 +144,33 @@ public sealed class EventStore : IEventStore
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Matches every name that <see cref="IEventTypeResolver.GetTypeNames"/> reports for <typeparamref name="TEvent"/>,
+    /// so rows written under the full name and under any read alias are returned.
+    /// </remarks>
+    public async Task<List<EventRecord>> GetEventsByTypeAsync<TEvent>(
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default)
+        where TEvent : IDomainEvent
+    {
+        var names = _typeResolver.GetTypeNames(typeof(TEvent)).ToArray();
+
+        var query = _context.Events.Where(e => names.Contains(e.EventType));
+
+        if (from.HasValue)
+            query = query.Where(e => e.Timestamp >= from.Value);
+
+        if (to.HasValue)
+            query = query.Where(e => e.Timestamp <= to.Value);
+
+        return await query
+            .OrderBy(e => e.Timestamp)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<List<EventRecord>> GetEventsSinceAsync(
         DateTimeOffset since,
         CancellationToken cancellationToken = default) =>

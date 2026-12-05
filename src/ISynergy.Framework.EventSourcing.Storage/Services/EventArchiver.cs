@@ -8,7 +8,6 @@ using ISynergy.Framework.EventSourcing.Storage.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.Storage.Services;
 
@@ -50,22 +49,6 @@ public sealed class EventArchiver : IEventArchiver
         _settings = settings.Value;
         _aggregateFactory = aggregateFactory;
         _logger = logger;
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EventArchiver"/> class that discovers aggregate types by
-    /// scanning the loaded assemblies.
-    /// </summary>
-    [RequiresUnreferencedCode("Discovers aggregate types by scanning the loaded assemblies; not trim-compatible. Use the constructor that accepts an IAggregateFactory (for example DictionaryAggregateFactory) when trimming.")]
-    public EventArchiver(
-        EventSourcingDbContext context,
-        IEventArchiveStorage storage,
-        IEventTypeResolver typeResolver,
-        IEventSerializer serializer,
-        IOptions<EventArchiveSettings> settings,
-        ILogger<EventArchiver> logger)
-        : this(context, storage, typeResolver, serializer, settings, new ReflectionAggregateFactory(), logger)
-    {
     }
 
     public async Task<EventArchiveResult> ArchiveOldEventsAsync(CancellationToken ct = default)
@@ -236,8 +219,8 @@ public sealed class EventArchiver : IEventArchiver
         if (aggregate is null)
         {
             _logger.LogWarning(
-                "Cannot create snapshot: aggregate type '{AggregateType}' could not be instantiated. " +
-                "Ensure the assembly is loaded and the type name matches.",
+                "Cannot create snapshot: aggregate type '{AggregateType}' is not registered with the aggregate factory. " +
+                "Register it with DictionaryAggregateFactory.Register<TAggregate>.",
                 aggregateType);
             return false;
         }

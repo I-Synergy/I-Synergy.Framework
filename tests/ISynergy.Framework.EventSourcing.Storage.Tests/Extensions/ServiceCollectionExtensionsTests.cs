@@ -39,18 +39,19 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddEventArchiving_Default_RegistersReflectionFactory_AndResolvesArchiver()
+    public void AddEventArchiving_RegisteredAggregateResolvesByFullNameAndShortName()
     {
+        var factories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
+        DictionaryAggregateFactory.Register<Widget>(factories);
+
         var services = BaseServices();
-#pragma warning disable IL2026 // The reflection overload is the subject of this test.
-        services.AddEventArchiving(Configuration());
-#pragma warning restore IL2026
+        services.AddEventArchiving(Configuration(), factories);
 
         using var provider = services.BuildServiceProvider();
-        using var scope = provider.CreateScope();
+        var factory = provider.GetRequiredService<IAggregateFactory>();
 
-        Assert.IsInstanceOfType<ReflectionAggregateFactory>(provider.GetRequiredService<IAggregateFactory>());
-        Assert.IsInstanceOfType<EventArchiver>(scope.ServiceProvider.GetRequiredService<IEventArchiver>());
+        Assert.IsInstanceOfType<Widget>(factory.Create(nameof(Widget)));
+        Assert.IsInstanceOfType<Widget>(factory.Create(typeof(Widget).FullName!));
     }
 
     [TestMethod]

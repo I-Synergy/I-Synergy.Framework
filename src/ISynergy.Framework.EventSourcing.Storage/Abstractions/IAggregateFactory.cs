@@ -7,9 +7,8 @@ namespace ISynergy.Framework.EventSourcing.Storage.Abstractions;
 /// archiver can build snapshots.
 /// </summary>
 /// <remarks>
-/// <see cref="Services.ReflectionAggregateFactory"/> discovers the type by scanning the loaded assemblies. For
-/// trimmed or Native AOT applications use <see cref="Services.DictionaryAggregateFactory"/>, which is given the
-/// aggregate types explicitly.
+/// <see cref="Services.DictionaryAggregateFactory"/> is the implementation. It is given the aggregate types explicitly
+/// through <see cref="Services.DictionaryAggregateFactory.Register{TAggregate}"/>, so it is trim- and AOT-safe.
 /// </remarks>
 public interface IAggregateFactory
 {

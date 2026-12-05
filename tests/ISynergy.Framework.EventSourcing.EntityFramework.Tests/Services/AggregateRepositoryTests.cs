@@ -11,8 +11,8 @@ public class AggregateRepositoryTests
     private TestTenantService _tenantService = null!;
     private EventSourcingDbContext _context = null!;
     private EventStore _store = null!;
-    private DefaultEventTypeResolver _resolver = null!;
-    private JsonReflectionEventSerializer _serializer = null!;
+    private DictionaryEventTypeResolver _resolver = null!;
+    private JsonSourceGeneratedEventSerializer _serializer = null!;
     private AggregateRepository<OrderAggregate, Guid> _repository = null!;
 
     [TestInitialize]
@@ -20,8 +20,13 @@ public class AggregateRepositoryTests
     {
         _tenantService = new TestTenantService();
         _context = EventSourcingDbContextFactory.Create(_tenantService);
-        _resolver = new DefaultEventTypeResolver();
-        _serializer = new JsonReflectionEventSerializer();
+        _resolver = new DictionaryEventTypeResolver(new Dictionary<string, Type>
+        {
+            [nameof(OrderPlaced)] = typeof(OrderPlaced),
+            [nameof(OrderShipped)] = typeof(OrderShipped),
+            [nameof(OrderCancelled)] = typeof(OrderCancelled),
+        });
+        _serializer = new JsonSourceGeneratedEventSerializer(TestEventJsonContext.Default);
         _store = new EventStore(_context, _tenantService, _resolver, _serializer);
         _repository = new AggregateRepository<OrderAggregate, Guid>(_store, _tenantService, _resolver, _serializer);
     }

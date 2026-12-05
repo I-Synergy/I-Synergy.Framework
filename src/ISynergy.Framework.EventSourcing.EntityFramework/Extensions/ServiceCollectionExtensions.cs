@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.Aggregates;
@@ -6,7 +7,7 @@ using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
 
@@ -16,64 +17,66 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the <see cref="EventSourcingDbContext"/>, <see cref="EventStore"/>,
-    /// <see cref="DefaultEventTypeResolver"/>, and <see cref="JsonReflectionEventSerializer"/>
-    /// with the dependency injection container.
+    /// Registers the <see cref="EventSourcingDbContext"/>, <see cref="EventStore"/>, an event type resolver built by
+    /// scanning <paramref name="eventAssemblies"/>, and a <see cref="JsonSourceGeneratedEventSerializer"/>.
     /// </summary>
     /// <param name="services">The service collection.</param>
-    /// <param name="optionsAction">
-    /// Configures the EF Core provider (e.g. <c>UseSqlServer</c>, <c>UseNpgsql</c>).
+    /// <param name="optionsAction">Configures the EF Core provider (e.g. <c>UseSqlServer</c>, <c>UseNpgsql</c>).</param>
+    /// <param name="jsonTypeInfoResolver">
+    /// Source-generated JSON metadata that declares every event type (a <see cref="System.Text.Json.Serialization.JsonSerializerContext"/> is one).
+    /// </param>
+    /// <param name="eventAssemblies">
+    /// The assemblies that contain the event types. Scanning is eager: it runs now, and it fails now when an assembly
+    /// cannot be read. Event types in assemblies not listed here are not found.
     /// </param>
     /// <returns>The <paramref name="services"/> for chaining.</returns>
     /// <remarks>
     /// <para>
-    /// This overload uses reflection-based JSON serialization and assembly scanning for type
-    /// resolution. It is not AOT/trim-safe. For AOT-safe registration use
-    /// <see cref="AddEventSourcingEntityFramework(Microsoft.Extensions.DependencyInjection.IServiceCollection, System.Action{Microsoft.EntityFrameworkCore.DbContextOptionsBuilder}, System.Text.Json.Serialization.JsonSerializerContext, System.Collections.Generic.IReadOnlyDictionary{string, System.Type})"/>
-    /// instead.
+    /// Every concrete type that implements <see cref="IDomainEvent"/> in <paramref name="eventAssemblies"/> is
+    /// registered. Events are stored under the full type name. Reads accept the full name and, where unambiguous, the
+    /// short name. A name that two scanned types would share throws here.
     /// </para>
     /// <para>
-    /// Registers <see cref="EventSourcingDbContext"/> as scoped via <c>AddDbContext</c>.
-    /// Do NOT replace this with <c>AddDbContextPool</c> — the global tenant query filter
-    /// captures <c>ITenantService</c> by reference and pooling would share the closure
-    /// across scopes.
-    /// </para>
-    /// <para>
-    /// Prerequisite: <c>ITenantService</c> must be registered before calling this method
-    /// (e.g. via <c>services.AddMultiTenancyIntegration()</c> from
-    /// <c>ISynergy.Framework.AspNetCore.MultiTenancy</c>).
+    /// The scan is reflection-based and therefore annotated. Pass an explicit event type map to the overload that takes
+    /// <see cref="IReadOnlyDictionary{TKey, TValue}"/> when publishing trimmed or with Native AOT.
     /// </para>
     /// </remarks>
-    [RequiresUnreferencedCode("Registers DefaultEventTypeResolver and JsonReflectionEventSerializer, which rely on reflection; use the overload that accepts a JsonSerializerContext and an event type map when trimming.")]
-    [RequiresDynamicCode("Registers JsonReflectionEventSerializer, which relies on the reflection-based JSON resolver; use the overload that accepts a JsonSerializerContext and an event type map when publishing with Native AOT.")]
+    /// <exception cref="ArgumentException">
+    /// No assembly is given, or two event types resolve to the same name.
+    /// </exception>
+    [RequiresUnreferencedCode("Scans the named assemblies for event types by reflection. Pass an explicit event type map to the overload that takes IReadOnlyDictionary<string, Type> when trimming.")]
+    [RequiresDynamicCode("Registers EventSourcingDbContext; EF Core is not Native AOT compatible.")]
     public static IServiceCollection AddEventSourcingEntityFramework(
         this IServiceCollection services,
-        Action<DbContextOptionsBuilder> optionsAction)
+        Action<DbContextOptionsBuilder> optionsAction,
+        IJsonTypeInfoResolver jsonTypeInfoResolver,
+        params Assembly[] eventAssemblies)
     {
-        services.AddDbContext<EventSourcingDbContext>(optionsAction);
-        services.AddScoped<IEventStore, EventStore>();
-        services.AddSingleton<IEventTypeResolver, DefaultEventTypeResolver>();
-        services.AddSingleton<IEventSerializer, JsonReflectionEventSerializer>();
-        return services;
+        ArgumentNullException.ThrowIfNull(eventAssemblies);
+        if (eventAssemblies.Length == 0)
+            throw new ArgumentException("At least one assembly containing event types must be given.", nameof(eventAssemblies));
+
+        var (readNames, writeNames) = ScanEventTypes(eventAssemblies);
+
+        return RegisterCore(services, optionsAction, jsonTypeInfoResolver, new DictionaryEventTypeResolver(readNames, writeNames));
     }
 
     /// <summary>
     /// Registers the <see cref="EventSourcingDbContext"/>, <see cref="EventStore"/>,
     /// <see cref="DictionaryEventTypeResolver"/>, and <see cref="JsonSourceGeneratedEventSerializer"/>
-    /// with the dependency injection container. This overload is AOT/trim-safe.
+    /// with the dependency injection container. This overload is explicit: it performs no assembly scan.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="optionsAction">
     /// Configures the EF Core provider (e.g. <c>UseSqlServer</c>, <c>UseNpgsql</c>).
     /// </param>
-    /// <param name="jsonSerializerContext">
-    /// A source-generated <see cref="JsonSerializerContext"/> with all event types declared
-    /// via <c>[JsonSerializable(typeof(YourEventType))]</c>.
+    /// <param name="jsonTypeInfoResolver">
+    /// Source-generated JSON metadata with all event types declared via <c>[JsonSerializable(typeof(YourEventType))]</c>.
+    /// A <see cref="System.Text.Json.Serialization.JsonSerializerContext"/> is one.
     /// </param>
     /// <param name="eventTypeMap">
-    /// An explicit mapping from stored event type names to CLR types. Keys must match
-    /// the short type name (<c>nameof(YourEventType)</c>) used by
-    /// <see cref="DictionaryEventTypeResolver.GetTypeName"/>.
+    /// An explicit mapping from stored event type names to CLR types. Each key is a read name and the name written for its
+    /// type. A type can be registered under one key only.
     /// </param>
     /// <returns>The <paramref name="services"/> for chaining.</returns>
     /// <example>
@@ -84,7 +87,7 @@ public static class ServiceCollectionExtensions
     ///
     /// services.AddEventSourcingEntityFramework(
     ///     o => o.UseNpgsql(connectionString),
-    ///     jsonSerializerContext: OrderEventJsonContext.Default,
+    ///     jsonTypeInfoResolver: OrderEventJsonContext.Default,
     ///     eventTypeMap: new Dictionary&lt;string, Type&gt;
     ///     {
     ///         [nameof(OrderPlaced)]  = typeof(OrderPlaced),
@@ -93,29 +96,21 @@ public static class ServiceCollectionExtensions
     /// </code>
     /// </example>
     /// <remarks>
-    /// <para>
-    /// JSON serialization and event type resolution are AOT/trim-safe when using this overload.
-    /// However, EF Core's model building still requires either a compiled model
-    /// (<c>optionsAction</c> calling <c>UseModel(CompiledModel)</c>) or suppression of
-    /// <c>IL2026</c>/<c>IL3050</c> if full AOT publishing is not required.
-    /// See <see href="https://aka.ms/efcore-docs-trimming"/> for details.
-    /// This overload is annotated because EF Core is not trim or Native AOT compatible, so the warning appears
-    /// at the registration call instead of being hidden.
-    /// </para>
+    /// Event serialization and type resolution are trim- and AOT-safe with this overload. EF Core's model building is
+    /// not: the overload carries EF Core's contract (<c>RequiresUnreferencedCode</c> and <c>RequiresDynamicCode</c>)
+    /// so that the warning appears at the registration call. See <see href="https://aka.ms/efcore-docs-trimming"/>.
     /// </remarks>
     [RequiresUnreferencedCode("Registers EventSourcingDbContext; EF Core is not trim compatible.")]
     [RequiresDynamicCode("Registers EventSourcingDbContext; EF Core is not Native AOT compatible.")]
     public static IServiceCollection AddEventSourcingEntityFramework(
         this IServiceCollection services,
         Action<DbContextOptionsBuilder> optionsAction,
-        JsonSerializerContext jsonSerializerContext,
+        IJsonTypeInfoResolver jsonTypeInfoResolver,
         IReadOnlyDictionary<string, Type> eventTypeMap)
     {
-        services.AddDbContext<EventSourcingDbContext>(optionsAction);
-        services.AddScoped<IEventStore, EventStore>();
-        services.AddSingleton<IEventTypeResolver>(new DictionaryEventTypeResolver(eventTypeMap));
-        services.AddSingleton<IEventSerializer>(new JsonSourceGeneratedEventSerializer(jsonSerializerContext));
-        return services;
+        ArgumentNullException.ThrowIfNull(eventTypeMap);
+
+        return RegisterCore(services, optionsAction, jsonTypeInfoResolver, new DictionaryEventTypeResolver(eventTypeMap));
     }
 
     /// <summary>
@@ -142,5 +137,75 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<IAggregateRepository<TAggregate, TId>, AggregateRepository<TAggregate, TId>>();
         return services;
+    }
+
+    [RequiresUnreferencedCode("Registers EventSourcingDbContext; EF Core is not trim compatible.")]
+    [RequiresDynamicCode("Registers EventSourcingDbContext; EF Core is not Native AOT compatible.")]
+    private static IServiceCollection RegisterCore(
+        IServiceCollection services,
+        Action<DbContextOptionsBuilder> optionsAction,
+        IJsonTypeInfoResolver jsonTypeInfoResolver,
+        IEventTypeResolver eventTypeResolver)
+    {
+        services.AddDbContext<EventSourcingDbContext>(optionsAction);
+        services.AddScoped<IEventStore, EventStore>();
+        services.AddSingleton(eventTypeResolver);
+        services.AddSingleton<IEventSerializer>(new JsonSourceGeneratedEventSerializer(jsonTypeInfoResolver));
+        return services;
+    }
+
+    /// <summary>
+    /// Builds the read and write maps for every concrete event type in <paramref name="assemblies"/>. The scan is eager
+    /// and deterministic: types are ordered by full name, and a name shared by two types is rejected.
+    /// </summary>
+    [RequiresUnreferencedCode("Enumerates the types of the given assemblies by reflection.")]
+    private static (Dictionary<string, Type> ReadNames, Dictionary<Type, string> WriteNames) ScanEventTypes(Assembly[] assemblies)
+    {
+        var candidates = new List<Type>();
+        foreach (var assembly in assemblies)
+        {
+            foreach (var type in assembly.GetTypes())
+            {
+                if (type is { IsClass: true, IsAbstract: false, IsGenericType: false } && typeof(IDomainEvent).IsAssignableFrom(type))
+                    candidates.Add(type);
+            }
+        }
+
+        var types = candidates
+            .Distinct()
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)
+            .ToList();
+
+        var readNames = new Dictionary<string, Type>(StringComparer.Ordinal);
+        var writeNames = new Dictionary<Type, string>();
+
+        foreach (var type in types)
+        {
+            // Add throws when two different types share a full name, so the collision is never silent.
+            readNames.Add(type.FullName!, type);
+            writeNames.Add(type, type.FullName!);
+        }
+
+        foreach (var group in types.GroupBy(type => type.Name, StringComparer.Ordinal))
+        {
+            // An ambiguous short name is omitted: it would not identify one type.
+            if (group.Count() > 1)
+                continue;
+
+            var type = group.Single();
+            if (readNames.TryGetValue(group.Key, out var existing))
+            {
+                // The short name equals the full name of the same type (types in the global namespace).
+                if (existing == type)
+                    continue;
+
+                throw new ArgumentException(
+                    $"The name '{group.Key}' of '{type.FullName}' is also the full name of '{existing.FullName}'.");
+            }
+
+            readNames.Add(group.Key, type);
+        }
+
+        return (readNames, writeNames);
     }
 }

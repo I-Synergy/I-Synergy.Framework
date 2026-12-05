@@ -62,6 +62,18 @@ public interface IEventStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Returns events of the type <typeparamref name="TEvent"/> within an optional date range, matching every
+    /// name under which that type can be stored (for example its full name and, where unambiguous, its short name).
+    /// Results are automatically scoped to the current tenant.
+    /// </summary>
+    /// <typeparam name="TEvent">The domain event type to query.</typeparam>
+    Task<List<EventRecord>> GetEventsByTypeAsync<TEvent>(
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default)
+        where TEvent : IDomainEvent;
+
+    /// <summary>
     /// Returns all events recorded on or after the specified timestamp.
     /// Results are automatically scoped to the current tenant.
     /// </summary>

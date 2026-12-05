@@ -2,61 +2,70 @@ using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 
 /// <summary>
-/// AOT/trim-safe implementation of <see cref="IEventSerializer"/> backed by a
-/// consumer-supplied <see cref="JsonSerializerContext"/>.
+/// Trim- and Native AOT-safe implementation of <see cref="IEventSerializer"/> that serializes events with
+/// source-generated type metadata supplied by the consumer.
 /// </summary>
 /// <remarks>
 /// <para>
-/// All concrete event types that can appear in the event stream must be declared on the
-/// context with <c>[JsonSerializable(typeof(YourEventType))]</c>:
+/// The serializer owns its <see cref="JsonSerializerOptions"/>: property names are PascalCase with no naming policy
+/// (the shape the reflection path wrote before it was removed), reads are case-insensitive, and payloads are not
+/// indented. Every concrete event type must be declared with <c>[JsonSerializable(typeof(...))]</c> on the metadata
+/// source, for example a <see cref="JsonSerializerContext"/>:
 /// </para>
 /// <code>
 /// [JsonSerializable(typeof(OrderPlaced))]
 /// [JsonSerializable(typeof(OrderShipped))]
 /// public partial class OrderEventJsonContext : JsonSerializerContext { }
 /// </code>
-/// <para>
-/// Register via the AOT-safe overload of
-/// <c>AddEventSourcingEntityFramework(optionsAction, jsonSerializerContext, eventTypeMap)</c>.
-/// </para>
 /// </remarks>
 public sealed class JsonSourceGeneratedEventSerializer : IEventSerializer
 {
-    private readonly JsonSerializerContext _context;
+    private readonly JsonSerializerOptions _options;
 
     /// <summary>
     /// Initializes a new instance of <see cref="JsonSourceGeneratedEventSerializer"/>.
     /// </summary>
-    /// <param name="context">
-    /// A source-generated <see cref="JsonSerializerContext"/> that has every concrete
-    /// event type registered via <c>[JsonSerializable]</c>.
+    /// <param name="typeInfoResolver">
+    /// Source-generated type metadata that declares every event type. A <see cref="JsonSerializerContext"/> is one.
     /// </param>
-    public JsonSourceGeneratedEventSerializer(JsonSerializerContext context) =>
-        _context = context ?? throw new ArgumentNullException(nameof(context));
+    public JsonSourceGeneratedEventSerializer(IJsonTypeInfoResolver typeInfoResolver)
+    {
+        ArgumentNullException.ThrowIfNull(typeInfoResolver);
+
+        _options = new JsonSerializerOptions
+        {
+            TypeInfoResolver = typeInfoResolver,
+            PropertyNameCaseInsensitive = true,
+            PropertyNamingPolicy = null,
+            WriteIndented = false,
+        };
+    }
 
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">
-    /// Thrown when the concrete event type is not registered in the
-    /// <see cref="JsonSerializerContext"/>.
+    /// Thrown when the concrete event type is not declared on the type metadata.
     /// </exception>
     public string Serialize(IDomainEvent @event)
     {
-        var typeInfo = _context.GetTypeInfo(@event.GetType())
-            ?? throw new InvalidOperationException(
-                $"Type '{@event.GetType().FullName}' is not registered in the provided JsonSerializerContext. " +
-                "Add [JsonSerializable(typeof(YourEventType))] to your context class.");
-
+        var typeInfo = GetTypeInfo(@event.GetType());
         return JsonSerializer.Serialize(@event, typeInfo);
     }
 
     /// <inheritdoc />
     public IDomainEvent? Deserialize(string data, Type type)
     {
-        var typeInfo = _context.GetTypeInfo(type);
+        var typeInfo = _options.GetTypeInfo(type);
         return typeInfo is null ? null : JsonSerializer.Deserialize(data, typeInfo) as IDomainEvent;
     }
+
+    private JsonTypeInfo GetTypeInfo(Type eventType) =>
+        _options.GetTypeInfo(eventType)
+        ?? throw new InvalidOperationException(
+            $"Type '{eventType.FullName}' is not declared on the JSON type metadata supplied to the serializer. " +
+            "Add [JsonSerializable(typeof(YourEventType))] to the metadata source.");
 }

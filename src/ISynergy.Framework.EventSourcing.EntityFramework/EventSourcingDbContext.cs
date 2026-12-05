@@ -36,8 +36,8 @@ public class EventSourcingDbContext : DbContext
     /// <param name="tenantService">
     /// Provides the current tenant identifier used to scope all read queries.
     /// </param>
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode", Justification = "EF Core is not trim or Native AOT compatible. That contract is surfaced at the AddEventSourcingEntityFramework registration overloads, which are annotated; the context is created through dependency injection after registration.")]
-    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode", Justification = "EF Core is not trim or Native AOT compatible. That contract is surfaced at the AddEventSourcingEntityFramework registration overloads, which are annotated; the context is created through dependency injection after registration.")]
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible. Register the context with AddEventSourcingEntityFramework, which carries the same contract.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor requires dynamic code. Register the context with AddEventSourcingEntityFramework, which carries the same contract.")]
     public EventSourcingDbContext(DbContextOptions<EventSourcingDbContext> options, ITenantService tenantService)
         : base(options)
     {

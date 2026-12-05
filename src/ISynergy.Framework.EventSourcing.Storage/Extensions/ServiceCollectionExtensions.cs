@@ -9,7 +9,6 @@ using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.Storage.Extensions;
 
@@ -20,43 +19,16 @@ public static class ServiceCollectionExtensions
 {
     /// <summary>
     /// Registers <see cref="IEventArchiver"/> and <see cref="IEventArchiveReader"/> with the
-    /// dependency injection container. Aggregate types are discovered by scanning the loaded assemblies.
+    /// dependency injection container, creating aggregates from an explicit map. Performs no reflection.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// An <see cref="IEventArchiveStorage"/> implementation must be registered separately
-    /// (e.g. via <c>AddAzureEventArchiveStorage()</c> from
-    /// <c>ISynergy.Framework.EventSourcing.Storage.Azure</c>).
-    /// </para>
-    /// <para>
-    /// Not trim-compatible because of the assembly scan. When trimming, use the overload that takes the
-    /// aggregate factories explicitly.
-    /// </para>
-    /// </remarks>
-    /// <param name="services">The service collection.</param>
-    /// <param name="configuration">Used to bind <see cref="EventArchiveSettings"/>.</param>
-    /// <returns>The <paramref name="services"/> for chaining.</returns>
-    [RequiresUnreferencedCode("Registers ReflectionAggregateFactory, which discovers aggregate types by scanning the loaded assemblies; use the overload that accepts aggregate factories when trimming.")]
-    public static IServiceCollection AddEventArchiving(
-        this IServiceCollection services,
-        IConfiguration configuration)
-    {
-        services.ConfigureFromSection<EventArchiveSettings>(configuration.GetSection(EventArchiveSettings.SectionName), BindOptions, watchChanges: true);
-
-        services.AddSingleton<IAggregateFactory, ReflectionAggregateFactory>();
-        services.AddScoped<IEventArchiver, EventArchiver>();
-        services.AddScoped<IEventArchiveReader, EventArchiveReader>();
-
-        return services;
-    }
-
-    /// <summary>
-    /// Registers <see cref="IEventArchiver"/> and <see cref="IEventArchiveReader"/> with the
-    /// dependency injection container, creating aggregates from an explicit map instead of scanning assemblies.
-    /// Trim- and AOT-safe with respect to aggregate discovery.
-    /// </summary>
-    /// <remarks>
     /// An <see cref="IEventArchiveStorage"/> implementation must be registered separately.
+    /// </para>
+    /// <para>
+    /// Build the map with <see cref="DictionaryAggregateFactory.Register{TAggregate}(IDictionary{string, Func{AggregateRoot{Guid}}}, string?)"/>.
+    /// Aggregates are not discovered by assembly scan: a stream whose aggregate is not in the map is not archived.
+    /// </para>
     /// </remarks>
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">Used to bind <see cref="EventArchiveSettings"/>.</param>

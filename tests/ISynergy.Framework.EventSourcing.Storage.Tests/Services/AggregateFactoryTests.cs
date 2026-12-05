@@ -64,23 +64,57 @@ public class AggregateFactoryTests
         Assert.ThrowsExactly<ArgumentNullException>(() => new DictionaryAggregateFactory(null!));
     }
 
-#pragma warning disable IL2026 // The reflection factory is the subject of these tests.
     [TestMethod]
-    public void Reflection_FindsAggregateByShortName()
+    public void Register_Default_RegistersFullNameAndShortName()
     {
-        var aggregate = new ReflectionAggregateFactory().Create(nameof(Widget));
+        var factories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
 
-        Assert.IsInstanceOfType<Widget>(aggregate);
+        DictionaryAggregateFactory.Register<Widget>(factories);
+        var factory = new DictionaryAggregateFactory(factories);
+
+        Assert.IsInstanceOfType<Widget>(factory.Create(typeof(Widget).FullName!));
+        Assert.IsInstanceOfType<Widget>(factory.Create(nameof(Widget)));
     }
 
     [TestMethod]
-    public void Reflection_UnknownAbstractOrNonAggregateName_ReturnsNull()
+    public void Register_WithNameOverride_RegistersTheOverrideAndShortName()
     {
-        var factory = new ReflectionAggregateFactory();
+        var factories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
+
+        DictionaryAggregateFactory.Register<Widget>(factories, "Gizmo");
+        var factory = new DictionaryAggregateFactory(factories);
+
+        Assert.IsInstanceOfType<Widget>(factory.Create("Gizmo"));
+        Assert.IsInstanceOfType<Widget>(factory.Create(nameof(Widget)));
+        Assert.IsNull(factory.Create(typeof(Widget).FullName!));
+    }
+
+    [TestMethod]
+    public void Register_SameNameTwice_ThrowsAndLeavesTheMapUnchanged()
+    {
+        var factories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
+        DictionaryAggregateFactory.Register<Widget>(factories, "Gizmo");
+
+        // The short name "Widget" is already taken by the first registration.
+        Assert.ThrowsExactly<ArgumentException>(() => DictionaryAggregateFactory.Register<Widget>(factories, "Other"));
+
+        Assert.AreEqual(2, factories.Count);
+        Assert.IsFalse(factories.ContainsKey("Other"));
+    }
+
+    [TestMethod]
+    public void Register_NullMap_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => DictionaryAggregateFactory.Register<Widget>(null!));
+    }
+
+    [TestMethod]
+    public void Dictionary_UnknownAbstractOrNonAggregateName_ReturnsNull()
+    {
+        var factory = new DictionaryAggregateFactory(new Dictionary<string, Func<AggregateRoot<Guid>>>());
 
         Assert.IsNull(factory.Create("DoesNotExist"));
         Assert.IsNull(factory.Create(nameof(AbstractGadget)));
         Assert.IsNull(factory.Create(nameof(NotAnAggregate)));
     }
-#pragma warning restore IL2026
 }

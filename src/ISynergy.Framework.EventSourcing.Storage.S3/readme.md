@@ -19,8 +19,11 @@ services.AddSingleton(new AmazonS3Client(credentials, config));
 // Register IEventArchiveStorage backed by S3
 services.AddS3EventArchiveStorage("archive");
 
-// Register the archiver and reader (from ISynergy.Framework.EventSourcing.Storage)
-services.AddEventArchiving(configuration);
+// Register the archiver and reader (from ISynergy.Framework.EventSourcing.Storage).
+// Aggregates are registered explicitly with DictionaryAggregateFactory.Register<TAggregate>.
+var aggregateFactories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
+DictionaryAggregateFactory.Register<OrderAggregate>(aggregateFactories);
+services.AddEventArchiving(configuration, aggregateFactories);
 ```
 
 For MinIO or other S3-compatible providers, set `ServiceUrl` and `ForcePathStyle = true` on `AmazonS3Config`.

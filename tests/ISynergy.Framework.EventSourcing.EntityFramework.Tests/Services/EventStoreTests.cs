@@ -10,16 +10,21 @@ public class EventStoreTests
     private TestTenantService _tenantService = null!;
     private EventSourcingDbContext _context = null!;
     private EventStore _store = null!;
-    private DefaultEventTypeResolver _resolver = null!;
-    private JsonReflectionEventSerializer _serializer = null!;
+    private DictionaryEventTypeResolver _resolver = null!;
+    private JsonSourceGeneratedEventSerializer _serializer = null!;
 
     [TestInitialize]
     public void Setup()
     {
         _tenantService = new TestTenantService();
         _context = EventSourcingDbContextFactory.Create(_tenantService);
-        _resolver = new DefaultEventTypeResolver();
-        _serializer = new JsonReflectionEventSerializer();
+        _resolver = new DictionaryEventTypeResolver(new Dictionary<string, Type>
+        {
+            [nameof(OrderPlaced)] = typeof(OrderPlaced),
+            [nameof(OrderShipped)] = typeof(OrderShipped),
+            [nameof(OrderCancelled)] = typeof(OrderCancelled),
+        });
+        _serializer = new JsonSourceGeneratedEventSerializer(TestEventJsonContext.Default);
         _store = new EventStore(_context, _tenantService, _resolver, _serializer);
     }
 
@@ -160,6 +165,22 @@ public class EventStoreTests
     }
 
     // ── GetEventsByTypeAsync ──────────────────────────────────────────────────
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_Typed_ReturnsOnlyEventsOfThatType()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(tenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 99.99m), cancellationToken: TestContext.CancellationToken);
+        await _store.AppendEventAsync(tenantId, "OrderAggregate", aggregateId, 1,
+            new OrderShipped(aggregateId, "TRACK-001"), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(cancellationToken: TestContext.CancellationToken);
+
+        Assert.AreEqual(1, records.Count);
+        Assert.AreEqual(nameof(OrderPlaced), records[0].EventType);
+    }
 
     [TestMethod]
     public async Task GetEventsByTypeAsync_ReturnsMatchingEventType()
