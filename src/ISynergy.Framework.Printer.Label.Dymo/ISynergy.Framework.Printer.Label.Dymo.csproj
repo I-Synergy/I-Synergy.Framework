@@ -5,7 +5,6 @@
 		<PackageId>I-Synergy.Framework.Printer.Label.Dymo</PackageId>
 		<Description>I-Synergy Framework Dymo Label printer library</Description>
 		<PackageTags>I-Synergy, Framework, Printer, Label, Dymo</PackageTags>
-		<IsAotCompatible>true</IsAotCompatible>
 		<GenerateLibraryLayout>true</GenerateLibraryLayout>
 	</PropertyGroup>
 	<ItemGroup>

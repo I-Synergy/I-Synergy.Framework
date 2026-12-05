@@ -21,20 +21,19 @@ public static class EnumExtensions
     /// <exception cref="ArgumentException">Thrown when <paramref name="enumerationValue"/> is not an enum type.</exception>
     /// <remarks>
     /// <para>
-    ///   This method uses reflection (<c>Type.GetMember</c> and
+    ///   This method uses reflection (<c>Type.GetField</c> and
     ///   <c>MemberInfo.GetCustomAttributes</c>) to retrieve the <see cref="SymbolAttribute"/> at runtime.
-    ///   The generic parameter is annotated with <see cref="DynamicallyAccessedMemberTypes.All"/> (the analyzer
-    ///   requires the full public member set for <c>Type.GetMember</c>), so the trimmer keeps the enum's members
-    ///   for every caller that names the enum type. The attribute lookup
-    ///   still needs the attribute metadata of those fields to survive trimming; that is the trimmer's
-    ///   responsibility and has not been run as a trimmed or Native AOT publish.
+    ///   The generic parameter is annotated with <see cref="DynamicallyAccessedMemberTypes.PublicFields"/>: an enum
+    ///   member is a public static field, so the trimmer keeps the fields for every caller that names the enum type.
+    ///   The lookup goes through the field rather than <c>Type.GetMember</c>, which needs the full public member set
+    ///   and makes the Native AOT compiler report <c>IL3050</c> at every call site.
     /// </para>
     /// <para>
     ///   For the smallest trimmed footprint, replace calls to this method with a static dictionary lookup
     ///   that maps each enum value to its symbol string using compile-time-known string literals.
     /// </para>
     /// </remarks>
-    public static string GetSymbol<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(this T enumerationValue)
+    public static string GetSymbol<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] T>(this T enumerationValue)
         where T : struct
     {
         // typeof(T) carries the generic parameter's annotation. The where T : struct constraint excludes Nullable<T>.
@@ -45,11 +44,12 @@ public static class EnumExtensions
 
         //Tries to find a DescriptionAttribute for a potential friendly name
         //for the enum
-        MemberInfo[] memberInfo = type.GetMember(enumerationValue.ToString()!);
+        // An enum member is a public static field; a value that is not a single defined member yields no field.
+        FieldInfo? field = type.GetField(enumerationValue.ToString()!, BindingFlags.Public | BindingFlags.Static);
 
-        if (memberInfo is not null && memberInfo.Length > 0)
+        if (field is not null)
         {
-            object[] attrs = memberInfo[0].GetCustomAttributes(typeof(SymbolAttribute), false);
+            object[] attrs = field.GetCustomAttributes(typeof(SymbolAttribute), false);
 
             if (attrs is not null && attrs.Length > 0)
                 return ((SymbolAttribute)attrs[0]).Symbol;

@@ -242,7 +242,7 @@ jobs:
           # The trim smoke tests are console/WinUI apps, not MSTest projects: they are published trimmed and run
           # by their own steps, so `dotnet test` must not pick them up here.
           $projects = Get-ChildItem -Path 'tests' -Filter *.csproj -Recurse |
-            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj') }
+            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj', 'ISynergy.Framework.AotCompatibility.csproj') }
           foreach ($project in $projects) {
             Write-Host "::group::$($project.Name)"
             dotnet test $project.FullName `
@@ -364,6 +364,93 @@ jobs:
         with:
           name: trim-smoke
           path: .ai/tmp/trim-smoke/**
+          if-no-files-found: warn
+          retention-days: 30
+
+  # Publishes every library that claims IsAotCompatible, rooted with TrimmerRootAssembly, as a Native AOT app
+  # (tests/ISynergy.Framework.AotCompatibility). Fails on any IL warning whose origin is our code, lists the warnings of
+  # other packages with counts, then runs the native binary. See the project readme for the commands and the claims.
+  # Not evidence yet: this job has not run on GitHub.
+  aot-compatibility:
+    name: Native AOT library compatibility (Windows x64)
+    concurrency:
+      group: ci-aot-compatibility-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Read .NET SDK version from global.json
+        id: sdk
+        shell: pwsh
+        run: |
+          $sdkVersion = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          Write-Host "global.json pins .NET SDK $sdkVersion"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$sdkVersion"
+
+      - name: Install .NET SDK from global.json
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ steps.sdk.outputs.version }}
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Verify the installed SDK matches global.json
+        shell: pwsh
+        env:
+          EXPECTED_SDK: ${{ steps.sdk.outputs.version }}
+        run: |
+          $actual = (dotnet --version).Trim()
+          if ($actual -ne $env:EXPECTED_SDK) {
+            throw "global.json pins .NET SDK $($env:EXPECTED_SDK), but dotnet resolves $actual. Refusing to build with an SDK the repository does not pin."
+          }
+          Write-Host "Using the SDK pinned by global.json: $actual"
+
+      - name: Native AOT publish, warning gate and run
+        shell: pwsh
+        env:
+          MSBUILDDISABLENODEREUSE: '1'
+        run: |
+          $project = 'tests/ISynergy.Framework.AotCompatibility/ISynergy.Framework.AotCompatibility.csproj'
+          $folder = '.ai/tmp/aot-compatibility'
+          $out = "$folder/publish"
+          $log = "$folder/publish.log"
+          New-Item -ItemType Directory -Force -Path $folder | Out-Null
+
+          dotnet publish $project -c ReleaseNativeAot -r win-x64 -o $out -nodeReuse:false -maxcpucount:1 -nologo 2>&1 |
+            Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { throw "AOT compatibility publish failed with exit code $LASTEXITCODE" }
+
+          # Warnings whose method is declared in one of our namespaces, or whose source line is in our src/ tree,
+          # fail the job. Everything else is reported per package with a count.
+          $warnings = @(Select-String -Path $log -Pattern 'warning IL\d{4}')
+          $own = @($warnings | Where-Object {
+            $_.Line -match 'warning IL\d{4}: ISynergy\.' -or
+            $_.Line -match '[\/]src[\/]ISynergy\.Framework\.[^\/]+[\/][^(]*\.cs\(\d+\): (AOT|Trim) analysis warning IL'
+          })
+          $counts = $warnings | ForEach-Object {
+            $m = [regex]::Match($_.Line, 'warning (IL\d{4}): (\w+\.\w+)')
+            if ($m.Success) { "$($m.Groups[2].Value) $($m.Groups[1].Value)" } else { 'unparsed' }
+          } | Group-Object | Sort-Object Count -Descending
+          Write-Host "IL warnings: $($warnings.Count) in total, $($own.Count) originating in our code."
+          $counts | ForEach-Object { Write-Host "  $($_.Count)  $($_.Name)" }
+          if ($own.Count -gt 0) {
+            $own | ForEach-Object { Write-Host "::error::$($_.Line)" }
+            throw "$($own.Count) IL warning(s) originate in our code."
+          }
+
+          & "$out/ISynergy.Framework.AotCompatibility.exe"
+          if ($LASTEXITCODE -ne 0) { throw "AOT compatibility app failed with exit code $LASTEXITCODE" }
+
+      # Runs on failure too: the publish log is the diagnosis.
+      - name: Upload AOT compatibility output
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: aot-compatibility
+          path: .ai/tmp/aot-compatibility/**
           if-no-files-found: warn
           retention-days: 30
 
