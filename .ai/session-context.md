@@ -1,3 +1,68 @@
+# Session Handoff - 2026-12-04 (last Core and Mathematics suppressions)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Task Summary
+Implemented the council decision in `.ai/plans/core-math-last-suppressions.md` (progress `.ai/progress/last-core-math-suppressions.md`, status DONE). **No IL suppression of any form remains in `ISynergy.Framework.Core` or `ISynergy.Framework.Mathematics`**, and both carry `IsAotCompatible` again.
+- Release `--no-incremental` rebuild of Core and Mathematics: 0 warnings, 0 IL diagnostics. Release Mvvm, AspNetCore and Globalization: 0 warnings.
+- Tests (JIT): Core 716/716 (6 new serializer tests), Mathematics 977 passed / 1 skipped / 0 failed (new `ElementSizeTest` and `GetNumberOfBytesTest` cases), AspNetCore 19/19.
+- Native AOT: `tests/ISynergy.Framework.TrimSmokeTests` published `PublishAot=true` (win-x64, config `ReleaseNativeAot`), run from an empty folder: 16/16 PASS, exit 0. Run twice, the second time after the claim was restored (`.ai/tmp/aot-core-math-1`, `.ai/tmp/aot-core-math-2`). Library-origin IL warnings in the publish: 0.
+- UI AOT smoke on the final code (`pwsh -NoProfile -File scripts/Invoke-TrimSmoke.ps1 -Aot`, first real run of `-Aot` mode): WinUI 35/35, 0 ILC warnings; MAUI Windows 49/49, 1 ILC warning from MAUI itself (IL2070 in `MauiItemsView.DragDrop`), 0 ours. Output in `.ai/tmp/trim-smoke/aot/{WinUI,Maui}/20261204-210717`. Not covered: Android, iOS, Mac Catalyst, net10.
+- Committed on `development` as six commits (deps, eventsourcing, core, ui, ci, docs), not pushed. Left uncommitted on purpose: the two regenerated `Resources.Designer.cs` files (`samples/Sample.Shared`, `src/ISynergy.Framework.Globalization`). Only the final tree was verified, not each commit. The trimmed (non-AOT) mode of `scripts/Invoke-TrimSmoke.ps1`, which the CI job uses, was not re-run on the final code.
+
+## Decisions Made
+- **JSON**: `WithContext` adds no enum converter; `CreateDefault` / `CreateWeb` add it (both already `RequiresDynamicCode`). **[BREAKING]**: without `UseStringEnumConverter = true` on the context, enums are numbers and a string read throws `JsonException`. Rationale and alternatives: council record in the plan file.
+- **ElementSize**: `RuntimeHelpers.SizeOf(RuntimeTypeHandle)` for value types (present in the net10.0 and net11.0 reference packs, checked in the reference XML docs); reference types throw `NotSupportedException`. **[BREAKING]**: a struct with one `bool` is 1 byte (was 4).
+- **NpzDictionary**: `RequiresUnreferencedCode` / `RequiresDynamicCode` on the classes, suppressions removed (council decision; the constraint question was settled by the chair as recorded in the plan file).
+
+## Open Questions
+- **ASSUMED**: `NpzDictionary` class-level `Requires*` is not "warning silencing" under the user's constraint (the council's recorded dissent from Rules). If the user reads it as silencing, reconvene: the plan's reopen conditions say to drop the dictionary interfaces and annotate members instead.
+- **OPEN**: the `.ai/progress` file was not moved to `.ai/completed/` (the instructions forbid deleting files); it is marked DONE in place.
+
+## Files Modified
+- `src/ISynergy.Framework.Core/Serializers/DefaultJsonSerializers.cs` - enum converter moved to `CreateDefault` / `CreateWeb`; XML docs
+- `src/ISynergy.Framework.AspNetCore/Extensions/JsonSerializerExtensions.cs` - remarks on the four context overloads
+- `src/ISynergy.Framework.Core/Abstractions/Services/ILanguageService.cs` - doc no longer advises suppressing IL2026
+- `src/ISynergy.Framework.Mathematics/Common/ElementSize.cs` - rewritten with `RuntimeHelpers.SizeOf`; no suppression
+- `src/ISynergy.Framework.Mathematics/IO/NumPy/NpzDictionary`1.cs`, `NpzDictionary.cs` - class-level attributes; `OpenEntry` suppressions and comment replaced
+- `src/ISynergy.Framework.Mathematics/Matrices/Matrix.Common.cs` - `GetNumberOfBytes` remarks (breaking size change)
+- `src/ISynergy.Framework.Core/ISynergy.Framework.Core.csproj`, `src/ISynergy.Framework.Mathematics/ISynergy.Framework.Mathematics.csproj` - `IsAotCompatible` restored, `EnableSingleFileAnalyzer` removed
+- `tests/ISynergy.Framework.Core.Tests/Serializers/` - 5 new files (enum, payload, two contexts, test class)
+- `tests/ISynergy.Framework.Mathematics.Tests/Common/ElementSizeTest.cs`, `Matrices/GetNumberOfBytesTest.cs` (new)
+- `tests/ISynergy.Framework.TrimSmokeTests/Program.cs`, `.csproj` - opt-in context, Mathematics reference, `GetNumberOfBytes` checks
+- `CHANGELOG.md`, `docs/AOT-READINESS-REVIEW.md`, `src/ISynergy.Framework.Core/readme.md`, `docs/libraries/ISynergy.Framework.Core/Serializers/DefaultJsonSerializers.md`, `.ai/progress/last-core-math-suppressions.md`
+
+## Cross-Document Relationships
+- `docs/AOT-READINESS-REVIEW.md` and the CHANGELOG state the same breaking changes; the review's Phase 2 status is the source of truth for counts.
+- The smoke app's `SmokeJsonContext` is the AOT proof for the string enum behaviour; a change to `WithContext` must keep its opt-in check.
+
+## Next Actions (Priority Order)
+1. Decide whether `NpzDictionary` class-level `Requires*` satisfies the user's "nothing hidden by suppression" constraint (see Open Questions).
+2. Run the Mathematics and Core Release test projects (only Debug was run; the acceptance asked for tests, which passed on Debug).
+3. Dependent libraries that still claim `IsAotCompatible` (CQRS, Mvvm, UI, AspNetCore and others) should be re-measured now that Core and Mathematics carry no suppression.
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- Task complete
+
+## Session Notes
+- Builds used `MSBUILDDISABLENODEREUSE=1`, `-nodeReuse:false -maxcpucount:1`. Native AOT publish added `/c/Program Files (x86)/Microsoft Visual Studio/Installer` to PATH for the process only.
+- Deviation: the AOT publish used configuration `ReleaseNativeAot` (not `Release`) so that its obj folder is never shared with the JIT or trimmed builds. The library builds used `Release`.
+- Test counts for the Core and AspNetCore suites are Debug runs (`dotnet test` default for these projects).
+
+---
+
+## Current state (2026-12-05, eventsourcing-reflection-trim)
+
+EventSourcing reflection is removed (breaking, council decision in `.ai/plans/eventsourcing-reflection-trim.md`, progress `.ai/progress/eventsourcing-reflection-trim.md`). Deleted: `DefaultEventTypeResolver`, `JsonReflectionEventSerializer`, `ReflectionAggregateFactory`, and the reflection overloads of `AddEventSourcingEntityFramework(optionsAction)` and `AddEventArchiving(configuration)`. Reflection now lives only in an annotated eager scan over named assemblies (`AddEventSourcingEntityFramework(..., params Assembly[])`) that produces plain maps; interfaces are not annotated. Aggregates are registered explicitly with `DictionaryAggregateFactory.Register<T>`; no aggregate scan (it would need an `IL2072` suppression). `DictionaryEventTypeResolver` has read aliases plus write names; `JsonSourceGeneratedEventSerializer` takes `IJsonTypeInfoResolver` and owns its options. `IEventStore.GetEventsByTypeAsync<TEvent>` added. Golden tests pass: payloads and names as the old reflection path wrote them, also through a camelCase context. Release clean rebuilds of EventSourcing, EntityFramework and Storage: 0 IL, 0 CS. Tests: EventSourcing 45/45, EntityFramework 41/41, Storage 13/13. Sample.EventSourcing.Api builds. **Not claimed `IsAotCompatible`**: EventSourcing.Storage uses `EventSourcingDbContext`, so it follows EF Core's contract. Known cost: event types in assemblies not named at registration are not found, and `AggregateRepository` skips such events silently (unchanged, reported).
+
+## Previous state (2026-12-04, observable-reflection-trim)
+
+Observable model equality is identity-based (breaking, Core major change, `.ai/progress/observable-reflection-trim.md`): `Equals` and `GetHashCode` use the runtime type and a saved `[Identity]` value, otherwise reference; value comparison is the explicit `ObservableClassExtensions.HasEqualValues`. `IObservableClass` carries `DynamicallyAccessedMembers(PublicProperties)`, and the `IL2075` suppressions on `ObservableValidatedClass.Validate` and `ObservableClassExtensions.GetProperties` are removed (Core Release with analyzers: 0 warnings). `SetValue` and `Property<T>` compare observable values by reference, so a different instance with the same identity is stored and raised. Verified: Core 710/710, Mvvm 309 (+2 skipped), UI 131, UI.WinUI (arm64) 193 (+9 skipped), UI.Maui.Windows 213 (+5 skipped), UI.WPF 85, Automations, Mathematics, AspNetCore, EntityFramework all pass; Native AOT WinUI 35/35 and MAUI 49/49 with nested validation and identity scenarios. Not run: `Sample.Blazor.UI.Tests` (Playwright). Still open: DefaultJsonSerializers suppression; no AOT claim restored.
+
 # Session Handoff - 2026-12-02 (Native AOT / trim readiness, Phases 2c-6)
 
 **Written By:** Claude Code
@@ -70,6 +135,67 @@ Refactoring / trim and AOT compatibility
 - User request (commit)
 
 ## Session Notes
+**CORRECTION (2026-12-02, after this entry was written):** the statement above that the platform heads are at "0 own
+diagnostics" is wrong for UI.Maui - MAUI's build targets disable the trim analyzer. A real `TrimMode=full` publish finds 114 own
+ILLink warnings in UI.Maui and 2 in UI.WinUI. Phase 6 is reopened; see `.ai/progress/trim-support-winui-maui.md`.
+**Phase 1 (same day, uncommitted):** both heads now publish fully trimmed with 0 own ILLink warnings on Windows; details are
+in the trim-support progress file. User directive: **fix, never suppress** (trim-safe overloads are fine). Phase 1 is
+complete including all 18 older suppressions. Next: the smoke apps (Phase 2), which should use the new no-scan
+`ConfigureServices` overloads and `BuildWithoutDiagnostics()`. Android / iOS / Mac Catalyst are tested by the user on their Mac. `Directory.Packages.props` has
+three package bumps that Claude did not make.
+**Phase 2a (2026-12-03, uncommitted):** `tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests` passes 23/23 fully trimmed
+(win-x64, 0 ILLink warnings). On the JIT in `UI.WinUI.Tests` only 10 of 23 can run (WinUI activation fails in the MSTest
+host), so that progress line stays open; the untrimmed control app passed 23/23. **OPEN:** `NoteWindow` / `DialogService`
+need `DefaultTextBoxStyle`, `DefaultNoteTextBoxStyle`, `DefaultDialogButtonStyle`, which only the consuming app defines.
+**Phase 2b (2026-12-03, uncommitted, partial):** `tests/ISynergy.Framework.UI.Maui.TrimSmokeTests` exists; 34 of 38
+scenarios pass on the JIT, 4 need a running MAUI app. **NOT RUN:** the trimmed Windows publish (the permission system
+denied the command; it needs the user's approval), the untrimmed control, ILLink counts, and any mobile head build. A
+hung `python3` background task (b3vps2k4j) may still be running.
+**Update 2026-12-04:** the user allowed the MAUI publish: trimmed Windows app 38/38, 0 own ILLink warnings (1 in MAUI),
+untrimmed control 38/38. Phase 2 is open only on the JIT-in-MSTest lines (13 WinUI, 4 MAUI scenarios). Next: Phase 3.
+Later on 2026-12-04: both smoke apps now label results `trimmed` / `untrimmed` (new `SmokeBuild.cs`, verified).
+`Sample.Maui` (win-x64) published untrimmed and fully trimmed both stay alive 30 s. **NOT VERIFIED:** its UI; the
+permission classifier denied a UI automation / screenshot script, so the user is comparing by eye. The sample itself
+raises IL2026 for scanning `ConfigureServices` and `DetailsViewModel`'s reflective `ViewModelBladeView` constructor.
+**Trimmed `Sample.Maui` hangs on the splash screen (user, 2026-12-04).** Metadata comparison of the published
+`Sample.Maui.dll`: `ShellView`, `ShellViewModel` and most views / view models lost their constructors or were removed,
+because only the scanning `ConfigureServices` overload refers to them. Proposed, awaiting the user: explicit
+`RegisterView` / `RegisterViewModel` in the sample (trim annotations on those methods still to be checked), later a
+source generator.
+User chose the source generator. Plan written, **waiting for approval**:
+`.ai/plans/ui-registration-source-generator.md` (note: generators were reverted on 2026-05-20 in `1c99ece41`).
+
+**Update 2026-12-04 (later), supersedes the line above:** the generator is **shelved**; the user approved explicit
+registration (`.ai/progress/trim-sample-explicit-registration.md`, IN PROGRESS) and allows breaking public contracts
+("major upgrade"). Verified: trimmed `Sample.Maui` (win-x64, current code) shows the shell and opens 9 pages, 0 failures;
+trimmed `Sample.WinUI` (x64, self-contained) renders the shell. Open, with a developer subagent: untrimmed WinUI x64
+control exits before its window (possible regression), 5 IL2026 in MAUI sample XAML, one `ObjectDisposedException`
+(`MauiControlsViewModel`), WinUI click-through, docs. Nothing committed.
+
+**Result of that subagent:** MAUI XAML warnings fixed (0 own IL warnings, trimmed r4: 9 pages OK); trimmed and untrimmed
+WinUI x64 open 9 pages and the settings blade; docs done. Untrimmed **ReadyToRun** publishes of both samples exit before
+`Main` on this machine. **Resolved:** stale `obj` output when switching from trimmed to untrimmed; not our code (clean
+untrimmed ReadyToRun WinUI build runs; details in the progress file). Disposal fix
+**done** (`.ai/completed/fix-viewmodel-dispose-ordering.md`): views are detached before their scope is disposed (new
+`protected virtual DetachFrameView`), and a pending view initialization is cancelled per view when detached or
+superseded. Verified trimmed WinUI and MAUI walks (18 openings each, no NRE / ObjectDisposedException / unobserved),
+UI.Tests 128/128. The blade bug (closed during load, then re-added) is also **fixed**
+(`.ai/completed/fix-blade-closed-during-load.md`): trimmed WinUI and MAUI walks confirm no stray blade; UI.Tests 131/131.
+Trade-off: a blade view model is now initialized after the load wait rather than alongside it.
+**2026-12-05:** MAUI settings storage moved into UI.Maui (`PreferencesSettingsService`,
+`.ai/progress/maui-settings-service-in-framework.md`, MAUI Windows tests 213 passed). Measured trimmed vs untrimmed and
+a Native AOT trial (raw results and tools: `.ai/tmp/perf/`). Native AOT builds with VS Build Tools C++ (installed by the
+user) but fails scenarios: WinUI 19/23 (selection view title/command bindings), MAUI 38/39 (`EnumCollection`; IL3050 in
+both `EnumConverters.cs`). Heads must not claim Native AOT.
+**Native AOT fix for UI.WinUI and UI.Maui, state now** (`.ai/progress/fix-native-aot-ui-heads.md`, `.ai/plans/enum-description-trim-annotation.md`). The enum description council decision is implemented: the `IL2075` suppressions on `GetDescription`/`GetLocalizedDescription` are removed, and `System.Enum` values yield attribute text only for types registered with `EnumTypeRegistry.Register<TEnum>()` (Core registers `Themes`). Verified on Windows win-x64, net11 only, on the final code: WinUI Native AOT 30/30 PASS, MAUI Windows Native AOT 44/44 PASS (one MAUI-internal ILC warning, IL2070 in `MauiItemsView.DragDrop`; WinUI publish has three `CsWinRT1028` on the smoke app's own types). Tests: Core 682, Mvvm 309 (2 skipped), UI 131, Physics 62, UI.WinUI arm64 193 (9 skipped), UI.Maui.Windows 213 (5 skipped), UI.WPF 85; Core Release has 0 IL diagnostics. Not run on the final code: the WinUI and MAUI trimmed and untrimmed smoke controls (the last trimmed WinUI run, 29/29, predates the enum change). Not verified at all: Android, iOS, Mac Catalyst, net10.0. The heads are not marked `IsAotCompatible`; no blanket Native AOT claim. **2026-12-04 (drop AOT claim):** the `IsAotCompatible` claim is withdrawn from Core and Mathematics (both reach 0 diagnostics only with suppressions; trim, AOT and single-file analyzers stay on; the claim is restored once the suppressed members are redesigned). The 16 dependent libraries that still claim it were not changed; Mvvm, CQRS and AspNetCore build with 0 warnings. The Sample.WinUI IL2026 suppressions were removed: a trimmed win-x64 publish of a fresh copy reports 0 IL2026. Docs updated: both readmes, `docs/AOT-READINESS-REVIEW.md`, CHANGELOG. **Open:** (1) the `-Aot` mode of `scripts/Invoke-TrimSmoke.ps1` has never been run (`-SelfTest` passed earlier, after a test fix; the script has not changed since); (2) trimmed and untrimmed controls on the final code; (3) suppressions still in place: Core `ObservableValidatedClass.Validate` and `ObservableClassExtensions.GetProperties` (IL2075), `DefaultJsonSerializers` (IL3050, kept, proven by an AOT run), EventSourcing.EntityFramework and EventSourcing.Storage interface members (IL3051), Mathematics `ElementSize` and `NpzDictionary.OpenEntry`, Sample.WinUI `GlobalSuppressions.Trimming.cs` (removed 2026-12-04, see above), and test-project pragmas; "nothing hidden by suppression" is therefore not met; (4) the Core readme and `docs/libraries/ISynergy.Framework.Core/Extensions/EnumExtensions.md` are not yet checked against the enum change (progress file step 5, still open).
+**Trim plan Phases 3/4 implemented** (`scripts/Invoke-TrimSmoke.ps1`, CI job `trim-smoke`, readme support matrices):
+local run WinUI 23/23, MAUI Windows 38/38 trimmed, self-test passes. Open: CI job never run (needs commit/push; `release`
+does not depend on it); decide `IsTrimmable` on unverified Android/iOS/Mac Catalyst targets; WinAppSDK versions differ
+between heads (2.7.0 vs 2.5.1); two Phase 2 JIT lines; WinUI manual click-through.
+Remaining: WinUI settings/details/selection click-through; trim plan Phases 3 (CI) and 4 (support matrix). Nothing committed. Scratch worktree to remove: `git worktree list` shows
+`.../scratchpad/base`.
+Still open: WinUI theme/accent/language/details edit/selection dialog click-through; dispose-ordering exception in
+`MauiControlsViewModel` (framework, not trim-specific). Then trim plan Phases 3 and 4.
 Use `-c Release` and `-nodeReuse:false` (`MSBUILDDISABLENODEREUSE=1`) when measuring. The IL analyzer does not flag string-path MAUI `Binding`
 on MAUI 10/11, so search for `new Binding(nameof(` by hand. 
 

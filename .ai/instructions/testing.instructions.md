@@ -6,108 +6,87 @@ applyTo: "**/*Tests*/**,**/*.Tests.*"
 
 ## Test Framework
 
-- **xUnit** v2.9.3 with `Microsoft.NET.Test.Sdk`
+- **MSTest** (`MSTest.TestAdapter`) with `Microsoft.NET.Test.Sdk`. Do not add xUnit or NUnit.
+- **Moq** for mocks
+- **Reqnroll** (`Reqnroll.MSTest`) for BDD scenarios in the projects that have a `Features/` folder
+- **Playwright** (`Microsoft.Playwright.MSTest`) for the Blazor UI tests in `tests/Sample.Blazor.UI.Tests/`
 - **coverlet.collector** for code coverage
-- No quarantine, outerloop, or flaky test infrastructure (unlike dotnet/aspire or dotnet/maui)
+
+Package versions are managed centrally in `Directory.Packages.props`; a `PackageReference` carries no version.
+
+Full patterns and examples: `.ai/patterns/testing-patterns.md`.
 
 ## Test Projects
 
-| Product | Test Project | Target |
-|---------|-------------|--------|
-| AIExtensions | `tests/AIExtensions/Microsoft.Maui.AI.Attributes.Tests/` | `net11.0` |
-| AIExtensions | `tests/AIExtensions/Microsoft.Maui.AI.Attributes.Generators.Tests/` | `net11.0` |
-| AppProjectReference | `src/AppProjectReference/Microsoft.Maui.Build.AppProjectReference.Tests/` | `net11.0` |
-| Essentials.AI | `tests/AI/Microsoft.Maui.Essentials.AI.UnitTests/` | `net11.0` |
-| Essentials.AI | `tests/AI/Microsoft.Maui.Essentials.AI.DeviceTests/` | multi-TFM |
-| Cli | `src/Cli/Microsoft.Maui.Cli.UnitTests/` | `net11.0` |
-| Comet | `src/Comet/tests/Comet.Tests/` | multi-TFM |
-| Comet | `src/Comet/tests/Comet.Blazor.Tests/` | multi-TFM |
-| Comet | `src/Comet/src/Comet.Layout.Yoga.Tests/` | multi-TFM |
-| DevFlow | `src/DevFlow/Microsoft.Maui.DevFlow.Tests/` | `net11.0` |
-| DevFlow (client) | `src/DevFlow/Microsoft.Maui.DevFlow.Client.Tests/` | `net11.0` (Windows: `net472;net11.0`) |
-| DevFlow (integration) | `src/DevFlow/Microsoft.Maui.DevFlow.Agent.IntegrationTests/` | `net11.0` |
-| DevFlow (inspector) | `src/DevFlow/Microsoft.Maui.DevFlow.Inspector.Tests/` | `net11.0` |
-| WPF | `platforms/Windows.WPF/tests/HandlerTests/` | `net11.0-windows` |
-| WPF | `platforms/Windows.WPF/tests/UITests/` | `net11.0-windows` |
+A library's tests live in `tests/{LibraryName}.Tests/` (not every library under `src/` has one). Projects that need
+extra care:
+
+| Test project | Notes |
+|---|---|
+| `tests/ISynergy.Framework.UI.Maui.Windows.Tests/` | MAUI, Windows target |
+| `tests/ISynergy.Framework.UI.Maui.Mac.Tests/` | MAUI, Mac Catalyst target; needs macOS, excluded from the CI test step |
+| `tests/ISynergy.Framework.UI.WinUI.Tests/` | WinUI, Windows only |
+| `tests/ISynergy.Framework.UI.WPF.Tests/` | WPF, Windows only |
+| `tests/Sample.Blazor.UI.Tests/` | End-to-end tests for the Blazor sample |
+
+## Trim Smoke Tests
+
+MSTest finds tests by reflection and runs on the JIT, so it cannot show that code survives trimming. These projects are
+apps, **not** MSTest projects. They are published fully trimmed and executed; a non-zero exit code is a failure.
+
+| Project | Covers |
+|---|---|
+| `tests/ISynergy.Framework.TrimSmokeTests/` | Console app for the libraries certified `IsAotCompatible` |
+| `tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests/` | WinUI head |
+| `tests/ISynergy.Framework.UI.Maui.TrimSmokeTests/` | MAUI heads; see its `readme.md` for the commands per platform |
+
+- Exclude any new smoke app from the `dotnet test` loop in `.github/workflows/ci.yml`.
+- The WinUI and MAUI apps share their `Scenarios/` source with the matching MSTest project. Some scenarios need a
+  running application and are reported inconclusive under MSTest.
+- Keep trim settings in the smoke app's project file. The WinUI and MAUI apps break their referenced libraries when
+  `PublishTrimmed` or `WindowsAppSDKSelfContained` is passed on the command line.
 
 ## Running Tests
 
+Do not reuse MSBuild nodes: set `MSBUILDDISABLENODEREUSE=1` and pass `-nodeReuse:false`.
+
 ```bash
-# All tests
-dotnet test MauiLabs.slnx
+# One project
+dotnet test tests/ISynergy.Framework.Core.Tests/ISynergy.Framework.Core.Tests.csproj -nodeReuse:false
 
-# DevFlow tests
-dotnet test src/DevFlow/Microsoft.Maui.DevFlow.Tests/
-
-# DevFlow integration tests
-dotnet test src/DevFlow/Microsoft.Maui.DevFlow.Agent.IntegrationTests/
-
-# Cli unit tests
-dotnet test src/Cli/Microsoft.Maui.Cli.UnitTests/
-
-# Specific test
-dotnet test --filter "FullyQualifiedName~MyTestClass.MyTestMethod"
+# One test
+dotnet test tests/ISynergy.Framework.Core.Tests/ISynergy.Framework.Core.Tests.csproj -nodeReuse:false \
+  --filter "FullyQualifiedName~MyTestClass.MyTestMethod"
 
 # With verbose output
-dotnet test --logger "console;verbosity=detailed"
+dotnet test tests/ISynergy.Framework.Core.Tests/ISynergy.Framework.Core.Tests.csproj -nodeReuse:false \
+  --logger "console;verbosity=detailed"
 ```
 
-## CI Matrix
-
-The matrix is selected by each product workflow that calls
-`.github/workflows/_build.yml`; it is not one repository-wide macOS + Windows
-matrix.
-
-DevFlow currently uses three separate jobs:
-
-- **Library and test projects:** Windows, with tests enabled, using
-  `src/DevFlow/DevFlow.slnf`.
-- **JavaScript hosts and VSIX:** Ubuntu, using the npm workspace and Canvas
-  tests.
-- **Native sample apps:** macOS, with tests disabled, using
-  `src/DevFlow/DevFlow.Samples.Native.slnf`. This job proves the app heads
-  bundle; it is not a second DevFlow test leg.
-
-The equivalent library/test commands are:
-
-- **Windows:** `eng\common\build.cmd -restore -build -test -ci -configuration Release -prepareMachine -projects <repo>\src\DevFlow\DevFlow.slnf`
-- **macOS/Unix syntax:** `./eng/common/build.sh --restore --build --test --ci --configuration Release --prepareMachine --projects <repo>/src/DevFlow/DevFlow.slnf`
-
-Test results are uploaded from `artifacts/TestResults/**/*.xml`.
+CI runs `dotnet test` project by project with XPlat code coverage, then publishes and runs
+`ISynergy.Framework.TrimSmokeTests` trimmed.
 
 ## Test Patterns
 
-### DevFlow Tests
-
-DevFlow tests use **real Agent.Core code** — they instantiate actual services and test behavior:
-
 ```csharp
-[Fact]
-public void VisualTreeWalker_FindsElementById()
+[TestClass]
+public class VersionParserTests
 {
-    var walker = new VisualTreeWalker();
-    // Test with real MAUI types where possible
+    [TestMethod]
+    public void Parse_InvalidInput_ThrowsArgumentException()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => VersionParser.Parse("not-a-version"));
+    }
 }
 ```
 
 ### Naming Convention
 
-Use descriptive names that communicate the scenario:
-
-- `MethodName_Condition_ExpectedResult` — e.g., `ParseVersion_InvalidInput_ThrowsArgumentException`
-- Or descriptive `[Fact]` — e.g., `Should_return_all_connected_agents_when_multiple_registered`
-
-### Shared AI Backend Coverage
-
-The canonical provider-neutral behavior and shared AI testing rules live in
-[`docs/ai/local-chat-provider.md`](../../docs/ai/local-chat-provider.md),
-especially its **Conformance testing** section. Follow that guide for generic
-test placement, capability hooks, model-free rejection paths, usage assertions,
-sampling controls, live provider validation, and provider-only test rationale.
+- Test classes: `{TypeUnderTest}Tests`
+- Test methods: `MethodName_Condition_ExpectedResult`
 
 ### What to Test
 
-- **Do test**: Public API methods, edge cases, error handling, serialization/deserialization
-- **Do test**: AgentClient methods (they're the public NuGet API surface)
-- **Don't test**: Platform-specific overrides (require actual devices/simulators)
-- **Don't test**: MCP tool registration (covered by integration at runtime)
+- **Do test**: public API methods, edge cases, error handling, serialization and deserialization
+- **Do test**: behaviour that differs per platform head in that head's test project
+- **Do not** weaken or skip a test silently; report what cannot run, and why

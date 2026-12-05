@@ -11,7 +11,7 @@
 |---|---|
 | Libraries certified `IsAotCompatible` | **39** |
 | Libraries remaining (non-platform) | **0 with own diagnostics** — 5 are analyzer-clean but deliberately not certified (see below) |
-| Platform heads (UI.Maui / UI.WinUI / UI.WPF) | 0 own diagnostics; not certified (see below) |
+| Platform heads (UI.Maui / UI.WinUI / UI.WPF) | **reopened** — earlier "0" was invalid for MAUI (trim analyzer off); see `.ai/progress/trim-support-winui-maui.md` |
 | Remaining own diagnostics | **0** |
 
 ## Steps
@@ -28,7 +28,7 @@
 - [x] Phase 4c — AspNetCore: 42 → 0, certified. JSON reshaped additively: reflection overloads kept + annotated, new `JsonTypeInfo<T>` / `JsonSerializerContext` siblings (`ToResult`, `ToPaginatedResult`, `ReadAsAsync`, `ApplyDefaultJsonSerializerOptions`, `ConfigureDefaultJsonSerialization`); `GlobalExceptionHandler` uses an internal source-generated `ProblemDetailsJsonContext`; `AddControllerWithDefaultJsonSerialization` + object-attribute HTML helpers annotated only (MVC / reflection by nature)
 - [x] Phase 4d — UI.Blazor: 22 → 0, certified. Options bound manually (MAUI precedent); `Application` reads `_configuration[nameof(Environment)]`; `[DynamicallyAccessedMembers(PublicConstructors)]` on the four service generics; `ConfigureServices` split: new trim-safe overload **without** assembly scanning, scanning overload kept + `RequiresUnreferencedCode`; `View<T>` reflection fallback suppressed (ICommandProvider is the trim-safe path)
 - [x] Phase 4e — wrapper packages: all own diagnostics resolved except the 2 EF-inherent ones in EventSourcing.EntityFramework. Four libraries are at 0 but deliberately **not** certified (see below)
-- [x] Phase 6 — platform heads: 0 own diagnostics on every TFM buildable on Windows; `ios`/`maccatalyst` not measurable here; heads deliberately not marked `IsAotCompatible`
+- [ ] Phase 6 — platform heads: **reopened 2026-12-02**. The earlier "0 own diagnostics" was invalid for UI.Maui (MAUI targets disable the trim analyzer); a real `TrimMode=full` publish finds 114 own ILLink warnings (MAUI) and 2 (WinUI). Tracked in `.ai/progress/trim-support-winui-maui.md`
 
 ## Certified (39) — `IsAotCompatible=true`, 0 own diagnostics
 
@@ -60,23 +60,22 @@ VaultSharp, Graph/Azure.Identity, OpenTelemetry exporters) were certified on own
 each SDK's trim/AOT status. The `TrimSmokeTests` app only covers what it references — extend it before relying on
 these in a trimmed publish.
 
-## Platform heads — measured 2026-12-02 (Release, own IL diagnostics)
+## Platform heads — CORRECTED 2026-12-02
 
-| Head | TFMs measured | Own diagnostics |
-|---|---|---:|
-| UI.WPF | net10.0-windows7.0, net10.0-windows10.0.26100.0, net11.0-windows10.0.26100.0 | 0 |
-| UI.WinUI | net10.0 / net11.0 windows10.0.26100.0 | 0 |
-| UI.Maui | net10.0 / net11.0 android, net10.0 / net11.0 windows10.0.26100.0 | 0 |
+The table that was here ("0 own diagnostics" on every TFM) is **invalid for UI.Maui**: MAUI's build targets set
+`EnableTrimAnalyzer=false` / `SuppressTrimAnalysisWarnings=true` unless `TrimMode=full`, `PublishAot=true` or
+`_MauiDoNotConfigureTrimAnalyzer=true`, so only the AOT analyzer ran. Measured properly:
 
-**Not measured:** `ios` and `maccatalyst` TFMs (cannot build on Windows) and `net10.0-windows8.0` / `net11.0-windows7.0` /
-`windows8.0` WPF variants (same sources as the measured ones). **Not certified:** WPF cannot be trimmed; WinUI and MAUI-on-
-Windows trimming/AOT support is a platform decision. The review doc's "46 MAUI diagnostics" was stale.
+| Head | Roslyn trim+AOT analyzers, enabled | Real `TrimMode=full` publish (ILLink), warnings in our types |
+|---|---:|---:|
+| UI.WinUI | 0 | 2 (`EventTriggerBehavior`) |
+| UI.Maui | 16 | 114 (33 `OnPlatform`, 30 `Binding`, 24 `TemplateBinding`, 19 `XamlTypeResolver`, 4 `Binding.DoNothing`, 4 other) |
 
-Fixes: `EnumUtility.GetValues(Type)` (Core, tested) replaces `Enum.GetValues(Type)` in the four enum sites;
-`SplashScreenViewModel` is an `ICommandProvider` (**derived ViewModels that add commands must override `GetCommands()`**,
-as reflection used to find them automatically); six string-path `Binding`s in MAUI `BusyIndicator`/`TabbedView`/`Window`
-became typed bindings (verified: 6 generator interceptors in the built assembly). The analyzer does not flag the
-string-path form on MAUI 10/11 — look for `new Binding(nameof(` by hand in other MAUI code.
+The Roslyn analyzers cannot see IL injected by MAUI's XAML compiler, so a trimmed publish is the only reliable measure for
+the heads. The original review's "46 MAUI diagnostics" was therefore not stale. Fixes already made in Phase 6
+(`EnumUtility.GetValues`, `SplashScreenViewModel`, six typed bindings) remain valid but do not make the heads trim-clean.
+**Update:** Phase 1 brought the full-trim publish to 0 own ILLink warnings for both heads on Windows; the 18 older suppressions were
+replaced by fixes; nothing has exercised the views trimmed yet. Details, results and plan: `.ai/progress/trim-support-winui-maui.md`, `.ai/plans/trim-support-winui-maui.md`.
 
 ## Suggested order for the next session
 
