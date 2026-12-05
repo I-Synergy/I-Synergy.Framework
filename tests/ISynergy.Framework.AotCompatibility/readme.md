@@ -57,17 +57,13 @@ This result covers the 35 libraries that still claim. The run before the four cl
 186 warnings) is recorded in `docs/AOT-READINESS-REVIEW.md`.
 
 - 35 claiming libraries, all referenced and rooted. Publish exit code 0. Binary starts and exits 0.
-- 157 IL warnings in total; **0 originate in our code**.
-- Dependency warnings, by package:
+- 0 IL warnings in total; **0 originate in our code**. Dependency warnings: none.
 
-| Origin | Warnings | Reached through |
-|---|---:|---|
-| ASP.NET Core framework (`Microsoft.AspNetCore.Mvc.*`, `Microsoft.Extensions` MVC internals) | 157 | MVC: `AddControllerWithDefaultJsonSerialization` in `ISynergy.Framework.AspNetCore` (annotated `RequiresUnreferencedCode` / `RequiresDynamicCode`) |
+Earlier run (before the MVC opt-in `AddControllerWithDefaultJsonSerialization` was removed on 2026-12-05): 157 IL
+warnings, all ASP.NET Core MVC (`Microsoft.AspNetCore.Mvc.*`, `Microsoft.Extensions` MVC internals), reached only through
+that annotated opt-in method. They are gone from this rooted analysis, because nothing in the app reaches MVC now.
 
-The 157 MVC warnings are reached only through the annotated opt-in method, so they appear in this rooted analysis but
-not in a consumer that does not call it.
-
-`ISynergy.Framework.AspNetCore` holds only while the MVC opt-in method is not called. Its claim is conditional on that.
+`ISynergy.Framework.AspNetCore` holds without a condition on the publish: no warning comes from it.
 
 ## Libraries removed from the claim (2026-12-05)
 

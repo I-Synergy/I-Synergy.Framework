@@ -123,6 +123,19 @@ Refactoring / trim and AOT compatibility
 
 ---
 
+## Current state (2026-12-05, MVC opt-in removal and Sample.Api minimal APIs)
+
+**Written By:** Claude Code. Not committed. `Directory.Packages.props` has uncommitted version bumps that were not made in this task; it is untouched and not staged.
+
+- **Removed (breaking):** `AddControllerWithDefaultJsonSerialization` (both overloads). `ConfigureDefaultJsonSerialization(IServiceCollection, bool includeControllers)` is now `ConfigureDefaultJsonSerialization(IServiceCollection)`, after the user approved removing the ignored parameter. It configures the Minimal API options only. The `ApplyDefaultJsonSerializerOptions(Mvc.JsonOptions)` overloads stay.
+- **samples/Sample.Api:** five controllers removed with `git rm` and replaced by `Endpoints/*Endpoints.cs` with explicit `.Produces`. `Serialization/SampleJsonContext.cs` is passed to `ConfigureDefaultJsonSerialization`: the context overload, because it is trim- and AOT-safe and minimal APIs resolve through it. `AddAuthorization()` is added because `UseAuthorization` needs it without MVC. The NSwag setup is unchanged.
+- **Behaviour (before/after request sets):** routes, verbs, success statuses and success bodies match. The Location header stays absolute. Not preserved: `problem+json` bodies of automatic 400s (Minimal API gives an empty 400; in Development the exception text), a request with no Content-Type and no body (415 becomes 400), OpenAPI operation IDs (`Asynchronous_Get` becomes `GetAsynchronous`). Recorded in the CHANGELOG.
+- **Verification:** AspNetCore builds for net10.0 and net11.0 with 0 warnings. Sample.Api builds with 0 warnings. The performance benchmark project builds. `tests/ISynergy.Framework.AspNetCore.Tests` passes 19/19. AOT compatibility publish exits 0; the binary exits 0; **0 IL warnings in total** (was 157 MVC), so the `ISynergy.Framework.AspNetCore` caveat no longer applies to the publish.
+- **Dymo (documentation only, done):** the `LabelPrinterService.cs` and `ServiceCollectionExtensions.cs` remarks no longer claim AOT or trim compatibility, no longer advise suppressing IL2026/IL3050, and name `AddDymoPrinterLabelIntegration`. The COM and Windows-only claims were dropped as unverified. The library builds with 0 warnings. This closes the "Next" item in the WinUI block below.
+- **Docs:** CHANGELOG (Removed breaking entries, Changed entries), `docs/AOT-READINESS-REVIEW.md` (update paragraph; caveat marked superseded), `tests/ISynergy.Framework.AotCompatibility/readme.md` (0 warnings, caveat removed), `.ai/progress/aot-samples-and-tests.md` (notes only).
+- **Still running, not stopped:** two Sample.Api processes this session started. One serves `https://localhost:7100` (baseline build, unchanged code). The other serves `https://localhost:7400` (converted build, Production). Their recorded PIDs exited while the servers kept answering, so they could not be stopped through the handle. A process listing was denied. Stop them manually.
+- **Not verified:** Sample.AppHost (references the project by path, unchanged) was not built; no Native AOT publish of Sample.Api; the request sets ran once per build.
+
 ## Current state (2026-12-05, WinUI AOT intermittent failure)
 
 **Written By:** Claude Code. Progress: `.ai/progress/winui-aot-intermittent-failure.md`. Not committed. `src/` unchanged.

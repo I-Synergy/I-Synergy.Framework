@@ -218,20 +218,22 @@ referenced or rooted. The 8 libraries without the claim are listed in its readme
 Claims that do **not** hold for their non-annotated API (left in place at Phase 1; **withdrawn on 2026-12-05**, see the update below):
 
 - `ISynergy.Framework.AspNetCore.Monitoring`: SignalR through `UseMonitorSignalR` / `AddMonitorSignalR`. Options: annotate those
-  two methods `RequiresUnreferencedCode` / `RequiresDynamicCode` (the pattern `AddControllerWithDefaultJsonSerialization` already
+  two methods `RequiresUnreferencedCode` / `RequiresDynamicCode` (the pattern `AddControllerWithDefaultJsonSerialization`, since removed, already
   uses; consumers see the warnings at their call sites, so this is a contract change), or withdraw the claim.
 - `ISynergy.Framework.Printer.Label.Dymo`: the DYMO SDK. Options: annotate `AddDymoPrinterLabelIntegration`, or withdraw the claim.
 - `ISynergy.Framework.KeyVault.OpenBao`: VaultSharp. Options: annotate `OpenBaoKeyVaultService` or its registration, or withdraw the claim.
 - `ISynergy.Framework.UI.Blazor`: `Components.ComponentProperties` reflection via the component base classes (`LocalizedComponentBase`).
   Razor components are not a Native AOT target; withdraw the claim unless the reflection path is replaced.
 
-`ISynergy.Framework.AspNetCore` holds only while the MVC opt-in method is not called. Its claim is therefore conditional.
+`ISynergy.Framework.AspNetCore` holds only while the MVC opt-in method is not called. Its claim is therefore conditional. (Superseded 2026-12-05: the MVC opt-in is removed; see the update below.)
 
 Not run: the CI job `aot-compatibility` (not run on GitHub); the completeness check has no negative test yet.
 
 **Update (2026-12-05, claims withdrawn).** `ISynergy.Framework.AspNetCore.Monitoring`, `ISynergy.Framework.Printer.Label.Dymo`, `ISynergy.Framework.KeyVault.OpenBao` and `ISynergy.Framework.UI.Blazor` no longer carry `IsAotCompatible`. This is the withdrawal option listed above, not an annotation. None of the four carries `IsTrimmable`, so none was added or kept. Each follows the convention of the non-claiming libraries (for example `Mail.SendGrid` and `Documents.Syncfusion`): the property is absent and the reason is in the compatibility app's readme. The four are removed from that app's `ProjectReference` and `TrimmerRootAssembly` items. No public API changed; no warning was suppressed.
 
 Publish of the app (`ReleaseNativeAot`, win-x64, new output folder): exit 0; 157 IL warnings, 0 from our code; the binary starts and exits 0. The 157 are all ASP.NET Core MVC (152 `Microsoft.AspNetCore.Mvc`, 5 `Microsoft.Extensions` MVC internals), reached through the annotated `AddControllerWithDefaultJsonSerialization`. None is from SignalR, Components, DYMO or VaultSharp, because those libraries are no longer analysed. The 29 warnings that left (SignalR 2, Components 2, DYMO 17, VaultSharp 8) are not fixes. `ISynergy.Framework.AspNetCore` keeps its claim, which holds only while the MVC opt-in method is not called. No `src/` project references the four libraries; only their own tests and two samples do.
+
+**Update (2026-12-05, MVC opt-in removed).** `AddControllerWithDefaultJsonSerialization` is removed (both overloads), and `samples/Sample.Api` now uses Minimal API endpoints with `ConfigureDefaultJsonSerialization(SampleJsonContext.Default)`, so it no longer references MVC controllers. The publish of `tests/ISynergy.Framework.AotCompatibility` (`ReleaseNativeAot`, win-x64, new output folder) reports **0 IL warnings in total**: 0 from our code and 0 from dependencies. The 157 MVC warnings above are gone, and the `ISynergy.Framework.AspNetCore` caveat (conditional on the MVC opt-in not being called) no longer applies. Exit 0; the binary starts and exits 0. The SignalR, DYMO and VaultSharp libraries are still not analysed, as described in the previous update.
 
 **Decided: the enum description overloads.** Council decision, implemented in `.ai/plans/enum-description-trim-annotation.md`.
 The typed `TEnum` overloads keep their contract. The `System.Enum` path no longer needs the `IL2075` suppression: it yields
