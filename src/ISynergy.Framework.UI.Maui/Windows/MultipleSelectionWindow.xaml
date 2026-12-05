@@ -16,7 +16,7 @@
             </Grid.GestureRecognizers>
         </Grid>
 
-        <ContentView ControlTemplate="{StaticResource DefaultSelectionDialogTemplate}" WidthRequest="{OnPlatform WinUI=600, Default=400}">
+        <ContentView ControlTemplate="{StaticResource DefaultSelectionDialogTemplate}" WidthRequest="{x:Static m:PlatformValues.DialogContentWidth}">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -55,7 +55,7 @@
                 HorizontalOptions="Start"
                 Text="⌘-click to select multiple items"
                 TextColor="{AppThemeBinding Light=Gray, Dark=LightGray}"
-                IsVisible="{OnPlatform MacCatalyst=True, Default=False}" />
+                IsVisible="{x:Static m:PlatformValues.IsMacCatalyst}" />
 
             <CollectionView
                 x:Name="DataSummary"
@@ -66,11 +66,11 @@
                 SelectionMode="Multiple">
 
                 <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="{x:Null}">
+                    <DataTemplate x:DataType="x:Object">
                         <Grid x:Name="ItemRoot" Padding="10" Background="Transparent">
                             <Label
                                 Margin="10,0"
-                                Text="{Binding}"
+                                Text="{Binding .}"
                                 VerticalOptions="Center" />
 
                             <VisualStateManager.VisualStateGroups>

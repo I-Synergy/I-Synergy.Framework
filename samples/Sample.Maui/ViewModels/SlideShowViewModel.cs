@@ -145,10 +145,10 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
 
     protected override void Dispose(bool disposing)
     {
-        base.Dispose(disposing);
-
         if (disposing)
         {
+            // Stop the timers before the base class runs: the base disposes and clears every observable
+            // property, which would make these fields null while the timers can still tick.
             if (SlideshowTimer is not null)
             {
                 SlideshowTimer.Stop();
@@ -163,5 +163,7 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
                 UpdateSourceTimer.Dispose();
             }
         }
+
+        base.Dispose(disposing);
     }
 }

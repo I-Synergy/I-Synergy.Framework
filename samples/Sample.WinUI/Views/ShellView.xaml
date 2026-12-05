@@ -29,15 +29,10 @@
         <FrameworkNavigation:MenuItemTemplateSelector x:Key="ItemSelector">
             <FrameworkNavigation:MenuItemTemplateSelector.ItemTemplate>
                 <DataTemplate x:DataType="models:NavigationItem">
-                    <NavigationViewItem Content="{x:Bind Name}">
+                    <NavigationViewItem Content="{x:Bind Name}" Tapped="NavigationItem_Tapped">
                         <NavigationViewItem.Icon>
                             <PathIcon Data="{x:Bind Icon, Converter={StaticResource StringToGeometryConverter}}" />
                         </NavigationViewItem.Icon>
-                        <i:Interaction.Behaviors>
-                            <i:EventTriggerBehavior EventName="Tapped">
-                                <i:InvokeCommandAction Command="{x:Bind Command}" CommandParameter="{x:Bind CommandParameter}" />
-                            </i:EventTriggerBehavior>
-                        </i:Interaction.Behaviors>
                     </NavigationViewItem>
                 </DataTemplate>
             </FrameworkNavigation:MenuItemTemplateSelector.ItemTemplate>
@@ -117,15 +112,11 @@
                          exact size, padding and indentation of the menu items above it. -->
                     <NavigationViewItem
                         Content="{m:LanguageResource Key=Help}"
-                        SelectsOnInvoked="False">
+                        SelectsOnInvoked="False"
+                        Tapped="HelpItem_Tapped">
                         <NavigationViewItem.Icon>
                             <FontIcon Glyph="&#xE897;" />
                         </NavigationViewItem.Icon>
-                        <i:Interaction.Behaviors>
-                            <i:EventTriggerBehavior EventName="Tapped">
-                                <i:InvokeCommandAction Command="{Binding HelpCommand}" />
-                            </i:EventTriggerBehavior>
-                        </i:Interaction.Behaviors>
                     </NavigationViewItem>
                     <TextBlock
                         Style="{StaticResource AppMutedLabel}"

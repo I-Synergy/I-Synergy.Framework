@@ -1,3 +1,6 @@
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+
 namespace Sample.Views.Controls;
 
 /// <summary>
@@ -12,4 +15,10 @@ public sealed partial class BaseList
     {
         this.InitializeComponent();
     }
+
+    private void SearchQuery_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args) =>
+        ViewCommands.Search(DataContext, sender.Text);
+
+    private void DataSummary_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) =>
+        ViewCommands.Submit(DataContext);
 }

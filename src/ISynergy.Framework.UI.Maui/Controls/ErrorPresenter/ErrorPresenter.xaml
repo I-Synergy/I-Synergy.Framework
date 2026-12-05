@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:base="clr-namespace:ISynergy.Framework.Core.Base;assembly=ISynergy.Framework.Core"
     xmlns:converters="clr-namespace:ISynergy.Framework.UI.Converters"
+    xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Runtime"
     x:DataType="base:ObservableValidatedClass"
     Margin="0,5"
     IsVisible="{Binding HasErrors}"
@@ -16,7 +17,7 @@
         </Border.StrokeShape>
         <StackLayout Margin="10" BindableLayout.ItemsSource="{Binding Errors}">
             <BindableLayout.ItemTemplate>
-                <DataTemplate x:DataType="{x:Null}">
+                <DataTemplate x:DataType="scg:KeyValuePair(x:String,x:String)">
                     <Label>
                         <Label.FormattedText>
                             <FormattedString>

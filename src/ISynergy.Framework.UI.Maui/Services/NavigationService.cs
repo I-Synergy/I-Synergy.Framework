@@ -68,6 +68,15 @@ public partial class NavigationService : BaseNavigationService
 
     protected override void SetFrameContent(object frame, IView page) => ((INavigationHost)frame).SetContent(page);
 
+    /// <summary>
+    /// Clears the page's binding context so bindings stop writing into the view model before its scope is disposed.
+    /// </summary>
+    protected override void DetachFrameView(IView view)
+    {
+        if (view is Page page)
+            page.BindingContext = null;
+    }
+
     // -----------------------------------------------------------------------
     // Abstract: Window content accessors
     // -----------------------------------------------------------------------
@@ -140,6 +149,10 @@ public partial class NavigationService : BaseNavigationService
             var poppedPage = mainPage.Navigation.ModalStack[^1];
             await mainPage.Navigation.PopModalAsync(Animated);
 
+            // Detach the page from its view model BEFORE the scope that owns the view model is
+            // disposed. Otherwise two-way bindings still attached to the page write into a disposed view model.
+            CleanupPageResources(poppedPage);
+
             if (_modals.Count > 0)
             {
                 var modal = _modals.Pop();
@@ -151,7 +164,6 @@ public partial class NavigationService : BaseNavigationService
                 }
             }
 
-            CleanupPageResources(poppedPage);
             OnBackStackChanged(EventArgs.Empty);
             return;
         }
@@ -314,7 +326,7 @@ public partial class NavigationService : BaseNavigationService
     /// short-circuit, the deferred dispatch and the completion signalling testable.
     /// </remarks>
     /// <param name="hasHandler">Whether the window is attached to a platform handler.</param>
-    /// <param name="dispatchDelayed">Schedules <paramref name="action"/> on a later dispatcher turn.</param>
+    /// <param name="dispatchDelayed">Schedules the supplied action on a later dispatcher turn.</param>
     /// <param name="updateContent">Re-applies the content mapping.</param>
     /// <returns>A task that completes once the mapping has been re-applied.</returns>
     internal static Task ReapplyWindowContentAsync(
@@ -376,7 +388,12 @@ public partial class NavigationService : BaseNavigationService
     {
         while (_modals.Count > 0)
         {
-            try { _modals.Pop().Scope.Dispose(); }
+            var modal = _modals.Pop();
+
+            // Detach before disposing the scope, same ordering as GoBackAsync.
+            CleanupPageResources(modal.Page);
+
+            try { modal.Scope.Dispose(); }
             catch (Exception ex) { _logger.LogError(ex, "Error disposing a modal scope during shutdown"); }
         }
 

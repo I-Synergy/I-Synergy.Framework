@@ -1,3 +1,4 @@
+using Microsoft.Maui.Controls.Xaml;
 using ISynergy.Framework.Globalization.Services;
 using System.ComponentModel;
 
@@ -10,6 +11,7 @@ namespace ISynergy.Framework.UI.Markup;
 /// <seealso cref="IMarkupExtension" />
 [Bindable(BindableSupport.Yes)]
 [ContentProperty(nameof(Key))]
+[AcceptEmptyServiceProvider]
 public class GetStringExtension : IMarkupExtension<string>
 {
     /// <summary>

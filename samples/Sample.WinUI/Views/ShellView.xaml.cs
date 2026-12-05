@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Models;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.UI.Abstractions.Views;
 using ISynergy.Framework.UI.Controls;
@@ -8,6 +9,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Sample.ViewModels;
 
 
@@ -113,4 +115,16 @@ public sealed partial class ShellView : View, IShellView
 
     private async void RootNavigationView_BackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args) =>
         await _navigationService.GoBackAsync();
+
+    private void NavigationItem_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: NavigationItem item })
+            ViewCommands.Execute(item.Command, item.CommandParameter);
+    }
+
+    private void HelpItem_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (DataContext is ShellViewModel viewModel)
+            ViewCommands.Execute(viewModel.HelpCommand, null);
+    }
 }

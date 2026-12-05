@@ -62,11 +62,58 @@ public static class MauiAppBuilderExtensions
     /// <typeparam name="TResource">The resource type for localization.</typeparam>
     /// <param name="appBuilder">The MAUI app builder.</param>
     /// <param name="action">Additional service configuration action.</param>
+    /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
+    /// <remarks>
+    /// Trim- and AOT-safe: nothing is discovered by scanning. Register views, windows and view models explicitly in
+    /// <paramref name="action"/> with <c>RegisterView</c>, <c>RegisterWindow</c> and <c>RegisterViewModel</c>.
+    /// </remarks>
+#pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
+    public static MauiAppBuilder ConfigureServices<
+        TApplication,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
+        TResource>(
+        this MauiAppBuilder appBuilder,
+        Action<MauiAppBuilder> action)
+        where TApplication : class, Microsoft.Maui.IApplication
+        where TContext : class, IContext
+        where TCommonServices : class, ICommonServices
+        where TExceptionHandlerService : class, IExceptionHandlerService
+        where TSettingsService : class, ISettingsService
+        where TResource : class
+#pragma warning restore S2436
+    {
+        AddFrameworkServices<TApplication, TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(appBuilder);
+        appBuilder.Services.RegisterHeadFrameworkTypes();
+
+#if WINDOWS
+        // WinUI needs a focus-visual and cursor pass on the shell controls that MAUI cannot express;
+        // registering it here keeps that platform detail out of the applications.
+        ISynergy.Framework.UI.Maui.Platforms.Windows.Extensions.ShellChromeStyler.Register();
+#endif
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all services.
+    /// </summary>
+    /// <typeparam name="TApplication">The MAUI application type.</typeparam>
+    /// <typeparam name="TContext">The application context type.</typeparam>
+    /// <typeparam name="TCommonServices">The common services type.</typeparam>
+    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
+    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
+    /// <typeparam name="TResource">The resource type for localization.</typeparam>
+    /// <param name="appBuilder">The MAUI app builder.</param>
+    /// <param name="action">Additional service configuration action.</param>
     /// <param name="assembly">The assembly to scan for ViewModels and Views.</param>
     /// <param name="assemblyFilter">A filter function for assembly names.</param>
     /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "View, ViewModel and Window types are rooted by the application XAML compilation and direct references; RegisterAssemblies only rediscovers types the application already preserves. typeof(TResource) is statically known, so its ResourceManager is preserved at compile time.")]
+    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors; not trim-compatible. Use the overload without assembly scanning when trimming.")]
 #pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
     public static MauiAppBuilder ConfigureServices<
         TApplication,
@@ -86,6 +133,51 @@ public static class MauiAppBuilderExtensions
         where TSettingsService : class, ISettingsService
         where TResource : class
 #pragma warning restore S2436
+    {
+        AddFrameworkServices<TApplication, TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(appBuilder);
+
+        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
+
+#if WINDOWS
+        // WinUI needs a focus-visual and cursor pass on the shell controls that MAUI cannot express;
+        // registering it here keeps that platform detail out of the applications.
+        ISynergy.Framework.UI.Maui.Platforms.Windows.Extensions.ShellChromeStyler.Register();
+#endif
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the views, windows and view models that assembly scanning would find in the framework's own
+    /// assemblies, so the built-in dialogs and selection views work without scanning.
+    /// </summary>
+    internal static void RegisterHeadFrameworkTypes(this IServiceCollection services)
+    {
+        services.RegisterFrameworkViewModels();
+        services.RegisterView(typeof(SingleSelectionView));
+        services.RegisterView(typeof(MultipleSelectionView));
+        services.RegisterWindow(typeof(Windows.MultipleSelectionWindow));
+        services.RegisterWindow(typeof(Windows.NoteWindow));
+        services.RegisterWindow(typeof(Windows.SingleSelectionWindow));
+    }
+
+#pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
+    private static void AddFrameworkServices<
+        TApplication,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
+        TResource>(
+        MauiAppBuilder appBuilder)
+        where TApplication : class, Microsoft.Maui.IApplication
+        where TContext : class, IContext
+        where TCommonServices : class, ICommonServices
+        where TExceptionHandlerService : class, IExceptionHandlerService
+        where TSettingsService : class, ISettingsService
+        where TResource : class
     {
         appBuilder.Services.AddOptions();
 
@@ -155,18 +247,6 @@ public static class MauiAppBuilderExtensions
         appBuilder.Services.TryAddSingleton<IThemeService, ThemeService>();
         appBuilder.Services.TryAddSingleton<IClipboardService, ClipboardService>();
         appBuilder.Services.TryAddSingleton<IFileService<FileResult>, FileService>();
-
-        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
-
-#if WINDOWS
-        // WinUI needs a focus-visual and cursor pass on the shell controls that MAUI cannot express;
-        // registering it here keeps that platform detail out of the applications.
-        ISynergy.Framework.UI.Maui.Platforms.Windows.Extensions.ShellChromeStyler.Register();
-#endif
-
-        action.Invoke(appBuilder);
-
-        return appBuilder;
     }
 
     /// <summary>
@@ -180,7 +260,7 @@ public static class MauiAppBuilderExtensions
     /// <typeparam name="TApplication">The MAUI application type.</typeparam>
     /// <param name="appBuilder">The MAUI app builder.</param>
     /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
-    public static MauiAppBuilder UseMauiAppForCurrentHead<TApplication>(this MauiAppBuilder appBuilder)
+    public static MauiAppBuilder UseMauiAppForCurrentHead<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApplication>(this MauiAppBuilder appBuilder)
         where TApplication : class, IApplication
     {
         // MCTME001 (CommunityToolkit.Maui) expects UseMauiApp<T>() in the application's own chain; it

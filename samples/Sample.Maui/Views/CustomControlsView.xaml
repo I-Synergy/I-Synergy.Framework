@@ -66,7 +66,7 @@
                     <Label Text="Theme:" />
                     <Picker ItemsSource="{m:EnumCollection EnumType={x:Type core_enums:Themes}}"
                             SelectedItem="{Binding SelectedTheme}"
-                            ItemDisplayBinding="{Binding ., Converter={StaticResource EnumToDescriptionConverter}}"
+                            ItemDisplayBinding="{Binding Path=., Converter={StaticResource EnumToDescriptionConverter}, x:DataType=core_enums:Themes}"
                             FontSize="14" />
                 </VerticalStackLayout>
 

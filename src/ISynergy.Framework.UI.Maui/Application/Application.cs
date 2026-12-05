@@ -326,7 +326,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
 
             var configuration = (IPlatformApplication.Current ?? throw new InvalidOperationException("Platform application is not available.")).Services.GetRequiredService<IConfiguration>();
 
-            var environmentFromConfig = configuration.GetValue<string?>(nameof(Environment), null);
+            var environmentFromConfig = configuration[nameof(Environment)];
 
             if (!string.IsNullOrEmpty(environmentFromConfig))
             {

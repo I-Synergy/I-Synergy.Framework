@@ -97,13 +97,19 @@ public partial class TestItemsListViewModel : ViewModelBladeView<TestItem>, IVie
     /// <param name="commonServices">The common service.</param>
     /// <param name="bladeService"></param>
     /// <param name="logger"></param>
-    public TestItemsListViewModel(ICommonServices commonServices, IBladeService bladeService, ILogger<TestItemsListViewModel> logger)
-        : base(commonServices, logger)
+    public TestItemsListViewModel(ICommonServices commonServices, IBladeService bladeService, ILogger<ViewModelBladeView<TestItem>> logger)
+        : base(commonServices, logger, CloneItem)
     {
         _bladeService = bladeService;
 
         ClearCommand = new RelayCommand(ClearItems);
     }
+
+    /// <summary>
+    /// Copies the selected item for the edit command. Explicit copy instead of reflection-based JSON cloning, so the
+    /// view model trims safely. The sample never sets the item's command properties, so nothing else needs copying.
+    /// </summary>
+    private static TestItem CloneItem(TestItem item) => new() { Id = item.Id, Description = item.Description };
 
     public override async Task InitializeAsync()
     {

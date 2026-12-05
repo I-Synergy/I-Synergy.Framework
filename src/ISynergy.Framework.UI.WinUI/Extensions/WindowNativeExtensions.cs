@@ -15,10 +15,12 @@ public static partial class WindowNativeExtensions
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_LAYOUTRTL = 0x00400000;
 
-    [LibraryImport("user32.dll", SetLastError = true)]
+    // user32.dll exports GetWindowLongW/SetWindowLongW, not the unsuffixed names. Without the EntryPoint the
+    // process fails at the first call with "Unable to find an entry point named 'GetWindowLong'".
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
     private static partial int GetWindowLong(nint hWnd, int nIndex);
 
-    [LibraryImport("user32.dll", SetLastError = true)]
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
     private static partial int SetWindowLong(nint hWnd, int nIndex, int dwNewLong);
 
     /// <summary>

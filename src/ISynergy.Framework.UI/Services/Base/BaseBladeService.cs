@@ -20,6 +20,12 @@ public abstract class BaseBladeService : IBladeService
 {
     private readonly IServiceScopeFactory _scopeFactory;
 
+    // Per blade view model: the state of its current open.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IViewModelBlade, BladeOpen> _bladeOpens = new();
+
+    // Per view: the ticket of its latest open. An earlier open of the same view is superseded.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IView, object> _viewOpenTickets = new();
+
     private readonly IExceptionHandlerService _exceptionHandlerService;
     private readonly ILogger _logger;
 
@@ -107,7 +113,34 @@ public abstract class BaseBladeService : IBladeService
             // Platform-specific view resolution and blade setup.
             // The scope's ServiceProvider is passed so the view can be resolved
             // from the SAME scope as the ViewModel.
-            await SetupAndOpenBladeAsync(ResolveBladeHost(owner, hostTarget), bladeVm, scope.ServiceProvider);
+            var open = BeginBladeOpen(bladeVm);
+            try
+            {
+                await SetupAndOpenBladeAsync(ResolveBladeHost(owner, hostTarget), bladeVm, scope.ServiceProvider);
+            }
+            finally
+            {
+                EndBladeOpen(bladeVm, open);
+            }
+
+            // The blade was closed while it was opening, or a later open of the same view replaced it, so
+            // nothing is shown. Release the scope; report the close only when the blade really was closed.
+            if (open.Closed || !open.Shown)
+            {
+                if (open.Closed && closedEventHandler is not null)
+                    _ = HandleBladeClosedAsync(closedEventHandler, typeof(TBladeViewModel).Name).SafeFireAndForget();
+
+                try
+                {
+                    scope.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Blade scope disposal failed for {ViewModelType}", typeof(TBladeViewModel).Name);
+                }
+
+                return;
+            }
 
             // Scope cleanup when the blade closes. Registered AFTER the owner has wired its own
             // Closed handler (PrepareOwnerForBlade), so the blade is removed from the owner's
@@ -167,16 +200,105 @@ public abstract class BaseBladeService : IBladeService
 
         PrepareOwnerForBlade(owner, bladeVm);
 
-        // Wait for the view to finish loading
-        var loadTask = MonitorViewLoadAsync(view);
+        var ticket = BeginViewOpen(view);
 
+        // Wait for the view to finish loading. The blade may be closed, or the view reopened, while it waits.
+        await MonitorViewLoadAsync(view);
+
+        if (!IsCurrentBladeOpen(view, bladeVm, ticket))
+            return;
+
+        // Only a blade that is still open is initialized, notified and shown.
         if (!bladeVm.IsInitialized)
             await bladeVm.InitializeAsync();
 
-        await loadTask;
+        if (!IsCurrentBladeOpen(view, bladeVm, ticket))
+            return;
 
         SafeOnNavigatedTo(bladeVm);
+        ShowBlade(owner, bladeVm, view);
+    }
+
+    /// <summary>
+    /// Starts tracking one open of a blade view model. The returned state records whether the blade was
+    /// closed before it was shown.
+    /// </summary>
+    private BladeOpen BeginBladeOpen(IViewModelBlade bladeVm)
+    {
+        var open = new BladeOpen();
+        open.Handler = (_, _) => open.Closed = true;
+        bladeVm.Closed += open.Handler;
+        _bladeOpens.AddOrUpdate(bladeVm, open);
+        return open;
+    }
+
+    /// <summary>
+    /// Stops tracking an open of a blade view model. A later open of the same blade keeps its own state.
+    /// </summary>
+    private void EndBladeOpen(IViewModelBlade bladeVm, BladeOpen open)
+    {
+        bladeVm.Closed -= open.Handler;
+
+        if (_bladeOpens.TryGetValue(bladeVm, out var current) && ReferenceEquals(current, open))
+            _bladeOpens.Remove(bladeVm);
+    }
+
+    /// <summary>
+    /// Starts a new open of a view. An earlier open of the same view (a singleton view reopened while its
+    /// previous load is pending) is superseded by the ticket returned here.
+    /// </summary>
+    protected object BeginViewOpen(IView view)
+    {
+        var ticket = new object();
+        _viewOpenTickets.AddOrUpdate(view, ticket);
+        return ticket;
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> when the blade opened by <paramref name="ticket"/> may still be initialized and shown:
+    /// the view has not been reopened, the blade has not been closed, and the view still shows this blade.
+    /// Only the same view and the same blade are considered, so other blades are not affected.
+    /// </summary>
+    protected bool IsCurrentBladeOpen(IView view, IViewModelBlade bladeVm, object ticket)
+    {
+        return _viewOpenTickets.TryGetValue(view, out var current)
+            && ReferenceEquals(current, ticket)
+            && !IsBladeClosed(bladeVm)
+            && ReferenceEquals(view.ViewModel, bladeVm)
+            && !bladeVm.IsDisposed;
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> when the blade was closed during its current open.
+    /// </summary>
+    protected bool IsBladeClosed(IViewModelBlade bladeVm) =>
+        _bladeOpens.TryGetValue(bladeVm, out var open) && open.Closed;
+
+    /// <summary>
+    /// Records that the blade is shown, so the open is complete and the scope is kept for the blade's lifetime.
+    /// </summary>
+    protected void MarkBladeShown(IViewModelBlade bladeVm)
+    {
+        if (_bladeOpens.TryGetValue(bladeVm, out var open))
+            open.Shown = true;
+    }
+
+    /// <summary>
+    /// Adds the blade view to the owner and records that the blade is shown.
+    /// </summary>
+    protected void ShowBlade(IViewModelBladeView owner, IViewModelBlade bladeVm, IView view)
+    {
         AddBladeToOwner(owner, view);
+        MarkBladeShown(bladeVm);
+    }
+
+    private sealed class BladeOpen
+    {
+        public bool Closed { get; set; }
+
+        public bool Shown { get; set; }
+
+        public EventHandler? Handler { get; set; }
     }
 
     /// <summary>
@@ -293,8 +415,6 @@ public abstract class BaseBladeService : IBladeService
     /// </summary>
     // The ViewModel is resolved by the navigation container, so the application instantiates it and the
     // trimmer preserves its command properties.
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "The ViewModel is instantiated by the application and therefore preserved by the trimmer.")]
     protected void PrepareOwnerForBlade(IViewModelBladeView owner, IViewModelBlade bladeVm)
     {
         if (owner is IViewModel ownerVm)

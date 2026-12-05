@@ -1,0 +1,18 @@
+using ISynergy.Framework.Core.Base;
+
+namespace ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles;
+
+/// <summary>
+/// Holds a <see cref="SmokeIdentityModel"/> so that assignments go through <c>SetValue</c>.
+/// </summary>
+public sealed class SmokeIdentityHolder : ObservableClass
+{
+    /// <summary>
+    /// Gets or sets the held model.
+    /// </summary>
+    public SmokeIdentityModel? Item
+    {
+        get => GetValue<SmokeIdentityModel?>();
+        set => SetValue(value);
+    }
+}

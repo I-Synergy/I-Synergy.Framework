@@ -48,7 +48,8 @@ namespace ISynergy.Framework.UI.ViewModels.Base
         }
 
         protected BaseShellViewModel(ICommonServices commonServices, IDialogService dialogService, INavigationService navigationService, ISettingsService settingsService, IThemeService themeService, ILogger<BaseShellViewModel> logger)
-        : base(commonServices, logger)
+        // The shell never edits navigation items, so it needs no cloning (and no reflection-based serialization).
+        : base(commonServices, logger, static item => item)
         {
             _dialogService = dialogService;
             _navigationService = navigationService;

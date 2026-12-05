@@ -73,12 +73,8 @@
             RelativePanel.AlignLeftWithPanel="True"
             RelativePanel.AlignRightWithPanel="True"
             RelativePanel.Below="MenuLayout"
-            SelectedItem="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-            <i:Interaction.Behaviors>
-                <i:EventTriggerBehavior EventName="DoubleTapped">
-                    <i:InvokeCommandAction Command="{Binding SubmitCommand}" CommandParameter="{Binding SelectedItem}" />
-                </i:EventTriggerBehavior>
-            </i:Interaction.Behaviors>
+            SelectedItem="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            DoubleTapped="DataSummary_DoubleTapped">
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <Grid Margin="4">

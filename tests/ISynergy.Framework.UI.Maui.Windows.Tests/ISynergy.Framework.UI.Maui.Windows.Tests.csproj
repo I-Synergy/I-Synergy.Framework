@@ -6,6 +6,10 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>ISynergy.Framework.UI.Maui</RootNamespace>
     <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+    <!-- The sample is referenced for its types only. Its image and splash assets are processed by the sample's own build, and
+         the Resizetizer would otherwise collect them again through the project reference and fail on duplicate names. -->
+    <EnableMauiImageProcessing>false</EnableMauiImageProcessing>
+    <EnableMauiSplashScreenProcessing>false</EnableMauiSplashScreenProcessing>
   </PropertyGroup>
   
   <ItemGroup>
@@ -26,6 +30,16 @@
          Windows-only; restore it there, where the windows TFM exists. -->
     <ProjectReference Include="..\..\src\ISynergy.Framework.UI.Maui\ISynergy.Framework.UI.Maui.csproj"
                       Condition="$([MSBuild]::IsOSPlatform('windows'))" />
+    <!-- The sample's explicit registration is compared with assembly scanning (SampleRegistrationParityTests). -->
+    <ProjectReference Include="..\..\samples\Sample.Maui\Sample.Maui.csproj"
+                      Condition="$([MSBuild]::IsOSPlatform('windows'))" />
     <ProjectReference Include="..\ISynergy.Framework.UI.Tests\ISynergy.Framework.UI.Tests.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shared trim smoke scenarios run here on the JIT (see Smoke/TrimSmokeScenarioTests.cs). -->
+    <Compile Include="..\ISynergy.Framework.UI.Maui.TrimSmokeTests\Scenarios\**\*.cs" Link="TrimSmoke\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- SmokeResources is the TResource of ConfigureServices; the framework looks its resource up by full name. -->
+    <EmbeddedResource Include="..\ISynergy.Framework.UI.Maui.TrimSmokeTests\Scenarios\Doubles\SmokeResources.resx" LogicalName="ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles.SmokeResources.resources" />
   </ItemGroup>
 </Project>

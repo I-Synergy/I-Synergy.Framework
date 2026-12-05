@@ -51,15 +51,15 @@ public class EnumToBooleanConverter : IValueConverter
     /// <param name="targetType">Type of the target.</param>
     /// <param name="parameter">The parameter.</param>
     /// <param name="culture">The culture.</param>
-    /// <returns>The parsed enum value when checked, or <see cref="Binding.DoNothing"/> when unchecked.</returns>
+    /// <returns>The parsed enum value when checked, or <see cref="BindableProperty.UnsetValue"/> when unchecked.</returns>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         // Only update the bound value when this RadioButton is checked
         if (value is bool isChecked && isChecked && parameter is string enumString)
             return Enum.Parse(EnumType, enumString);
 
-        // Return DoNothing to prevent unchecked RadioButtons from updating the binding
-        return Binding.DoNothing;
+        // UnsetValue leaves the source untouched, so unchecked RadioButtons do not update the binding
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -117,12 +117,12 @@ public class EnumToStringConverter : IValueConverter
     /// <param name="parameter">The parameter.</param>
     /// <param name="culture">The culture.</param>
     /// <returns>System.Object.</returns>
-    [UnconditionalSuppressMessage("Trimming", "IL2057:TypeGetType",
-        Justification = "The enum type name is a fully-qualified string set in XAML; the consuming application must preserve the enum type. Documented in XML remarks.")]
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var paramString = parameter?.ToString();
-        if (!string.IsNullOrEmpty(paramString) && Type.GetType(paramString) is { } type && type.IsEnum && value is not null)
+        var type = parameter as Type ?? EnumTypeRegistry.Resolve(paramString, value?.GetType());
+
+        if (type is { IsEnum: true } && value is not null)
             return (Enum.Parse(type, value.ToString()!) as Enum)?.GetLocalizedDescription();
 
         if (value is not null)

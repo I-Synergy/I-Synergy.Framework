@@ -57,7 +57,14 @@
                                     Color="{DynamicResource White}" />
                             </MenuFlyoutItem.IconImageSource>
                             <MenuFlyoutItem.KeyboardAccelerators>
-                                <KeyboardAccelerator Key="{OnPlatform MacCatalyst=UIKeyInputF5, WinUI=F5}" Modifiers="None" />
+                                <KeyboardAccelerator Modifiers="None">
+                                    <KeyboardAccelerator.Key>
+                                        <OnPlatform x:TypeArguments="x:String">
+                                            <On Platform="MacCatalyst" Value="UIKeyInputF5" />
+                                            <On Platform="WinUI" Value="F5" />
+                                        </OnPlatform>
+                                    </KeyboardAccelerator.Key>
+                                </KeyboardAccelerator>
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
                     </MenuFlyout>

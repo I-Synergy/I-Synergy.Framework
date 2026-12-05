@@ -22,7 +22,8 @@ public sealed class BladeHostViewModel : ViewModelBladeView<object>
     public BladeHostViewModel(
         ICommonServices commonServices,
         ILogger<BladeHostViewModel> logger)
-        : base(commonServices, logger)
+        // The host never edits its items, so it needs no cloning (and no reflection-based serialization).
+        : base(commonServices, logger, static item => item)
     {
     }
 

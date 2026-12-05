@@ -41,8 +41,7 @@ public static class WpfAppBuilderExtensions
     /// <param name="assembly"></param>
     /// <param name="assemblyFilter"></param>
     /// <returns></returns>
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "View, ViewModel and Window types are rooted by the application XAML compilation and direct references; RegisterAssemblies only rediscovers types the application already preserves. typeof(TResource) is statically known, so its ResourceManager is preserved at compile time.")]
+    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors through RegisterAssemblies; not trim-compatible. Types are only found if the application still references them.")]
 #pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
     public static IHostBuilder ConfigureServices<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,

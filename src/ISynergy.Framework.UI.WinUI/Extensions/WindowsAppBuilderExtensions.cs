@@ -39,11 +39,52 @@ public static class WindowsAppBuilderExtensions
     /// <typeparam name="TResource"></typeparam>
     /// <param name="appBuilder"></param>
     /// <param name="action"></param>
+    /// <returns></returns>
+    /// <remarks>
+    /// Trim- and AOT-safe: nothing is discovered by scanning. Register views, windows and view models explicitly in
+    /// <paramref name="action"/> with <c>RegisterView</c>, <c>RegisterWindow</c> and <c>RegisterViewModel</c>.
+    /// </remarks>
+#pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
+    public static IHostApplicationBuilder ConfigureServices<
+        TApplication,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
+        TResource>(
+        this IHostApplicationBuilder appBuilder,
+        Action<IHostApplicationBuilder> action)
+        where TApplication : Application
+        where TContext : class, IContext
+        where TCommonServices : class, ICommonServices
+        where TExceptionHandlerService : class, IExceptionHandlerService
+        where TSettingsService : class, ISettingsService
+        where TResource : class
+#pragma warning restore S2436
+    {
+        AddFrameworkServices<TApplication, TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(appBuilder);
+        appBuilder.Services.RegisterHeadFrameworkTypes();
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all appBuilder.
+    /// </summary>
+    /// <typeparam name="TApplication"></typeparam>
+    /// <typeparam name="TContext"></typeparam>
+    /// <typeparam name="TCommonServices"></typeparam>
+    /// <typeparam name="TExceptionHandlerService"></typeparam>
+    /// <typeparam name="TSettingsService"></typeparam>
+    /// <typeparam name="TResource"></typeparam>
+    /// <param name="appBuilder"></param>
+    /// <param name="action"></param>
     /// <param name="assembly"></param>
     /// <param name="assemblyFilter"></param>
     /// <returns></returns>
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "View, ViewModel and Window types are rooted by the application XAML compilation (XamlTypeInfo) and direct references; RegisterAssemblies only rediscovers types the application already preserves. typeof(TResource) is statically known, so its ResourceManager is preserved at compile time.")]
+    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors; not trim-compatible. Use the overload without assembly scanning when trimming.")]
 #pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
     public static IHostApplicationBuilder ConfigureServices<
         TApplication,
@@ -63,6 +104,44 @@ public static class WindowsAppBuilderExtensions
         where TSettingsService : class, ISettingsService
         where TResource : class
 #pragma warning restore S2436
+    {
+        AddFrameworkServices<TApplication, TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(appBuilder);
+
+        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the views, windows and view models that assembly scanning would find in the framework's own
+    /// assemblies, so the built-in dialogs and selection views work without scanning.
+    /// </summary>
+    internal static void RegisterHeadFrameworkTypes(this IServiceCollection services)
+    {
+        services.RegisterFrameworkViewModels();
+        services.RegisterViewModel(typeof(ViewModels.SplashScreenViewModel));
+        services.RegisterView(typeof(SingleSelectionView));
+        services.RegisterView(typeof(MultipleSelectionView));
+        services.RegisterWindow(typeof(NoteWindow));
+    }
+
+#pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
+    private static void AddFrameworkServices<
+        TApplication,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
+        TResource>(
+        IHostApplicationBuilder appBuilder)
+        where TApplication : Application
+        where TContext : class, IContext
+        where TCommonServices : class, ICommonServices
+        where TExceptionHandlerService : class, IExceptionHandlerService
+        where TSettingsService : class, ISettingsService
+        where TResource : class
     {
         appBuilder.Services.AddOptions();
 
@@ -131,12 +210,6 @@ public static class WindowsAppBuilderExtensions
         appBuilder.Services.TryAddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
         appBuilder.Services.TryAddSingleton<IClipboardService, ClipboardService>();
         appBuilder.Services.TryAddSingleton<IFileService<FileResult>, FileService>();
-
-        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
-
-        action.Invoke(appBuilder);
-
-        return appBuilder;
     }
 
     /// <summary>

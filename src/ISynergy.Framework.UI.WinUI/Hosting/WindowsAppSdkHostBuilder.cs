@@ -90,7 +90,16 @@ public sealed class WindowsAppSdkHostBuilder<[DynamicallyAccessedMembers(Dynamic
     /// <summary>
     /// Builds and returns an initialized <see cref="IHost"/>. This can only be called once.
     /// </summary>
-    public IHost Build()
+    [RequiresUnreferencedCode("Emits the HostBuilding/HostBuilt diagnostic events, whose payloads listeners read by reflection; use BuildWithoutDiagnostics when trimming.")]
+    public IHost Build() => BuildHost(WriteDiagnostic);
+
+    /// <summary>
+    /// Builds the host without emitting the <c>HostBuilding</c> and <c>HostBuilt</c> diagnostic events. Trim- and AOT-safe.
+    /// </summary>
+    /// <returns>The built host.</returns>
+    public IHost BuildWithoutDiagnostics() => BuildHost(null);
+
+    private IHost BuildHost(Action<DiagnosticSource, string, object>? writeDiagnostic)
     {
         if (_hostBuilt)
             throw new InvalidOperationException("Build can only be called once.");
@@ -101,8 +110,8 @@ public sealed class WindowsAppSdkHostBuilder<[DynamicallyAccessedMembers(Dynamic
         const string hostBuildingEventName = "HostBuilding";
         const string hostBuiltEventName = "HostBuilt";
 
-        if (diagnosticListener.IsEnabled() && diagnosticListener.IsEnabled(hostBuildingEventName))
-            Write(diagnosticListener, hostBuildingEventName, this);
+        if (writeDiagnostic is not null && diagnosticListener.IsEnabled() && diagnosticListener.IsEnabled(hostBuildingEventName))
+            writeDiagnostic(diagnosticListener, hostBuildingEventName, this);
 
         _services.AddSingleton<IHost>(sp => new WindowsAppSdkHost<TApp>(
             sp,
@@ -122,16 +131,15 @@ public sealed class WindowsAppSdkHostBuilder<[DynamicallyAccessedMembers(Dynamic
 
         var host = serviceProvider.GetRequiredService<IHost>();
 
-        if (diagnosticListener.IsEnabled() && diagnosticListener.IsEnabled(hostBuiltEventName))
-            Write(diagnosticListener, hostBuiltEventName, host);
+        if (writeDiagnostic is not null && diagnosticListener.IsEnabled() && diagnosticListener.IsEnabled(hostBuiltEventName))
+            writeDiagnostic(diagnosticListener, hostBuiltEventName, host);
 
         return host;
     }
 
-    [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:UnrecognizedReflectionPattern",
-        Justification = "The values being passed into Write are being consumed by the application already.")]
-    private static void Write<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(DiagnosticSource diagnosticSource, string name, T value)
-        => diagnosticSource.Write(name, value);
+    [RequiresUnreferencedCode("DiagnosticSource payloads are read by reflection in the listener; use BuildWithoutDiagnostics when trimming.")]
+    private static void WriteDiagnostic(DiagnosticSource diagnosticSource, string name, object value) =>
+        diagnosticSource.Write(name, value);
 
     private sealed class LoggingBuilder(IServiceCollection services) : ILoggingBuilder
     {

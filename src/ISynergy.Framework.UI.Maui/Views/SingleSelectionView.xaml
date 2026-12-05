@@ -22,9 +22,9 @@
             SelectionMode="Single">
 
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="{x:Null}">
+                <DataTemplate x:DataType="x:Object">
                     <Grid Padding="10">
-                        <Label Margin="10,0" Text="{Binding}" />
+                        <Label Margin="10,0" Text="{Binding .}" />
                     </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>

@@ -31,13 +31,9 @@
                 Header="{m:LanguageResource Key=SearchValue}"
                 IsTabStop="True"
                 PlaceholderText="{m:LanguageResource Key=Search}"
-                QueryIcon="Find">
-                <i:Interaction.Behaviors>
-                    <i:EventTriggerBehavior EventName="QuerySubmitted">
-                        <i:InvokeCommandAction Command="{Binding SearchCommand}" CommandParameter="{Binding Text, ElementName=SearchQuery}" />
-                    </i:EventTriggerBehavior>
-                </i:Interaction.Behaviors>
-            </AutoSuggestBox>
+                QueryIcon="Find"
+                QuerySubmitted="SearchQuery_QuerySubmitted" />
+
         </StackPanel>
 
         <ListView
@@ -49,12 +45,8 @@
             RelativePanel.AlignRightWithPanel="True"
             RelativePanel.Below="TopLayout"
             SelectedItem="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-            SelectionMode="Single">
-            <i:Interaction.Behaviors>
-                <i:EventTriggerBehavior EventName="DoubleTapped">
-                    <i:InvokeCommandAction Command="{Binding SubmitCommand}" CommandParameter="{Binding SelectedItem}" />
-                </i:EventTriggerBehavior>
-            </i:Interaction.Behaviors>
+            SelectionMode="Single"
+            DoubleTapped="DataSummary_DoubleTapped">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="model:TestItem">
                     <Grid Margin="4">

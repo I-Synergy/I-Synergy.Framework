@@ -251,9 +251,11 @@ public class DialogServiceHelperCoverageTests
             .Single(m => m.Name == "WireDialogHandlers")
             .MakeGenericMethod(typeof(string));
 
+        // The dialog window is null here: these tests exercise the handler routing and scope disposal,
+        // not the native window.
         method.Invoke(_service, new object?[]
         {
-            viewModel, scope, "TestWindow", "TestViewModel", submitted, cancelled, closed
+            viewModel, scope, null, "TestWindow", "TestViewModel", submitted, cancelled, closed
         });
     }
 

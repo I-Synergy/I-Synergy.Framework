@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Utilities;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Validation;
 using Microsoft.UI.Xaml;
@@ -33,12 +34,12 @@ public partial class EnumCollection : MarkupExtension
     /// preserved by the IL trimmer. For AOT-safe scenarios, populate enum collections using
     /// <c>Enum.GetValues&lt;TEnum&gt;()</c> in ViewModel code.
     /// </remarks>
-    [UnconditionalSuppressMessage("Trimming", "IL2072",
-        Justification = "EnumType is set from XAML; the consuming application must preserve the enum type's fields.")]
     protected override object ProvideValue(IXamlServiceProvider serviceProvider)
     {
-        Argument.IsEnumType(EnumType);
-        return EnumType!.ToList();
+        if (EnumType is not { IsEnum: true })
+            throw new ArgumentException("EnumType must be set to an enum type.", nameof(EnumType));
+
+        return EnumUtility.GetValues(EnumType).ToList();
     }
 
 }

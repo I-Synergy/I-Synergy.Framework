@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		WinUI trim smoke test. Not an MSTest project: the app is published fully trimmed, started, and it runs the
+		shared scenarios (Scenarios/, also linked into ISynergy.Framework.UI.WinUI.Tests, which runs them on the JIT).
+		The result file is written next to the executable (or to the path given by the result argument). Exit code 0
+		when every scenario passes, 1 when one fails, 2 when the run does not finish within the timeout argument
+		(default 120 seconds).
+
+			dotnet publish tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests -c Release -r win-x64
+	-->
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+		<TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+		<RootNamespace>ISynergy.Framework.UI.WinUI.TrimSmokeTests</RootNamespace>
+		<AssemblyName>ISynergy.Framework.UI.WinUI.TrimSmokeTests</AssemblyName>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<UseWinUI>true</UseWinUI>
+		<EnableMsixTooling>true</EnableMsixTooling>
+		<GenerateLibraryLayout>true</GenerateLibraryLayout>
+		<EnableWindowsTargeting>true</EnableWindowsTargeting>
+		<WindowsPackageType>None</WindowsPackageType>
+		<Nullable>enable</Nullable>
+		<!-- Generated WinRT code for generic interfaces of the consumer-style partial types (CsWinRT1030 requires it). -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<IsPackable>false</IsPackable>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+		<SelfContained>true</SelfContained>
+		<!-- App-only trimming settings. Never pass these on the command line: they reach the referenced libraries. -->
+		<PublishTrimmed>true</PublishTrimmed>
+		<TrimMode>full</TrimMode>
+		<TrimmerSingleWarn>false</TrimmerSingleWarn>
+		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+		<PublishReadyToRun>false</PublishReadyToRun>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+		<PackageReference Include="Microsoft.WindowsAppSDK" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\ISynergy.Framework.UI.WinUI\ISynergy.Framework.UI.WinUI.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Manifest Include="$(ApplicationManifest)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The framework looks up TResource (SmokeResources) by its full name, so its resource must carry that logical name. -->
+		<EmbeddedResource Update="Scenarios\Doubles\SmokeResources.resx" LogicalName="ISynergy.Framework.UI.WinUI.TrimSmokeTests.Doubles.SmokeResources.resources" />
+	</ItemGroup>
+
+	<!--
+		GenerateLibraryLayout writes the library's XAML and assets to OutDir\ISynergy.Framework.UI.WinUI\, which
+		ms-appx:///ISynergy.Framework.UI.WinUI/... resolves to. Publish does not copy that folder, so copy it here.
+	-->
+	<Target Name="CopyLibraryLayoutToPublishDir" AfterTargets="Publish" Condition="Exists('$(OutDir)ISynergy.Framework.UI.WinUI')">
+		<ItemGroup>
+			<_LibraryLayoutFile Include="$(OutDir)ISynergy.Framework.UI.WinUI\**\*" />
+		</ItemGroup>
+		<Copy SourceFiles="@(_LibraryLayoutFile)" DestinationFiles="@(_LibraryLayoutFile->'$(PublishDir)ISynergy.Framework.UI.WinUI\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+	</Target>
+	<!-- Records whether this output is a trimmed publish, so the result file can say so. A plain build is never trimmed. -->
+	<PropertyGroup>
+		<_SmokeBuildKind>untrimmed</_SmokeBuildKind>
+		<_SmokeBuildKind Condition="'$(_IsPublishing)' == 'true' And '$(PublishTrimmed)' == 'true'">trimmed</_SmokeBuildKind>
+		<_SmokeBuildKind Condition="'$(_IsPublishing)' == 'true' And '$(PublishAot)' == 'true'">aot</_SmokeBuildKind>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>SmokeBuildKind</_Parameter1>
+			<_Parameter2>$(_SmokeBuildKind)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+</Project>

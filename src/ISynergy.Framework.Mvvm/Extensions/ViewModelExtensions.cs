@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ISynergy.Framework.Core.Constants;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Mvvm.Abstractions;
@@ -15,23 +16,34 @@ namespace ISynergy.Framework.Mvvm.Extensions;
 /// </summary>
 internal static class ViewTypeRegistry
 {
+    private static readonly ConcurrentDictionary<string, Type> _added = new(StringComparer.Ordinal);
+
     private static IReadOnlyDictionary<string, Type> _registry =
         new Dictionary<string, Type>(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Replaces the current registry with the supplied map.
-    /// </summary>
-    /// <param name="registry">The view-name to <see cref="Type"/> map.</param>
+    private static Func<string, Type?>? _fallback;
+
     internal static void Register(IReadOnlyDictionary<string, Type> registry)
         => _registry = registry;
 
-    /// <summary>
-    /// Attempts to resolve a view type by name from the registry.
-    /// </summary>
-    /// <param name="name">The view type name to look up.</param>
-    /// <returns>The matching <see cref="Type"/>, or <c>null</c> if not found.</returns>
+    internal static void Add(Type viewType)
+    {
+        _added[viewType.Name] = viewType;
+
+        if (viewType.FullName is { } fullName)
+            _added[fullName] = viewType;
+    }
+
+    internal static void SetFallback(Func<string, Type?> fallback)
+        => _fallback = fallback;
+
     internal static Type? TryGet(string name)
-        => _registry.TryGetValue(name, out var type) ? type : null;
+    {
+        if (_registry.TryGetValue(name, out var type) || _added.TryGetValue(name, out type))
+            return type;
+
+        return _fallback?.Invoke(name);
+    }
 }
 
 /// <summary>
@@ -150,15 +162,9 @@ public static class ViewModelExtensions
         return result;
     }
 
-    // GetType() returns the runtime view type; a view that the application instantiates is preserved
-    // together with its interfaces, so resolving its related ViewModel name is safe.
-    [UnconditionalSuppressMessage("Trimming", "IL2072:UnrecognizedReflectionPattern",
-        Justification = "GetType() returns the runtime view type, which the application instantiates and the trimmer preserves with its interfaces.")]
     public static string GetRelatedViewModel(this IView view) =>
         view.GetType().GetRelatedViewModel();
 
-    [UnconditionalSuppressMessage("Trimming", "IL2072:UnrecognizedReflectionPattern",
-        Justification = "GetType() returns the runtime window type, which the application instantiates and the trimmer preserves with its interfaces.")]
     public static string GetRelatedViewModel(this IWindow window) =>
         window.GetType().GetRelatedViewModel();
 
@@ -181,50 +187,55 @@ public static class ViewModelExtensions
     }
 
     /// <summary>
-    /// Resolves a view <see cref="Type"/> by name using the registered view type map.
-    /// Falls back to a runtime assembly scan when no map has been registered (non-AOT environments only).
+    /// Gets the view type with the given name.
     /// </summary>
-    /// <param name="name">The view type name to resolve (e.g. <c>"UserView"</c>).</param>
-    /// <returns>
-    /// The matching <see cref="Type"/> if found; otherwise <c>null</c>.
-    /// </returns>
+    /// <param name="name">The short or full name of the view type.</param>
+    /// <returns>The view type, or <c>null</c> when it is not known.</returns>
     /// <remarks>
-    /// In AOT-compiled applications, call <see cref="RegisterViewTypes"/> at startup to populate the registry.
-    /// The assembly-scan fallback will be trimmed away by the linker and will not work under AOT.
+    /// Trim-safe. Looks up the types registered with <see cref="RegisterViewTypes"/> and <see cref="RegisterViewType"/>.
+    /// Loaded assemblies are only searched after <see cref="EnableReflectionViewResolution"/> has been called, which the
+    /// assembly-scanning registration does.
     /// </remarks>
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "Registry-first resolution: RegisterViewTypes provides the AOT/trim-safe path and is checked before any reflection. The reflection fallback can only locate view types the application still references; a type removed by the trimmer could never be a valid navigation target.")]
-    public static Type? GetRelatedViewType(this string name)
-    {
-        // Fast AOT-safe path: use the registered map.
-        var registered = ViewTypeRegistry.TryGet(name);
-        if (registered is not null)
-            return registered;
+    public static Type? GetRelatedViewType(this string name) => ViewTypeRegistry.TryGet(name);
 
-        // Slow reflection path (non-AOT only).
-        return AppDomain.CurrentDomain.GetAssemblies()
-                .Where(assemblyFilter)
-                .Reverse()
-                .Select(assembly => assembly.GetType(name))
-                .FirstOrDefault(t => t is not null)
-            ??
-            AppDomain.CurrentDomain.GetAssemblies()
-                .Where(assemblyFilter)
-                .Reverse()
-                .SelectMany(assembly => assembly.GetExportedTypes())
-                .FirstOrDefault(t => t.Name.Equals(name));
+    /// <summary>
+    /// Adds one view type to the registry used by <see cref="GetRelatedViewType"/>, under its short and full name.
+    /// </summary>
+    /// <param name="viewType">The view type.</param>
+    public static void RegisterViewType(Type viewType)
+    {
+        ArgumentNullException.ThrowIfNull(viewType);
+        ViewTypeRegistry.Add(viewType);
     }
+
+    /// <summary>
+    /// Lets <see cref="GetRelatedViewType"/> search the loaded assemblies for view names that are not registered.
+    /// </summary>
+    [RequiresUnreferencedCode("Searches the loaded assemblies for a view type by name; not trim-compatible. Register view types with RegisterViewType or RegisterViewTypes instead.")]
+    public static void EnableReflectionViewResolution() => ViewTypeRegistry.SetFallback(FindViewTypeByScanning);
+
+    [RequiresUnreferencedCode("Searches the loaded assemblies for a view type by name.")]
+    private static Type? FindViewTypeByScanning(string name) =>
+        AppDomain.CurrentDomain.GetAssemblies()
+            .Where(assemblyFilter)
+            .Reverse()
+            .Select(assembly => assembly.GetType(name))
+            .FirstOrDefault(t => t is not null)
+        ??
+        AppDomain.CurrentDomain.GetAssemblies()
+            .Where(assemblyFilter)
+            .Reverse()
+            .SelectMany(assembly => assembly.GetExportedTypes())
+            .FirstOrDefault(t => t.Name.Equals(name));
 
     /// <summary>
     /// Finds and cancels all cancelable commands in the ViewModel.
     /// </summary>
     /// <param name="viewModel">The ViewModel.</param>
     /// <remarks>
-    /// This method uses runtime reflection to enumerate public properties of the ViewModel instance.
-    /// It is not AOT-compatible. In AOT-published applications, suppress IL2026 with a justified pragma
-    /// or implement explicit command cancellation in your ViewModel.
+    /// Enumerates the public properties of the ViewModel. Trim-safe: <see cref="IViewModel"/> preserves the public
+    /// properties of every implementation.
     /// </remarks>
-    [RequiresUnreferencedCode("Enumerates the ViewModel's public properties by reflection; they may be trimmed.")]
     public static void CancelAllCommands(this IViewModel viewModel)
     {
         if (viewModel == null) return;
@@ -248,11 +259,9 @@ public static class ViewModelExtensions
     /// </summary>
     /// <param name="viewModel">The ViewModel.</param>
     /// <remarks>
-    /// This method uses runtime reflection to enumerate public properties of the ViewModel instance.
-    /// It is not AOT-compatible. In AOT-published applications, suppress IL2026 with a justified pragma
-    /// or implement explicit command state reset in your ViewModel.
+    /// Enumerates the public properties of the ViewModel. Trim-safe: <see cref="IViewModel"/> preserves the public
+    /// properties of every implementation.
     /// </remarks>
-    [RequiresUnreferencedCode("Enumerates the ViewModel's public properties by reflection; they may be trimmed.")]
     public static void ResetAllCommandStates(this IViewModel viewModel)
     {
         if (viewModel == null) return;

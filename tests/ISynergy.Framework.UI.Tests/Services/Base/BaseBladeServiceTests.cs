@@ -505,6 +505,114 @@ public class BaseBladeServiceTests
         }
     }
 
+    [TestMethod]
+    public async Task OpenBladeAsync_WhenClosedDuringLoad_IsNotAddedToOwnerOrInitialized()
+    {
+        // Arrange: hold the view load, close the blade while it waits.
+        var release = new TaskCompletionSource();
+        _service.LoadGate = release.Task;
+        var closedCallbacks = 0;
+
+        var opening = _service.OpenBladeAsync<IViewModelBlade<TestEntity>, TestEntity>(
+            _owner.Object,
+            new TestEntity(),
+            closedEventHandler: () =>
+            {
+                closedCallbacks++;
+                return Task.CompletedTask;
+            });
+
+        _blade.Raise(x => x.Closed += null, EventArgs.Empty);
+
+        // Act
+        release.SetResult();
+        await opening;
+
+        // Assert: a blade closed during its load is neither initialized nor shown, and its scope is released.
+        CollectionAssert.DoesNotContain(_owner.Object.Blades!, _view.Object);
+        _blade.Verify(x => x.InitializeAsync(), Times.Never);
+        Assert.AreEqual(1, closedCallbacks, "The close must be reported once.");
+        _scope.Verify(x => x.Dispose(), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task OpenBladeAsync_WhenClosedThenReopenedDuringLoad_ShowsOnlyTheReopenedBlade()
+    {
+        // Arrange: first open waits for its load; it is closed, then the same view is opened again.
+        var release = new TaskCompletionSource();
+        _service.LoadGate = release.Task;
+        var closedCallbacks = 0;
+
+        var firstOpening = _service.OpenBladeAsync<IViewModelBlade<TestEntity>, TestEntity>(
+            _owner.Object,
+            new TestEntity(),
+            closedEventHandler: () =>
+            {
+                closedCallbacks++;
+                return Task.CompletedTask;
+            });
+
+        _blade.Raise(x => x.Closed += null, EventArgs.Empty);
+
+        var secondOpening = _service.OpenBladeAsync<IViewModelBlade<TestEntity>, TestEntity>(_owner.Object, new TestEntity());
+
+        // Act
+        release.SetResult();
+        await firstOpening;
+        await secondOpening;
+
+        // Assert: the view is shown once, for the reopened blade; the closed blade's close is reported.
+        Assert.HasCount(1, _owner.Object.Blades!);
+        CollectionAssert.Contains(_owner.Object.Blades!, _view.Object);
+        Assert.AreEqual(1, closedCallbacks, "The close of the first open must be reported.");
+        _blade.Verify(x => x.InitializeAsync(), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task SetupAndOpenBladeAsync_UnrelatedBladeLoadingMeanwhile_StillShowsItsBlade()
+    {
+        // Arrange: the first blade waits for its load; an unrelated blade on another view is set up meanwhile.
+        var release = new TaskCompletionSource();
+        _service.LoadGate = release.Task;
+
+        var firstSetup = _service.SetupForTest(_owner.Object, _blade.Object, _scope.Object.ServiceProvider);
+
+        var otherBlade = new Mock<IViewModelBlade<TestEntity>>();
+        otherBlade.SetupProperty(x => x.Owner!);
+        otherBlade.SetupProperty(x => x.IsInitialized);
+
+        // A concrete view type: the owner de-duplicates blades by view type name, and two mocks share one.
+        var otherView = new OtherBladeView();
+
+        var otherProvider = new Mock<IServiceProvider>();
+        otherProvider.Setup(x => x.GetService(typeof(OtherBladeView))).Returns(otherView);
+
+        _service.ViewTypeOverride = typeof(OtherBladeView);
+        var secondSetup = _service.SetupForTest(_owner.Object, otherBlade.Object, otherProvider.Object);
+
+        // Act
+        release.SetResult();
+        await firstSetup;
+        await secondSetup;
+
+        // Assert: both blades are shown; the earlier load is not cancelled by the unrelated one.
+        CollectionAssert.Contains(_owner.Object.Blades!, _view.Object);
+        CollectionAssert.Contains(_owner.Object.Blades!, otherView);
+        _blade.Verify(x => x.InitializeAsync(), Times.Once);
+        otherBlade.Verify(x => x.InitializeAsync(), Times.Once);
+    }
+
+    private sealed class OtherBladeView : IView
+    {
+        public IViewModel ViewModel { get; set; } = null!;
+
+        public bool IsEnabled { get; set; } = true;
+
+        public void Dispose()
+        {
+        }
+    }
+
     private sealed class TestBladeService : BaseBladeService
     {
         private readonly Type? _viewType;
@@ -527,12 +635,21 @@ public class BaseBladeServiceTests
 
         public List<BladeHostTargets> HostTargetsSeen { get; } = [];
 
-        protected override Type? ResolveViewType(IViewModel bladeVm) => _viewType;
+        /// <summary>Completed by default; a test replaces it to hold view loads pending.</summary>
+        public Task LoadGate { get; set; } = Task.CompletedTask;
+
+        /// <summary>When set, the view type resolved for every blade (otherwise the constructor's type).</summary>
+        public Type? ViewTypeOverride { get; set; }
+
+        protected override Type? ResolveViewType(IViewModel bladeVm) => ViewTypeOverride ?? _viewType;
+
+        public Task SetupForTest(IViewModelBladeView owner, IViewModelBlade bladeVm, IServiceProvider serviceProvider) =>
+            SetupAndOpenBladeAsync(owner, bladeVm, serviceProvider);
 
         protected override Task MonitorViewLoadAsync(IView view, int timeoutMs = 500)
         {
             MonitorViewLoadCalled = true;
-            return Task.CompletedTask;
+            return LoadGate;
         }
 
         protected override void DetachBladeView(IView view) => DetachedView = view;

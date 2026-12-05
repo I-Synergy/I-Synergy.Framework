@@ -26,7 +26,7 @@ public class StringFormatConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -72,9 +72,8 @@ public class StringToBooleanConverter : IValueConverter
         if (value is bool isChecked && isChecked)
             return parameter?.ToString() ?? string.Empty;
 
-        // Return DoNothing to prevent unchecked controls from updating the binding
-        // Note: Binding.DoNothing is of type object and is a valid return value
-        return Binding.DoNothing;
+        // UnsetValue leaves the source untouched, so unchecked controls do not update the binding
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -100,7 +99,7 @@ public class StringToVisibilityConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -126,7 +125,7 @@ public class StringToEnabledConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -152,7 +151,7 @@ public class StringToInvertEnabledConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -295,7 +294,7 @@ public class StringToColorConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -314,7 +313,7 @@ public class StringToUriConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -338,7 +337,7 @@ public class UriToImageSourceConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -370,7 +369,7 @@ public class StringToColorBrushConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }
 
@@ -389,6 +388,6 @@ public class StringToGeometryConverter : IValueConverter
     /// </summary>
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Binding.DoNothing;
+        return BindableProperty.UnsetValue;
     }
 }

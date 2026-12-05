@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Maui.DevFlow.Agent;
 using Microsoft.Maui.LifecycleEvents;
 using Sample.Abstractions.Services;
+using Sample.Diagnostics;
 using Sample.Extensions;
 using Sample.OpenTelemetry;
 using Sample.Services;
@@ -26,6 +27,9 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        // Opt-in: only logs when SAMPLE_DIAGNOSTIC_LOG names a file (see Diagnostics/StartupDiagnostics.cs).
+        StartupDiagnostics.Enable();
+
         var builder = MauiApp.CreateBuilder();
 
         var mainAssembly = Assembly.GetAssembly(typeof(App)) ?? throw new InvalidOperationException("Unable to load main assembly");
@@ -97,9 +101,11 @@ public static class MauiProgram
                 appBuilder.Services.TryAddSingleton<ICameraService, CameraService>();
                 appBuilder.Services.TryAddSingleton<ApplicationMonitor>();
                 appBuilder.Services.AddSingleton<ShellAccentTokens>();
-            },
-                mainAssembly,
-                f => f.Name!.StartsWith(typeof(App).Namespace!))
+
+                // Views, windows and view models are registered explicitly, not by assembly scanning, so the
+                // trimmer keeps them. Extensions/SampleServiceCollectionExtensions.cs lists them all.
+                appBuilder.Services.RegisterSampleTypes();
+            })
             // Windows-only activation plumbing (single instance, protocol/launch arguments); the
             // framework no-ops on the other heads.
             .ConfigureActivationDiagnostics()

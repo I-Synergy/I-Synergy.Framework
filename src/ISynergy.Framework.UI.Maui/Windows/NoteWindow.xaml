@@ -16,7 +16,7 @@
             </Grid.GestureRecognizers>
         </Grid>
 
-        <ContentView ControlTemplate="{StaticResource DefaultDialogTemplate}" MaximumWidthRequest="{OnPlatform WinUI=600, Default=400}">
+        <ContentView ControlTemplate="{StaticResource DefaultDialogTemplate}" MaximumWidthRequest="{x:Static m:PlatformValues.DialogContentWidth}">
 
             <Grid Margin="4">
                 <Editor

@@ -1,3 +1,4 @@
+using Microsoft.Maui.Controls.Xaml;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Validation;
 using System.ComponentModel;
@@ -7,6 +8,7 @@ namespace ISynergy.Framework.UI.Markup;
 
 [Bindable(BindableSupport.Yes)]
 [ContentProperty(nameof(EnumType))]
+[AcceptEmptyServiceProvider]
 public class EnumCollectionExtension : IMarkupExtension<List<Enum>>
 {
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)]

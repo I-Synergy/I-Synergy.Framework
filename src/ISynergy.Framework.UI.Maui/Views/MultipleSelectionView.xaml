@@ -22,11 +22,11 @@
             SelectionMode="Multiple">
 
             <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="{x:Null}">
+                <DataTemplate x:DataType="x:Object">
                     <Grid x:Name="ItemRoot" Padding="10" Background="Transparent">
                         <Label
                             Margin="10,0"
-                            Text="{Binding}"
+                            Text="{Binding .}"
                             VerticalOptions="Center" />
 
                         <VisualStateManager.VisualStateGroups>

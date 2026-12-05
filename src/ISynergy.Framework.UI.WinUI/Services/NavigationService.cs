@@ -62,6 +62,16 @@ public partial class NavigationService : BaseNavigationService
     }
 
     /// <summary>
+    /// Detaches the view from its view model (clears the cached view model and the data context) so bindings
+    /// stop writing into the view model before its scope is disposed.
+    /// </summary>
+    protected override void DetachFrameView(IView view)
+    {
+        if (view is View blade)
+            blade.ViewModel = null!;
+    }
+
+    /// <summary>
     /// Gets the MainWindow's current content directly.
     /// </summary>
     protected override object? GetWindowContent()

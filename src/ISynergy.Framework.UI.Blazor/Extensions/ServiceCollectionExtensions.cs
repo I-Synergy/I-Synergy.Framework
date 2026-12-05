@@ -60,6 +60,7 @@ public static class ServiceCollectionExtensions
 #pragma warning restore S2436
     {
         AddFrameworkServices<TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(services, configuration, infoService);
+        services.RegisterFrameworkViewModels();
 
         action.Invoke(services);
 

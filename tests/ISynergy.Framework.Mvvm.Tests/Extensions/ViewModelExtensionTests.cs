@@ -226,18 +226,12 @@ public class ViewModelExtensionTests
     }
 
     [TestMethod]
-    public void GetRelatedViewType_WithValidName_ReturnsType()
+    public void GetRelatedViewType_RegisteredType_ResolvesByFullAndShortName()
     {
-        // Arrange
-        var expectedType = typeof(TestView);
-        var name = expectedType.FullName;
+        ViewModelExtensions.RegisterViewType(typeof(TestView));
 
-        // Act
-        var result = name!.GetRelatedViewType();
-
-        // Assert
-        Assert.IsNotNull(result);
-        Assert.AreEqual(expectedType, result);
+        Assert.AreEqual(typeof(TestView), typeof(TestView).FullName!.GetRelatedViewType());
+        Assert.AreEqual(typeof(TestView), "TestView".GetRelatedViewType());
     }
 
     [TestMethod]
@@ -253,17 +247,19 @@ public class ViewModelExtensionTests
         Assert.IsNull(result);
     }
 
-    [TestMethod]
-    public void GetRelatedViewType_WithShortName_FindsByName()
+    public class ScannedOnlyView
     {
-        // Arrange
-        var name = "TestView";
+    }
 
-        // Act
-        var result = name.GetRelatedViewType();
+    // Assembly scanning is opt-in now; this is what the scanning registration relies on.
+    [TestMethod]
+    public void GetRelatedViewType_AfterEnablingReflectionResolution_FindsUnregisteredTypes()
+    {
+#pragma warning disable IL2026 // Reflection resolution is the subject of this test.
+        ViewModelExtensions.EnableReflectionViewResolution();
+#pragma warning restore IL2026
 
-        // Assert
-        Assert.IsNotNull(result);
-        Assert.AreEqual(typeof(TestView), result);
+        Assert.AreEqual(typeof(ScannedOnlyView), nameof(ScannedOnlyView).GetRelatedViewType());
+        Assert.AreEqual(typeof(ScannedOnlyView), typeof(ScannedOnlyView).FullName!.GetRelatedViewType());
     }
 }

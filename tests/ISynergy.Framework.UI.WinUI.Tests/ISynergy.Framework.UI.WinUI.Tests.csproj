@@ -9,6 +9,9 @@
 		<EnableWindowsTargeting>true</EnableWindowsTargeting>
 		<WindowsSdkPackageVersion>10.0.26100.87</WindowsSdkPackageVersion>
 		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<!-- Platform of the sample that the parity test loads into this process: the architecture of the .NET SDK that runs the build. -->
+		<SampleWinUIPlatform Condition="'$(NETCoreSdkRuntimeIdentifier)' == 'win-arm64'">arm64</SampleWinUIPlatform>
+		<SampleWinUIPlatform Condition="'$(SampleWinUIPlatform)' == ''">x64</SampleWinUIPlatform>
     <RootNamespace>ISynergy.Framework.UI.WinUI</RootNamespace>
 	</PropertyGroup>
 
@@ -24,5 +27,18 @@
 
 	<ItemGroup>
 	  <ProjectReference Include="..\..\src\ISynergy.Framework.UI.WinUI\ISynergy.Framework.UI.WinUI.csproj" />
+	  <!-- The sample's explicit registration is compared with assembly scanning (SampleRegistrationParityTests). -->
+	  <!-- A packaged WinUI app cannot be AnyCPU, so the sample is referenced for the platform of this host (SetPlatform).
+	       The test runs in the same process as the sample, and a process cannot load another architecture's image. -->
+	  <ProjectReference Include="..\..\samples\Sample.WinUI\Sample.WinUI.csproj" SetPlatform="Platform=$(SampleWinUIPlatform)" />
+	</ItemGroup>
+
+	<!--
+		The trim smoke scenarios are written once in ISynergy.Framework.UI.WinUI.TrimSmokeTests and linked here, so the
+		same checks run on the JIT (this project) and fully trimmed (that app).
+	-->
+	<ItemGroup>
+	  <Compile Include="..\ISynergy.Framework.UI.WinUI.TrimSmokeTests\Scenarios\**\*.cs" Link="TrimSmoke\%(RecursiveDir)%(Filename)%(Extension)" />
+	  <EmbeddedResource Include="..\ISynergy.Framework.UI.WinUI.TrimSmokeTests\Scenarios\Doubles\SmokeResources.resx" LogicalName="ISynergy.Framework.UI.WinUI.TrimSmokeTests.Doubles.SmokeResources.resources" />
 	</ItemGroup>
 </Project>

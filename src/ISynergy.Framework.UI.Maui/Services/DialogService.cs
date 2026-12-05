@@ -572,7 +572,7 @@ public partial class DialogService : IDialogService, IDisposable
                 initialization?.Invoke((TViewModel)viewmodel);
                 configure?.Invoke(viewmodel);
 
-                WireDialogHandlers(viewmodel, scope, typeof(TWindow).Name, typeof(TViewModel).Name, submittedEventHandler, cancelledEventHandler, closedEventHandler);
+                WireDialogHandlers(viewmodel, scope, dialog, typeof(TWindow).Name, typeof(TViewModel).Name, submittedEventHandler, cancelledEventHandler, closedEventHandler);
 
                 await CreateDialogAsync(dialog, viewmodel);
             }
@@ -642,6 +642,7 @@ public partial class DialogService : IDialogService, IDisposable
     private void WireDialogHandlers<TEntity>(
         IViewModelDialog<TEntity> viewmodel,
         IServiceScope scope,
+        Window? dialog,
         string windowTypeName,
         string viewModelTypeName,
         Func<TEntity, Task> submittedEventHandler,
@@ -678,6 +679,9 @@ public partial class DialogService : IDialogService, IDisposable
                 HandleDialogClosedAsync(closedEventHandler, windowTypeName, viewModelTypeName).SafeFireAndForget();
             }
 
+            // The dialog is popped asynchronously after this event, so its bindings are still attached.
+            // Clear them before the scope (which owns the view model) is disposed.
+            DetachDialogWindow(dialog);
             scope.Dispose();
         };
     }
@@ -787,6 +791,17 @@ public partial class DialogService : IDialogService, IDisposable
 
             HandleExceptionSafely(ex, DialogCreationExceptionHandlerFailed, DialogCreationExceptionHandlerNotAvailable);
         }
+    }
+
+    /// <summary>
+    /// Clears the binding context of a closing dialog window so bindings stop writing into
+    /// the dialog view model before its scope is disposed. The window is a page, and its
+    /// children inherit the binding context from it.
+    /// </summary>
+    private static void DetachDialogWindow(Window? dialog)
+    {
+        if (dialog is not null)
+            dialog.BindingContext = null;
     }
 
     /// <summary>
