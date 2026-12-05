@@ -183,9 +183,55 @@ Not run on the final code: the trimmed and untrimmed smoke controls of both head
 `scripts/Invoke-TrimSmoke.ps1` has never been run; its `-SelfTest` passed earlier, after a test fix, and the script has not
 changed since. Not verified: Android, iOS, Mac Catalyst, net10.0.
 
+**Update (2026-12-05, intermittent WinUI Native AOT smoke failure, resolved).** On `c43da655c` many launches of the WinUI
+AOT smoke app ended with exit code 0 and no result (16 of 40 in the performance runs, 31 of 40 when reproduced on the same
+publish), so the single passing WinUI AOT runs recorded above did not show a reliable app. Cause, in the smoke app: its
+scenarios close the only window, the default `DispatcherShutdownMode.OnLastWindowClose` ends the message loop once the
+runner yields, and the preference scenarios' storage `await`s then race with the shutdown; a continuation that loses is
+thrown from `DispatcherQueueSynchronizationContext.Post` ("Failed to enqueue callback on DispatcherQueue"). With a forced
+1 s `await` after the windows closed, the default mode passed 0 of 10 AOT and 0 of 5 trimmed launches; explicit shutdown
+passed 10 of 10 and 5 of 5. After the fix, a fresh `win-x64` AOT publish passed 100 of 100 launches (35/35 each). Why the
+unforced trimmed build did not fail is only partly shown: in most of its logged launches the storage operations completed
+before the runner yielded. The framework libraries were not changed. For applications: one that closes its last window
+and still expects `await`ed work to resume on the UI thread has to set `OnExplicitShutdown` or keep a window open.
+`scripts/Invoke-TrimSmoke.ps1` now launches each app several times. With that change `-SelfTest` passed, and `-Aot`
+passed 10 of 10 launches for both heads (WinUI 35/35, MAUI 49/49; ILC warnings: none of ours, one MAUI `IL2070`). The
+default trimmed mode has not been run since the change.
+
 Core and Mathematics carry no suppression any more (council decision, 2026-12-04; see the table above and the Phase 2 status).
 The remaining library-level items are the EventSourcing interface members (`IL3051`) and the test-project pragmas, listed in the
 suppression table.
+
+**Update (2026-12-05, Phase 1: library compatibility check).** `tests/ISynergy.Framework.AotCompatibility` is a Native AOT
+app that references the 39 libraries whose evaluated `IsAotCompatible` is `true` and roots each one with
+`TrimmerRootAssembly`, so the publish analyses all of their code. A build target fails when a claiming library is not
+referenced or rooted. The 8 libraries without the claim are listed in its readme with the reason. Publish `win-x64`
+(`ReleaseNativeAot`, `TrimmerSingleWarn=false`): exit 0, the binary starts and exits 0.
+
+| Origin | IL warnings | Status |
+|---|---:|---|
+| Our code | 0 | the Physics `IL3050` sites (`EnumExtensions.GetSymbol`) were fixed (`GetField`, `PublicFields`); Physics tests 62/62 |
+| ASP.NET Core framework | 157 MVC, 2 SignalR, 2 Components | MVC is reached only through `AddControllerWithDefaultJsonSerialization`, an annotated opt-in |
+| `DYMO.Connect.SDK` (Printer.Label.Dymo) | 17 | third-party, reached through the non-annotated `AddDymoPrinterLabelIntegration` |
+| `VaultSharp` (KeyVault.OpenBao) | 8 | third-party, reached through the non-annotated `OpenBaoKeyVaultService` |
+
+Claims that do **not** hold for their non-annotated API (left in place at Phase 1; **withdrawn on 2026-12-05**, see the update below):
+
+- `ISynergy.Framework.AspNetCore.Monitoring`: SignalR through `UseMonitorSignalR` / `AddMonitorSignalR`. Options: annotate those
+  two methods `RequiresUnreferencedCode` / `RequiresDynamicCode` (the pattern `AddControllerWithDefaultJsonSerialization` already
+  uses; consumers see the warnings at their call sites, so this is a contract change), or withdraw the claim.
+- `ISynergy.Framework.Printer.Label.Dymo`: the DYMO SDK. Options: annotate `AddDymoPrinterLabelIntegration`, or withdraw the claim.
+- `ISynergy.Framework.KeyVault.OpenBao`: VaultSharp. Options: annotate `OpenBaoKeyVaultService` or its registration, or withdraw the claim.
+- `ISynergy.Framework.UI.Blazor`: `Components.ComponentProperties` reflection via the component base classes (`LocalizedComponentBase`).
+  Razor components are not a Native AOT target; withdraw the claim unless the reflection path is replaced.
+
+`ISynergy.Framework.AspNetCore` holds only while the MVC opt-in method is not called. Its claim is therefore conditional.
+
+Not run: the CI job `aot-compatibility` (not run on GitHub); the completeness check has no negative test yet.
+
+**Update (2026-12-05, claims withdrawn).** `ISynergy.Framework.AspNetCore.Monitoring`, `ISynergy.Framework.Printer.Label.Dymo`, `ISynergy.Framework.KeyVault.OpenBao` and `ISynergy.Framework.UI.Blazor` no longer carry `IsAotCompatible`. This is the withdrawal option listed above, not an annotation. None of the four carries `IsTrimmable`, so none was added or kept. Each follows the convention of the non-claiming libraries (for example `Mail.SendGrid` and `Documents.Syncfusion`): the property is absent and the reason is in the compatibility app's readme. The four are removed from that app's `ProjectReference` and `TrimmerRootAssembly` items. No public API changed; no warning was suppressed.
+
+Publish of the app (`ReleaseNativeAot`, win-x64, new output folder): exit 0; 157 IL warnings, 0 from our code; the binary starts and exits 0. The 157 are all ASP.NET Core MVC (152 `Microsoft.AspNetCore.Mvc`, 5 `Microsoft.Extensions` MVC internals), reached through the annotated `AddControllerWithDefaultJsonSerialization`. None is from SignalR, Components, DYMO or VaultSharp, because those libraries are no longer analysed. The 29 warnings that left (SignalR 2, Components 2, DYMO 17, VaultSharp 8) are not fixes. `ISynergy.Framework.AspNetCore` keeps its claim, which holds only while the MVC opt-in method is not called. No `src/` project references the four libraries; only their own tests and two samples do.
 
 **Decided: the enum description overloads.** Council decision, implemented in `.ai/plans/enum-description-trim-annotation.md`.
 The typed `TEnum` overloads keep their contract. The `System.Enum` path no longer needs the `IL2075` suppression: it yields
@@ -338,8 +384,9 @@ runner (see §5).
 |---|---|---|
 | 18 clean libraries | `IsAotCompatible=true` | none |
 | CQRS, UI, Physics | `IsAotCompatible=true` after annotations | low |
-| Mvvm, UI.Blazor, Automations | `IsAotCompatible=true` after enum/reflection fixes | medium |
-| AspNetCore (+ sub-packages) | `IsAotCompatible=true` after routing fixes | medium |
+| Mvvm, Automations | `IsAotCompatible=true` after enum/reflection fixes | medium |
+| UI.Blazor | claim withdrawn 2026-12-05 (Razor component reflection; see the Phase 1 update in §2.3) | n/a |
+| AspNetCore (+ sub-packages; `AspNetCore.Monitoring` claim withdrawn 2026-12-05) | `IsAotCompatible=true` after routing fixes | medium |
 | Core, Mathematics | `IsAotCompatible=true` restored 2026-12-04 after the council decision removed all suppressions; Release 0 IL; Native AOT smoke 16/16 | medium |
 | EntityFramework | **not certified by design** — annotated, readme documents the EF Core limit (see Phase 3) | done |
 | UI.Maui / UI.WinUI | Windows x64 Native AOT smoke passes on the final code (WinUI 30/30, MAUI 44/44); not marked `IsAotCompatible`; Android, iOS, Mac Catalyst unverified (see §2.3) | in progress |

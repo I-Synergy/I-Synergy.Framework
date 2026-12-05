@@ -1,3 +1,69 @@
+# Session Handoff - 2026-12-05 (Native AOT library compatibility, Phase 1)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Task Summary
+Phase 1 of `.ai/plans/aot-samples-and-tests.md` (progress `.ai/progress/aot-samples-and-tests.md`). New `tests/ISynergy.Framework.AotCompatibility`: a Native AOT console app that references the **35** libraries whose evaluated `IsAotCompatible` is `true` and roots each with `TrimmerRootAssembly`. Four libraries were withdrawn from the claim later the same day (see Decisions Made). A build target fails when a claiming library is not referenced or rooted.
+- Publish (`ReleaseNativeAot`, win-x64, `TrimmerSingleWarn=false`): exit 0; the binary starts and exits 0.
+- IL warnings: 186 at Phase 1, 157 after the withdrawal (re-run: exit 0, binary exits 0), **0 from our code**. The 157 are all ASP.NET Core MVC, reached only through the annotated `AddControllerWithDefaultJsonSerialization`. The 29 that left with the four libraries: 2 SignalR, 2 Components, DYMO.Connect.SDK 17, VaultSharp 8.
+- One fix: Physics `EnumExtensions.GetSymbol` (`GetMember`/`All` to `GetField`/`PublicFields`) removed 3 `IL3050`. Physics tests 62/62 (JIT).
+- Not claimed (12): EntityFramework, EventSourcing.EntityFramework, EventSourcing.Storage (EF Core); Mail.SendGrid, Documents.Syncfusion (vendor SDK); UI.WinUI, UI.Maui (`IsTrimmable` only); UI.WPF (cannot trim); AspNetCore.Monitoring, Printer.Label.Dymo, KeyVault.OpenBao, UI.Blazor (withdrawn 2026-12-05). No head app added: heads do not claim.
+- CI job `aot-compatibility` added to `.github/workflows/ci.yml` (fails on own-code IL warnings, lists others with counts, runs the binary). **Not run on GitHub.** Project excluded from the `dotnet test` loop; added to `I-Synergy.Framework.slnx`.
+- Docs: `docs/AOT-READINESS-REVIEW.md` (Phase 1 update), `CHANGELOG.md` (Added, Fixed), readme in the new project.
+
+## Decisions Made
+- **Withdrew the four claims that the analysis contradicts for dependencies (2026-12-05; supersedes the first Phase 1 decision to keep them).** Claim does not hold for its non-annotated API: `AspNetCore.Monitoring` (SignalR via `UseMonitorSignalR`/`AddMonitorSignalR`), `Printer.Label.Dymo` (DYMO SDK), `KeyVault.OpenBao` (VaultSharp), `UI.Blazor` (Components reflection). `AspNetCore` holds only while the annotated MVC opt-in is not called.
+  - **Rationale**: the plan says to leave what cannot be fixed without a contract change and report it; annotating or withdrawing a claim changes consumer-visible contracts.
+  - **Alternatives considered**: annotate the entry points (warnings move to consumers; a contract change, so a council if the user wants it); withdraw the four claims (chosen 2026-12-05, approved task). None of the four has `IsTrimmable`, so none was added or kept; the four follow the Mail.SendGrid / Documents.Syncfusion convention (property absent, reason in the readme).
+- **Completeness check by text match** on `<IsAotCompatible>true</IsAotCompatible>` in `src/*/*.csproj`, plus explicit `ProjectReference` and `TrimmerRootAssembly` lists. **Alternative**: derive the references automatically; not feasible because item conditions cannot read file contents at evaluation time.
+- **Configuration `ReleaseNativeAot`** for the app and its libraries (no obj sharing with Release/Debug builds), as in the earlier Native AOT runs.
+
+## Open Questions
+- **RESOLVED 2026-12-05**: the claims of Monitoring, Printer.Label.Dymo, KeyVault.OpenBao and UI.Blazor are withdrawn (approved task). AspNetCore keeps its conditional claim. Annotating the entry points instead remains a contract change (council) if it is ever wanted.
+- **OPEN**: `ISynergy.Framework.KeyVault.OpenBao` `ServiceCollectionExtensions.cs:63` uses the obsolete `KeyVaultOptions.Token` (CS0618, not IL). Left alone: removing it changes configuration behaviour.
+- **OPEN**: the existing smoke apps are **not** in `I-Synergy.Framework.slnx`. The request said to add the new project "the way the other smoke apps are handled"; the new project was added anyway (explicit request), so the solution now lists one smoke-style app that the others do not.
+- **ASSUMED**: the completeness check's `Contains` on the claim text is accurate for all 35 (after the withdrawal; 39 at Phase 1) (all carry the literal element; evaluated values match).
+- **NOT VERIFIED**: the completeness check has no negative test (a claiming library left out fails the build). The CI job has not run.
+
+## Files Modified
+- `src/ISynergy.Framework.Physics/Extensions/EnumExtensions.cs` - `GetSymbol`: field lookup, `PublicFields`, remarks
+- `src/ISynergy.Framework.Printer.Label.Dymo/`, `KeyVault.OpenBao/`, `AspNetCore.Monitoring/`, `UI.Blazor/` - `.csproj`: `IsAotCompatible` removed (claim withdrawn)
+- `tests/ISynergy.Framework.AotCompatibility/` - new: `.csproj` (35 references, 35 roots, completeness target), `Program.cs`, `readme.md`
+- `.github/workflows/ci.yml` - new job `aot-compatibility`; project added to the `dotnet test` exclusion list (CRLF kept)
+- `I-Synergy.Framework.slnx` - project entry in the tests list
+- `CHANGELOG.md` - Added and Fixed entries
+- `docs/AOT-READINESS-REVIEW.md` - Phase 1 update section
+- `.ai/progress/aot-samples-and-tests.md` - Phase 1 lines marked, Notes added
+- Scratch (kept, not deleted): `.ai/tmp/aot-compat/` (publish-1, publish-2 with logs, warning lists, run-2)
+
+## Conditional Branches
+- **If a claiming library is added under `src/`**: add its `ProjectReference` and `TrimmerRootAssembly` to the app, or the build fails.
+- **If the user chooses to annotate a non-annotated entry point**: re-run the publish; expect the warnings to disappear from the rooted analysis and appear at consumer call sites.
+
+## Cross-Document Relationships
+- `tests/ISynergy.Framework.AotCompatibility/readme.md` is the source for commands and the claim verdicts; `docs/AOT-READINESS-REVIEW.md` carries the counts.
+- The CI job's gate matches the readme: own-code warnings by namespace or by `src/ISynergy.Framework.*` path.
+
+## Next Actions (Priority Order)
+1. Decide the four non-holding claims (see Open Questions); a contract-changing annotation goes to a council.
+2. Negative test of the completeness check (temporarily drop one reference in a scratch copy; expect the build to fail).
+3. Phase 1 CI job: run on GitHub; check the attribution regex against a real log.
+4. Phase 2 (samples), then Phase 3 pilot.
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- Task complete (Phase 1 only; Phase 2 and 3 not started)
+
+## Session Notes
+- Builds: `MSBUILDDISABLENODEREUSE=1`, `-nodeReuse:false -maxcpucount:1`, foreground. The VS Installer folder was added to `PATH` for the process.
+- Not run: `scripts/Invoke-TrimSmoke.ps1` (not run, not modified, not parsed). Not touched: `eng/common`, git config, permissions, hooks. No commit, no push.
+- Pre-existing CS0618 (above) and the uncommitted WinUI smoke-app changes were left as they were.
+
+---
+
 # Session Handoff - 2026-12-04 (last Core and Mathematics suppressions)
 
 **Written By:** Claude Code
@@ -9,6 +75,8 @@ Implemented the council decision in `.ai/plans/core-math-last-suppressions.md` (
 - Tests (JIT): Core 716/716 (6 new serializer tests), Mathematics 977 passed / 1 skipped / 0 failed (new `ElementSizeTest` and `GetNumberOfBytesTest` cases), AspNetCore 19/19.
 - Native AOT: `tests/ISynergy.Framework.TrimSmokeTests` published `PublishAot=true` (win-x64, config `ReleaseNativeAot`), run from an empty folder: 16/16 PASS, exit 0. Run twice, the second time after the claim was restored (`.ai/tmp/aot-core-math-1`, `.ai/tmp/aot-core-math-2`). Library-origin IL warnings in the publish: 0.
 - UI AOT smoke on the final code (`pwsh -NoProfile -File scripts/Invoke-TrimSmoke.ps1 -Aot`, first real run of `-Aot` mode): WinUI 35/35, 0 ILC warnings; MAUI Windows 49/49, 1 ILC warning from MAUI itself (IL2070 in `MauiItemsView.DragDrop`), 0 ours. Output in `.ai/tmp/trim-smoke/aot/{WinUI,Maui}/20261204-210717`. Not covered: Android, iOS, Mac Catalyst, net10.
+- **RESOLVED 2026-12-05** (was open: WinUI Native AOT smoke app intermittent on `c43da655c`, 16 of 40 launches in `.ai/tmp/perf-2/results/`): see "Current state (2026-12-05, WinUI AOT intermittent failure)" below. Earlier single passing runs (35/35) did not prove reliability.
+- Performance (win-x64, host architecture unverified): with ReadyToRun on, trimmed starts about like untrimmed; with it off (the smoke projects' setting) JIT builds start 1.5-2x slower; AOT shows the window about 72-74% sooner than untrimmed without ReadyToRun.
 - Committed on `development` as seven commits (deps, eventsourcing, core, ui, ci, docs, regenerated resource designer files), not pushed. The two `Resources.Designer.cs` files (`samples/Sample.Shared`, `src/ISynergy.Framework.Globalization`) were committed last, on request; no build was run for that commit alone. Only the final tree was verified, not each commit. The trimmed (non-AOT) mode of `scripts/Invoke-TrimSmoke.ps1`, which the CI job uses, was not re-run on the final code.
 
 ## Decisions Made
@@ -54,6 +122,19 @@ Refactoring / trim and AOT compatibility
 - Test counts for the Core and AspNetCore suites are Debug runs (`dotnet test` default for these projects).
 
 ---
+
+## Current state (2026-12-05, WinUI AOT intermittent failure)
+
+**Written By:** Claude Code. Progress: `.ai/progress/winui-aot-intermittent-failure.md`. Not committed. `src/` unchanged.
+
+- **Root cause (smoke app):** the live-view scenarios close the only window; default `DispatcherShutdownMode.OnLastWindowClose` ends the message loop once the runner yields in the Preferences storage IO. A continuation that loses the race is thrown from `DispatcherQueueSynchronizationContext.Post` ("Failed to enqueue callback on DispatcherQueue"); `Main` returned first, so exit code 0.
+- **Evidence:** old publish 31/40 bad. Instrumented AOT build: baseline 13/20 pass; forced 1 s await after the windows closed 0/10 pass in default mode, 10/10 with `OnExplicitShutdown`, 10/10 with an extra window kept open. Trimmed instrumented: baseline 20/20, forced await 0/5 default, 5/5 explicit. Final code, fresh AOT publish: 100/100 pass (35/35); an earlier build with the same fix also 100/100. Negative control (fix removed, forced await): 0/5 and 0/3, failure recorded in `result.txt.log`. Fresh copies of the final code: trimmed 50/50 (publish log without warnings), untrimmed 20/20.
+- **Observed:** in the AOT build `AppDomain.UnhandledException` did not appear in any log for that crash; the `FirstChanceException` log line did.
+- **Fix:** `tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests` sets `OnExplicitShutdown`; new `SmokeDiagnostics.cs`, `SmokeOutcome.cs` (log beside the result; exit 0 only after a passing report). `scripts/Invoke-TrimSmoke.ps1`: `-Launches` (default 10) in trimmed, control and AOT runs; per-launch files `result-<run>-<nnn>.txt`; self-test inputs for the series verdict.
+- **Script verified (2026-12-05):** `-SelfTest` passed; `-Aot` passed 10/10 launches for WinUI (35/35) and MAUI (49/49), 0 own ILC warnings, 1 MAUI `IL2070`. **OPEN:** the default trimmed mode (used by CI) has not been run since the change.
+- **Next (user, 2026-12-05):** after committing, remove both `AddControllerWithDefaultJsonSerialization` overloads and move `samples/Sample.Api` from controllers to minimal APIs with `ConfigureDefaultJsonSerialization` (breaking; decided by the user, no council). Keep the ignored `includeControllers` parameter but document it as ignored (recommended removal, awaiting answer). Also correct the AOT remarks in `LabelPrinterService.cs` / DYMO `ServiceCollectionExtensions.cs` (offered, advises suppression and names the wrong method).
+- `Directory.Packages.props` has uncommitted version bumps (AWSSDK.S3, CommunityToolkit.WinUI.Behaviors) that Claude Code did not make; left out of the commits.
+- **NOT VERIFIED:** why failures clustered by session; arm64; host CPU architecture. `.ai/progress/aot-samples-and-tests.md` was waiting for this task.
 
 ## Current state (2026-12-05, eventsourcing-reflection-trim)
 
