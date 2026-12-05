@@ -16,11 +16,14 @@
          project that ran the trimmer, not the origin of the warning, so it is ignored.
       3. Trimmed proof: the linker output must exist, and the published System.Private.CoreLib.dll must be the same
          size as the linker's copy. A publish that copied untrimmed assemblies (a mixed or stale build) fails here.
-      4. Run: the app is started with --result and --timeout-seconds. Exit code 0 is required (1 = a scenario
-         failed, 2 = no result before the app timeout). The result file must say "Run: trimmed", contain
-         "Summary: n/n passed" with n > 0, and "RESULT: PASS". A missing result file fails.
-      5. Control (unless -SkipControl): the same app published with PublishTrimmed=false into its own folder and run.
-         It must say "Run: untrimmed" and its System.Private.CoreLib.dll must be larger than the trimmed one.
+      4. Run: the app is started -Launches times, one after another, each with --timeout-seconds and its own --result
+         file (result-<run>-<nnn>.txt). Every launch must pass: exit code 0 (1 = a scenario failed or the run ended
+         early, 2 = no result before the app timeout), a result file that says "Run: trimmed", contains
+         "Summary: n/n passed" with n > 0, and "RESULT: PASS". A missing result file fails. A launch that has to be
+         killed ends the series, which then fails.
+      5. Control (unless -SkipControl): the same app published with PublishTrimmed=false into its own folder and run
+         the same number of times. It must say "Run: untrimmed" and its System.Private.CoreLib.dll must be larger than
+         the trimmed one.
 
     Files this script deletes: only the two build caches of the smoke app that a publish with a different trim
     setting would otherwise reuse (*.deps.json and *.genpublishdeps.cache under obj/<Configuration>/<TFM>). That is
@@ -39,6 +42,11 @@
     Passed to the app as --timeout-seconds. The script waits TimeoutSeconds + 60 seconds for the process and kills it
     (only the process it started) when that is exceeded.
 
+.PARAMETER Launches
+    How many times each published app is started (trimmed, control and AOT runs). Default 10: a start-up race that
+    fails one launch in three would pass all ten less than 2% of the time. Any launch without a passing result fails
+    the head.
+
 .PARAMETER OutputRoot
     Output folder. Default: <repository>/.ai/tmp/trim-smoke.
 
@@ -46,7 +54,8 @@
     Native AOT mode instead of the trimmed mode. Copies the working tree (tracked and untracked files, not ignored ones)
     into a NEW folder under <output root>\aot\<Head>\<stamp>\tree, publishes the smoke app there with PublishAot (scratch
     props file, smoke app only), attributes its ILC warnings with the same rules as the trimmed mode, proves the output
-    is a Native AOT output (executable present, no managed CoreLib or app DLL), and runs it (result must say "Run: aot").
+    is a Native AOT output (executable present, no managed CoreLib or app DLL), and runs it -Launches times (every result
+    must say "Run: aot" and pass).
     It deletes nothing and refuses to reuse an existing folder. -SkipControl does not apply: there is no AOT control.
 
 .PARAMETER AssessLog
@@ -77,6 +86,9 @@ param(
 
     [ValidateRange(5, 3600)]
     [int] $TimeoutSeconds = 120,
+
+    [ValidateRange(1, 100)]
+    [int] $Launches = 10,
 
     [string] $OutputRoot,
 
@@ -176,7 +188,7 @@ function Get-SmokeVerdict {
     $reasons = [System.Collections.Generic.List[string]]::new()
     if ($TimedOut) { $reasons.Add('process did not exit within the wait limit (killed by the script)') }
     elseif ($ExitCode -eq 2) { $reasons.Add('exit code 2: no result before the app timeout') }
-    elseif ($ExitCode -eq 1) { $reasons.Add('exit code 1: a scenario failed') }
+    elseif ($ExitCode -eq 1) { $reasons.Add('exit code 1: a scenario failed or the run ended early') }
     elseif ($ExitCode -ne 0) { $reasons.Add("unexpected exit code $ExitCode") }
 
     $kind = $null
@@ -209,6 +221,39 @@ function Get-SmokeVerdict {
         Kind     = $kind
         Passed   = $passed
         Total    = $total
+        Reasons  = $reasons.ToArray()
+    }
+}
+
+function Get-SeriesVerdict {
+    <#
+    Decides pass or fail of a series of launches: every requested launch must have run and passed. Passed and Total
+    are the scenario counts of the first failing launch, or of the last launch when none failed.
+    #>
+    param([AllowEmptyCollection()][object[]] $Verdicts, [int] $Requested)
+
+    $reasons = [System.Collections.Generic.List[string]]::new()
+    $good = 0
+    $shown = $null
+    $firstFailure = $null
+    $number = 0
+    foreach ($verdict in $Verdicts) {
+        $number++
+        $shown = $verdict
+        if ($verdict.Pass) { $good++; continue }
+        if (-not $firstFailure) { $firstFailure = $verdict }
+        foreach ($reason in $verdict.Reasons) { $reasons.Add("launch $number of ${Requested}: $reason") }
+    }
+    if ($Requested -lt 1) { $reasons.Add('no launch was requested') }
+    if ($Verdicts.Count -lt $Requested) { $reasons.Add("only $($Verdicts.Count) of $Requested launches ran") }
+    if ($firstFailure) { $shown = $firstFailure }
+
+    [pscustomobject]@{
+        Pass     = ($reasons.Count -eq 0 -and $good -eq $Requested)
+        Launches = $Requested
+        Good     = $good
+        Passed   = if ($shown) { $shown.Passed } else { 0 }
+        Total    = if ($shown) { $shown.Total } else { 0 }
         Reasons  = $reasons.ToArray()
     }
 }
@@ -290,6 +335,51 @@ function Invoke-SmokeApp {
     [pscustomobject]@{ Found = $true; ExitCode = [int] $process.ExitCode; TimedOut = $false; Exe = $exe }
 }
 
+function Invoke-SmokeSeries {
+    <#
+    Starts the app -Launches times, one after another, each with its own result file and run log in $Folder. Returns
+    the series verdict, and the exit code, timeout flag and result file of the first failing launch (or of the last
+    launch). A killed launch ends the series.
+    #>
+    param([string] $Directory, [string] $AssemblyName, [string] $Folder, [string] $Label, [string] $ExpectedKind)
+
+    $verdicts = [System.Collections.Generic.List[object]]::new()
+    $shown = $null
+    $failureShown = $false
+    for ($launch = 1; $launch -le $Launches; $launch++) {
+        $suffix = '{0}-{1:d3}' -f $Label, $launch
+        $resultPath = Join-Path $Folder "result-$suffix.txt"
+        # An earlier result must never count for this launch.
+        if (Test-Path -LiteralPath $resultPath) { throw "Result file already exists; refusing to reuse it: $resultPath" }
+
+        $run = Invoke-SmokeApp -Directory $Directory -AssemblyName $AssemblyName -ResultPath $resultPath `
+            -RunLogPath (Join-Path $Folder "run-$suffix.log")
+        if (-not $run.Found) {
+            $shown = [pscustomobject]@{ Found = $false; Exe = $run.Exe; ExitCode = $null; TimedOut = $false; Result = $resultPath }
+            break
+        }
+
+        $resultText = if (Test-Path -LiteralPath $resultPath) { Get-Content -LiteralPath $resultPath -Raw } else { $null }
+        $verdict = Get-SmokeVerdict -ExitCode $run.ExitCode -TimedOut $run.TimedOut -ResultText $resultText -ExpectedKind $ExpectedKind
+        $verdicts.Add($verdict)
+        if (-not $failureShown) {
+            $shown = [pscustomobject]@{ Found = $true; Exe = $run.Exe; ExitCode = $run.ExitCode; TimedOut = $run.TimedOut; Result = $resultPath }
+            $failureShown = -not $verdict.Pass
+        }
+        Write-Host "    $Label launch $launch of ${Launches}: exit $(if ($run.TimedOut) { 'killed' } else { $run.ExitCode }); $($verdict.Passed)/$($verdict.Total) passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
+        if ($run.TimedOut) { break }
+    }
+
+    [pscustomobject]@{
+        Found    = $shown.Found
+        Exe      = $shown.Exe
+        ExitCode = $shown.ExitCode
+        TimedOut = $shown.TimedOut
+        Result   = $shown.Result
+        Verdict  = (Get-SeriesVerdict -Verdicts $verdicts.ToArray() -Requested $Launches)
+    }
+}
+
 function Invoke-Head {
     param([string] $Name, [string] $RunStamp)
 
@@ -337,19 +427,16 @@ function Invoke-Head {
     $trimmedCoreLibBytes = $proof.CoreLibBytes
     Write-Host "  trimmed CoreLib: $trimmedCoreLibBytes bytes"
 
-    # 4. Run the trimmed app.
-    $resultTrimmed = Join-Path $folder 'result-trimmed.txt'
-    $runLogTrimmed = Join-Path $folder 'run-trimmed.log'
-    $run = Invoke-SmokeApp -Directory $trimmedPublish -AssemblyName $assemblyName -ResultPath $resultTrimmed -RunLogPath $runLogTrimmed
-    $resultText = if (Test-Path -LiteralPath $resultTrimmed) { Get-Content -LiteralPath $resultTrimmed -Raw } else { $null }
+    # 4. Run the trimmed app, repeatedly: a single passing launch does not show that it starts reliably.
+    $run = Invoke-SmokeSeries -Directory $trimmedPublish -AssemblyName $assemblyName -Folder $folder -Label 'trimmed' -ExpectedKind 'trimmed'
     if (-not $run.Found) { $failures.Add("trimmed app not found: $($run.Exe)") }
-    $verdict = Get-SmokeVerdict -ExitCode $run.ExitCode -TimedOut $run.TimedOut -ResultText $resultText -ExpectedKind 'trimmed'
+    $verdict = $run.Verdict
     foreach ($reason in $verdict.Reasons) { $failures.Add("trimmed run: $reason") }
     $summary.Trimmed['ExitCode'] = $run.ExitCode
     $summary.Trimmed['TimedOut'] = $run.TimedOut
     $summary.Trimmed['Verdict'] = $verdict
-    $summary.Trimmed['Result'] = $resultTrimmed
-    Write-Host "  trimmed run: exit $(if ($run.TimedOut) { 'killed' } else { $run.ExitCode }); $($verdict.Passed)/$($verdict.Total) passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
+    $summary.Trimmed['Result'] = $run.Result
+    Write-Host "  trimmed run: $($verdict.Good)/$($verdict.Launches) launches passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
 
     # 5. Untrimmed control, its own output folder.
     if (-not $SkipControl -and $run.Found) {
@@ -370,19 +457,16 @@ function Invoke-Head {
                 $failures.Add("control CoreLib ($controlBytes bytes) is not larger than the trimmed one ($trimmedCoreLibBytes bytes): the trimmed publish was not trimmed")
             }
 
-            $resultControl = Join-Path $folder 'result-control.txt'
-            $runLogControl = Join-Path $folder 'run-control.log'
-            $controlRun = Invoke-SmokeApp -Directory $controlPublish -AssemblyName $assemblyName -ResultPath $resultControl -RunLogPath $runLogControl
-            $controlText = if (Test-Path -LiteralPath $resultControl) { Get-Content -LiteralPath $resultControl -Raw } else { $null }
+            $controlRun = Invoke-SmokeSeries -Directory $controlPublish -AssemblyName $assemblyName -Folder $folder -Label 'control' -ExpectedKind 'untrimmed'
             if (-not $controlRun.Found) { $failures.Add("control app not found: $($controlRun.Exe)") }
-            $controlVerdict = Get-SmokeVerdict -ExitCode $controlRun.ExitCode -TimedOut $controlRun.TimedOut -ResultText $controlText -ExpectedKind 'untrimmed'
+            $controlVerdict = $controlRun.Verdict
             foreach ($reason in $controlVerdict.Reasons) { $failures.Add("control run: $reason") }
             $summary.Control['CoreLibBytes'] = $controlBytes
             $summary.Control['ExitCode'] = $controlRun.ExitCode
             $summary.Control['TimedOut'] = $controlRun.TimedOut
             $summary.Control['Verdict'] = $controlVerdict
-            $summary.Control['Result'] = $resultControl
-            Write-Host "  control run: exit $(if ($controlRun.TimedOut) { 'killed' } else { $controlRun.ExitCode }); $($controlVerdict.Passed)/$($controlVerdict.Total) passed; CoreLib $controlBytes bytes; $(if ($controlVerdict.Pass) { 'PASS' } else { 'FAIL' })"
+            $summary.Control['Result'] = $controlRun.Result
+            Write-Host "  control run: $($controlVerdict.Good)/$($controlVerdict.Launches) launches passed; CoreLib $controlBytes bytes; $(if ($controlVerdict.Pass) { 'PASS' } else { 'FAIL' })"
         }
     }
 
@@ -496,19 +580,16 @@ function Invoke-AotHead {
         $failures.Add("AOT proof: $reason")
     }
 
-    # 4. Run. The result must say "Run: aot".
-    $resultPath = Join-Path $folder 'result-aot.txt'
-    $runLog = Join-Path $folder 'run-aot.log'
-    $run = Invoke-SmokeApp -Directory $publishDirectory -AssemblyName $projectName -ResultPath $resultPath -RunLogPath $runLog
-    $resultText = if (Test-Path -LiteralPath $resultPath) { Get-Content -LiteralPath $resultPath -Raw } else { $null }
+    # 4. Run, repeatedly. Every result must say "Run: aot" and pass.
+    $run = Invoke-SmokeSeries -Directory $publishDirectory -AssemblyName $projectName -Folder $folder -Label 'aot' -ExpectedKind 'aot'
     if (-not $run.Found) { $failures.Add("AOT app not found: $($run.Exe)") }
-    $verdict = Get-SmokeVerdict -ExitCode $run.ExitCode -TimedOut $run.TimedOut -ResultText $resultText -ExpectedKind 'aot'
+    $verdict = $run.Verdict
     foreach ($reason in $verdict.Reasons) { $failures.Add("AOT run: $reason") }
     $summary.Aot['ExitCode'] = $run.ExitCode
     $summary.Aot['TimedOut'] = $run.TimedOut
     $summary.Aot['Verdict'] = $verdict
-    $summary.Aot['Result'] = $resultPath
-    Write-Host "  AOT run: exit $(if ($run.TimedOut) { 'killed' } else { $run.ExitCode }); $($verdict.Passed)/$($verdict.Total) passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
+    $summary.Aot['Result'] = $run.Result
+    Write-Host "  AOT run: $($verdict.Good)/$($verdict.Launches) launches passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
 
     return [pscustomobject]$summary
 }
@@ -566,6 +647,19 @@ function Invoke-SelfTest {
     Expect (-not (Get-SmokeVerdict -ExitCode $null -TimedOut $true -ResultText $pass -ExpectedKind 'trimmed').Pass) 'a killed (timed out) process FAILS'
     Expect (-not (Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText "Run: trimmed`nSummary: 0/0 passed`nRESULT: PASS`n" -ExpectedKind 'trimmed').Pass) 'Summary 0/0 FAILS'
     Expect (-not (Get-SmokeVerdict -ExitCode 3 -TimedOut $false -ResultText $pass -ExpectedKind 'trimmed').Pass) 'an unexpected exit code FAILS'
+
+    Write-Host 'Launch series verdict:'
+    $good = Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText $pass -ExpectedKind 'trimmed'
+    $early = Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText $null -ExpectedKind 'trimmed'
+    $unfinished = Get-SmokeVerdict -ExitCode 1 -TimedOut $false -ResultText "Run: trimmed`nERROR: the run did not finish`nRESULT: FAIL`n" -ExpectedKind 'trimmed'
+    $allGood = Get-SeriesVerdict -Verdicts @($good, $good, $good) -Requested 3
+    Expect ($allGood.Pass -and $allGood.Good -eq 3) 'three passing launches of three PASS'
+    $oneBad = Get-SeriesVerdict -Verdicts @($good, $early, $good) -Requested 3
+    Expect (-not $oneBad.Pass -and $oneBad.Good -eq 2 -and $oneBad.Total -eq 0) 'one launch without a result among passing ones FAILS and is the one shown'
+    Expect ($oneBad.Reasons[0] -like 'launch 2 of 3: *') 'the failing launch is named in the reasons'
+    Expect (-not (Get-SeriesVerdict -Verdicts @($good, $good, $unfinished) -Requested 3).Pass) 'a last launch that ended early FAILS'
+    Expect (-not (Get-SeriesVerdict -Verdicts @($good, $good) -Requested 3).Pass) 'fewer launches than requested FAILS'
+    Expect (-not (Get-SeriesVerdict -Verdicts @() -Requested 3).Pass) 'no launch at all FAILS'
 
     # Every case writes into a new stamped folder. Nothing is deleted, so a self-test never touches earlier output.
     $root = Join-Path $OutputRoot "selftest\$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
@@ -654,8 +748,9 @@ foreach ($result in $results) {
     if (-not $headPass) { $overall = $false }
     if ($result.Mode -eq 'Aot') {
         $aotRun = $result.Aot
-        $aotLine = "{0,-7} AOT: publish {1}, ILC {2} unique (ours {3}, other {4}), run exit {5}, {6}/{7} scenarios; " -f `
+        $aotLine = "{0,-7} AOT: publish {1}, ILC {2} unique (ours {3}, other {4}), launches {5}/{6} passed, run exit {7}, {8}/{9} scenarios; " -f `
             $result.Head, $aotRun.PublishExit, $result.Warnings.Total, $result.Warnings.Own, $result.Warnings.Other, `
+            $aotRun.Verdict.Good, $aotRun.Verdict.Launches, `
             $(if ($aotRun.TimedOut) { 'killed' } else { $aotRun.ExitCode }), $aotRun.Verdict.Passed, $aotRun.Verdict.Total
         Write-Host ($aotLine + $(if ($headPass) { 'PASS' } else { 'FAIL' }))
         Write-Host "         folder: $($result.Folder)"
@@ -663,11 +758,13 @@ foreach ($result in $results) {
         continue
     }
     $trimmedRun = $result.Trimmed
-    $line = "{0,-7} trimmed: publish {1}, ILLink {2} unique (ours {3}, other {4}), run exit {5}, {6}/{7} scenarios; " -f `
+    $line = "{0,-7} trimmed: publish {1}, ILLink {2} unique (ours {3}, other {4}), launches {5}/{6} passed, run exit {7}, {8}/{9} scenarios; " -f `
         $result.Head, $trimmedRun.PublishExit, $result.Warnings.Total, $result.Warnings.Own, $result.Warnings.Other, `
+        $trimmedRun.Verdict.Good, $trimmedRun.Verdict.Launches, `
         $(if ($trimmedRun.TimedOut) { 'killed' } else { $trimmedRun.ExitCode }), $trimmedRun.Verdict.Passed, $trimmedRun.Verdict.Total
     if ($result.Control) {
-        $line += "control: publish {0}, run exit {1}, {2}/{3} scenarios; " -f $result.Control.PublishExit, `
+        $line += "control: publish {0}, launches {1}/{2} passed, run exit {3}, {4}/{5} scenarios; " -f $result.Control.PublishExit, `
+            $result.Control.Verdict.Good, $result.Control.Verdict.Launches, `
             $(if ($result.Control.TimedOut) { 'killed' } else { $result.Control.ExitCode }), $result.Control.Verdict.Passed, $result.Control.Verdict.Total
     }
     Write-Host ($line + $(if ($headPass) { 'PASS' } else { 'FAIL' }))

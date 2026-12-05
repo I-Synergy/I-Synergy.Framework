@@ -54,6 +54,9 @@ dotnet publish tests/ISynergy.Framework.UI.Maui.TrimSmokeTests/ISynergy.Framewor
   -o .ai/tmp/spikes/maui-control
 ```
 
+`scripts/Invoke-TrimSmoke.ps1` starts each published app several times (`-Launches`, default 10) and fails on any launch
+without a passing result.
+
 ## Android (unverified)
 
 ```bash

@@ -6,16 +6,13 @@ namespace ISynergy.Framework.UI.WinUI.TrimSmokeTests;
 
 /// <summary>
 /// Entry point of the trimmed WinUI smoke app. Command line: <c>--result &lt;path&gt;</c> (default: next to the
-/// executable) and <c>--timeout-seconds &lt;n&gt;</c> (default 120).
+/// executable) and <c>--timeout-seconds &lt;n&gt;</c> (default 120). A diagnostic log is written to
+/// <c>&lt;result&gt;.log</c>.
 /// </summary>
 public static class Program
 {
-    private const int ExitPassed = 0;
-    private const int ExitFailed = 1;
-    private const int ExitTimedOut = 2;
-
     [STAThread]
-    public static void Main(string[] args)
+    public static int Main(string[] args)
     {
         var resultPath = Path.Combine(AppContext.BaseDirectory, "trim-smoke-result.txt");
         var timeoutSeconds = 120;
@@ -30,11 +27,26 @@ public static class Program
 
         var timeout = TimeSpan.FromSeconds(timeoutSeconds);
 
-        XamlApplication.Start(initialization =>
+        SmokeDiagnostics.Start(resultPath);
+        var outcome = new SmokeOutcome(resultPath);
+
+        try
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
-            SynchronizationContext.SetSynchronizationContext(context);
-            _ = new TrimSmokeApp(resultPath, timeout, ExitPassed, ExitFailed, ExitTimedOut);
-        });
+            XamlApplication.Start(initialization =>
+            {
+                var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                SynchronizationContext.SetSynchronizationContext(context);
+                _ = new TrimSmokeApp(outcome, timeout);
+            });
+        }
+        catch (Exception exception)
+        {
+            SmokeDiagnostics.LogException("Application.Start", exception);
+            return outcome.EndWithoutResult($"Application.Start threw {SmokeDiagnostics.Describe(exception)}");
+        }
+
+        // A finished run ends the process itself, so returning from the message loop means the run was cut short.
+        SmokeDiagnostics.Log("Application.Start returned");
+        return outcome.EndWithoutResult("the message loop ended before the run finished");
     }
 }

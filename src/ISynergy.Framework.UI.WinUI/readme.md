@@ -554,7 +554,7 @@ and `scripts/Invoke-TrimSmoke.ps1`, which publishes, checks and runs it.
 | Platform | Configuration | Status |
 |---|---|---|
 | Windows | `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained, `TrimMode=full` | **Verified locally**, last run 29/29 scenarios, exit 0, before the final enum-description change (2026-12-05). Not re-run on the final code, which has 30 scenarios. Earlier, 2026-12-04, before the selection views moved to `x:Bind`: trimmed 23/23, untrimmed control 23/23, 0 ILLink warnings from any origin. The untrimmed control has not been re-run on the final code |
-| Windows | `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained, `PublishAot=true` | **Verified locally** on the final code: Native AOT run 30/30 scenarios, exit 0. Not marked `IsAotCompatible`; see [Native AOT Support](#native-aot-support) |
+| Windows | `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained, `PublishAot=true` | **Verified locally** (2026-12-05): 100 of 100 launches of one Native AOT publish passed 35/35 scenarios, exit 0 (after an intermittent early exit in the smoke app itself was fixed). Not marked `IsAotCompatible`; see [Native AOT Support](#native-aot-support) |
 | Windows | `net10.0-windows10.0.26100.0` | Not tested |
 | Windows | `x86`, `arm64` | Not tested |
 | Android, iOS, Mac Catalyst | not a WinUI target | Not applicable |
@@ -593,7 +593,7 @@ of an application, and they do not exercise every control.
 ## Native AOT Support
 
 Native AOT is verified for one configuration: `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained,
-`PublishAot=true`. The smoke app's 30 scenarios pass as a native binary (exit 0) on the final code. The head is **not** marked
+`PublishAot=true`. The smoke app's 35 scenarios pass as a native binary (exit 0, 100 of 100 launches, 2026-12-05). The head is **not** marked
 `IsAotCompatible`, and the library makes no blanket Native AOT claim: the framework still carries trim and AOT
 suppressions (see `docs/AOT-READINESS-REVIEW.md`). x86, arm64, net10.0 and non-Windows targets are not verified.
 
