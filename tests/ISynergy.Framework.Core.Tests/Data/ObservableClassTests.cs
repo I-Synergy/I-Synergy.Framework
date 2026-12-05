@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Data.TestClasses;
+using ISynergy.Framework.Core.Extensions;
 
 namespace ISynergy.Framework.Core.Data;
 
@@ -153,7 +154,7 @@ public class ObservableClassTests
     }
 
     [TestMethod]
-    public void TestIfProductsWithoutIdentityAreEqual()
+    public void TestIfProductsWithoutIdentityAreNotEqual()
     {
         // Arrange
         Guid productId = Guid.NewGuid();
@@ -167,7 +168,8 @@ public class ObservableClassTests
         // Act
         bool isEqual = product1.Equals(product2);
 
-        // Assert
-        Assert.IsTrue(isEqual);
+        // Assert: without a saved identity, Equals is reference equality; values are compared by HasEqualValues.
+        Assert.IsFalse(isEqual);
+        Assert.IsTrue(product1.HasEqualValues(product2));
     }
 }

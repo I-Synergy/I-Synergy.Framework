@@ -376,6 +376,19 @@ string json = person.ToJson();
 var clone = person.DeepClone();
 ```
 
+**Enum descriptions.** `GetDescription()` and `GetLocalizedDescription()` on a statically known enum type read the attribute directly and need no registration. A value typed as `System.Enum`, as the converters receive it, reads the attribute only when its enum type is registered; otherwise it returns the member name, on JIT and Native AOT alike:
+
+```csharp
+// At startup, for each enum shown through an Enum-typed caller (converters, EnumCollection)
+EnumTypeRegistry.Register<OrderStatus>();
+
+Enum value = OrderStatus.Pending;
+string text = value.GetDescription();                       // "Pending approval" after registration
+bool registered = value.TryGetDescription(out var description); // true here; false when OrderStatus is not registered
+```
+
+`Themes` is registered by the framework. `Register<TEnum>` needs `[DynamicallyAccessedMembers(PublicFields)]` on its type parameter, which concrete enum types satisfy.
+
 ### Custom Collections
 
 ```csharp
@@ -557,6 +570,27 @@ public class BufferPool
 - Use `Revert()` to restore original values before committing
 - Dispose instances properly to clean up event handlers
 
+### Observable Class Equality
+
+Observable models compare by identity, not by property values:
+
+- The same reference is equal.
+- An object of a different runtime type is never equal.
+- If the type has an `[Identity]` property whose value is saved (not `null`, `0` or `Guid.Empty`), two objects are equal when their identity values are equal.
+- Otherwise only the same reference is equal.
+
+`GetHashCode()` follows the same rules, so `HashSet<T>` and dictionary keys behave consistently. Assigning a different instance to a
+property is always a change, even when it has the same identity, so `PropertyChanged` is raised and the new instance is stored.
+
+To compare property values explicitly, use `HasEqualValues`:
+
+```csharp
+var same = first.HasEqualValues(second); // compares writable public property values
+```
+
+Nested models in `Validate()` are validated through their public properties. The type is annotated with
+`IObservableClass`, which keeps those properties under trimming and Native AOT.
+
 ### Messenger Service Usage
 
 - Prefer constructor injection over `MessengerService.Default` singleton
@@ -648,3 +682,11 @@ For more information about the I-Synergy Framework:
 ## Support
 
 For issues, questions, or contributions, please visit the [GitHub repository](https://github.com/I-Synergy/I-Synergy.Framework).
+
+## Trimming and Native AOT
+
+This package declares `IsAotCompatible`. No IL suppression of any kind remains in it; reflection-scoped members carry `RequiresUnreferencedCode` or `RequiresDynamicCode` and are listed below. The Native AOT claim is checked by `tests/ISynergy.Framework.TrimSmokeTests`, which is published with Native AOT and run.
+
+- `ToDataTable` (four overloads on `CollectionExtensions` and `EnumerableExtensions`) carries `RequiresUnreferencedCode`: DataTable column types come from the item type's public properties, which the trimmer must keep. Not trim-compatible.
+- `DefaultJsonSerializers.CreateDefault` and `CreateWeb` are `RequiresUnreferencedCode` and `RequiresDynamicCode`. Use `WithContext` with a source-generated `JsonSerializerContext` when trimming or publishing with Native AOT.
+- `WithContext` writes enums as numbers unless the context opts in: add `[JsonSourceGenerationOptions(UseStringEnumConverter = true)]` to the context class (or register a `JsonStringEnumConverter<TEnum>` per enum type). Without the opt-in, reading a string into an enum throws `JsonException`. **[BREAKING]** against earlier versions, which wrote string enums through `WithContext` without an opt-in.

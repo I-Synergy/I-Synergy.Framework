@@ -35,12 +35,80 @@ public class ElementSizeTest
     }
 
     [TestMethod]
-    public void Of_CustomStruct_FallsBackToMarshalWhenDynamicCodeIsSupported()
+    public void Of_Decimal_Is16Bytes()
     {
-        Assert.AreEqual(Marshal_SizeOf_Complex(), ElementSize.Of(typeof(Complex)));
+        Assert.AreEqual(16, ElementSize.Of(typeof(decimal)));
     }
 
-    private static int Marshal_SizeOf_Complex() => 2 * sizeof(double);
+    [TestMethod]
+    public void Of_Half_Is2Bytes()
+    {
+        Assert.AreEqual(2, ElementSize.Of(typeof(Half)));
+    }
+
+    [TestMethod]
+    public void Of_Enum_IsSizeOfUnderlyingType()
+    {
+        Assert.AreEqual(1, ElementSize.Of(typeof(ElementSizeModes)));
+        Assert.AreEqual(4, ElementSize.Of(typeof(ElementSizeLevels)));
+    }
+
+    [TestMethod]
+    public void Of_Struct_MatchesManagedSize()
+    {
+        Assert.AreEqual(8, ElementSize.Of(typeof(TwoIntegers)));
+        Assert.AreEqual(Unsafe.SizeOf<TwoIntegers>(), ElementSize.Of(typeof(TwoIntegers)));
+    }
+
+    [TestMethod]
+    public void Of_StructWithOneBool_IsOneByte_NotMarshalSize()
+    {
+        // The managed size of a struct holding one bool is 1. Marshal.SizeOf reports 4 for the same type.
+        Assert.AreEqual(1, ElementSize.Of(typeof(OneBoolean)));
+        Assert.AreEqual(Unsafe.SizeOf<OneBoolean>(), ElementSize.Of(typeof(OneBoolean)));
+    }
+
+    [TestMethod]
+    public void Of_Complex_IsTwoDoubles()
+    {
+        Assert.AreEqual(2 * sizeof(double), ElementSize.Of(typeof(Complex)));
+    }
+
+    [TestMethod]
+    public void Of_ReferenceType_ThrowsNotSupported()
+    {
+        Assert.ThrowsExactly<NotSupportedException>(() => ElementSize.Of(typeof(string)));
+        Assert.ThrowsExactly<NotSupportedException>(() => ElementSize.Of(typeof(object)));
+    }
+
+    [TestMethod]
+    public void Of_Null_ThrowsArgumentNull()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => ElementSize.Of(null!));
+    }
+
+    private enum ElementSizeModes : byte
+    {
+        None = 0,
+        One = 1,
+    }
+
+    private enum ElementSizeLevels
+    {
+        None = 0,
+        One = 1,
+    }
+
+    private struct TwoIntegers
+    {
+        public int First;
+        public int Second;
+    }
+
+    private struct OneBoolean
+    {
+        public bool Flag;
+    }
 }
 
 [TestClass]

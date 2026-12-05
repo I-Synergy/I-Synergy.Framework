@@ -19,36 +19,56 @@ namespace ISynergy.Framework.Core.Serializers;
 /// the same settings and resolves metadata from a source-generated <see cref="JsonSerializerContext"/>, so no reflection
 /// is required at run time.
 /// </para>
+/// <para>
+/// <b>String enums.</b> <see cref="CreateDefault"/> and <see cref="CreateWeb"/> write enums as strings (they add a
+/// <see cref="JsonStringEnumConverter"/>). <see cref="WithContext(JsonSerializerContext, bool)"/> does not: it writes an
+/// enum as a number unless the context itself opts in, for example with
+/// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c> on the context class, or with a
+/// <c>JsonStringEnumConverter&lt;TEnum&gt;</c> registered for each enum type. Reading a string value into an enum
+/// without the opt-in throws <see cref="JsonException"/>.
+/// </para>
 /// </remarks>
 public static class DefaultJsonSerializers
 {
-    // JsonStringEnumConverter is marked RequiresDynamicCode because it builds a JsonStringEnumConverter<TEnum>
-    // per enum type. Enum serialization needs no runtime type factory, and the enum types an application
-    // serializes are part of its own type graph, so the converter is safe under trimming and AOT.
-    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
-        Justification = "JsonStringEnumConverter serializes enums without runtime type generation; the enum types are part of the application's type graph.")]
-    private static JsonStringEnumConverter CreateEnumConverter() => new();
-
     /// <summary>
     /// Gets the default options. The reflection-based resolver is used, so this is not trim- or AOT-safe.
     /// Use <see cref="WithContext(JsonSerializerContext, bool)"/> when trimming or publishing with Native AOT.
+    /// Enums are written as strings.
     /// </summary>
     [RequiresUnreferencedCode("The returned options use the reflection-based resolver; use WithContext when trimming or publishing with Native AOT.")]
     [RequiresDynamicCode("The returned options use the reflection-based resolver; use WithContext when publishing with Native AOT.")]
-    public static JsonSerializerOptions CreateDefault() => CreateOptions(web: false);
+    public static JsonSerializerOptions CreateDefault()
+    {
+        var options = CreateOptions(web: false);
+        options.Converters.Insert(0, new JsonStringEnumConverter());
+        return options;
+    }
 
     /// <summary>
     /// Gets the web options. The reflection-based resolver is used, so this is not trim- or AOT-safe.
     /// Use <see cref="WithContext(JsonSerializerContext, bool)"/> when trimming or publishing with Native AOT.
+    /// Enums are written as strings.
     /// </summary>
     [RequiresUnreferencedCode("The returned options use the reflection-based resolver; use WithContext when trimming or publishing with Native AOT.")]
     [RequiresDynamicCode("The returned options use the reflection-based resolver; use WithContext when publishing with Native AOT.")]
-    public static JsonSerializerOptions CreateWeb() => CreateOptions(web: true);
+    public static JsonSerializerOptions CreateWeb()
+    {
+        var options = CreateOptions(web: true);
+        options.Converters.Insert(0, new JsonStringEnumConverter());
+        return options;
+    }
 
     /// <summary>
     /// Gets the default or web options with the metadata resolver of a source-generated context attached.
     /// This overload is trim- and AOT-safe.
     /// </summary>
+    /// <remarks>
+    /// Enums are not converted to strings by this method. The context must opt in, with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c> on the context class or with a
+    /// <c>JsonStringEnumConverter&lt;TEnum&gt;</c> for each enum type. Without the opt-in an enum is written as its
+    /// number, and a string value cannot be read into it (<see cref="JsonException"/>). Behaviour change: earlier
+    /// versions wrote string enums here without an opt-in.
+    /// </remarks>
     /// <param name="context">The source-generated context that resolves type metadata.</param>
     /// <param name="web">When <c>true</c>, returns the web options; otherwise the default options.</param>
     /// <returns>The options with <paramref name="context"/> as their resolver.</returns>
@@ -59,15 +79,14 @@ public static class DefaultJsonSerializers
         return options;
     }
 
-    // Builds the settings for both CreateDefault and CreateWeb. Kept separate from those methods so that a
-    // trim-safe caller (WithContext) never touches the RequiresUnreferencedCode surface.
+    // Builds the settings shared by CreateDefault, CreateWeb and WithContext. It holds no enum converter: the
+    // non-generic JsonStringEnumConverter is RequiresDynamicCode, so only the reflection factories add it.
     private static JsonSerializerOptions CreateOptions(bool web) => web
         ? new JsonSerializerOptions(JsonSerializerDefaults.Web)
         {
             AllowTrailingCommas = true,
             Converters =
             {
-                CreateEnumConverter(),
                 new DateTimeConverter(),
                 new DateTimeOffsetConverter(),
                 new TimeOnlyConverter()
@@ -88,7 +107,6 @@ public static class DefaultJsonSerializers
         {
             Converters =
             {
-                CreateEnumConverter(),
                 new DateTimeConverter(),
                 new DateTimeOffsetConverter(),
                 new TimeOnlyConverter()

@@ -83,13 +83,7 @@ public static class EnumUtility
     {
         ulong flag = 1;
 
-        // Enum.GetValues(Type) is annotated RequiresDynamicCode. It is safe here: the type is an enum,
-        // so the AOT compiler emits the enum metadata and GetValues never needs a runtime type factory.
-        [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
-            Justification = "GetValues on an enum type is AOT-safe; the type is known to be an enum at the call site.")]
-        static Enum[] ValuesOf(Type type) => Enum.GetValues(type).Cast<Enum>().ToArray();
-
-        foreach (var value in ValuesOf(flags.GetType()).EnsureNotNull())
+        foreach (var value in GetValues(flags.GetType()))
         {
             var bits = Convert.ToUInt64(value);
 

@@ -63,14 +63,19 @@ public static class BinaryReaderExtensions
     ///   Reads a <c>struct</c> from a stream.
     /// </summary>
     ///
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "T is a compile-time struct type, so its members are preserved by the trimmer.")]
-    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
-        Justification = "T is a compile-time struct type; the array type is known to the AOT compiler.")]
     public static T[,] ReadMatrix<T>(this BinaryReader stream, int rows, int columns)
         where T : struct
     {
-        return (T[,])ReadMatrix(stream, typeof(T), rows, columns);
+        // The element type is a type parameter, so the array is created with the compile-time type and no
+        // runtime type factory is needed (the Type overload below cannot make that guarantee).
+        int size = Marshal.SizeOf<T>();
+        var buffer = new byte[size * rows * columns];
+        var matrix = new T[rows, columns];
+
+        stream.Read(buffer, 0, buffer.Length);
+        Buffer.BlockCopy(buffer, 0, matrix, 0, buffer.Length);
+
+        return matrix;
     }
 
     /// <summary>

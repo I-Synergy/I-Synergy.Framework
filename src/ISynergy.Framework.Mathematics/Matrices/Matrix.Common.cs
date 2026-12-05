@@ -74,6 +74,13 @@ public static partial class Matrix
     /// <summary>
     ///     Gets the number of bytes contained in an array.
     /// </summary>
+    /// <remarks>
+    ///     Element sizes are managed sizes (see <see cref="Buffer.BlockCopy"/>): a struct array counts the managed size of
+    ///     each struct, so a struct holding one <see cref="bool"/> is 1 byte per element. Reference-type elements have no
+    ///     element size and throw <see cref="NotSupportedException"/>.
+    ///     Breaking change: earlier versions counted the unmanaged size (<c>Marshal.SizeOf</c>) for struct arrays.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">The innermost element type is a reference type.</exception>
     public static int GetNumberOfBytes(this Array array)
     {
         var elementType = array.GetInnerMostType();

@@ -8,14 +8,12 @@
         <NoWarn>CS8981;CS1591</NoWarn>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <Nullable>disable</Nullable>
+        <!--
+            Certified trim and Native AOT compatible: no IL suppression of any kind remains in this library
+            (checked in Release, 0 IL diagnostics). The NumPy dictionaries are reflection-scoped through
+            RequiresUnreferencedCode / RequiresDynamicCode on the class. See docs/AOT-READINESS-REVIEW.md.
+        -->
         <IsAotCompatible>true</IsAotCompatible>
-    </PropertyGroup>
-
-    <!-- The library's #if DEBUG self-checks recompute results through the type-erased Array API (Array.CreateInstance(Type),
-         Matrix.To(Type), ...) and compare. They are not compiled into Release, which is the configuration that is trimmed,
-         published and analysed in CI, so their trim/AOT diagnostics are noise in Debug builds only. -->
-    <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-        <NoWarn>$(NoWarn);IL2026;IL3050</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

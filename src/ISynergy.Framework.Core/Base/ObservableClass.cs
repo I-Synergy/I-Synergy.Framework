@@ -59,8 +59,17 @@ public abstract class ObservableClass : IObservableClass
     }
 
     /// <summary>
-    /// Checks if both objects are the same based on common identity property.
+    /// Determines whether the specified object represents the same instance.
     /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    /// <item>The same reference is equal.</item>
+    /// <item>An object of a different runtime type is not equal.</item>
+    /// <item>When the type has an <see cref="IdentityAttribute"/> property with a saved (non-default) value, two objects are equal when their identity values are equal.</item>
+    /// <item>Otherwise (no identity, or a transient identity) only the same reference is equal.</item>
+    /// </list>
+    /// Property values are not compared; use <see cref="ObservableClassExtensions.HasEqualValues(IObservableClass, IObservableClass?)"/> for that.
+    /// </remarks>
     /// <param name="obj">The object to compare with the current object.</param>
     /// <returns><c>true</c> if the specified <see cref="object" /> is equal to this instance; otherwise, <c>false</c>.</returns>
     public override bool Equals(object? obj)
@@ -68,54 +77,40 @@ public abstract class ObservableClass : IObservableClass
         if (ReferenceEquals(this, obj))
             return true;
 
-        var currentPropertiesToCheck = this.GetProperties(includeMemo: true, includeAudit: true);
-
-        if (obj is null)
+        if (obj is null || obj.GetType() != GetType())
             return false;
 
-        var propertiesToCheck = obj.GetProperties(includeMemo: true, includeAudit: true);
+        var identity = ObservableIdentity.FindIdentityProperty(this);
 
-        foreach (var property in currentPropertiesToCheck.EnsureNotNull())
-        {
-            if (!propertiesToCheck.Any(a => a.Name.Equals(property.Name)))
-                return false;
+        if (identity is null)
+            return false;
 
-            if (propertiesToCheck.SingleOrDefault(q => q.Name.Equals(property.Name)) is { } propertyInfo
-                && !HasEqualValue(property, propertyInfo, obj))
-            {
-                return false;
-            }
-        }
+        var value = identity.GetValue(this);
+        var otherValue = identity.GetValue(obj);
 
-        return true;
+        if (ObservableIdentity.IsTransient(value) || ObservableIdentity.IsTransient(otherValue))
+            return false;
+
+        return Equals(value, otherValue);
     }
 
     /// <summary>
-    /// Compares the value this instance holds for <paramref name="property"/> with the value
-    /// <paramref name="other"/> holds for the matching property.
+    /// Returns a hash code consistent with <see cref="Equals(object?)"/>.
     /// </summary>
-    /// <param name="property">The property of this instance.</param>
-    /// <param name="otherProperty">The matching property of <paramref name="other"/>.</param>
-    /// <param name="other">The object to compare with.</param>
-    /// <returns><c>true</c> when both values are null or both values are equal.</returns>
-    private bool HasEqualValue(PropertyInfo property, PropertyInfo otherProperty, object other)
-    {
-        var value = property.GetValue(this);
-        var otherValue = otherProperty.GetValue(other);
-
-        if (value is null || otherValue is null)
-            return value is null && otherValue is null;
-
-        return value.Equals(otherValue);
-    }
-
-
-    /// <summary>
-    /// Returns a hash code for this instance.
-    /// </summary>
+    /// <remarks>
+    /// A saved identity hashes with the runtime type and the identity value. A transient instance hashes with its
+    /// reference, matching reference equality.
+    /// </remarks>
     /// <returns>A hash code for this instance, suitable for use in hashing algorithms and data structures like a hash table.</returns>
-    public override int GetHashCode() =>
-        System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    public override int GetHashCode()
+    {
+        var value = ObservableIdentity.FindIdentityProperty(this)?.GetValue(this);
+
+        if (ObservableIdentity.IsTransient(value))
+            return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+
+        return HashCode.Combine(GetType(), value);
+    }
 
     /// <summary>
     /// Gets the value.
@@ -178,8 +173,10 @@ public abstract class ObservableClass : IObservableClass
         ThrowIfDisposed();
 
         var previous = property.Value;
+        // Observable values are compared by reference here, not with Equals: a different instance that has the
+        // same identity is still stored and reported as a change.
         bool shouldUpdate = !property.IsOriginalSet ||
-                           !Equals(value, previous) ||
+                           !ObservableIdentity.AreSame(value, previous) ||
                            (typeof(T).IsNullableType() && value is null);
 
         if (shouldUpdate)

@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Extensions;
 using System.Diagnostics.CodeAnalysis;
 
@@ -19,8 +20,17 @@ public static class CompareUtility
     {
         var oType = source.GetType();
 
-        return (from oProperty in oType.GetProperties().EnsureNotNull() let oOldValue = oProperty.GetValue(source, null) let oNewValue = oProperty.GetValue(destination, null) where !Equals(oOldValue, oNewValue) let sOldValue = oOldValue is null ? "null" : oOldValue.ToString() let sNewValue = oNewValue is null ? "null" : oNewValue.ToString() select "Property " + oProperty.Name + " was: " + sOldValue + "; is: " + sNewValue).ToList();
+        return (from oProperty in oType.GetProperties().EnsureNotNull() let oOldValue = oProperty.GetValue(source, null) let oNewValue = oProperty.GetValue(destination, null) where !ValuesEqual(oOldValue, oNewValue) let sOldValue = oOldValue is null ? "null" : oOldValue.ToString() let sNewValue = oNewValue is null ? "null" : oNewValue.ToString() select "Property " + oProperty.Name + " was: " + sOldValue + "; is: " + sNewValue).ToList();
     }
+
+    /// <summary>
+    /// Compares two property values. Observable values are compared by their property values, as before the
+    /// identity-based <c>Equals</c> was introduced; everything else uses <see cref="object.Equals(object, object)"/>.
+    /// </summary>
+    private static bool ValuesEqual(object? left, object? right) =>
+        left is IObservableClass leftObservable && right is IObservableClass rightObservable
+            ? leftObservable.HasEqualValues(rightObservable)
+            : Equals(left, right);
 
     /// <summary>
     /// Compares the specified operation.

@@ -14,18 +14,32 @@ namespace ISynergy.Framework.Core.Extensions.Base;
 internal static class BaseCollectionExtensions
 {
     /// <summary>
-    /// Converts to datatable.
+    /// Shared contract text. A DataTable column is created with the property's own type, and
+    /// <c>DataColumnCollection.Add</c> requires that type's public members to be preserved. Property types cannot be
+    /// annotated at the source, so the requirement is surfaced to callers instead of being suppressed.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="collection">The collection.</param>
-    /// <param name="name">The name.</param>
-    /// <returns>DataTable.</returns>
+    internal const string DataTableColumnContract =
+        "Column types come from the public properties of the item type. DataColumnCollection.Add requires their public members to be preserved; not trim-compatible.";
+
+    /// <summary>
+    /// Gets the DataTable column type of a property.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    /// <returns>The underlying type of the property.</returns>
     // The column type comes from a property on a type whose members the caller already had to preserve
     // (see the DynamicallyAccessedMembers annotation on T and on the Type overload), so DataColumnCollection.Add
     // can rely on it even though PropertyInfo.PropertyType itself carries no annotation.
     private static Type ColumnTypeOf(PropertyInfo property)
         => Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
 
+    /// <summary>
+    /// Converts to datatable.
+    /// </summary>
+    /// <typeparam name="T">The type of the items.</typeparam>
+    /// <param name="collection">The collection.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>DataTable.</returns>
+    [RequiresUnreferencedCode(DataTableColumnContract)]
     public static DataTable ToDataTableBase<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(this IEnumerable<T> collection, string name) =>
         collection.ToDataTableBase(name, typeof(T));
 
@@ -36,8 +50,7 @@ internal static class BaseCollectionExtensions
     /// <param name="name">The name.</param>
     /// <param name="type">The type.</param>
     /// <returns>DataTable.</returns>
-    [UnconditionalSuppressMessage("Trimming", "IL2072:UnrecognizedReflectionPattern",
-        Justification = "The property types belong to a type whose members the caller declared as preserved via the DynamicallyAccessedMembers annotation on this parameter.")]
+    [RequiresUnreferencedCode(DataTableColumnContract)]
     public static DataTable ToDataTableBase(this IEnumerable collection, string name, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] Type type) // NOSONAR
     {
         var dataTable = new DataTable()

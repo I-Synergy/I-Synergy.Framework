@@ -351,6 +351,7 @@ public static class CollectionExtensions
     /// <param name="collection">The collection to convert.</param>
     /// <param name="tableName">The name for the DataTable.</param>
     /// <returns>A DataTable representation of the collection.</returns>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
     public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(this ICollection<T> collection, string tableName) =>
         collection.ToDataTableBase<T>(tableName);
 
@@ -361,6 +362,7 @@ public static class CollectionExtensions
     /// <param name="type">The type of items in the collection.</param>
     /// <param name="tableName">The name for the DataTable.</param>
     /// <returns>A DataTable representation of the collection.</returns>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
     public static DataTable ToDataTable(this ICollection collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] Type type, string tableName) =>
         collection.ToDataTableBase(tableName, type);
 }

@@ -7,8 +7,14 @@ namespace ISynergy.Framework.Mathematics.IO.NumPy;
 /// <summary>
 ///     Lazily-loaded collection of arrays from a compressed .npz archive.
 /// </summary>
+/// <remarks>
+///     Reflection-scoped like <see cref="NpzDictionary{T}"/>, which it derives from; the class carries
+///     <see cref="RequiresUnreferencedCodeAttribute"/> and <see cref="RequiresDynamicCodeAttribute"/>.
+/// </remarks>
 /// <seealso cref="NpyFormat" />
 /// <seealso cref="NpzFormat" />
+[RequiresUnreferencedCode("Loads arrays through runtime type information (conversion operators / column types); not trim-compatible.")]
+[RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
 public class NpzDictionary : NpzDictionary<Array>
 {
     private readonly bool jagged;

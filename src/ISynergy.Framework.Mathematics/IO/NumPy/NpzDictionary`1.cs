@@ -10,8 +10,18 @@ namespace ISynergy.Framework.Mathematics.IO.NumPy;
 ///     Lazily-loaded collection of arrays from a compressed .npz archive.
 /// </summary>
 /// <typeparam name="T">The type of the arrays to be loaded.</typeparam>
+/// <remarks>
+///     The whole type is reflection-scoped. Loading an entry converts it through runtime type information (the
+///     element type is only known at run time), so every member that opens an entry is reached only through this
+///     class. The class is annotated <see cref="RequiresUnreferencedCodeAttribute"/> and
+///     <see cref="RequiresDynamicCodeAttribute"/>: a caller that creates or uses the dictionary accepts that contract.
+///     The interface implementations cannot carry the attributes themselves (IL3051), so the class carries them.
+///     The class holds only .npz loading logic.
+/// </remarks>
 /// <seealso cref="NpyFormat" />
 /// <seealso cref="NpzFormat" />
+[RequiresUnreferencedCode("Loads arrays through runtime type information (conversion operators / column types); not trim-compatible.")]
+[RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
 public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICollection<T>
     where T : class, ICloneable, IList, ICollection, IEnumerable, IStructuralComparable, IStructuralEquatable
 {
@@ -210,14 +220,10 @@ public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICo
             yield return new KeyValuePair<string, T>(entry.Name, OpenEntry(entry));
     }
 
-    // NpzDictionary<T> can only be obtained through its constructor and the NpzFormat.Load* creators, which carry
-    // RequiresUnreferencedCode/RequiresDynamicCode, so a caller has already accepted the contract by the time an
-    // entry is opened. The members that reach this method implement IDisposable / IReadOnlyDictionary / ICollection<T>
-    // and therefore cannot carry the attributes themselves.
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "The instance is only reachable through annotated constructors/creators (see comment).")]
-    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
-        Justification = "The instance is only reachable through annotated constructors/creators (see comment).")]
+    // Opens and caches one entry. The requirement is carried by the class (RequiresUnreferencedCode and
+    // RequiresDynamicCode on NpzDictionary<T>), not by this method: the members that reach it implement
+    // IDisposable / IReadOnlyDictionary / ICollection<T> and cannot carry the attributes (IL3051). A caller that
+    // creates or uses the dictionary has already accepted that contract. No suppression is used.
     private T OpenEntry(ZipArchiveEntry entry)
     {
         T array;

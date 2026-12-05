@@ -126,7 +126,7 @@ public class Property<T> : IProperty<T>, IDisposable
     /// <param name="value">The value.</param>
     private static void Set<TT>(ref TT storage, TT value)
     {
-        if (!Equals(storage, value))
+        if (!ObservableIdentity.AreSame(storage, value))
             storage = value;
     }
 

@@ -1,5 +1,6 @@
 using ISynergy.Framework.Core.Exceptions;
 using ISynergy.Framework.Core.Extensions.Base;
+using ISynergy.Framework.Core.Utilities;
 using System.Collections;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
@@ -102,11 +103,9 @@ public static class EnumerableExtensions
         return GetFlags(value, ValuesOf(value.GetType()));
     }
 
-    // Enum.GetValues(Type) is annotated RequiresDynamicCode. It is safe here: the type is an enum,
-    // so the AOT compiler emits the enum metadata and GetValues never needs a runtime type factory.
-    [UnconditionalSuppressMessage("AOT", "IL3050:RequiresDynamicCode",
-        Justification = "GetValues on an enum type is AOT-safe; the type is known to be an enum at the call site.")]
-    private static Enum[] ValuesOf(Type type) => Enum.GetValues(type).Cast<Enum>().ToArray();
+    // Enum.GetValues(Type) creates an array of the enum type at run time, which NativeAOT cannot do for a
+    // type it has not generated. EnumUtility.GetValues reads the underlying values instead.
+    private static Enum[] ValuesOf(Type type) => EnumUtility.GetValues(type).ToArray();
 
     /// <summary>
     /// Gets the individual flags.
@@ -185,6 +184,7 @@ public static class EnumerableExtensions
     /// <param name="collection">The collection.</param>
     /// <param name="tableName">Name of the table.</param>
     /// <returns>DataTable.</returns>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
     public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(this IEnumerable<T> collection, string tableName) =>
         collection.ToDataTableBase(tableName);
 
@@ -195,6 +195,7 @@ public static class EnumerableExtensions
     /// <param name="type">The type.</param>
     /// <param name="tableName">Name of the table.</param>
     /// <returns>DataTable.</returns>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
     public static DataTable ToDataTable(this IEnumerable collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] Type type, string tableName) =>
         collection.ToDataTableBase(tableName, type);
 }

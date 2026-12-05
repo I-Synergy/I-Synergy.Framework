@@ -29,6 +29,13 @@ public static class JsonSerializerExtensions
     /// Applies the default web JSON serializer settings to the provided JsonSerializerOptions and resolves type
     /// metadata from a source-generated context. Trim- and AOT-safe.
     /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c> (or registers a
+    /// <c>JsonStringEnumConverter&lt;TEnum&gt;</c> per enum type). Without the opt-in an enum is written as a number and
+    /// reading a string into it throws <see cref="System.Text.Json.JsonException"/>. See
+    /// <see cref="DefaultJsonSerializers.WithContext(JsonSerializerContext, bool)"/>.
+    /// </remarks>
     /// <param name="options">The JsonSerializerOptions to configure</param>
     /// <param name="context">The source-generated context that resolves type metadata.</param>
     public static void ApplyDefaultJsonSerializerOptions(this JsonSerializerOptions options, JsonSerializerContext context)
@@ -74,6 +81,10 @@ public static class JsonSerializerExtensions
     /// <summary>
     /// Applies the default JSON serializer options to MVC JsonOptions, resolving type metadata from a source-generated context. Trim- and AOT-safe.
     /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c>. Without it an enum is written as a number.
+    /// </remarks>
     /// <param name="options">The MVC JsonOptions to configure</param>
     /// <param name="context">The source-generated context that resolves type metadata.</param>
     public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Mvc.JsonOptions options, JsonSerializerContext context)
@@ -95,6 +106,10 @@ public static class JsonSerializerExtensions
     /// <summary>
     /// Applies the default JSON serializer options to Minimal API JsonOptions, resolving type metadata from a source-generated context. Trim- and AOT-safe.
     /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c>. Without it an enum is written as a number.
+    /// </remarks>
     /// <param name="options">The Minimal API JsonOptions to configure</param>
     /// <param name="context">The source-generated context that resolves type metadata.</param>
     public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Http.Json.JsonOptions options, JsonSerializerContext context)
@@ -121,6 +136,10 @@ public static class JsonSerializerExtensions
     /// <summary>
     /// Configures the Minimal API JSON options to use the default settings and a source-generated context. Trim- and AOT-safe.
     /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c>. Without it an enum is written as a number.
+    /// </remarks>
     /// <param name="services">The service collection to configure</param>
     /// <param name="context">The source-generated context that resolves type metadata.</param>
     /// <returns>The service collection for chaining</returns>

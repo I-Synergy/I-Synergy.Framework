@@ -59,32 +59,6 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
     public bool IsValid => !HasErrors;
 
     /// <summary>
-    /// Checks if both objects are the same based on common identity property.
-    /// </summary>
-    /// <param name="obj">The object to compare with the current object.</param>
-    /// <returns><c>true</c> if the specified <see cref="object" /> is equal to this instance; otherwise, <c>false</c>.</returns>
-    public override bool Equals(object? obj) // NOSONAR
-    {
-        if (ReferenceEquals(this, obj))
-            return true;
-
-        if (obj is IObservableValidatedClass observable && observable.HasIdentityProperty())
-            return observable.GetIdentityValue()!.Equals(this.GetIdentityValue());
-
-        return base.Equals(obj);
-    }
-
-    public override int GetHashCode()
-    {
-        var identityValue = this.GetIdentityValue();
-
-        if (identityValue is not null)
-            return identityValue.GetHashCode();
-
-        return base.GetHashCode();
-    }
-
-    /// <summary>
     /// Initializes a new instance of the <see cref="ObservableValidatedClass" /> class.
     /// </summary>
     /// <param name="automaticValidationTrigger">The validation.</param>
@@ -119,18 +93,13 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
     /// </summary>
     /// <param name="validateUnderlayingProperties">if set to <c>true</c>, validates underlying properties that implement <see cref="IObservableValidatedClass"/>.</param>
     /// <returns><c>true</c> if validation passed; otherwise, <c>false</c>.</returns>
-    // The reflection runs over this instance's own properties. A type the application instantiates is
-    // preserved by the trimmer together with its properties, so validation stays safe without pushing a
-    // RequiresUnreferencedCode contract onto every caller.
-    [UnconditionalSuppressMessage("Trimming", "IL2075:UnrecognizedReflectionPattern",
-        Justification = "GetProperties runs over this instance's own type, which the application instantiates and the trimmer preserves.")]
     public bool Validate(bool validateUnderlayingProperties = true)
     {
         ClearErrors();
 
         if (validateUnderlayingProperties)
         {
-            foreach (var property in this.GetType().GetProperties().Where(q => q.PropertyType.GetInterfaces().Contains(typeof(IObservableValidatedClass)) && !q.IsDefined(typeof(IgnoreValidationAttribute))).EnsureNotNull())
+            foreach (var property in GetNestedValidatedProperties(this))
             {
                 if (property.GetValue(this, null) is ObservableValidatedClass observable &&
                     !observable.Validate(validateUnderlayingProperties) &&
@@ -173,11 +142,22 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
             ValidateNested();
     }
 
-    // The reflection in Validate is intrinsic to this class, so the internal call sites do not need to
-    // carry the RequiresUnreferencedCode contract outward to Revert and MarkAsClean.
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "Validate reflects over this instance's own properties, which are preserved because the type is instantiated by the application.")]
     private void ValidateNested() => Validate();
+
+    /// <summary>
+    /// Gets the public properties whose values are validated together with this instance.
+    /// </summary>
+    /// <param name="owner">The instance whose properties are enumerated.</param>
+    /// <returns>Properties typed as <see cref="IObservableValidatedClass"/> and not marked <see cref="IgnoreValidationAttribute"/>.</returns>
+    /// <remarks>
+    /// The parameter is typed <see cref="IObservableClass"/>, which carries <c>DynamicallyAccessedMembers(PublicProperties)</c>,
+    /// so the runtime type's public properties are preserved without a trim suppression.
+    /// </remarks>
+    private static IEnumerable<PropertyInfo> GetNestedValidatedProperties(IObservableClass owner) =>
+        owner.GetType()
+            .GetProperties()
+            .Where(property => typeof(IObservableValidatedClass).IsAssignableFrom(property.PropertyType) &&
+                               !property.IsDefined(typeof(IgnoreValidationAttribute)));
 
     #region IDataErrorInfo
     public void AddValidationError(string propertyName, string errorMessage)

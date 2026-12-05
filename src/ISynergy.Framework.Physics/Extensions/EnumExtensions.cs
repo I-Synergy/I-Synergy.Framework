@@ -22,24 +22,23 @@ public static class EnumExtensions
     /// <remarks>
     /// <para>
     ///   This method uses reflection (<c>Type.GetMember</c> and
-    ///   <c>MemberInfo.GetCustomAttributes</c>) to retrieve the
-    ///   <see cref="SymbolAttribute"/> at runtime. This pattern is not compatible with Native AOT
-    ///   or aggressive trimming because the trimmer may remove custom attribute metadata for enum
-    ///   members of types that are not statically referenced.
+    ///   <c>MemberInfo.GetCustomAttributes</c>) to retrieve the <see cref="SymbolAttribute"/> at runtime.
+    ///   The generic parameter is annotated with <see cref="DynamicallyAccessedMemberTypes.All"/> (the analyzer
+    ///   requires the full public member set for <c>Type.GetMember</c>), so the trimmer keeps the enum's members
+    ///   for every caller that names the enum type. The attribute lookup
+    ///   still needs the attribute metadata of those fields to survive trimming; that is the trimmer's
+    ///   responsibility and has not been run as a trimmed or Native AOT publish.
     /// </para>
     /// <para>
-    ///   For AOT-safe scenarios, replace calls to this method with a static dictionary lookup
+    ///   For the smallest trimmed footprint, replace calls to this method with a static dictionary lookup
     ///   that maps each enum value to its symbol string using compile-time-known string literals.
     /// </para>
     /// </remarks>
-    // GetType() returns the runtime enum type, which the trimmer preserves together with its fields and
-    // their attributes, so GetMember over its own fields is safe.
-    [UnconditionalSuppressMessage("Trimming", "IL2075:UnrecognizedReflectionPattern",
-        Justification = "GetType() returns the runtime enum type; an enum is preserved with its fields and attributes.")]
-    public static string GetSymbol<T>(this T enumerationValue)
+    public static string GetSymbol<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(this T enumerationValue)
         where T : struct
     {
-        Type type = enumerationValue.GetType();
+        // typeof(T) carries the generic parameter's annotation. The where T : struct constraint excludes Nullable<T>.
+        Type type = typeof(T);
 
         if (!type.IsEnum)
             throw new ArgumentException("EnumerationValue must be of Enum type", nameof(enumerationValue));

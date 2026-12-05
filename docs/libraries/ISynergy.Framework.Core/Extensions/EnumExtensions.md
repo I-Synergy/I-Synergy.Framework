@@ -1,19 +1,49 @@
-# EnumExtensions.GetDescription Method Explanation:
+# EnumExtensions description methods
 
-The EnumExtensions.GetDescription method is a utility function designed to retrieve a human-readable description for enum values. Its purpose is to make enum values more user-friendly by providing descriptive text instead of just the enum name.
+`GetDescription` and `GetLocalizedDescription` return a human-readable text for an enum value: the text of its
+`DescriptionAttribute` or `LocalizedDescriptionAttribute`, or the member name when the member has no such attribute.
 
-This method takes a single input: an enum value of any type (represented by the generic type parameter T). It returns a string output, which is either the description associated with the enum value or the enum value's name if no description is found.
+There are two forms, and they differ in when they can read the attribute.
 
-The method works by using reflection, a feature that allows the code to examine and interact with the properties of types at runtime. Here's how it achieves its purpose:
+## Statically known enum type
 
-- First, it checks if the input is actually an enum. If not, it throws an exception to prevent misuse.
+```csharp
+public static string GetDescription<TEnum>(this TEnum enumerationValue) where TEnum : struct, Enum
+public static string GetLocalizedDescription<TEnum>(this TEnum enumerationValue) where TEnum : struct, Enum
+```
 
-- Then, it looks for a special attribute called DescriptionAttribute attached to the enum value. This attribute, if present, contains a custom description for the enum value.
+The attribute is read from `typeof(TEnum)`. No registration is needed, and the result is the same on JIT and Native AOT.
+The type parameter carries `DynamicallyAccessedMembers(PublicFields)`, so the trimmer keeps the enum's fields.
 
-- If it finds this attribute, it returns the description stored in it. This description is typically a more readable or explanatory text than the enum's name itself.
+```csharp
+string text = OrderStatus.Pending.GetDescription();
+```
 
-- If no description attribute is found, it simply returns the enum value's name as a string.
+## Enum-typed value
 
-The important logic flow here is the prioritization: it first tries to find a custom description, and only if that fails does it fall back to the default enum name. This allows developers to add helpful descriptions to their enum values without changing how the code works if they don't.
+```csharp
+public static string GetDescription(this Enum enumerationValue)
+public static string GetLocalizedDescription(this Enum enumerationValue)
+public static bool TryGetDescription(this Enum enumerationValue, out string description)
+public static bool TryGetLocalizedDescription(this Enum enumerationValue, out string description)
+```
 
-This method is particularly useful in user interfaces or logging, where you want to display or record more meaningful text for enum values rather than their programmatic names. It enhances the readability and user-friendliness of applications that work with enums.
+A value whose type is only known as `System.Enum`, or that is boxed, is what converters receive at run time. The attribute
+is read only when its enum type is registered with `EnumTypeRegistry.Register<TEnum>()`, on JIT as well as Native AOT. For
+an unregistered enum type the methods return the member name. `TryGet...` returns `true` when the type is registered and
+`false` otherwise; the `out` value is the same text the plain method returns.
+
+```csharp
+EnumTypeRegistry.Register<OrderStatus>();          // once, at startup
+
+Enum value = OrderStatus.Pending;
+string text = value.GetDescription();              // attribute text
+```
+
+`Themes` is registered by the framework. Registration is explicit: a typed call does not register the enum.
+
+## Migration from earlier versions
+
+Earlier versions read the attribute from the value's runtime type for every `Enum`-typed value. An application that shows
+such values through the converters or `EnumCollection` must register each described enum at startup, or it shows the member
+name.

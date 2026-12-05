@@ -16,3 +16,7 @@ Some important features of this interface include:
 - Property management: The Properties dictionary allows for tracking individual properties of the object.
 
 By implementing this interface, a class would gain the ability to notify observers when its data changes, manage its own state (clean/dirty, valid/invalid), and handle validation errors. This is particularly useful in scenarios like form handling in user interfaces, where you need to track user input, validate it, and respond to changes in real-time.
+
+## Trimming (2026-12-04)
+
+`IObservableClass` carries `[DynamicallyAccessedMembers(PublicProperties)]`. Validation (`IObservableValidatedClass.Validate`), identity lookup and `ObservableClassExtensions.GetProperties` read the public properties of the runtime type through this interface, so the trimmer keeps them without a suppression.
