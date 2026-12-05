@@ -239,10 +239,10 @@ jobs:
         shell: pwsh
         run: |
           $failed = @()
-          # The trim smoke test is a console app, not an MSTest project: it is published trimmed and run
-          # by the "Trim smoke test" step below, so `dotnet test` must not pick it up here.
+          # The trim smoke tests are console/WinUI apps, not MSTest projects: they are published trimmed and run
+          # by their own steps, so `dotnet test` must not pick them up here.
           $projects = Get-ChildItem -Path 'tests' -Filter *.csproj -Recurse |
-            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj') }
+            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj') }
           foreach ($project in $projects) {
             Write-Host "::group::$($project.Name)"
             dotnet test $project.FullName `
@@ -305,6 +305,66 @@ jobs:
             packages/*.nupkg
             packages/*.snupkg
           if-no-files-found: error
+          retention-days: 30
+
+  # Publishes the WinUI and MAUI (Windows) trim smoke apps fully trimmed, proves the output is trimmed, fails on ILLink
+  # warnings from our own code, and runs the apps (scripts/Invoke-TrimSmoke.ps1). Android, iOS and Mac Catalyst are not
+  # covered here. Not evidence yet: no run of this job has been green, and a hosted runner may not be able to launch the
+  # windowed apps. Failures are diagnosed from the uploaded trim-smoke artifact (publish logs, warning list, result files).
+  trim-smoke:
+    name: Trim smoke (WinUI, MAUI on Windows)
+    concurrency:
+      group: ci-trim-smoke-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Read .NET SDK version from global.json
+        id: sdk
+        shell: pwsh
+        run: |
+          $sdkVersion = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+          Write-Host "global.json pins .NET SDK $sdkVersion"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$sdkVersion"
+
+      - name: Install .NET SDK from global.json
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ steps.sdk.outputs.version }}
+          cache: true
+          cache-dependency-path: Directory.Packages.props
+
+      - name: Verify the installed SDK matches global.json
+        shell: pwsh
+        env:
+          EXPECTED_SDK: ${{ steps.sdk.outputs.version }}
+        run: |
+          $actual = (dotnet --version).Trim()
+          if ($actual -ne $env:EXPECTED_SDK) {
+            throw "global.json pins .NET SDK $($env:EXPECTED_SDK), but dotnet resolves $actual. Refusing to build with an SDK the repository does not pin."
+          }
+          Write-Host "Using the SDK pinned by global.json: $actual"
+
+      - name: Install MAUI workloads
+        run: dotnet workload install maui --source https://api.nuget.org/v3/index.json
+
+      - name: Trim smoke (publish, warnings, run)
+        shell: pwsh
+        run: |
+          & ./scripts/Invoke-TrimSmoke.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Trim smoke failed with exit code $LASTEXITCODE" }
+
+      # Runs on failure too: the publish logs, the ILLink warning list and the result files are the diagnosis.
+      - name: Upload trim smoke output
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: trim-smoke
+          path: .ai/tmp/trim-smoke/**
+          if-no-files-found: warn
           retention-days: 30
 
   release:
