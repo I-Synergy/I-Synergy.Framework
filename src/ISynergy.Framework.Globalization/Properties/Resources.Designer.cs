@@ -313,7 +313,7 @@ namespace ISynergy.Framework.Globalization.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Contact support..
+        ///   Looks up a localized string similar to Something went wrong..
         /// </summary>
         internal static string DefaultException {
             get {
@@ -1229,7 +1229,7 @@ namespace ISynergy.Framework.Globalization.Properties {
                 return ResourceManager.GetString("Save", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Save and Restart.
         /// </summary>
@@ -1238,7 +1238,7 @@ namespace ISynergy.Framework.Globalization.Properties {
                 return ResourceManager.GetString("SaveRestart", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Search.
         /// </summary>
@@ -1339,7 +1339,7 @@ namespace ISynergy.Framework.Globalization.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to After confirmation of your registration you can use your e-mail address and password to login..
+        ///   Looks up a localized string similar to If you don&apos;t have an account, fill out the required fields and register. .
         /// </summary>
         internal static string SignupText {
             get {
@@ -1555,7 +1555,7 @@ namespace ISynergy.Framework.Globalization.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Save your work and restart the application..
+        ///   Looks up a localized string similar to There is an update available..
         /// </summary>
         internal static string UpdateRestart {
             get {
@@ -1744,7 +1744,7 @@ namespace ISynergy.Framework.Globalization.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Try again or update the application through the Microsoft Store..
+        ///   Looks up a localized string similar to The mandatory package update failed..
         /// </summary>
         internal static string WarningMandatoryUpdateFailed {
             get {
@@ -1940,7 +1940,7 @@ namespace ISynergy.Framework.Globalization.Properties {
                 return ResourceManager.GetString("WarningSelectItem", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to You need to restart the application to apply the settings..
         /// </summary>
@@ -1949,7 +1949,7 @@ namespace ISynergy.Framework.Globalization.Properties {
                 return ResourceManager.GetString("WarningSettingsChange", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to WarningSynchronizationRestart.
         /// </summary>
