@@ -61,6 +61,7 @@ builder.Logging.AddTelemetry(
 
 // Add controllers and services
 builder.Services.AddControllers();
+builder.Services.AddDefaultHealthPolicies();
 builder.Services.AddHealthChecks()
     .AddCheck("api", () => HealthCheckResult.Healthy());
 
@@ -276,6 +277,7 @@ Configure detailed health checks with JSON responses:
 using ISynergy.Framework.AspNetCore.Extensions;
 
 // Configure health checks
+builder.Services.AddDefaultHealthPolicies();
 builder.Services.AddHealthChecks()
     .AddCheck("database", () => HealthCheckResult.Healthy(), tags: ["live"])
     .AddCheck("external-api", () => HealthCheckResult.Healthy())
@@ -768,6 +770,7 @@ builder.Services.AddSingleton<IInfoService>(infoService);
 builder.Logging.AddTelemetry(builder, infoService);
 
 // Add health checks
+builder.Services.AddDefaultHealthPolicies();
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"]);
 
