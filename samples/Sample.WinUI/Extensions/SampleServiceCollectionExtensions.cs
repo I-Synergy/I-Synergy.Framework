@@ -1,4 +1,5 @@
 using ISynergy.Framework.UI.Extensions;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Sample.ViewModels;
 using Sample.Views;
@@ -10,6 +11,7 @@ namespace Sample.Extensions;
 /// the trimmer cannot follow. The parity test in <c>ISynergy.Framework.UI.WinUI.Tests</c> compares this list with
 /// what scanning finds, so a new view, window or view model that is not added here fails the tests.
 /// </summary>
+[ExcludeFromCodeCoverage(Justification = "The parity test reads the IL of RegisterSampleTypes; coverage instrumentation would rewrite it.")]
 public static class SampleServiceCollectionExtensions
 {
     /// <summary>
