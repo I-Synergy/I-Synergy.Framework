@@ -28,7 +28,7 @@ internal class Program
             IServiceCollection services = new ServiceCollection()
                 .AddLogging()
                 .AddOptions()
-                .AddAzureMessageBusPublishIntegration<TestDataModel>(config);
+                .AddAzureMessageBusPublishIntegration<TestDataModel>(config, PublisherJsonContext.Default.TestDataModel);
 
             services.TryAddSingleton<ApplicationAzure>();
 
