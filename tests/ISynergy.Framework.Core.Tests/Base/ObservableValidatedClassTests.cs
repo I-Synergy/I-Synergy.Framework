@@ -164,4 +164,147 @@ public class ObservableValidatedClassTests
         Assert.IsTrue(observable.IsAsyncDisposed);
         Assert.IsEmpty(observable.Properties);
     }
+
+    private sealed class ValidatingModel : ObservableValidatedClass
+    {
+        public int ValidatorCalls { get; private set; }
+
+        public ValidatingModel(bool automaticValidationTrigger)
+            : base(automaticValidationTrigger)
+        {
+            Validator = _ =>
+            {
+                ValidatorCalls++;
+
+                if (string.IsNullOrEmpty(Name))
+                    AddValidationError(nameof(Name), "Name is required.");
+            };
+        }
+
+        public string? Name
+        {
+            get => GetValue<string?>();
+            set => SetValue(value);
+        }
+    }
+
+    [TestMethod]
+    public void Revert_AutomaticValidationTrigger_ValidatesAfterwards()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: true);
+        model.Name = "valid";
+        var before = model.ValidatorCalls;
+
+        model.Revert();
+
+        Assert.AreEqual(before + 1, model.ValidatorCalls);
+    }
+
+    [TestMethod]
+    public void Revert_WithoutAutomaticValidationTrigger_DoesNotValidate()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.Name = "valid";
+
+        model.Revert();
+
+        Assert.AreEqual(0, model.ValidatorCalls);
+    }
+
+    [TestMethod]
+    public void MarkAsClean_AutomaticValidationTrigger_ValidatesAndReportsErrors()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: true);
+
+        model.MarkAsClean();
+
+        Assert.AreEqual(1, model.ValidatorCalls);
+        Assert.IsFalse(model.IsValid);
+        Assert.IsTrue(model.HasError(nameof(ValidatingModel.Name)));
+    }
+
+    [TestMethod]
+    public void MarkAsClean_WithoutAutomaticValidationTrigger_DoesNotValidate()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+
+        model.MarkAsClean();
+
+        Assert.AreEqual(0, model.ValidatorCalls);
+        Assert.IsTrue(model.IsValid);
+    }
+
+    [TestMethod]
+    public void Error_WithValidationErrors_ReturnsEmptyString()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.AddValidationError("Name", "Name is required.");
+
+        Assert.AreEqual(string.Empty, model.Error);
+    }
+
+    [TestMethod]
+    public void Indexer_PropertyWithError_ReturnsErrorMessage()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.AddValidationError("Name", "Name is required.");
+
+        Assert.AreEqual("Name is required.", model["Name"]);
+    }
+
+    [TestMethod]
+    public void Indexer_PropertyWithoutErrorOrEmptyName_ReturnsEmptyString()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.AddValidationError("Name", "Name is required.");
+
+        Assert.AreEqual(string.Empty, model["Other"]);
+        Assert.AreEqual(string.Empty, model[string.Empty]);
+    }
+
+    [TestMethod]
+    public void GetErrors_ForProperty_ReturnsOnlyThatPropertysMessages()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.AddValidationError("Name", "first");
+        model.AddValidationError("Name", "second");
+        model.AddValidationError("Other", "third");
+
+        var errors = model.GetErrors("Name").Cast<string>().ToList();
+
+        CollectionAssert.AreEqual(new[] { "first", "second" }, errors);
+    }
+
+    [TestMethod]
+    public void GetErrors_UnknownProperty_ReturnsNoMessages()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.AddValidationError("Name", "first");
+
+        Assert.IsFalse(model.GetErrors("Unknown").Cast<string>().Any());
+    }
+
+    [TestMethod]
+    public void GetErrors_NullOrEmptyProperty_ReturnsEveryMessage()
+    {
+        using var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.AddValidationError("Name", "ab");
+        model.AddValidationError("Other", "c");
+
+        var all = model.GetErrors(null).Cast<string>().ToList();
+
+        CollectionAssert.AreEquivalent(new[] { "ab", "c" }, all);
+    }
+
+    [TestMethod]
+    public void GetErrors_AfterDispose_ReturnsNoMessages()
+    {
+        var model = new ValidatingModel(automaticValidationTrigger: false);
+        model.AddValidationError("Name", "first");
+        model.Dispose();
+
+        Assert.IsFalse(model.GetErrors("Name").Cast<object>().Any());
+        Assert.IsFalse(model.GetErrors(null).Cast<object>().Any());
+        Assert.AreEqual(string.Empty, model["Name"]);
+    }
 }

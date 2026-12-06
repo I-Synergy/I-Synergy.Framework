@@ -87,6 +87,92 @@ public class KeyValuePairJsonConverterTests
     }
 
     [TestMethod]
+    public void StringBool_Read_ReturnsBooleanValue()
+    {
+        var read = JsonSerializer.Deserialize<KeyValuePair<string, bool>>("""{"Key":"simulator","Value":true}""", Options());
+
+        Assert.AreEqual(new KeyValuePair<string, bool>("simulator", true), read);
+    }
+
+    [TestMethod]
+    public void StringObject_WritesEveryNumericTypeAsJsonNumber()
+    {
+        var options = Options();
+
+        Assert.AreEqual("""{"Key":"a","Value":9000000000}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", 9000000000L), options));
+        Assert.AreEqual("""{"Key":"a","Value":2.5}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", 2.5f), options));
+        Assert.AreEqual("""{"Key":"a","Value":12.75}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", 12.75m), options));
+        Assert.AreEqual("""{"Key":"a","Value":-3}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", (short)-3), options));
+        Assert.AreEqual("""{"Key":"a","Value":200}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", (byte)200), options));
+        Assert.AreEqual("""{"Key":"a","Value":-100}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", (sbyte)-100), options));
+        Assert.AreEqual("""{"Key":"a","Value":4000000000}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", 4000000000u), options));
+        Assert.AreEqual("""{"Key":"a","Value":18000000000000000000}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", 18000000000000000000ul), options));
+        Assert.AreEqual("""{"Key":"a","Value":65000}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", (ushort)65000), options));
+    }
+
+    [TestMethod]
+    public void StringObject_WritesDatesAsIso8601Strings()
+    {
+        var options = Options();
+        var date = new DateTime(2026, 12, 6, 10, 30, 0, DateTimeKind.Utc);
+        var offset = new DateTimeOffset(2026, 12, 6, 10, 30, 0, TimeSpan.FromHours(1));
+
+        Assert.AreEqual("""{"Key":"a","Value":"2026-12-06T10:30:00Z"}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", date), options));
+        Assert.AreEqual("""{"Key":"a","Value":"2026-12-06T10:30:00+01:00"}""", JsonSerializer.Serialize(new KeyValuePair<string, object>("a", offset), options));
+    }
+
+    [TestMethod]
+    public void StringObject_JsonElementValue_IsWrittenVerbatim()
+    {
+        using var document = JsonDocument.Parse("""{"x":[1,2]}""");
+
+        var json = JsonSerializer.Serialize(new KeyValuePair<string, object>("a", document.RootElement.Clone()), Options());
+
+        Assert.AreEqual("""{"Key":"a","Value":{"x":[1,2]}}""", json);
+    }
+
+    [TestMethod]
+    public void Read_ValueTypeWithoutDirectSupport_UsesTheOptionsTypeInfo()
+    {
+        var options = new JsonSerializerOptions();
+        var converter = new KeyValuePairJsonConverter<string, int>();
+        options.Converters.Add(converter);
+
+        var read = JsonSerializer.Deserialize<KeyValuePair<string, int>>("""{"Key":"count","Value":7}""", options);
+
+        Assert.AreEqual(new KeyValuePair<string, int>("count", 7), read);
+    }
+
+    [TestMethod]
+    public void Write_ValueTypeWithoutDirectSupport_RoundTripsThroughTheOptionsTypeInfo()
+    {
+        var options = new JsonSerializerOptions();
+        options.Converters.Add(new KeyValuePairJsonConverter<string, Payload>());
+        var original = new KeyValuePair<string, Payload>("p", new Payload("n", 2));
+
+        var json = JsonSerializer.Serialize(original, options);
+        var read = JsonSerializer.Deserialize<KeyValuePair<string, Payload>>(json, options);
+
+        Assert.AreEqual("""{"Key":"p","Value":{"Name":"n","Count":2}}""", json);
+        Assert.AreEqual(original, read);
+    }
+
+    [TestMethod]
+    public void Read_NotAnObject_ThrowsJsonException()
+    {
+        Assert.ThrowsExactly<JsonException>(
+            () => JsonSerializer.Deserialize<KeyValuePair<string, string>>("[1]", Options()));
+    }
+
+    [TestMethod]
+    public void Read_UnknownProperty_IsSkipped()
+    {
+        var read = JsonSerializer.Deserialize<KeyValuePair<string, string>>("""{"Extra":{"a":1},"Key":"k","Value":"v"}""", Options());
+
+        Assert.AreEqual(new KeyValuePair<string, string>("k", "v"), read);
+    }
+
+    [TestMethod]
     public void UnsupportedCombination_ThrowsNotSupported()
     {
         Assert.ThrowsExactly<NotSupportedException>(

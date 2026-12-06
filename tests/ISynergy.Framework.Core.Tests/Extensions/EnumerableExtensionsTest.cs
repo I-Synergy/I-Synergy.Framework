@@ -170,4 +170,143 @@ public class EnumerableExtensionsTest
 
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => list.ToPage(0, 0).ToList());
     }
+
+    [Flags]
+    private enum Rights
+    {
+        None = 0,
+        Read = 1,
+        Write = 2,
+        Execute = 4,
+    }
+
+    private enum Plain
+    {
+        First = 1,
+        Second = 2,
+    }
+
+    [TestMethod]
+    public void HasAny_SharedFlag_IsTrue()
+    {
+        Assert.IsTrue((Rights.Read | Rights.Write).HasAny(Rights.Write | Rights.Execute));
+    }
+
+    [TestMethod]
+    public void HasAny_NoSharedFlag_IsFalse()
+    {
+        Assert.IsFalse(Rights.Read.HasAny(Rights.Write | Rights.Execute));
+    }
+
+    [TestMethod]
+    public void HasAny_DesiredFlagsAreNone_IsFalse()
+    {
+        Assert.IsFalse((Rights.Read | Rights.Write).HasAny(Rights.None));
+    }
+
+    [TestMethod]
+    public void GetFlags_CombinedValue_ReturnsEachSetFlagInAscendingOrder()
+    {
+        var flags = (Rights.Read | Rights.Execute).GetFlags().ToList();
+
+        CollectionAssert.AreEqual(new Enum[] { Rights.Read, Rights.Execute }, flags);
+    }
+
+    [TestMethod]
+    public void GetFlags_ZeroValueWithNamedZeroMember_ReturnsThatMember()
+    {
+        var flags = Rights.None.GetFlags().ToList();
+
+        CollectionAssert.AreEqual(new Enum[] { Rights.None }, flags);
+    }
+
+    [TestMethod]
+    public void GetFlags_ValueWithUndefinedBit_ReturnsNothing()
+    {
+        var flags = ((Rights)8).GetFlags().ToList();
+
+        Assert.IsEmpty(flags);
+    }
+
+    [TestMethod]
+    public void GetIndividualFlags_CombinedValue_ReturnsSingleBitFlags()
+    {
+        var flags = (Rights.Write | Rights.Execute).GetIndividualFlags().ToList();
+
+        CollectionAssert.AreEqual(new Enum[] { Rights.Write, Rights.Execute }, flags);
+    }
+
+    [TestMethod]
+    public void GetIndividualFlags_ZeroValueWithoutNamedZeroMember_ReturnsNothing()
+    {
+        var flags = ((Plain)0).GetIndividualFlags().ToList();
+
+        Assert.IsEmpty(flags);
+    }
+
+    [TestMethod]
+    public void GetTypeOfT_List_ReturnsElementType()
+    {
+        IEnumerable<string> names = new List<string>();
+        IEnumerable<int> numbers = Enumerable.Range(0, 2);
+
+        Assert.AreEqual(typeof(string), names.GetTypeOfT());
+        Assert.AreEqual(typeof(int), numbers.GetTypeOfT());
+    }
+
+    [TestMethod]
+    public void CountPages_ItemsDoNotFillLastPage_RoundsUp()
+    {
+        Assert.AreEqual(4, Enumerable.Range(0, 10).CountPages(3));
+        Assert.AreEqual(2, Enumerable.Range(0, 10).CountPages(5));
+        Assert.AreEqual(0, Enumerable.Empty<int>().CountPages(5));
+    }
+
+    [TestMethod]
+    public void CountPages_NonPositivePageSize_ThrowsArgumentOutOfRangeException()
+    {
+        var exception = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Enumerable.Range(0, 10).CountPages(0));
+
+        Assert.AreEqual("pageSize", exception.ParamName);
+    }
+
+    [TestMethod]
+    public void ToPage_PageIndexAndSize_ReturnsThatPage()
+    {
+        var page = Enumerable.Range(0, 10).ToPage(1, 4).ToList();
+
+        CollectionAssert.AreEqual(new[] { 4, 5, 6, 7 }, page);
+    }
+
+    [TestMethod]
+    public void ToPage_NegativePageIndex_ThrowsArgumentBelowZeroException()
+    {
+        var exception = Assert.ThrowsExactly<ArgumentBelowZeroException>(() => Enumerable.Range(0, 10).ToPage(-1, 4));
+
+        Assert.AreEqual("pageIndex", exception.ParamName);
+    }
+
+    [TestMethod]
+    public void ToPage_NonPositivePageSize_ThrowsArgumentOutOfRangeException()
+    {
+        var exception = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Enumerable.Range(0, 10).ToPage(0, 0));
+
+        Assert.AreEqual("pageSize", exception.ParamName);
+    }
+
+    [TestMethod]
+    public void ToPage_OrderedOverloadWithNullArguments_ThrowsArgumentNullException()
+    {
+        IEnumerable<int>? source = null;
+
+        Assert.ThrowsExactly<ArgumentNullException>(() => source!.ToPage(x => x, 0, 1));
+        Assert.ThrowsExactly<ArgumentNullException>(() => Enumerable.Range(0, 3).ToPage<int, int>(null!, 0, 1));
+    }
+
+    [TestMethod]
+    public void ToPage_OrderedOverloadInvalidPaging_Throws()
+    {
+        Assert.ThrowsExactly<ArgumentBelowZeroException>(() => Enumerable.Range(0, 3).ToPage(x => x, -1, 1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Enumerable.Range(0, 3).ToPage(x => x, 0, 0));
+    }
 }

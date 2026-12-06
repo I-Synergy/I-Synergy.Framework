@@ -102,6 +102,87 @@ public class BaseNavigationServiceTests
         Assert.IsNotNull(service.Host.Content);
     }
 
+    [TestMethod]
+    public async Task GoBackAsync_HostKeepsDefaultDetach_LeavesLeavingViewBound()
+    {
+        var service = new TestNavigationService { UseDefaultDetach = true };
+
+        await service.NavigateAsync<FirstNavigationViewModel>(null!);
+        await service.NavigateAsync<SecondNavigationViewModel>(null!);
+
+        await service.GoBackAsync();
+
+        var restored = Assert.IsInstanceOfType<FakeView>(service.Host.Content);
+        Assert.IsInstanceOfType<FirstNavigationViewModel>(restored.ViewModel);
+        CollectionAssert.Contains(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=True");
+    }
+
+    [TestMethod]
+    public async Task GoBackAsync_FrameContentIsNotAView_DoesNotDetachAnything()
+    {
+        var service = new TestNavigationService();
+
+        await service.NavigateAsync<FirstNavigationViewModel>(null!);
+        await service.NavigateAsync<SecondNavigationViewModel>(null!);
+        service.Host.Content = new object();
+
+        await service.GoBackAsync();
+
+        CollectionAssert.Contains(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=True");
+    }
+
+    [TestMethod]
+    public async Task GoBackAsync_NavigationFrameNoLongerAvailable_CompletesWithoutDetaching()
+    {
+        var service = new TestNavigationService();
+
+        await service.NavigateAsync<FirstNavigationViewModel>(null!);
+        await service.NavigateAsync<SecondNavigationViewModel>(null!);
+        service.FrameAvailable = false;
+
+        await service.GoBackAsync();
+
+        CollectionAssert.Contains(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=True");
+        Assert.IsFalse(service.CanGoBack);
+    }
+
+    [TestMethod]
+    public async Task InitializeViewAndViewModel_ViewWithoutViewModel_DoesNotWaitForLoad()
+    {
+        var service = new TestNavigationService();
+        var view = new FakeView(null!);
+
+        await service.InitializeViewAsync(view);
+
+        Assert.AreEqual(0, service.Recorder.LoadCalls);
+    }
+
+    [TestMethod]
+    public async Task InitializeViewAndViewModel_ViewModelAlreadyInitialized_NotifiesWithoutInitializingAgain()
+    {
+        var service = new TestNavigationService();
+        var viewModel = new FirstNavigationViewModel(service.Recorder.CommonServices) { IsInitialized = true };
+
+        await service.InitializeViewAsync(new FakeView(viewModel));
+
+        Assert.AreEqual(0, viewModel.InitializeCalls);
+        Assert.AreEqual(1, viewModel.NavigatedToCalls);
+        Assert.AreEqual(0, service.Recorder.LoadCalls);
+    }
+
+    [TestMethod]
+    public async Task InitializeViewAndViewModel_NewViewModel_InitializesAndNotifiesAfterLoad()
+    {
+        var service = new TestNavigationService();
+        var viewModel = new FirstNavigationViewModel(service.Recorder.CommonServices);
+
+        await service.InitializeViewAsync(new FakeView(viewModel));
+
+        Assert.AreEqual(1, service.Recorder.LoadCalls);
+        Assert.AreEqual(1, viewModel.InitializeCalls);
+        Assert.AreEqual(1, viewModel.NavigatedToCalls);
+    }
+
     #region Test doubles
 
     public abstract class NavigationTestViewModel : ViewModel
@@ -112,11 +193,20 @@ public class BaseNavigationServiceTests
         /// <summary>Number of times the navigation initialized this view model.</summary>
         public int InitializeCalls { get; private set; }
 
+        /// <summary>Number of times the navigation notified this view model that it was navigated to.</summary>
+        public int NavigatedToCalls { get; private set; }
+
         public override Task InitializeAsync()
         {
             InitializeCalls++;
             IsInitialized = true;
             return Task.CompletedTask;
+        }
+
+        public override void OnNavigatedTo()
+        {
+            NavigatedToCalls++;
+            base.OnNavigatedTo();
         }
     }
 
@@ -166,6 +256,9 @@ public class BaseNavigationServiceTests
         public List<FakeView> Views { get; } = [];
 
         public List<IViewModel> ViewModels { get; } = [];
+
+        /// <summary>Number of times a view load was awaited.</summary>
+        public int LoadCalls { get; set; }
 
         /// <summary>Completed by default; a test replaces it to hold view loads pending.</summary>
         public Task LoadGate { get; set; } = Task.CompletedTask;
@@ -243,7 +336,13 @@ public class BaseNavigationServiceTests
 
         public FakeHost Host { get; } = new();
 
-        protected override object? GetNavigationFrame() => Host;
+        /// <summary>When false, the navigation host is not available (for example its window is gone).</summary>
+        public bool FrameAvailable { get; set; } = true;
+
+        /// <summary>When true, the head does not override <c>DetachFrameView</c> and keeps the default behaviour.</summary>
+        public bool UseDefaultDetach { get; set; }
+
+        protected override object? GetNavigationFrame() => FrameAvailable ? Host : null;
 
         protected override object? GetFrameContent(object frame) => ((FakeHost)frame).Content;
 
@@ -263,7 +362,11 @@ public class BaseNavigationServiceTests
             return view;
         }
 
-        protected override Task MonitorViewLoadAsync(IView view, int timeoutMs = 500) => Recorder.LoadGate;
+        protected override Task MonitorViewLoadAsync(IView view, int timeoutMs = 500)
+        {
+            Recorder.LoadCalls++;
+            return Recorder.LoadGate;
+        }
 
         protected override void DispatchOnUIThread(Action action) => action();
 
@@ -271,6 +374,12 @@ public class BaseNavigationServiceTests
 
         protected override void DetachFrameView(IView view)
         {
+            if (UseDefaultDetach)
+            {
+                base.DetachFrameView(view);
+                return;
+            }
+
             if (view is FakeView fakeView)
             {
                 fakeView.IsBound = false;

@@ -536,6 +536,54 @@ public class BaseBladeServiceTests
     }
 
     [TestMethod]
+    public async Task OpenBladeAsync_WhenClosedDuringLoadAndScopeDisposalFails_LogsErrorAndCompletes()
+    {
+        // Arrange
+        _scope.Setup(x => x.Dispose()).Throws(new InvalidOperationException("scope failed"));
+        var release = new TaskCompletionSource();
+        _service.LoadGate = release.Task;
+
+        var opening = _service.OpenBladeAsync<IViewModelBlade<TestEntity>, TestEntity>(_owner.Object, new TestEntity());
+        _blade.Raise(x => x.Closed += null, EventArgs.Empty);
+
+        // Act
+        release.SetResult();
+        await opening;
+
+        // Assert: the failed disposal is logged and does not fail the open.
+        VerifyErrorLogged("Blade scope disposal failed");
+        Assert.IsEmpty(_owner.Object.Blades!);
+    }
+
+    [TestMethod]
+    public async Task OpenBladeAsync_WhenClosedWhileInitializing_IsNotShownOrNotified()
+    {
+        // Arrange: the blade closes itself while its InitializeAsync runs.
+        var closedCallbacks = 0;
+        _blade.Setup(x => x.InitializeAsync()).Returns(() =>
+        {
+            _blade.Raise(x => x.Closed += null, EventArgs.Empty);
+            return Task.CompletedTask;
+        });
+
+        // Act
+        await _service.OpenBladeAsync<IViewModelBlade<TestEntity>, TestEntity>(
+            _owner.Object,
+            new TestEntity(),
+            closedEventHandler: () =>
+            {
+                closedCallbacks++;
+                return Task.CompletedTask;
+            });
+
+        // Assert
+        Assert.IsEmpty(_owner.Object.Blades!);
+        _blade.Verify(x => x.OnNavigatedTo(), Times.Never);
+        Assert.AreEqual(1, closedCallbacks);
+        _scope.Verify(x => x.Dispose(), Times.Once);
+    }
+
+    [TestMethod]
     public async Task OpenBladeAsync_WhenClosedThenReopenedDuringLoad_ShowsOnlyTheReopenedBlade()
     {
         // Arrange: first open waits for its load; it is closed, then the same view is opened again.

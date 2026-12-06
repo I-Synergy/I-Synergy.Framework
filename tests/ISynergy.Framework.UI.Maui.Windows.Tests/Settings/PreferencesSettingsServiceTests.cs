@@ -253,4 +253,61 @@ public class PreferencesSettingsServiceTests
 
         Assert.AreSame(service.LocalSettings, asInterface.LocalSettings);
     }
+
+    [TestMethod]
+    public void SettingsInterfaces_RoamingAndGlobalSettings_ReturnTheSameInstances()
+    {
+        var service = CreateService();
+        ISettingsService asInterface = service;
+
+        Assert.AreSame(service.RoamingSettings, asInterface.RoamingSettings);
+        Assert.AreSame(service.GlobalSettings, asInterface.GlobalSettings);
+    }
+
+    [TestMethod]
+    public async Task LoadRoamingSettingsAsync_Default_ThrowsNotImplementedBecauseRoamingIsNotStored()
+    {
+        var service = CreateService();
+
+        await Assert.ThrowsExactlyAsync<NotImplementedException>(service.LoadRoamingSettingsAsync);
+    }
+
+    [TestMethod]
+    public async Task SaveRoamingSettingsAsync_Default_ThrowsNotImplementedBecauseRoamingIsNotStored()
+    {
+        var service = CreateService();
+
+        await Assert.ThrowsExactlyAsync<NotImplementedException>(service.SaveRoamingSettingsAsync);
+    }
+
+    [TestMethod]
+    public void GetGlobalSetting_ExistingProperty_ReturnsTheStoredValue()
+    {
+        var service = CreateService();
+        service.GlobalSettings.Decimals = 4;
+
+        Assert.AreEqual(4, service.GetGlobalSetting("Decimals", 9));
+    }
+
+    [TestMethod]
+    public void Load_EmptyJsonValue_KeepsTheDefaultWithoutLoggingAnError()
+    {
+        _store.Set("Users", string.Empty);
+
+        var loaded = CreateService().LocalSettings;
+
+        Assert.AreEqual(0, loaded.Users.Count);
+        Assert.IsFalse(_logger.Messages.Any(m => m.Contains("Users", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void Constructor_NullAdditionalContexts_LogsTheSettingWithoutMetadataInsteadOfFailing()
+    {
+        _store.Set("AppInfo", "{\"Name\":\"Sample\",\"Level\":3}");
+
+        var service = new SettingsServiceWithNullContexts(_messenger.Object, _logger, _store);
+
+        Assert.IsNull(service.LocalSettings.AppInfo);
+        Assert.IsTrue(_logger.Messages.Any(m => m.Contains("AppInfo", StringComparison.Ordinal)));
+    }
 }

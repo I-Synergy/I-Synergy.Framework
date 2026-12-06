@@ -216,6 +216,76 @@ public class EventStoreTests
         Assert.IsEmpty(records, "Event after 'to' cutoff should be excluded.");
     }
 
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithFromInThePast_ReturnsTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            from: DateTimeOffset.UtcNow.AddHours(-1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.HasCount(1, records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithFromInTheFuture_ExcludesTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            from: DateTimeOffset.UtcNow.AddHours(1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.IsEmpty(records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithToInTheFuture_ReturnsTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            to: DateTimeOffset.UtcNow.AddHours(1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.HasCount(1, records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithToInThePast_ExcludesTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            to: DateTimeOffset.UtcNow.AddHours(-1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.IsEmpty(records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithRangeAroundNow_ReturnsOnlyEventsOfThatType()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 1,
+            new OrderShipped(aggregateId, "TRACK-001"), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderShipped>(
+            from: DateTimeOffset.UtcNow.AddHours(-1),
+            to: DateTimeOffset.UtcNow.AddHours(1),
+            cancellationToken: TestContext.CancellationToken);
+
+        Assert.HasCount(1, records);
+        Assert.AreEqual(_resolver.GetTypeName(typeof(OrderShipped)), records[0].EventType);
+    }
+
     // ── GetEventsSinceAsync ───────────────────────────────────────────────────
 
     [TestMethod]

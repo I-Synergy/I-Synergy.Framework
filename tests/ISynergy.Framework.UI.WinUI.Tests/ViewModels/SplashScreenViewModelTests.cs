@@ -25,6 +25,26 @@ public class SplashScreenViewModelTests
         public override IEnumerable<ICommand> GetCommands() => base.GetCommands().Append(ExtraCommand);
     }
 
+    private sealed class CancellableCommand(bool isCancellationSupported) : ICommand, ICancellationAwareCommand
+    {
+        public int CancelCalls { get; private set; }
+
+        public bool IsCancellationSupported { get; } = isCancellationSupported;
+
+        public void Cancel() => CancelCalls++;
+
+        public event EventHandler? CanExecuteChanged;
+
+        public bool CanExecute(object? parameter) => true;
+
+        public void Execute(object? parameter) => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class CancellableSplashScreenViewModel(params ICommand[] commands) : SplashScreenViewModel(Mock.Of<ICommonServices>(), NullLogger<SplashScreenViewModel>.Instance)
+    {
+        public override IEnumerable<ICommand> GetCommands() => base.GetCommands().Concat(commands);
+    }
+
     private static SplashScreenViewModel Create() =>
         new(Mock.Of<ICommonServices>(), NullLogger<SplashScreenViewModel>.Instance);
 
@@ -73,5 +93,27 @@ public class SplashScreenViewModelTests
     public void OnNavigatedFrom_WithoutCancellableCommands_DoesNotThrow()
     {
         Create().OnNavigatedFrom();
+    }
+
+    [TestMethod]
+    public void OnNavigatedFrom_CommandSupportsCancellation_CancelsIt()
+    {
+        var command = new CancellableCommand(isCancellationSupported: true);
+        var viewModel = new CancellableSplashScreenViewModel(command);
+
+        viewModel.OnNavigatedFrom();
+
+        Assert.AreEqual(1, command.CancelCalls);
+    }
+
+    [TestMethod]
+    public void OnNavigatedFrom_CommandDoesNotSupportCancellation_DoesNotCancelIt()
+    {
+        var command = new CancellableCommand(isCancellationSupported: false);
+        var viewModel = new CancellableSplashScreenViewModel(command);
+
+        viewModel.OnNavigatedFrom();
+
+        Assert.AreEqual(0, command.CancelCalls);
     }
 }

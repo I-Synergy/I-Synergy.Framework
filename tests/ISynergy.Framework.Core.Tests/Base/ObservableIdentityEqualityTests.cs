@@ -317,4 +317,77 @@ public class ObservableIdentityEqualityTests
         Assert.IsTrue(a.HasEqualValues(b));
         Assert.IsFalse(a.Equals(b));
     }
+
+    private sealed class IdentityModel<T> : ObservableClass
+        where T : struct
+    {
+        [Identity]
+        public T Id
+        {
+            get => GetValue<T>();
+            set => SetValue(value);
+        }
+    }
+
+    private static void AssertZeroIsTransientAndNonZeroIsSaved<T>(T zero, T nonZero, T other)
+        where T : struct
+    {
+        var zeroA = new IdentityModel<T> { Id = zero };
+        var zeroB = new IdentityModel<T> { Id = zero };
+        var savedA = new IdentityModel<T> { Id = nonZero };
+        var savedB = new IdentityModel<T> { Id = nonZero };
+        var savedOther = new IdentityModel<T> { Id = other };
+
+        Assert.IsFalse(zeroA.Equals(zeroB), "A zero identity is not saved yet.");
+        Assert.IsFalse(zeroA.Equals(savedA));
+        Assert.IsTrue(zeroA.Equals(zeroA));
+        Assert.IsTrue(savedA.Equals(savedB));
+        Assert.IsFalse(savedA.Equals(savedOther));
+        Assert.AreEqual(savedA.GetHashCode(), savedB.GetHashCode());
+    }
+
+    [TestMethod]
+    public void Equals_ByteIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<byte>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_SByteIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<sbyte>(0, -1, 2);
+
+    [TestMethod]
+    public void Equals_ShortIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<short>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_UShortIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<ushort>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_UIntIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<uint>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_LongIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<long>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_ULongIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<ulong>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_NativeIntIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<nint>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_NativeUIntIdentity_ZeroIsTransient() =>
+        AssertZeroIsTransientAndNonZeroIsSaved<nuint>(0, 1, 2);
+
+    [TestMethod]
+    public void Equals_NonIntegralIdentity_ZeroIsNotTransient()
+    {
+        var a = new IdentityModel<double> { Id = 0d };
+        var b = new IdentityModel<double> { Id = 0d };
+
+        Assert.IsTrue(a.Equals(b), "Only Guid and the built-in integral types have a transient zero value.");
+    }
 }

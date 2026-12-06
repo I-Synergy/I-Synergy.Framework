@@ -1,0 +1,291 @@
+using ISynergy.Framework.Core.Abstractions;
+using ISynergy.Framework.Core.Abstractions.Base;
+using ISynergy.Framework.Core.Abstractions.Services;
+using ISynergy.Framework.Core.Options;
+using ISynergy.Framework.Globalization.Abstractions.Services;
+using ISynergy.Framework.Mvvm.Abstractions.Services;
+using ISynergy.Framework.UI.Abstractions.Providers;
+using ISynergy.Framework.UI.Abstractions.Services;
+using ISynergy.Framework.UI.Extensions;
+using ISynergy.Framework.UI.Options;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Moq;
+using System.Globalization;
+
+namespace ISynergy.Framework.UI.Blazor.Tests.Extensions;
+
+/// <summary>
+/// Tests for the Blazor <c>ConfigureServices</c> and <c>ConfigureSupportedCultures</c> service collection extensions.
+/// </summary>
+[TestClass]
+public class ServiceCollectionExtensionsTests
+{
+    public sealed class StubContext : IContext
+    {
+        public IProfile? Profile { get; set; }
+
+        public TimeZoneInfo? TimeZone => null;
+
+        public bool IsAuthenticated => false;
+
+        public Dictionary<string, object> Properties { get; } = [];
+    }
+
+    public sealed class TestCommonServices : ICommonServices
+    {
+        public ILanguageService LanguageService => null!;
+
+        public IInfoService InfoService => null!;
+
+        public IBusyService BusyService => null!;
+
+        public IMessengerService MessengerService => null!;
+
+        public IExceptionHandlerService ExceptionHandlerService => null!;
+
+        public void RestartApplication()
+        {
+        }
+
+        public void QuitApplication()
+        {
+        }
+    }
+
+    public sealed class TestExceptionHandlerService : IExceptionHandlerService
+    {
+        public void HandleException(Exception exception)
+        {
+        }
+    }
+
+    public sealed class TestSettingsService : ISettingsService
+    {
+        public ILocalSettings LocalSettings => null!;
+
+        public IRoamingSettings RoamingSettings => null!;
+
+        public IGlobalSettings GlobalSettings => null!;
+
+        public void ClearSettings()
+        {
+        }
+
+        public void LoadLocalSettings()
+        {
+        }
+
+        public bool SaveLocalSettings() => true;
+
+        public Task LoadRoamingSettingsAsync() => Task.CompletedTask;
+
+        public Task<bool> SaveRoamingSettingsAsync() => Task.FromResult(true);
+
+        public Task<int> AddOrUpdateGlobalSettingsAsync(IGlobalSettings e, CancellationToken cancellationToken = default) => Task.FromResult(0);
+
+        public Task LoadGlobalSettingsAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public T GetGlobalSetting<T>(string name, T defaultvalue)
+            where T : IComparable<T> => defaultvalue;
+    }
+
+    private sealed class TestResource
+    {
+    }
+
+    private static IConfiguration Configuration(IDictionary<string, string?>? values = null) =>
+        new ConfigurationBuilder().AddInMemoryCollection(values ?? new Dictionary<string, string?>()).Build();
+
+    private static ServiceCollection Configure(IConfiguration configuration, IInfoService? infoService = null, Action<IServiceCollection>? action = null)
+    {
+        var services = new ServiceCollection();
+
+        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
+            configuration,
+            infoService ?? new Mock<IInfoService>().Object,
+            action ?? (_ => { }));
+
+        return services;
+    }
+
+    private static ServiceDescriptor? Find<T>(IServiceCollection services) =>
+        services.LastOrDefault(d => d.ServiceType == typeof(T));
+
+    [TestMethod]
+    public void ConfigureServices_Default_ReturnsTheSameServiceCollection()
+    {
+        var services = new ServiceCollection();
+
+        var returned = services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
+            Configuration(), new Mock<IInfoService>().Object, _ => { });
+
+        Assert.AreSame(services, returned);
+    }
+
+    [TestMethod]
+    public void ConfigureServices_Default_InvokesTheConfigurationActionOnceWithTheServices()
+    {
+        var invocations = new List<IServiceCollection>();
+
+        var services = Configure(Configuration(), action: invocations.Add);
+
+        Assert.HasCount(1, invocations);
+        Assert.AreSame(services, invocations[0]);
+    }
+
+    [TestMethod]
+    public void ConfigureServices_ActionRegistrationBeforeFramework_IsKeptByTheTryAddRegistrations()
+    {
+        var custom = new Mock<IBusyService>().Object;
+        var services = new ServiceCollection();
+        services.AddSingleton(custom);
+
+        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
+            Configuration(), new Mock<IInfoService>().Object, _ => { });
+
+        using var provider = services.BuildServiceProvider();
+        Assert.AreSame(custom, provider.GetRequiredService<IBusyService>());
+    }
+
+    [TestMethod]
+    public void ConfigureServices_ClientApplicationSection_BindsClientApplicationOptions()
+    {
+        var services = Configure(Configuration(new Dictionary<string, string?>
+        {
+            ["ClientApplicationOptions:ClientId"] = "client-id",
+            ["ClientApplicationOptions:ClientSecret"] = "client-secret",
+            ["ClientApplicationOptions:Endpoint"] = "https://example.test/api",
+        }));
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<ClientApplicationOptions>>().Value;
+        Assert.AreEqual("client-id", options.ClientId);
+        Assert.AreEqual("client-secret", options.ClientSecret);
+        Assert.AreEqual("https://example.test/api", options.Endpoint);
+    }
+
+    [TestMethod]
+    public void ConfigureServices_AnalyticSection_BindsAnalyticOptions()
+    {
+        var services = Configure(Configuration(new Dictionary<string, string?>
+        {
+            ["AnalyticOptions:GoogleAnalyticsMeasurementId"] = "G-TEST",
+            ["AnalyticOptions:MicrosoftClarityProjectId"] = "clarity-test",
+        }));
+
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<AnalyticOptions>>().Value;
+        Assert.AreEqual("G-TEST", options.GoogleAnalyticsMeasurementId);
+        Assert.AreEqual("clarity-test", options.MicrosoftClarityProjectId);
+    }
+
+    [TestMethod]
+    public void ConfigureServices_NoOptionSections_LeavesTheOptionsUnset()
+    {
+        var services = Configure(Configuration());
+
+        using var provider = services.BuildServiceProvider();
+        Assert.IsNull(provider.GetRequiredService<IOptions<ClientApplicationOptions>>().Value.ClientId);
+        Assert.IsNull(provider.GetRequiredService<IOptions<AnalyticOptions>>().Value.GoogleAnalyticsMeasurementId);
+    }
+
+    [TestMethod]
+    public void ConfigureServices_Default_ResolvesTheSuppliedInfoService()
+    {
+        var infoService = new Mock<IInfoService>().Object;
+        var services = Configure(Configuration(), infoService);
+
+        using var provider = services.BuildServiceProvider();
+        Assert.AreSame(infoService, provider.GetRequiredService<IInfoService>());
+    }
+
+    [TestMethod]
+    public void ConfigureServices_Default_RegistersTheApplicationTypesWithTheirLifetimes()
+    {
+        var services = Configure(Configuration());
+
+        Assert.AreEqual(typeof(TestCommonServices), services.Single(d => d.ServiceType == typeof(TestCommonServices)).ImplementationType);
+        Assert.AreEqual(ServiceLifetime.Singleton, Find<ICommonServices>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Singleton, Find<IExceptionHandlerService>(services)?.Lifetime);
+        Assert.AreEqual(typeof(TestExceptionHandlerService), Find<IExceptionHandlerService>(services)?.ImplementationType);
+        Assert.AreEqual(ServiceLifetime.Scoped, Find<ISettingsService>(services)?.Lifetime);
+        Assert.AreEqual(typeof(TestSettingsService), Find<ISettingsService>(services)?.ImplementationType);
+        Assert.AreEqual(ServiceLifetime.Scoped, Find<IContext>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Singleton, Find<IMessengerService>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Singleton, Find<IBusyService>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Singleton, Find<IFormFactorService>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Scoped, Find<IThemeService>(services)?.Lifetime);
+    }
+
+    [TestMethod]
+    public void ConfigureServices_Default_ResolvesTheSettingsAbstractionsFromTheSettingsService()
+    {
+        var local = new Mock<ILocalSettings>().Object;
+        var services = Configure(Configuration());
+        services.AddScoped<ISettingsService>(_ => Mock.Of<ISettingsService>(s => s.LocalSettings == local));
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        Assert.AreSame(local, scope.ServiceProvider.GetRequiredService<ILocalSettings>());
+    }
+
+    [TestMethod]
+    public void ConfigureServices_Default_RegistersTheFrameworkViewModels()
+    {
+        var services = Configure(Configuration());
+
+        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "BladeHostViewModel"));
+        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "NoteViewModel"));
+        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "LoadingViewModel"));
+    }
+
+    [TestMethod]
+    public void ConfigureServices_WithAssemblyScan_RegistersViewModelsFoundInTheAssembly()
+    {
+        var services = new ServiceCollection();
+        var assembly = typeof(ServiceCollectionExtensionsTests).Assembly;
+
+        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
+            Configuration(), new Mock<IInfoService>().Object, _ => { }, assembly, name => name.Name == assembly.GetName().Name);
+
+        Assert.IsTrue(services.Any(d => d.ServiceType == typeof(ScannedViewModel)));
+        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "BladeHostViewModel"));
+    }
+
+    [TestMethod]
+    public void ConfigureServices_WithAssemblyScan_InvokesTheConfigurationAction()
+    {
+        var services = new ServiceCollection();
+        var invoked = false;
+
+        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
+            Configuration(), new Mock<IInfoService>().Object, _ => invoked = true, typeof(ServiceCollectionExtensionsTests).Assembly, _ => false);
+
+        Assert.IsTrue(invoked);
+    }
+
+    [TestMethod]
+    public void ConfigureSupportedCultures_Cultures_ReplacesTheSupportedCulturesWithEnglishFirst()
+    {
+        var services = Configure(Configuration());
+
+        var returned = services.ConfigureSupportedCultures(CultureInfo.GetCultureInfo("nl"), CultureInfo.GetCultureInfo("de"));
+
+        Assert.AreSame(services, returned);
+        using var provider = services.BuildServiceProvider();
+        var cultures = provider.GetRequiredService<ISupportedCulturesService>().SupportedCultures;
+        CollectionAssert.AreEqual(new[] { "en", "nl", "de" }, cultures.Select(c => c.TwoLetterISOLanguageName).ToArray());
+    }
+
+    [TestMethod]
+    public void ConfigureServices_Default_SupportsOnlyTheDefaultCultureUntilConfigured()
+    {
+        var services = Configure(Configuration());
+
+        using var provider = services.BuildServiceProvider();
+        var cultures = provider.GetRequiredService<ISupportedCulturesService>().SupportedCultures;
+        CollectionAssert.AreEqual(new[] { "en" }, cultures.Select(c => c.TwoLetterISOLanguageName).ToArray());
+    }
+}

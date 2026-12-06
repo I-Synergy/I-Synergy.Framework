@@ -50,4 +50,31 @@ public class LocalizedStringsExtensionTests
         Assert.IsTrue(raised.Count >= 1);
         Assert.IsTrue(raised.All(name => name == nameof(LocalizedStringEntry.Value)));
     }
+
+    [TestMethod]
+    public void Constructor_WithKey_SetsTheKey()
+    {
+        var extension = new LocalizedStringsExtension("ISynergy_Ctor_Key");
+
+        Assert.AreEqual("ISynergy_Ctor_Key", extension.Key);
+    }
+
+    [TestMethod]
+    public void ProvideValue_NonGenericMarkupExtension_ReturnsTheBinding() => WinUiTestHost.Run(() =>
+    {
+        const string key = "ISynergy_NonGeneric_Key";
+        var value = ((IMarkupExtension)new LocalizedStringsExtension(key)).ProvideValue(null!);
+        var label = new Label();
+
+        label.SetBinding(Label.TextProperty, (BindingBase)value);
+
+        try
+        {
+            Assert.AreEqual(LanguageService.Default.GetString(key), label.Text);
+        }
+        finally
+        {
+            label.RemoveBinding(Label.TextProperty);
+        }
+    });
 }

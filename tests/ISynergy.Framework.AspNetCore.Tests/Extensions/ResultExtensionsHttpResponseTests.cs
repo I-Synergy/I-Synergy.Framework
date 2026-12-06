@@ -1,0 +1,66 @@
+using ISynergy.Framework.AspNetCore.Extensions;
+using ISynergy.Framework.Core.Models.Results;
+using ISynergy.Framework.Core.Serializers;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Text;
+using System.Text.Json;
+
+namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
+
+/// <summary>
+/// Tests for the reflection-based <see cref="ResultExtensions"/> overloads that read a result envelope from an
+/// <see cref="HttpResponseMessage"/> without source-generated metadata.
+/// </summary>
+[TestClass]
+public class ResultExtensionsHttpResponseTests
+{
+    private static HttpResponseMessage Respond(string json) =>
+        new(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    [TestMethod]
+    public async Task ToResult_Generic_ReadsTheSucceededEnvelope()
+    {
+        var json = JsonSerializer.Serialize(Result<int>.Success(42), DefaultJsonSerializers.CreateWeb());
+
+        var result = await Respond(json).ToResult<int>();
+
+        Assert.IsNotNull(result);
+        Assert.IsTrue(result.Succeeded);
+    }
+
+    [TestMethod]
+    public async Task ToResult_NonGeneric_ReadsAFailedEnvelopeWithItsMessages()
+    {
+        var json = JsonSerializer.Serialize((Result)Result.Fail("boom"), DefaultJsonSerializers.CreateWeb());
+
+        var result = await Respond(json).ToResult();
+
+        Assert.IsNotNull(result);
+        Assert.IsFalse(result.Succeeded);
+        CollectionAssert.AreEqual(new[] { "boom" }, result.Messages.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ToResult_NullBody_ReturnsNull()
+    {
+        Assert.IsNull(await Respond("null").ToResult());
+        Assert.IsNull(await Respond("null").ToResult<int>());
+    }
+
+    [TestMethod]
+    public async Task ToPaginatedResult_ReadsItemsAndPaging()
+    {
+        var json = JsonSerializer.Serialize(PaginatedResult<int>.Success([1, 2, 3], 3, 1, 10), DefaultJsonSerializers.CreateWeb());
+
+        var result = await Respond(json).ToPaginatedResult<int>();
+
+        Assert.IsNotNull(result);
+        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, result.Data!.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ToResult_InvalidJson_ThrowsJsonException()
+    {
+        await Assert.ThrowsExactlyAsync<JsonException>(() => Respond("{ not json").ToResult());
+    }
+}
