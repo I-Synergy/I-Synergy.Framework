@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Routing;
 using Sample.Api.Data;
 using Sample.Api.Entities;
 
@@ -79,7 +80,7 @@ public static class BadAsyncEndpoints
         context.SaveChangesAsync().GetAwaiter().GetResult();
 
         // Absolute Location header, as CreatedAtAction produced under MVC.
-        var location = links.GetUriByName(httpContext, GetByIdRouteName, new { id = entity.Id });
+        var location = links.GetUriByName(httpContext, GetByIdRouteName, new RouteValueDictionary { ["id"] = entity.Id });
 
         return TypedResults.Created(location, entity);
     }

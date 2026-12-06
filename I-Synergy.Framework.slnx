@@ -86,6 +86,7 @@
   <Folder Name="/Samples/Services/" />
   <Folder Name="/Samples/Services/AspNetCore/">
     <Project Path="samples/Sample.Api/Sample.Api.csproj" />
+    <Project Path="samples/Sample.Api.Aot/Sample.Api.Aot.csproj" />
     <Project Path="samples/Sample.Automation/Sample.Automation.csproj" />
   </Folder>
   <Folder Name="/Samples/Services/EventSourcing/">
