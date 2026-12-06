@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sample.Abstractions.Services;
 using Sample.Diagnostics;
+using Sample.Licensing;
 using Sample.Extensions;
 using Sample.OpenTelemetry;
 using Sample.Services;
@@ -24,6 +25,12 @@ public static class Program
     {
         // Opt-in: logs only when SAMPLE_DIAGNOSTIC_LOG names a file (Diagnostics/StartupDiagnostics.cs).
         StartupDiagnostics.Enable();
+
+        // Syncfusion license key from the process environment only; registered before any Syncfusion control exists.
+        // Only the outcome is logged, never the key.
+        StartupDiagnostics.Milestone(SyncfusionLicensing.RegisterFromEnvironment()
+            ? "syncfusion license key registered"
+            : "syncfusion license key not set");
 
         var builder = new WindowsAppSdkHostBuilder<App>();
         var mainAssembly = Assembly.GetAssembly(typeof(App)) ?? throw new InvalidOperationException("Unable to load main assembly");

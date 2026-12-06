@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml.Controls;
+using Sample.ViewModels;
 
 namespace Sample.Views.Identity.Controls;
 
@@ -12,10 +13,16 @@ namespace Sample.Views.Identity.Controls;
 public sealed partial class SignUpControl : UserControl
 {
     /// <summary>
+    /// Gets the data context as the type the compiled bindings (x:Bind) read.
+    /// </summary>
+    private AuthenticationViewModel? Vm => DataContext as AuthenticationViewModel;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="SignUpControl"/> class.
     /// </summary>
     public SignUpControl()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => Bindings.Update();
     }
 }

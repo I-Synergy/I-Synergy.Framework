@@ -5,8 +5,9 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:c="using:ISynergy.Framework.UI.Controls"
     xmlns:converters="using:ISynergy.Framework.UI.Converters"
+    xmlns:model="using:Sample.Models"
     mc:Ignorable="d"
-    Title="{Binding Title}"
+    Title="{x:Bind Vm.Title, Mode=OneWay}"
     x:Class="Sample.Views.TestWindow">
 
     <c:Window.Resources>
@@ -15,7 +16,7 @@
 
     <Grid >
         <ItemsControl x:Name="UnitStackPanel" 
-                 ItemsSource="{Binding Units}"
+                 ItemsSource="{x:Bind Vm.Units, Mode=OneWay}"
                  BorderBrush="{x:Null}" 
                  BorderThickness="0"
                  ScrollViewer.HorizontalScrollMode="Disabled"
@@ -26,14 +27,14 @@
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="model:TileItem">
                     <c:Tile 
-                        Command="{Binding DataContext.SubmitCommand, ElementName=UnitStackPanel}"
-						CommandParameter="{Binding}"
+                        Loaded="UnitTile_Loaded"
+						CommandParameter="{x:Bind}"
                         IsDoubleTapEnabled="False"
                         Foreground="White"
-						Header="{Binding Header}"
-						Title="{Binding Description}"
+						Header="{x:Bind Header, Mode=OneWay}"
+						Title="{x:Bind Description, Mode=OneWay}"
                         Margin="1"
 						Height="95"
 						Width="95"/>

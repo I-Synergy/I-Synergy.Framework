@@ -27,6 +27,12 @@ public static class StartupDiagnostics
     /// </summary>
     public const string PageDelayVariable = "SAMPLE_DIAGNOSTIC_PAGE_DELAY_MS";
 
+    /// <summary>
+    /// The environment variable that names pages the walk leaves out, as a comma separated list of view model names.
+    /// By default every page is opened. Each page left out is logged.
+    /// </summary>
+    public const string SkipPagesVariable = "SAMPLE_DIAGNOSTIC_SKIP_PAGES";
+
     private const int MaxFirstChanceEvents = 500;
 
     private static readonly object _gate = new();
@@ -74,13 +80,6 @@ public static class StartupDiagnostics
     public static void Milestone(string name) => Write("MILESTONE", name);
 
     /// <summary>
-    /// Opens each page of the shell through the navigation service and logs whether it opened without an exception.
-    /// Every page is left again before the next one. Does nothing unless logging is enabled.
-    /// </summary>
-    /// <param name="navigation">The navigation service of the running app.</param>
-    /// <param name="services">The service provider of the running app, used to open the settings blade.</param>
-    /// <param name="cancellationToken">Cancels the walk.</param>
-    /// <summary>
     /// Opens the settings blade and closes it while its view is still loading, then reopens it and closes it
     /// normally. A blade closed during its load must not be shown afterwards, and the owner must hold no blade
     /// once both opens are closed. Every count is logged for the run to check.
@@ -125,10 +124,19 @@ public static class StartupDiagnostics
         }
     }
 
+    /// <summary>
+    /// Opens each page of the shell through the navigation service and logs whether it opened without an exception.
+    /// Every page is left again before the next one. Does nothing unless logging is enabled.
+    /// </summary>
+    /// <param name="navigation">The navigation service of the running app.</param>
+    /// <param name="services">The service provider of the running app, used to open the settings blade.</param>
+    /// <param name="cancellationToken">Cancels the walk.</param>
     public static async Task NavigateEachPageAsync(INavigationService navigation, IServiceProvider services, CancellationToken cancellationToken = default)
     {
         if (!IsEnabled)
             return;
+
+        await BindingDiagnostics.InspectNavigationMenuAsync(cancellationToken);
 
         var pages = new (string Name, Func<Task> Open)[]
         {
@@ -142,6 +150,14 @@ public static class StartupDiagnostics
             (nameof(TreeNodeViewModel), () => navigation.NavigateAsync<TreeNodeViewModel>()),
             (nameof(DetailsViewModel), () => navigation.NavigateAsync<DetailsViewModel>()),
         };
+
+        var skipped = (Environment.GetEnvironmentVariable(SkipPagesVariable) ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        foreach (var page in pages.Where(page => skipped.Contains(page.Name)))
+            Write("PAGE SKIPPED", page.Name);
+
+        pages = pages.Where(page => !skipped.Contains(page.Name)).ToArray();
 
         var failures = 0;
 
@@ -157,6 +173,7 @@ public static class StartupDiagnostics
             {
                 await open();
                 Write("PAGE OK", $"{name} (open {pass}/2)");
+                await BindingDiagnostics.InspectAsync(name, cancellationToken);
 
                 if (_pageDelayMs > 0)
                     await Task.Delay(_pageDelayMs, cancellationToken);
@@ -194,6 +211,7 @@ public static class StartupDiagnostics
                 _ => Task.CompletedTask,
                 () => Task.CompletedTask);
             Write("BLADE OK", nameof(SettingsViewModel));
+            await BindingDiagnostics.InspectAsync(nameof(SettingsViewModel), cancellationToken);
 
             if (_pageDelayMs > 0)
                 await Task.Delay(_pageDelayMs, cancellationToken);
@@ -202,6 +220,8 @@ public static class StartupDiagnostics
         {
             Write("BLADE FAILED", $"{nameof(SettingsViewModel)}: {ex}");
         }
+
+        await BindingDiagnostics.InspectRemainingViewsAsync(navigation, services, cancellationToken);
     }
 
     /// <summary>
@@ -217,7 +237,7 @@ public static class StartupDiagnostics
         return string.Join(" < ", lines.Skip(3).Take(count));
     }
 
-    private static void Write(string kind, string text)
+    internal static void Write(string kind, string text)
     {
         var path = _logPath;
 

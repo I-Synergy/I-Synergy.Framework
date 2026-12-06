@@ -11,6 +11,7 @@
     xmlns:models="using:ISynergy.Framework.Core.Models"
     xmlns:m="using:ISynergy.Framework.UI.Markup"
     xmlns:not_wasm="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:viewModels="using:Sample.ViewModels"
     x:Name="MainWindow"
     Scrollable="False"
     mc:Ignorable="d">
@@ -29,7 +30,9 @@
         <FrameworkNavigation:MenuItemTemplateSelector x:Key="ItemSelector">
             <FrameworkNavigation:MenuItemTemplateSelector.ItemTemplate>
                 <DataTemplate x:DataType="models:NavigationItem">
-                    <NavigationViewItem Content="{x:Bind Name}" Tapped="NavigationItem_Tapped">
+                    <!-- NavigationView hosts this template in an ItemsRepeater, which runs the compiled bindings of the
+                         template instead of setting DataContext. The item reaches the Tapped handler through Tag. -->
+                    <NavigationViewItem Content="{x:Bind Name}" Tag="{x:Bind}" Tapped="NavigationItem_Tapped">
                         <NavigationViewItem.Icon>
                             <PathIcon Data="{x:Bind Icon, Converter={StaticResource StringToGeometryConverter}}" />
                         </NavigationViewItem.Icon>
@@ -49,7 +52,7 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
                 <TextBlock Style="{StaticResource AppBreadcrumbLink}" Text="WinUI Sample" />
                 <TextBlock Style="{StaticResource AppBreadcrumbLabel}" Text="/" />
-                <TextBlock Style="{StaticResource AppBreadcrumbCurrent}" Text="{Binding SelectedItem.Name}" />
+                <TextBlock Style="{StaticResource AppBreadcrumbCurrent}" Text="{x:Bind Vm.SelectedItem.Name, Mode=OneWay}" />
             </StackPanel>
 
             <StackPanel
@@ -60,13 +63,13 @@
                 Spacing="4">
                 <Button
                     Style="{StaticResource AppIconButton}"
-                    Command="{Binding ThemeCommand}"
-                    Content="{Binding ThemeIcon}"
+                    Command="{x:Bind Vm.ThemeCommand, Mode=OneWay}"
+                    Content="{x:Bind Vm.ThemeIcon, Mode=OneWay}"
                     FontFamily="{StaticResource FluentUI}"
                     ToolTipService.ToolTip="{m:LanguageResource Key=Theme}" />
                 <Button
                     Style="{StaticResource AppIconButton}"
-                    Command="{Binding SettingsCommand}"
+                    Command="{x:Bind Vm.SettingsCommand, Mode=OneWay}"
                     Content="&#xF588;"
                     FontFamily="{StaticResource FluentUI}"
                     ToolTipService.ToolTip="{m:LanguageResource Key=Settings}" />
@@ -77,16 +80,16 @@
             x:Name="RootNavigationView"
             Grid.Row="1"
             BackRequested="RootNavigationView_BackRequested"
-            FooterMenuItemsSource="{Binding SecondaryItems}"
-            IsBackButtonVisible="{Binding IsBackEnabled, Mode=OneWay, Converter={StaticResource NavigationViewBackButtonVisibleConverter}}"
-            IsBackEnabled="{Binding IsBackEnabled, Mode=OneWay}"
-            IsEnabled="{Binding CommonServices.BusyService.IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+            FooterMenuItemsSource="{x:Bind Vm.SecondaryItems, Mode=OneWay}"
+            IsBackButtonVisible="{x:Bind Vm.IsBackEnabled, Mode=OneWay, Converter={StaticResource NavigationViewBackButtonVisibleConverter}}"
+            IsBackEnabled="{x:Bind Vm.IsBackEnabled, Mode=OneWay}"
+            IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
             IsSettingsVisible="False"
-            SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+            SelectedItem="{x:Bind Vm.SelectedItem, Mode=TwoWay}"
             Background="{ThemeResource AppSurfaceBrush}"
             IsTitleBarAutoPaddingEnabled="False"
             MenuItemTemplateSelector="{StaticResource ItemSelector}"
-            MenuItemsSource="{Binding PrimaryItems}"
+            MenuItemsSource="{x:Bind Vm.PrimaryItems, Mode=OneWay}"
             PaneDisplayMode="Left">
             <NavigationView.PaneHeader>
                 <StackPanel Margin="8,12,8,8" Orientation="Horizontal" Spacing="12">
@@ -121,14 +124,14 @@
                     <TextBlock
                         Style="{StaticResource AppMutedLabel}"
                         Margin="16,0,0,0"
-                        Text="{Binding VersionText}" />
+                        Text="{x:Bind Vm.VersionText, Mode=OneWay}" />
                     <TextBlock
                         Style="{StaticResource AppMutedLabel}"
                         Margin="16,0,0,0"
-                        Text="{Binding CopyrightText}" />
+                        Text="{x:Bind viewModels:ShellViewModel.CopyrightText}" />
                 </StackPanel>
             </NavigationView.PaneFooter>
-            <Frame x:Name="ContentRootFrame" IsEnabled="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}">
+            <Frame x:Name="ContentRootFrame" IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}">
                 <not_wasm:Frame.ContentTransitions>
                     <not_wasm:TransitionCollection>
                         <not_wasm:NavigationThemeTransition />
@@ -140,20 +143,20 @@
         <c:BladeView
             x:Name="BladeDetails"
             Grid.Row="1"
-            ItemsSource="{Binding Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            ItemsSource="{x:Bind Vm.Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-        <Grid Grid.RowSpan="2" Visibility="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay}">
+        <Grid Grid.RowSpan="2" Visibility="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay, FallbackValue=Collapsed}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <ProgressRing
                     x:Name="IsBusyProgressRing"
                     Width="48"
                     Height="48"
-                    IsActive="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay}" />
+                    IsActive="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay}" />
                 <TextBlock
                     FontSize="16"
-                    Foreground="{Binding Foreground, ElementName=IsBusyProgressRing}"
-                    Text="{Binding CommonServices.BusyService.BusyMessage, Mode=OneWay}"
-                    Visibility="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay}" />
+                    Foreground="{x:Bind IsBusyProgressRing.Foreground, Mode=OneWay}"
+                    Text="{x:Bind Vm.CommonServices.BusyService.BusyMessage, Mode=OneWay}"
+                    Visibility="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay, FallbackValue=Collapsed}" />
             </StackPanel>
         </Grid>
     </Grid>

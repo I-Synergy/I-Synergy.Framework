@@ -7,6 +7,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:m="using:ISynergy.Framework.UI.Markup"
+    xmlns:model="using:Sample.Models"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
@@ -16,16 +17,16 @@
             <RowDefinition />
         </Grid.RowDefinitions>
 
-        <c:BaseMenu x:Name="MenuLayout" IsEnabled="{Binding IsPaneVisible, Converter={StaticResource InverseBooleanConverter}}" />
+        <c:BaseMenu x:Name="MenuLayout" IsEnabled="{x:Bind Vm.IsPaneVisible, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}" />
 
         <ListView
             x:Name="DataSummary"
             Grid.Row="1"
-            ItemsSource="{Binding Items}"
-            SelectedItem="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            ItemsSource="{x:Bind Vm.Items, Mode=OneWay}"
+            SelectedItem="{x:Bind Vm.SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
             DoubleTapped="DataSummary_DoubleTapped">
             <ListView.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="model:TestItem">
                     <Grid Margin="4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -39,7 +40,7 @@
                             VerticalAlignment="Center"
                             FontSize="32"
                             FontWeight="Bold"
-                            Text="{Binding Description}" />
+                            Text="{x:Bind Description, Mode=OneWay}" />
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
@@ -49,6 +50,6 @@
             x:Name="BladeDetails"
             Grid.RowSpan="2"
             Margin="-8"
-            ItemsSource="{Binding Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            ItemsSource="{x:Bind Vm.Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
     </Grid>
 </c:View>

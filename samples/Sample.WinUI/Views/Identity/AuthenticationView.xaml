@@ -34,25 +34,25 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Grid Grid.Column="1" Margin="10" Visibility="{Binding LoginVisible, Mode=TwoWay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid Grid.Column="1" Margin="10" Visibility="{x:Bind Vm.LoginVisible, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{m:LanguageResource Key= SignupTitle}" FontSize="24" FontWeight="SemiBold" Margin ="5" Foreground="{ThemeResource SystemAccentBrush}" TextWrapping="Wrap" />
                         <TextBlock Text="{m:LanguageResource Key= SignupText}" Margin ="5" Foreground="{ThemeResource SystemAccentBrush}" TextWrapping="Wrap" />
-                        <Button IsEnabled="{Binding CommonServices.BusyService.IsEnabled}" Command="{Binding ShowSignInCommand}" Content="{m:LanguageResource Key=Register}" Margin ="5,20,5,5" HorizontalAlignment="Left" Style="{StaticResource DefaultDialogButtonStyle}"/>
+                        <Button IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsEnabled, Mode=OneWay}" Command="{x:Bind Vm.ShowSignInCommand, Mode=OneWay}" Content="{m:LanguageResource Key=Register}" Margin ="5,20,5,5" HorizontalAlignment="Left" Style="{StaticResource DefaultDialogButtonStyle}"/>
                     </StackPanel>
                 </Grid>
 
-                <Grid Grid.Column="3" Margin="10" Visibility="{Binding LoginVisible, Mode=TwoWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
+                <Grid Grid.Column="3" Margin="10" Visibility="{x:Bind Vm.LoginVisible, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{m:LanguageResource Key= LoginTitle}" FontSize="24" FontWeight="SemiBold" Margin ="5" Foreground="{ThemeResource SystemAccentBrush}" TextWrapping="Wrap" />
                         <TextBlock Text="{m:LanguageResource Key= LoginText}" Margin ="5" Foreground="{ThemeResource SystemAccentBrush}" TextWrapping="Wrap" />
-                        <Button IsEnabled="{Binding CommonServices.BusyService.IsEnabled}" Command="{Binding ShowSignInCommand}" Content="{m:LanguageResource Key=SignIn}" Margin ="5,20,5,5" HorizontalAlignment="Right" Style="{StaticResource DefaultDialogButtonStyle}"/>
+                        <Button IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsEnabled, Mode=OneWay}" Command="{x:Bind Vm.ShowSignInCommand, Mode=OneWay}" Content="{m:LanguageResource Key=SignIn}" Margin ="5,20,5,5" HorizontalAlignment="Right" Style="{StaticResource DefaultDialogButtonStyle}"/>
                     </StackPanel>
                 </Grid>
 
                 <Grid Grid.Column="1" Grid.ColumnSpan="3">
-                    <local:SignUpControl HorizontalAlignment="Left" Width="300" Margin="0,1" IsEnabled="{Binding CommonServices.BusyService.IsEnabled}" Visibility="{Binding LoginVisible, Mode=TwoWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" VerticalAlignment="Stretch"  />
-                    <local:SignInControl HorizontalAlignment="Right" Width="300" Margin="0,1" IsEnabled="{Binding CommonServices.BusyService.IsEnabled}" Visibility="{Binding LoginVisible, Mode=TwoWay, Converter={StaticResource BooleanToVisibilityConverter}}" VerticalAlignment="Stretch" />
+                    <local:SignUpControl HorizontalAlignment="Left" Width="300" Margin="0,1" IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsEnabled, Mode=OneWay}" Visibility="{x:Bind Vm.LoginVisible, Mode=OneWay, Converter={StaticResource InverseBooleanToVisibilityConverter}}" VerticalAlignment="Stretch"  />
+                    <local:SignInControl HorizontalAlignment="Right" Width="300" Margin="0,1" IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsEnabled, Mode=OneWay}" Visibility="{x:Bind Vm.LoginVisible, Mode=OneWay, Converter={StaticResource BooleanToVisibilityConverter}}" VerticalAlignment="Stretch" />
                 </Grid>
             </Grid>
 
@@ -64,19 +64,19 @@
                 Margin="10,42"/>
         </RelativePanel>
 
-        <Grid Visibility="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay}" Background="{StaticResource AccentFillColorDisabled}" Opacity="0.5"/>
-        <Grid Visibility="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay}">
+        <Grid Visibility="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay, FallbackValue=Collapsed}" Background="{StaticResource AccentFillColorDisabled}" Opacity="0.5"/>
+        <Grid Visibility="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay, FallbackValue=Collapsed}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <ProgressRing
                     x:Name="IsBusyProgressRing"
                     Width="48"
                     Height="48"
-                    IsActive="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay}" />
+                    IsActive="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay}" />
                 <TextBlock
                     FontSize="16"
-                    Foreground="{Binding Foreground, ElementName=IsBusyProgressRing}"
-                    Text="{Binding CommonServices.BusyService.BusyMessage, Mode=OneWay}"
-                    Visibility="{Binding CommonServices.BusyService.IsBusy, Mode=OneWay}" />
+                    Foreground="{x:Bind IsBusyProgressRing.Foreground, Mode=OneWay}"
+                    Text="{x:Bind Vm.CommonServices.BusyService.BusyMessage, Mode=OneWay}"
+                    Visibility="{x:Bind Vm.CommonServices.BusyService.IsBusy, Mode=OneWay, FallbackValue=Collapsed}" />
             </StackPanel>
         </Grid>
     </Grid>

@@ -24,11 +24,17 @@ public sealed partial class ShellView : View, IShellView
     private bool _isLoaded = false;
 
     /// <summary>
+    /// Gets the data context as the type the compiled bindings (x:Bind) read.
+    /// </summary>
+    private ShellViewModel? Vm => DataContext as ShellViewModel;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="ShellView"/> class.
     /// </summary>
     public ShellView(INavigationService navigationService)
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => Bindings.Update();
 
         _navigationService = navigationService;
 
@@ -118,9 +124,21 @@ public sealed partial class ShellView : View, IShellView
 
     private void NavigationItem_Tapped(object sender, TappedRoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: NavigationItem item })
+        if (ResolveNavigationItem(sender) is { } item)
             ViewCommands.Execute(item.Command, item.CommandParameter);
     }
+
+    /// <summary>
+    /// Gets the navigation item shown by a menu container of the item template.
+    /// </summary>
+    /// <param name="container">The menu container.</param>
+    /// <returns>The item in the Tag of the container, or <see langword="null"/> for any other element.</returns>
+    /// <remarks>
+    /// The DataContext of the container is not the item: the ItemsRepeater of the NavigationView does not set it for a
+    /// template with compiled bindings.
+    /// </remarks>
+    internal static NavigationItem? ResolveNavigationItem(object container) =>
+        container is FrameworkElement { Tag: NavigationItem item } ? item : null;
 
     private void HelpItem_Tapped(object sender, TappedRoutedEventArgs e)
     {

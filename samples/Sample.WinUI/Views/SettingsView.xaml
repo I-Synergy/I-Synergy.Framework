@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:ISynergy.Framework.UI.Controls"
     xmlns:m="using:ISynergy.Framework.UI.Markup"
+    xmlns:enums="using:ISynergy.Framework.Core.Enumerations"
     x:Class="Sample.Views.SettingsView">
 
     <!-- Settings surface matching the Sample.Maui settings drawer. -->
@@ -15,7 +16,7 @@
 
         <TextBlock
             Grid.Row="0"
-            Text="{Binding Title}"
+            Text="{x:Bind Vm.Title, Mode=OneWay}"
             Style="{StaticResource AppSettingsHeader}" />
 
         <ScrollViewer Grid.Row="1" Margin="0,18,0,0" VerticalScrollBarVisibility="Auto">
@@ -23,20 +24,20 @@
                 <StackPanel Spacing="4">
                     <TextBlock Text="{m:LanguageResource Key=Language}" Style="{StaticResource AppSettingsLabel}" />
                     <ComboBox
-                        ItemsSource="{Binding AvailableLanguages}"
-                        SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"
+                        ItemsSource="{x:Bind Vm.AvailableLanguages, Mode=OneWay}"
+                        SelectedItem="{x:Bind Vm.SelectedLanguage, Mode=TwoWay}"
                         Style="{StaticResource AppSettingsField}" />
                 </StackPanel>
 
                 <StackPanel Spacing="4">
                     <TextBlock Text="{m:LanguageResource Key=Theme}" Style="{StaticResource AppSettingsLabel}" />
                     <ComboBox
-                        ItemsSource="{Binding AvailableThemes}"
-                        SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
+                        ItemsSource="{x:Bind Vm.AvailableThemes, Mode=OneWay}"
+                        SelectedItem="{x:Bind ThemeItem(Vm.SelectedTheme), Mode=TwoWay, BindBack=SelectThemeItem}"
                         Style="{StaticResource AppSettingsField}">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Converter={StaticResource EnumToDescriptionConverter}}" />
+                            <DataTemplate x:DataType="enums:Themes">
+                                <TextBlock Text="{x:Bind Converter={StaticResource EnumToDescriptionConverter}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -78,7 +79,7 @@
             Grid.Row="2"
             Content="{m:LanguageResource Key=Close}"
             Style="{StaticResource AppPrimaryButton}"
-            Command="{Binding CloseCommand}"
+            Command="{x:Bind Vm.CloseCommand, Mode=OneWay}"
             Margin="0,22,0,0" />
     </Grid>
 </c:View>

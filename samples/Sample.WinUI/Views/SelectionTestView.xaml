@@ -21,53 +21,53 @@
                     Width="200"
                     Height="35"
                     Margin="1"
-                    Command="{Binding SelectSingleCommand}"
+                    Command="{x:Bind Vm.SelectSingleCommand, Mode=OneWay}"
                     Content="Select single item..." />
 
                 <Button
                     Width="200"
                     Height="35"
                     Margin="1"
-                    Command="{Binding SelectMultipleCommand}"
+                    Command="{x:Bind Vm.SelectMultipleCommand, Mode=OneWay}"
                     Content="Select multiple items..." />
 
                 <Button
                     Width="200"
                     Height="35"
                     Margin="1,20,1,1"
-                    Command="{Binding ShowDialogYesNo}"
+                    Command="{x:Bind Vm.ShowDialogYesNo, Mode=OneWay}"
                     Content="Show Yes/No dialog..." />
 
                 <Button
                     Width="200"
                     Height="35"
                     Margin="1"
-                    Command="{Binding ShowDialogYesNoCancel}"
+                    Command="{x:Bind Vm.ShowDialogYesNoCancel, Mode=OneWay}"
                     Content="Show Yes/No/Cancel dialog..." />
 
                 <Button
                     Width="200"
                     Height="35"
                     Margin="1"
-                    Command="{Binding ShowDialogOk}"
+                    Command="{x:Bind Vm.ShowDialogOk, Mode=OneWay}"
                     Content="Show Ok dialog..." />
 
                 <Button
                     Width="200"
                     Height="35"
                     Margin="1"
-                    Command="{Binding ShowDialogOkCancel}"
+                    Command="{x:Bind Vm.ShowDialogOkCancel, Mode=OneWay}"
                     Content="Show Ok/Cancel dialog..." />
             </StackPanel>
 
             <StackPanel Orientation="Vertical">
                 <c:Tile
                     Title="Title"
-                    Command="{Binding ShowUnitsCommand}"
+                    Command="{x:Bind Vm.ShowUnitsCommand, Mode=OneWay}"
                     Icon="{StaticResource address}" />
                 <c:Tile
                     Title="Title"
-                    Command="{Binding ShowTestCommand}"
+                    Command="{x:Bind Vm.ShowTestCommand, Mode=OneWay}"
                     Icon="{StaticResource accounting}" />
                 <c:Tile
                     Title="Title"

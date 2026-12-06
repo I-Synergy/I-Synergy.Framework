@@ -8,6 +8,9 @@
 		<Platforms>x86;x64;arm64</Platforms>
 		<RuntimeIdentifiers>win-x86;win-x64;win-arm64</RuntimeIdentifiers>
 		<UseWinUI>true</UseWinUI>
+		<!-- CsWinRT generates the WinRT vtables of generic collections (compiled bindings assign them to ItemsSource)
+		     as unsafe code. Without it, setting such a source under Native AOT fails with "not a supported vector". -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<ApplicationIcon>icon.ico</ApplicationIcon>
 		<StartupObject>Sample.Program</StartupObject>
 		<Product>Sample WinUI Desktop</Product>
@@ -16,7 +19,7 @@
 		<EnableWindowsTargeting>true</EnableWindowsTargeting>
 		<DefaultLanguage>en-US</DefaultLanguage>
 		<EnableMsixTooling>true</EnableMsixTooling>
-		<PublishProfile>win-$(Platform).pubxml</PublishProfile>
+		<PublishProfile Condition="'$(Platform)' != 'AnyCPU' And '$(Platform)' != ''">win-$(Platform).pubxml</PublishProfile>
 		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
 		<IsPackable>false</IsPackable>
     <DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
@@ -91,6 +94,9 @@
 		<PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
 		<PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
 		<PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+		<!-- Native AOT is off for this sample: Syncfusion WinUI charts crash under Native AOT (reproduced without our code).
+		     Trimming (PublishTrimmed above) stays on; trimmed charts are not verified. -->
+		<PublishAot>false</PublishAot>
 	</PropertyGroup>
 
 	<ItemGroup>

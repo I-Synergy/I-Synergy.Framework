@@ -25,39 +25,37 @@
             <TextBox
                 x:Name="Text_CompanyName"
                 Header="{m:LanguageResource Key=CompanyName}"
-                Text="{Binding Registration_Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                Text="{x:Bind Vm.Registration_Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <TextBox
                 x:Name="Text_Email"
                 CharacterCasing="Lower"
                 Header="{m:LanguageResource Key=Email}"
                 InputScope="EmailSmtpAddress"
-                Text="{Binding Registration_Mail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                Text="{x:Bind Vm.Registration_Mail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 ToolTipService.ToolTip="{m:LanguageResource Key=Email}" />
             <ComboBox
                 x:Name="ComboBox_TimeZone"
-                DisplayMemberPath="DisplayName"
                 Header="{m:LanguageResource Key=TimeZone}"
-                ItemsSource="{Binding TimeZones}"
-                SelectedValue="{Binding Registration_TimeZone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                SelectedValuePath="Id" />
+                ItemsSource="{x:Bind Vm.TimeZones, Mode=OneWay}"
+                SelectedItem="{x:Bind Vm.Registration_TimeZone, Mode=TwoWay}" />
             <PasswordBox
                 x:Name="Text_Password"
                 Header="{m:LanguageResource Key=Password}"
-                Password="{Binding Registration_Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                Password="{x:Bind Vm.Registration_Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 ToolTipService.ToolTip="{m:LanguageResource Key=Password}" />
             <PasswordBox
                 x:Name="Text_Password_Retype"
                 Header="{m:LanguageResource Key=Password_Retype}"
-                Password="{Binding Registration_PasswordCheck, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                Password="{x:Bind Vm.Registration_PasswordCheck, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 ToolTipService.ToolTip="{m:LanguageResource Key=Password_Retype}" />
 
             <Button
                 x:Name="Button_Register"
                 Margin="5,25"
                 HorizontalAlignment="Left"
-                Command="{Binding SignUpCommand}"
+                Command="{x:Bind Vm.SignUpCommand, Mode=OneWay}"
                 Content="{m:LanguageResource Key=Register}"
-                IsEnabled="{Binding CommonServices.BusyService.IsEnabled}"
+                IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsEnabled, Mode=OneWay}"
                 Style="{StaticResource DefaultDialogButtonStyle}" />
         </StackPanel>
     </Grid>
