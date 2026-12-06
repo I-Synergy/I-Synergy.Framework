@@ -43,3 +43,11 @@ unverified), plus Playwright, WPF and EF Core based ones.
 
 ## Reuses
 `scripts/Invoke-TrimSmoke.ps1` (warning attribution and AOT gate), existing trim smoke apps.
+
+## Scope change (user, 2026-12-06)
+"disable aot for winui sample and focus only aot for maui, asp.net and maybe blazor".
+- Sample.WinUI: no Native AOT (Syncfusion charts crash under AOT, reproduced without our code). The `x:Bind` and library trim work stays.
+- In scope: MAUI (Windows done; Android/iOS/Mac by the user), ASP.NET (Sample.Api first, Sample.EventSourcing.Api assessed).
+- Blazor: both web samples are Blazor Server, which Native AOT does not support; a WebAssembly route needs a decision by the user.
+- Deferred: console samples, tools, other samples, Phase 3 test pilot.
+- User decision (2026-12-06): "skip blazor". No AOT work for Blazor; the scope is MAUI and ASP.NET.

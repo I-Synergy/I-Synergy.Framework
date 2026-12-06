@@ -1,3 +1,112 @@
+# Session Handoff - 2026-12-05 (XAML AOT warnings, WinUI and MAUI)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Task Summary
+XAML AOT warnings fixed (progress `.ai/progress/aot-xaml-warnings.md`). This supersedes the "NOT DONE" lines in the next section. Nothing committed or pushed.
+- Sample.WinUI: 150 `WMC1510` fixed with `x:Bind`; 6 Syncfusion warnings remain. Breaking changes in `UI.WinUI` recorded in CHANGELOG.
+- Sample.WinUI AOT: 0/10 with the Syncfusion chart page, 10/10 with `SAMPLE_DIAGNOSTIC_SKIP_PAGES=ChartsViewModel`.
+- MAUI: the 58 XAML warnings came from the configuration name; publish with `-c Release`. 2 third-party warnings, Sample.Maui 10/10. No code change.
+- Smoke script `-Aot`: PASS (WinUI 35/35, MAUI 49/49, 10/10 launches each).
+
+## Rebuild after app restart (2026-12-05)
+Fresh source copy `.ai/tmp/rebuild-a` (harness and props inside). Sample.Maui AOT: 2 third-party warnings, 10/10. Sample.WinUI AOT: 6 Syncfusion warnings; with chart page 0/5 (exit -1073741189), without 8/8. Smoke `-Aot`: PASS (35/35, 49/49, 10/10 each). `SYNCFUSION_LICENSE_KEY` still not visible to the session: chart page with key NOT verified. `.ai/tmp` not emptied (delete denied, left to the user). Item 0 below is done.
+
+## Menu click and chart (2026-12-06)
+- Fixed (uncommitted): Sample.WinUI menu clicks did nothing since `68831ede4` (handler read `DataContext`; now `Tag="{x:Bind}"`). The agent's run of the published app was denied; user ran it from `.ai/tmp/menu-fix/publish`.
+- User: with the Syncfusion key set, the app **still crashes on the chart page** under AOT. The earlier "no crash" run could not navigate (menu bug).
+- After the crash a new start did nothing: likely a leftover `Sample` process plus single instance (user to stop it).
+
+## Syncfusion repro (2026-12-06)
+Minimal app built in `.ai/tmp/syncfusion-repro` (variants jit, aot-main, aot, aot-rootsf, aot-sf35212; `aot-wasdk220` not built). **Not run**: execution denied by the permission system; user asked to run `run.ps1`, logs land in `runs/<timestamp>/`. Bug report draft only in the agent report; write `REPORT.md` after results.
+
+## Syncfusion repro, run 1 (2026-12-06, INVALID)
+User ran it (`runs/20261206-030949`): the test app was published without its own `.pri` (resources missing, XAML scenario failed in JIT too). Fixed with `EnableMsixTooling` in the scratch csproj; republished `jit2` and `aot-main2` (both have `SyncfusionRepro.pri`). Waiting for the user to rerun.
+
+## Syncfusion repro, run 2 (2026-12-06, valid)
+`runs/20261206-031547`: without AOT 6/6 pass; Native AOT only the empty window passes, all 5 chart scenarios crash. Reproduces without our code, with the license key. Draft report: `.ai/tmp/syncfusion-repro/REPORT.md` (not sent). Untested with a valid build: 35.2.12, rooted Syncfusion, newer versions.
+
+## AOT focus MAUI + ASP.NET (2026-12-06)
+Blazor skipped. Sample.WinUI: `PublishAot=false` (still trims in Release; trimmed charts untested). Sample.Api: own IL2026 from `GetUriByName` anonymous objects fixed; not AOT-publishable because of EF Core and NSwag. Sample.EventSourcing.Api: assessed only (55 unique warnings). Record: `.ai/completed/aot-aspnet-focus.md`. **Open decision:** keep samples JIT, add a small separate AOT API sample, or replace EF/NSwag. Nothing committed.
+
+## Sample.Api.Aot and health helper (2026-12-06)
+`samples/Sample.Api.Aot` (AOT API, 0 publish warnings) and `AddDefaultHealthPolicies()` + Produces metadata on `MapDefaultHealthEndpoints` done. User ran `scripts/Invoke-AotApiSmoke.ps1` on `.ai/tmp/aot-sample-api/run3-publish`: PASS 11/11. Progress files for Sample.Api.Aot and the XAML warnings are in `.ai/completed/`. Everything is **uncommitted**; commit split to be proposed to the user.
+
+## Next Actions
+0. User request (2026-12-05): after restarting the Claude Code app, **rebuild and re-run everything** before the new test (Sample.WinUI AOT with the chart page and the key, Sample.Maui AOT with `-c Release`, smoke script `-Aot`). The user wants `.ai/tmp` emptied; the delete was denied by the permission system and left to the user. If `.ai/tmp` is empty, recreate the scratch launch harness and `aot.props` (app-scoped `PublishAot`, `GeneratePackageOnBuild=false`); publish MAUI from a source copy without `obj`. Pass absolute paths to the harness.
+1. Rerun the Sample.WinUI chart page with a valid `SYNCFUSION_LICENSE_KEY` in the process environment.
+2. Commit when the user asks.
+3. Optionally report the MAUI generator behaviour to dotnet/maui.
+4. Phase 2 remaining samples.
+
+## Not Verified
+Android, iOS, Mac Catalyst, arm64 AOT; JIT run of the converted WinUI views; interactive UI; SonarQube. Scratch kept: `.ai/tmp/aotrel`, `.ai/tmp/aot-xaml*`, `obj/aot-release` folders in source projects (from a failed publish attempt).
+
+---
+
+# Session Handoff - 2026-12-05 (Native AOT samples, Phase 2: Sample.WinUI and Sample.Maui)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Follow-up (2026-12-05, WinUI XAML bindings, done)
+- Supersedes the WinUI part of "NOT DONE" below and the "Sample.WinUI: 0/10" cause list. Progress: `.ai/progress/aot-xaml-warnings.md` (WinUI steps ticked; MAUI steps, smoke script and final docs step open). Not committed.
+- Sample.WinUI and the UI.WinUI controls use `x:Bind`. AOT publish warnings: 156 before, 6 after (all Syncfusion). Breaking changes are in the CHANGELOG (`ImageBrowser.FileBytesProperty`, typed data contexts for `BaseMenu`, `BaseDialogButtons`, `NoteWindow`, `ErrorPresenter`).
+- Also fixed: `AllowUnsafeBlocks` for CsWinRT generic collection vtables (sample); `DialogService` releases the dialog's view model before disposing it (x:Bind write on lost focus).
+- Final build (`.ai/tmp/aot-xaml-winui-2026-12-05/aot-5`): default walk 0/10 (Syncfusion chart page, `0xC000027B`); with `SAMPLE_DIAGNOSTIC_SKIP_PAGES=ChartsViewModel` 10/10. Debug build 0 warnings; UI.WinUI arm64 tests 193 passed / 9 skipped; Mvvm tests 310 passed / 2 skipped.
+- Chart crash: vendor (35.2.15); an empty code-created `SfCartesianChart` fails too. Not verified with a Syncfusion key. Evidence in `docs/AOT-READINESS-REVIEW.md`.
+
+## Follow-up (2026-12-05, same session, later)
+- Syncfusion key: `SYNCFUSION_LICENSE_KEY` read from the process environment only and registered (`samples/*/Licensing/SyncfusionLicensing.cs`, called after `StartupDiagnostics.Enable()`). **Not verified with a key**: the variable was not visible to this session; nothing was obtained any other way, no key was written anywhere.
+- Builds: Sample.WinUI (Debug, win-x64) and Sample.Maui (Debug, win TFM): 0 errors, 0 warnings. UI.WinUI arm64 tests: 193 passed, 9 skipped, 0 failed.
+- LoadingView: no unit test (needs Application.Services and a live window); evidence is the AOT run.
+- MAUI cause, partial: the smoke app has **no** MAUI XAML source generation (0 `.sg.cs`), so it could not report the fallback; the sample and UI.Maui have it in every XAML file. Generated code was not written to disk by `EmitCompilerGeneratedFiles`; the cause is **not yet identified**.
+- **NOT DONE** (scope requested by the user, large): ~150 WinUI string-path bindings (WMC1510) and their runtime NotSupportedException; 40 Sample.Maui and 18 UI.Maui `InitializeComponentRuntime` warnings; smoke script re-run; AOT re-publish comparison. Not started in code.
+- Still running: a background `find /` for a generated file, started by this session (harness cannot stop it; it can be killed by the user).
+
+## Task Summary
+Phase 2, first step of `.ai/plans/aot-samples-and-tests.md` (progress `.ai/progress/aot-samples-and-tests.md`, Sample.WinUI and Sample.Maui steps NOT ticked). Both samples published with Native AOT (`ReleaseNativeAotSelf`, win-x64, AOT set app-scoped in a scratch props file) and run; results on the final code, 60 s alive per launch, main window seen, log read.
+- **Sample.Maui: 10/10 launches pass.** 18/18 page openings, 0 failures, blade scenario reports. 60 unique IL warnings: 58 from our generated XAML (`InitializeComponentRuntime` fallback to `LoadFromXaml`, IL2026/IL3050; 40 Sample.Maui, 18 UI.Maui), 1 Syncfusion, 1 MAUI. Not fixed.
+- **Sample.WinUI: 0/10 pass.** Window shown, 12 page openings, then exit `-1073741189` at ~19 s in the chart page. Untrimmed JIT control of the same source: 3/3 pass. 156 unique warnings: 150 WMC1510 (our XAML string-path bindings, not fixed), 6 Syncfusion.
+- **Fixed:** `src/ISynergy.Framework.UI.WinUI/Controls/LoadingView.cs` (string-path binding to BusyService replaced by PropertyChanged; AOT startup stall); Sample.Maui DevFlow agent Debug-only (its WindowsDesktop pack carries C++/CLI that ILC rejects) plus `using` guarded by DEBUG; CS1572/CS1573 doc comments (both samples); NETSDK1198 (`PublishProfile` only for real platforms).
+
+## Decisions Made
+- **Harness, not UI automation:** no UI automation tool is available. Navigation evidence is the samples' own opt-in diagnostics (`SAMPLE_DIAGNOSTIC_LOG`). Stated in the review.
+- **Not fixed, reported:** 150 WMC1510 bindings (sample-only `x:Bind` rewrite, large); Syncfusion chart crash (third-party); MAUI `InitializeComponentRuntime` analysis warnings (cause in generated code not identified). No suppression added anywhere.
+- **Not a contract change:** all edits internal or sample-only.
+
+## Open Questions
+- **OPEN**: Sample.WinUI AOT: convert string-path bindings to `x:Bind` (sample) and decide the Syncfusion chart page (replace, or leave the chart page out of AOT). Needs the user's call on scope.
+- **OPEN**: MAUI `InitializeComponentRuntime` warnings: inspect the generated code (EmitCompilerGeneratedFiles) to find the construct that triggers the fallback.
+- **NOT VERIFIED**: Android, iOS, Mac Catalyst; net10.0; arm64. The WinUI JIT control was run with `-p:PublishTrimmed=false` on the command line (control only).
+
+## Files Modified
+- `src/ISynergy.Framework.UI.WinUI/Controls/LoadingView.cs` - busy text via PropertyChanged, unsubscribed on unload (CRLF kept)
+- `samples/Sample.WinUI/Diagnostics/StartupDiagnostics.cs`, `samples/Sample.Maui/Diagnostics/StartupDiagnostics.cs` - XML doc comments moved / completed
+- `samples/Sample.WinUI/Sample.WinUI.csproj` - `PublishProfile` conditioned on real platform
+- `samples/Sample.Maui/Sample.Maui.csproj` - DevFlow.Agent reference Debug-only; `MauiProgram.cs` - its `using` under `#if DEBUG`
+- `CHANGELOG.md` (Changed, Fixed), `docs/AOT-READINESS-REVIEW.md` (Phase 2 update), `.ai/progress/aot-samples-and-tests.md` (note only)
+- Scratch (kept, not deleted): `.ai/tmp/aot-samples-2026-12-05/` (publish logs, warning lists, run CSVs and per-launch diagnostics, harness `harness/run-launches.ps1`)
+
+## Next Actions (Priority Order)
+1. Decide scope for Sample.WinUI (x:Bind rewrite; Syncfusion chart). Then re-run the 10-launch series.
+2. Find the MAUI `InitializeComponentRuntime` trigger.
+3. Phase 2 remaining samples (console, Monitor/Automation, API samples) per the plan.
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- Task complete (Phase 2 first step; Sample.WinUI not AOT-ready, reported)
+
+## Session Notes
+- Builds: `MSBUILDDISABLENODEREUSE=1`, `-nodeReuse:false -maxcpucount:1`, one publish at a time. Publishes used configurations `ReleaseNativeAotSelf` and `ReleaseJitSelf` (obj not shared with other builds).
+- **Still running:** none started by this session is left running; every launched app was killed through its own process handle by the harness.
+- No commit, no push. Permission settings untouched. Nothing installed. No registry or event log queries.
+
+---
+
 # Session Handoff - 2026-12-05 (Native AOT library compatibility, Phase 1)
 
 **Written By:** Claude Code

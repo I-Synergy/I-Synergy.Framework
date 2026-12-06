@@ -235,6 +235,83 @@ Publish of the app (`ReleaseNativeAot`, win-x64, new output folder): exit 0; 157
 
 **Update (2026-12-05, MVC opt-in removed).** `AddControllerWithDefaultJsonSerialization` is removed (both overloads), and `samples/Sample.Api` now uses Minimal API endpoints with `ConfigureDefaultJsonSerialization(SampleJsonContext.Default)`, so it no longer references MVC controllers. The publish of `tests/ISynergy.Framework.AotCompatibility` (`ReleaseNativeAot`, win-x64, new output folder) reports **0 IL warnings in total**: 0 from our code and 0 from dependencies. The 157 MVC warnings above are gone, and the `ISynergy.Framework.AspNetCore` caveat (conditional on the MVC opt-in not being called) no longer applies. Exit 0; the binary starts and exits 0. The SignalR, DYMO and VaultSharp libraries are still not analysed, as described in the previous update.
 
+**Update (2026-12-05, Phase 2: Sample.WinUI and Sample.Maui, Windows x64, Native AOT).** Both samples were published
+with `PublishAot` (configuration `ReleaseNativeAotSelf`, `win-x64`; the AOT setting is app-scoped in a scratch props file, not
+in the project). Each launch was checked for a main window and for the process staying alive for 60 seconds, then the process
+was stopped by the harness that started it. The diagnostics log of each sample (`SAMPLE_DIAGNOSTIC_LOG`) was read for the
+page walk, unhandled and unobserved exceptions, and first-chance exceptions.
+
+| Sample | Warnings in the publish (unique) | Launches on the final code | What ran |
+|---|---|---|---|
+| Sample.Maui | 60 IL: 58 from our XAML (40 in Sample.Maui, 18 in `ISynergy.Framework.UI.Maui`), 1 Syncfusion (`IL2026`, `PlatformRotator`), 1 MAUI (`IL2104`) | **10 of 10 pass** | window shown and process alive for 60 s each time; 18 of 18 page openings, 0 failures; the blade scenario reports; no unhandled or unobserved exception |
+| Sample.WinUI | 156: 150 `WMC1510` from our XAML (string-path bindings), 6 Syncfusion (`IL2104`, `IL3053`) | **0 of 10 pass** | window shown; the page walk reaches the chart page after 12 page openings, then the process exits with code `-1073741189` (0xC000027B) at about 19 seconds, without an unhandled exception in the log |
+
+Non-AOT control for the WinUI failure (same source, self-contained, untrimmed JIT publish): **3 of 3 pass**, 18 of 18 page
+openings, the blade scenario, alive 60 seconds each. The WinUI failure is therefore specific to Native AOT.
+
+Causes and status:
+
+- **Fixed (framework): `UI.WinUI` `LoadingView`.** Its busy message was a string-path `Binding` to `BusyService`. Under Native AOT
+  the first-chance `NotSupportedException` (`ICustomProperty` needs a bindable type) stopped the startup before the shell,
+  so the walk never started. The status text now follows `BusyService.PropertyChanged`. Shown by the Sample.WinUI run after
+  the change: application initialized and loaded, shell presented.
+- **Not fixed (our sample XAML, sample-only change): Sample.WinUI string-path bindings.** About 150 `Binding` sites in about 25
+  view files bind to view models, to `CommonServices.BusyService.BusyMessage` (a library type) and to other non-bindable
+  types. The fix is `x:Bind` (compiled bindings) or `GeneratedBindableCustomProperty` on the sample's view models, plus a
+  view-model property for library-type paths. No public contract changes, but it is a large rewrite and is left for a
+  follow-up.
+- **Not fixed (third-party): Syncfusion charts.** The chart page's crash follows a first-chance `NotSupportedException` on
+  `Syncfusion.UI.Xaml.Charts.FunnelPlotArea.LegendItems`, a binding inside Syncfusion's own template, which the sample does not
+  write. This cannot be fixed in this repository; it needs a Syncfusion version that is AOT-safe for WinUI, or the chart
+  page left out of an AOT build.
+- **Not fixed (generator output in our XAML, Sample.Maui and `UI.Maui`): `InitializeComponentRuntime`.** Each XAML file has a
+  runtime fallback (`LoadFromXaml`, `IL3050` / `IL2026`). The page walk opens every view and none of them takes that path, so
+  no runtime failure was seen. ILC still analyses the method, so the warnings remain and are reported as ours. The cause in the
+  generated code has not been identified; it is not suppressed.
+- **Fixed (Sample.Maui project): DevFlow agent.** The `Microsoft.Maui.DevFlow.Agent` package references the WindowsDesktop framework,
+  whose C++/CLI runtime assembly Native AOT rejects (`DirectWriteForwarder.dll`). The agent is used only under `#if DEBUG`, so the
+  package and its `using` are now Debug-only. Release behaviour does not change.
+
+Not verified: Android, iOS and Mac Catalyst (the user runs them on a Mac); the MAUI and WinUI samples' untrimmed JIT control
+for Sample.Maui (its page walk passed under AOT, so it was not needed to attribute a failure); net10.0; arm64. Sample.Api and
+the other console and service samples are not covered by this update.
+
+**Update (2026-12-05, Sample.WinUI XAML bindings).** The string-path bindings are replaced by compiled `x:Bind` in the
+sample views and in the `UI.WinUI` controls that bound to a data context (`BaseMenu`, `BaseDialogButtons`, `NoteWindow`,
+`ErrorPresenter`). Breaking changes are listed in the CHANGELOG. This supersedes the Sample.WinUI row and the "string-path
+bindings" bullet above. Same publish setup as above (`ReleaseNativeAotSelf`, `win-x64`).
+
+| Measure | Before | After |
+|---|---|---|
+| Unique publish warnings | 156 (150 `WMC1510`, 6 Syncfusion) | 6 (Syncfusion `IL2104` / `IL3053`) |
+| First-chance `ICustomProperty` failures | sample view models and `FunnelPlotArea.LegendItems` | only `FunnelPlotArea.LegendItems` (Syncfusion) |
+| Default page walk, 10 launches | 0 pass, exit `-1073741189` on the chart page | 0 pass: each opens 12 pages, then exits `-1073741189` on the chart page |
+| Page walk without the chart page, 10 launches | not run | 10 pass: 16 of 16 page openings, all further view checks below, alive 60 s, no unhandled, unobserved or `ICustomProperty` exception |
+
+The chart page is left out with `SAMPLE_DIAGNOSTIC_SKIP_PAGES=ChartsViewModel` (diagnostics only; the default walk includes
+it). That walk opens the other pages twice each, the settings blade, the slide show after its first slide, the pivot and
+authentication pages, the detail blades and the test, forgot-password and note dialogs, reads the bound values from the
+visual tree and writes through the two-way bindings it covers (validation, converters, test item list, tree selection,
+password, note). It is not interactive UI automation, and not every two-way binding is written. The first-chance exceptions
+left in those runs are handled ones: the telemetry exporter finding no collector on `localhost:18889`, and
+`BladeService` timing out its wait for a blade view to load.
+
+Two further Native AOT failures were hidden while the bindings failed, and are fixed:
+
+- `AllowUnsafeBlocks` was off in the sample, so CsWinRT generated no vtables for generic collections; assigning a bound
+  items source failed with "Argument 'source' is not a supported vector".
+- A compiled two-way binding writes back on lost focus while a dialog closes. `DialogService` had already disposed the view
+  model, and the `ObjectDisposedException` ended the process. The dialog now releases its view model first.
+
+**Chart page: still fails, not fixed.** With the sample's own bindings gone the page still ends the process (`0xC000027B`).
+Temporary probe code (not kept) showed two separate exceptions raised to XAML: with the funnel chart legend, the
+`NotSupportedException` on `FunnelPlotArea.LegendItems`; with a cartesian chart, or the funnel without its legend, an
+`InvalidCastException` ("No such interface supported") in Syncfusion `ChartBase.MeasureOverride`. An empty
+`new SfCartesianChart()` created in code fails the same way, so the second failure does not depend on the sample's data or
+bindings. Rooting `Syncfusion.Chart.WinUI` and `Syncfusion.Core.WinUI` in a scratch publish changed nothing. The untrimmed
+JIT control passes the page. No run had a Syncfusion license key, and the cause inside the library is not established.
+Package version: 35.2.15.
+
 **Decided: the enum description overloads.** Council decision, implemented in `.ai/plans/enum-description-trim-annotation.md`.
 The typed `TEnum` overloads keep their contract. The `System.Enum` path no longer needs the `IL2075` suppression: it yields
 attribute text only for enum types registered with `EnumTypeRegistry.Register<TEnum>()`, and any other enum yields its member
@@ -249,6 +326,10 @@ command line (they break referenced libraries); the script keeps them in the app
 must not share an `obj` folder, or the second one produces a broken build.
 
 ---
+
+**Update (2026-12-06, small Native AOT API sample).** `samples/Sample.Api.Aot` is a minimal API (`WebApplication.CreateSlimBuilder`, `PublishAot`, `InvariantGlobalization`) with source-generated JSON through `ConfigureDefaultJsonSerialization`, item create and get (201 with an absolute `Location`), the framework health routes, and Data Annotations validation through the built-in `AddValidation()`. A Native AOT publish from a fresh copy (win-x64, SDK 11.0.100) reports **0 warnings**. The first publish reported 4 IL2026 from `MaxLengthAttribute(int)`, which is marked `RequiresUnreferencedCode` in .NET 11; the sample uses `StringLength` instead, which is equivalent for strings. Two findings for the library: `MapDefaultHealthEndpoints` applies the output-cache and request-timeout policies named `HealthChecks`, which the library does not register (the sample registers them), and the health routes declare no `Produces` metadata because the helper does not add it. The runtime smoke test (`scripts/Invoke-AotApiSmoke.ps1`) is for the user to run and is not verified here.
+
+**Follow-up (2026-12-06, health routes fixed in the library).** The claim was checked first with an in-memory test: with `UseRequestTimeouts` and no registered policy, `GET /health` throws `InvalidOperationException` ("The requested timeout policy 'HealthChecks' is not available."); with only `UseOutputCache`, it answers 200, and with neither middleware it answers 200. The library now has `ServiceCollectionExtensions.AddDefaultHealthPolicies()`, which registers the two `HealthChecks` policies, and `MapDefaultHealthEndpoints` declares 200 and 503 `text/plain` metadata on `/health` and `/alive`. `Sample.Api.Aot` calls the helper and no longer registers the policies by hand. Results: AspNetCore tests 26/26 pass (7 new); Sample.Api.Aot Debug build 0 warnings; Native AOT publish from a fresh copy (`run3-src`) 0 warnings; library AOT compatibility publish 0 IL warnings. Sample.Api and Sample.EventSourcing.Api do not call `MapDefaultHealthEndpoints`, so they are unchanged. The smoke script checks only the status codes of the health routes, so it needs no change.
 
 ## 3. Recommended path
 
@@ -417,3 +498,59 @@ The `GeneratePackageOnBuild=false` is required because `Directory.Build.props` e
 - **Can we use AOT with our libraries?** Not as a blanket guarantee today — but 18 of 44 non-platform libraries already qualify, and the remaining work is concentrated and tractable.
 - **Is anything blocking?** No. Every library compiles with the analyzers on; there is no architectural dead end.
 - **Best first move:** enable the analyzers at baseline, certify the 18 clean libraries, then fix Core and Mathematics, which together unlock the most downstream warnings.
+
+**Update (2026-12-05, Sample.Maui and `UI.Maui` XAML warnings).** Cause of the 58 `InitializeComponentRuntime` warnings: the
+MAUI 11.0.0 XAML source generator emits a hot-reload variant of every page when the build `Configuration` is not `Release`,
+including a custom name such as `ReleaseNativeAotSelf`. That variant keeps a reachable `LoadFromXaml` call, which ILC
+reports. The generated code of `-c Release` contains no such fallback. No library or sample XAML was changed. This
+supersedes the Sample.Maui warning count above and the "generator output" bullet.
+
+**Publish MAUI apps for Native AOT with `-c Release`.** A consumer who publishes with another configuration name still gets
+these warnings. This is behaviour of the MAUI generator and has not been reported upstream.
+
+| Sample.Maui, `-c Release`, `win-x64` | Result |
+|---|---|
+| Unique publish warnings | 2, both third-party: Syncfusion `IL2026` (`PlatformRotator`) and MAUI `IL2104` (was 60) |
+| 10 launches | 10 pass: 18 of 18 page openings, no unhandled or unobserved exception, alive 60 s |
+
+The publish ran from a copy of the source without `obj` folders, with `-p:RuntimeIdentifierOverride=win-x64` and the
+app-scoped AOT props file.
+
+**Update (2026-12-06, Syncfusion charts, minimal reproduction).** A standalone WinUI app that references only the Windows
+App SDK, its build tools and `Syncfusion.Chart.WinUI` 35.2.15, with a registered license key, was published twice (win-x64).
+Without AOT all six scenarios pass with no exception. With Native AOT the empty-window control passes and all five chart
+scenarios (empty and filled cartesian chart, cartesian chart in XAML, funnel with and without legend) crash with
+`0xC000027B`. The failure therefore reproduces without any framework or sample code. The cause inside Syncfusion or its
+interaction with CsWinRT is not established. Chart pages are not usable in a Native AOT WinUI build with these versions.
+
+**Update (2026-12-06, scope change: WinUI out, ASP.NET in).** `samples/Sample.WinUI` sets `PublishAot` to `false` in its project file, with the reason (Syncfusion charts). Its trimming settings are unchanged (`PublishTrimmed` true for Release, false for Debug; `PublishReadyToRun` true for Release). Trimmed charts are not verified. Debug build `-p:Platform=x64`: 0 warnings.
+
+**Sample.Api, Native AOT measurement (`net11.0`, `Release`, `win-x64`).** Published from a fresh source copy (`git ls-files -co --exclude-standard`, no shared `obj`) with the AOT setting app-scoped in a scratch props file. Warning lines in the publish log, then unique messages, by origin:
+
+| Origin | Before (raw lines / unique) | After (raw / unique) | Note |
+|---|---|---|---|
+| Our code, `samples/Sample.Api` | 9 IL2026 + 3 IL3050 / 8 | 3 IL2026 + 3 IL3050 / 4 | Before: `GetUriByName(httpContext, name, new { id })` in three `Create` endpoints (IL2026, fixed by `RouteValueDictionary`). After: only `TestDbContext.cs:11`, the `DbContext(DbContextOptions)` constructor, which is EF Core's annotated contract |
+| EF Core 11 (`Microsoft.EntityFrameworkCore`, `.InMemory`) | 2 packages x 2 codes | same | blocks AOT (see below) |
+| OpenTelemetry EF Core instrumentation 1.21.0-beta.2 | IL2104 | same | follows EF Core |
+| NSwag 14.8.0 (`Generation`, `Generation.AspNetCore`, `AspNetCore`, `Core.Yaml`), NJsonSchema 11.6.2 (x2), Namotion.Reflection 3.5.1, Newtonsoft.Json 13.0.3, YamlDotNet 16.3.0 | 17 unique lines (`IL2104` / `IL3053` per package) | same | blocks AOT (see below). ILC also reports Namotion `IL3000` and `IL3002` (2 unique) |
+| Framework runtime pack (`System.Linq.Expressions`, `Microsoft.CSharp`) | IL3053 x2 | same | reached through the packages above |
+| Total raw lines (log) | 39 | 33 | unique messages 34 -> 30 |
+
+Result: **not AOT-publishable as the sample stands.** The publish exits 0, but the sample keeps two dependencies that are not AOT-compatible and that its features depend on:
+
+- **EF Core with the InMemory provider** (`AddDbContext`, `TestDbContext`). The `DbContext` constructor carries `RequiresUnreferencedCode` and `RequiresDynamicCode`. Options: (a) keep EF Core and do not publish Native AOT (status quo, cost 0); (b) replace the InMemory `TestDbContext` with an AOT-neutral in-memory store behind a small interface (the 1000 seeded entities and the three endpoint groups stay). Effort: small to medium, about one endpoint file each plus the seeding. Removes the EF and EF instrumentation warnings. Changes the sample's teaching point (EF Core usage).
+- **NSwag** (`AddOpenApiDocument`, `UseOpenApi`, `UseSwaggerUi`). Options: (a) keep NSwag (cost 0); (b) switch to the built-in `Microsoft.AspNetCore.OpenApi` (`AddOpenApi()` / `MapOpenApi()`, which `.ai/reference/critical-rules.md` already prescribes for APIs) plus a UI package for the Swagger page. Effort: small code, but the generated document changes (OpenAPI 3.1 from the built-in generator, not NSwag's document), and the UI package is a new dependency. `Microsoft.AspNetCore.OpenApi` is **not pinned** in `Directory.Packages.props`; the local NuGet cache holds only 10.0.15, so an 11.x version would need a new `PackageVersion`, which was not added here. No Kiota client in the repository consumes this API.
+
+Neither option was applied; both change the sample's features or technology, which needs a decision. Options (b) of both together would remove the NSwag and EF Core warnings listed above. Whether the framework runtime-pack `IL3053` lines (`System.Linq.Expressions`, `Microsoft.CSharp`) stay is **not verified**: they are reported from the packages' analysis and may disappear with them.
+
+No `GeneratePackageOnBuild` override was needed for `Sample.Api`: its project sets `GeneratePackageOnBuild=false` explicitly.
+
+**Sample.EventSourcing.Api, Native AOT assessment (no code change).** Same method, `publish-es-2` in the scratch folder. The first attempt failed with `GeneratePackageOnBuild is not supported for native compilation`: `Directory.Build.props` sets `GeneratePackageOnBuild` before the project's `IsPackable=false`, and **the sample's own csproj does not set it**. The measurement used a scratch props setting (`GeneratePackageOnBuild=false`, app-scoped); the publish then exits 0. An AOT publish of that sample needs the property in its csproj (not changed here). Unique messages: 55 (raw lines 71), by origin:
+
+- **Our sample code (`samples/Sample.EventSourcing.Api`), fixable in the sample:** `JsonSerializer.Serialize/Deserialize` without a `JsonSerializerContext` (`Domain/Order.cs:56,61`; `Endpoints/OrderEndpoints.cs:88,115,154,161`), and the `MapPost`/`MapPut` calls in `OrderEndpoints.cs:16,32,36,40`. Source-generated JSON contexts for `OrderSnapshot`, `OrderPlaced` and `JsonElement` would fix the JSON ones. The `MapPost`/`MapPut` warnings are probably the body types missing from the JSON context (the Sample.Api endpoints with types in `SampleJsonContext` produce none); not verified.
+- **Our sample code, the registration:** `Program.cs:71` calls the reflection scan overload of `AddEventSourcingEntityFramework(..., typeof(OrderPlaced).Assembly)`, which is annotated in the framework. The non-scan overload with explicit event-type maps would remove it. Effort: small.
+- **EF Core:** `Program.cs:121` `EnsureCreatedAsync` (IL3050), and the EF Core / InMemory packages as above. Blocks the same way as in Sample.Api.
+- **Framework, `src/ISynergy.Framework.EventSourcing.Storage/Services/EventArchiver.cs:60`:** IL2026 from `Expression.New` in `ArchiveOldEventsAsync`. Our code: fixable in `src`, not changed here (assessment only; a fix would be a library change).
+- **NSwag** (`NSwag.AspNetCore` is referenced by this sample): the same NSwag package warnings as Sample.Api.
+
+Assessment: not AOT-publishable without the EF Core and NSwag decisions above, and it has three fixable own-code groups (JSON context, scan overload, one `src` warning). No `PublishAot` was added to any project.
