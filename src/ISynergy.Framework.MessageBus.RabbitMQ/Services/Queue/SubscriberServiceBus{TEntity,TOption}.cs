@@ -18,7 +18,12 @@ namespace ISynergy.Framework.MessageBus.RabbitMQ.Services.Queue;
 /// </summary>
 /// <typeparam name="TEntity">The type of the entity.</typeparam>
 /// <typeparam name="TOption">The type of the option.</typeparam>
-internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>, IAsyncDisposable
+/// <remarks>
+/// Derive from this class, implement <see cref="ProcessDataAsync(TEntity)"/> and <see cref="ValidateMessage(TEntity)"/>,
+/// and register the derived type with <c>AddRabbitMQMessageBusSubscribeIntegration</c>. The constructors only validate
+/// the options; the connection to RabbitMQ is opened by <see cref="SubscribeToMessageBusAsync(CancellationToken)"/>.
+/// </remarks>
+public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>, IAsyncDisposable
     where TOption : class, IQueueOption, new()
 {
     /// <summary>

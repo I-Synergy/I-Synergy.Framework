@@ -7,7 +7,7 @@ namespace ISynergy.Framework.MessageBus.Azure.Options.Queue;
 /// <summary>
 /// Base options for Azure Service Bus queues.
 /// </summary>
-internal abstract class AzureQueueOptionBase : BaseQueueOption, IAzureQueueOption
+public abstract class AzureQueueOptionBase : BaseQueueOption, IAzureQueueOption
 {
     /// <summary>
     /// Gets or sets the fully qualified Service Bus namespace, for example

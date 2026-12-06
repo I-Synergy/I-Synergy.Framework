@@ -1,18 +1,21 @@
 using ISynergy.Framework.MessageBus.Abstractions;
 using ISynergy.Framework.MessageBus.Azure.Extensions;
 using ISynergy.Framework.MessageBus.Azure.Options.Queue;
+using ISynergy.Framework.MessageBus.Azure.Services.Queue;
 using ISynergy.Framework.MessageBus.Azure.Tests.Fixtures;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ISynergy.Framework.MessageBus.Azure.Extensions;
 
 /// <summary>
-/// Tests the registration of the Azure Service Bus integration. Only the container is built; no Service Bus client is
-/// created and nothing connects to Azure.
+/// Tests the registration of the Azure Service Bus integration. The container is built and the subscriber is resolved,
+/// which runs its constructor; the constructors only validate the options, so no Service Bus client is created and
+/// nothing connects to Azure.
 /// </summary>
 [TestClass]
 public class ServiceCollectionExtensionsTests
@@ -43,12 +46,11 @@ public class ServiceCollectionExtensionsTests
     {
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
 
-        // The subscribe integrations register the abstract SubscriberServiceBus<,> as its own implementation, which the
-        // container refuses to build. Leave those descriptors out so the options and publisher can still be resolved.
-        foreach (var descriptor in services.Where(d => d.ImplementationType is { IsAbstract: true }).ToList())
-            services.Remove(descriptor);
-
-        return services.BuildServiceProvider(validateScopes: true);
+        return services.BuildServiceProvider(new ServiceProviderOptions
+        {
+            ValidateOnBuild = true,
+            ValidateScopes = true
+        });
     }
 
     // ------------------------------------------------------------------ //
@@ -204,20 +206,30 @@ public class ServiceCollectionExtensionsTests
     }
 
     // ------------------------------------------------------------------ //
-    // Subscribe integration
+    // Subscribe integration, AOT-safe (JsonTypeInfo)
     // ------------------------------------------------------------------ //
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_ReturnsSameServiceCollection()
+    {
+        var services = new ServiceCollection();
+
+        var result = services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
+            CreateConfiguration(nameof(AzureSubscriberOptions)), TestJsonContext.Default.TestMessage);
+
+        Assert.AreSame(services, result);
+    }
 
     [TestMethod]
     public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_BindsAllSubscriberOptions()
     {
         var services = new ServiceCollection();
-        var result = services.AddAzureMessageBusSubscribeIntegration(
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
             CreateConfiguration(nameof(AzureSubscriberOptions)), TestJsonContext.Default.TestMessage);
         using var provider = BuildProvider(services);
 
         var options = provider.GetRequiredService<IOptions<AzureSubscriberOptions>>().Value;
 
-        Assert.AreSame(services, result);
         Assert.AreEqual(ConnectionString, options.ConnectionString);
         Assert.AreEqual("orders", options.QueueName);
         Assert.AreEqual("identity.servicebus.windows.net", options.FullyQualifiedNamespace);
@@ -228,7 +240,7 @@ public class ServiceCollectionExtensionsTests
     public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfoWithPrefix_BindsFromPrefixedSection()
     {
         var services = new ServiceCollection();
-        services.AddAzureMessageBusSubscribeIntegration(
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
             CreateConfiguration(nameof(AzureSubscriberOptions), "Orders:"), TestJsonContext.Default.TestMessage, "Orders:");
         using var provider = BuildProvider(services);
 
@@ -238,43 +250,135 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
-    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_RegistersSubscriberAsSingleton()
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_ResolvesSubscriberAsConcreteImplementation()
     {
         var services = new ServiceCollection();
-        services.AddAzureMessageBusSubscribeIntegration(
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
             CreateConfiguration(nameof(AzureSubscriberOptions)), TestJsonContext.Default.TestMessage);
+        using var provider = BuildProvider(services);
 
-        var descriptor = services.Single(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>));
+        var subscriber = provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>();
 
-        Assert.AreEqual(ServiceLifetime.Singleton, descriptor.Lifetime);
+        Assert.IsInstanceOfType<TestSubscriberServiceBusAot>(subscriber);
+        Assert.AreSame(subscriber, provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>());
     }
 
     [TestMethod]
-    public void AddAzureMessageBusSubscribeIntegration_Reflection_BindsOptionsAndRegistersSingletonSubscriber()
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_RegistersSubscriberAsSingleton()
     {
         var services = new ServiceCollection();
-        services.AddAzureMessageBusSubscribeIntegration<TestMessage>(CreateConfiguration(nameof(AzureSubscriberOptions)));
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
+            CreateConfiguration(nameof(AzureSubscriberOptions)), TestJsonContext.Default.TestMessage);
+        using var provider = BuildProvider(services);
+
         var descriptor = services.Single(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>));
+
+        Assert.AreEqual(ServiceLifetime.Singleton, descriptor.Lifetime);
+        Assert.AreEqual(typeof(TestSubscriberServiceBusAot), descriptor.ImplementationType);
+        Assert.AreSame(
+            provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>(),
+            provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>());
+    }
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_RegistersJsonTypeInfoAsSingleton()
+    {
+        var services = new ServiceCollection();
+        var jsonTypeInfo = TestJsonContext.Default.TestMessage;
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
+            CreateConfiguration(nameof(AzureSubscriberOptions)), jsonTypeInfo);
+        using var provider = BuildProvider(services);
+
+        var descriptor = services.Single(d => d.ServiceType == typeof(JsonTypeInfo<TestMessage>));
+
+        Assert.AreEqual(ServiceLifetime.Singleton, descriptor.Lifetime);
+        Assert.AreSame(jsonTypeInfo, provider.GetRequiredService<JsonTypeInfo<TestMessage>>());
+    }
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_CalledTwice_KeepsOneSubscriberRegistration()
+    {
+        var services = new ServiceCollection();
+        var configuration = CreateConfiguration(nameof(AzureSubscriberOptions));
+
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(configuration, TestJsonContext.Default.TestMessage);
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(configuration, TestJsonContext.Default.TestMessage);
+
+        Assert.AreEqual(1, services.Count(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>)));
+        Assert.AreEqual(1, services.Count(d => d.ServiceType == typeof(JsonTypeInfo<TestMessage>)));
+    }
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfoWithoutAuthentication_ThrowsWhenResolved()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [$"{nameof(AzureSubscriberOptions)}:QueueName"] = "orders" })
+            .Build();
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(configuration, TestJsonContext.Default.TestMessage);
+        using var provider = BuildProvider(services);
+
+        Assert.ThrowsExactly<InvalidOperationException>(
+            () => provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>());
+    }
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_AbstractImplementation_ThrowsArgumentException()
+    {
+        var services = new ServiceCollection();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            services.AddAzureMessageBusSubscribeIntegration<TestMessage, SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>(
+                CreateConfiguration(nameof(AzureSubscriberOptions)), TestJsonContext.Default.TestMessage));
+    }
+
+#pragma warning disable IL2026, IL3050 // Reflection-based overloads are exercised on purpose; AOT is not a test concern.
+
+    // ------------------------------------------------------------------ //
+    // Subscribe integration, reflection-based
+    // ------------------------------------------------------------------ //
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_Reflection_ResolvesSubscriberAndBindsOptions()
+    {
+        var services = new ServiceCollection();
+        var result = services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBus>(
+            CreateConfiguration(nameof(AzureSubscriberOptions)));
         using var provider = BuildProvider(services);
 
         var options = provider.GetRequiredService<IOptions<AzureSubscriberOptions>>().Value;
+        var subscriber = provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>();
 
+        Assert.AreSame(services, result);
+        Assert.IsInstanceOfType<TestSubscriberServiceBus>(subscriber);
         Assert.AreEqual("orders", options.QueueName);
         Assert.AreEqual("identity.servicebus.windows.net", options.FullyQualifiedNamespace);
-        Assert.AreEqual(ServiceLifetime.Singleton, descriptor.Lifetime);
+        Assert.AreEqual(
+            ServiceLifetime.Singleton,
+            services.Single(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>)).Lifetime);
     }
 
     [TestMethod]
     public void AddAzureMessageBusSubscribeIntegration_ReflectionWithPrefix_BindsFromPrefixedSection()
     {
         var services = new ServiceCollection();
-        services.AddAzureMessageBusSubscribeIntegration<TestMessage>(
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBus>(
             CreateConfiguration(nameof(AzureSubscriberOptions), "Billing:"), "Billing:");
         using var provider = BuildProvider(services);
 
         var options = provider.GetRequiredService<IOptions<AzureSubscriberOptions>>().Value;
 
         Assert.AreEqual("client-1", options.ManagedIdentityClientId);
+    }
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_Reflection_AbstractImplementation_ThrowsArgumentException()
+    {
+        var services = new ServiceCollection();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            services.AddAzureMessageBusSubscribeIntegration<TestMessage, SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>(
+                CreateConfiguration(nameof(AzureSubscriberOptions))));
     }
 
 #pragma warning restore IL2026, IL3050

@@ -91,7 +91,7 @@ public class ServiceCollectionExtensionsTests
     public void AddMessageBusRabbitMQSubscribeIntegration_ReturnsSameServiceCollection()
     {
         var services = new ServiceCollection();
-        var result = services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage>(CreateSubscriberConfig());
+        var result = services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBus>(CreateSubscriberConfig());
 
         Assert.AreSame(services, result);
     }
@@ -100,18 +100,19 @@ public class ServiceCollectionExtensionsTests
     public void AddMessageBusRabbitMQSubscribeIntegration_RegistersISubscriberServiceBus()
     {
         var services = new ServiceCollection();
-        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage>(CreateSubscriberConfig());
+        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBus>(CreateSubscriberConfig());
 
         var descriptor = services.FirstOrDefault(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>));
 
         Assert.IsNotNull(descriptor);
+        Assert.AreEqual(typeof(TestSubscriberServiceBus), descriptor.ImplementationType);
     }
 
     [TestMethod]
     public void AddMessageBusRabbitMQSubscribeIntegration_RegistersAsSingleton()
     {
         var services = new ServiceCollection();
-        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage>(CreateSubscriberConfig());
+        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBus>(CreateSubscriberConfig());
 
         var descriptor = services.FirstOrDefault(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>));
 
@@ -123,8 +124,8 @@ public class ServiceCollectionExtensionsTests
     public void AddMessageBusRabbitMQSubscribeIntegration_CalledTwice_DoesNotDuplicate()
     {
         var services = new ServiceCollection();
-        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage>(CreateSubscriberConfig());
-        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage>(CreateSubscriberConfig());
+        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBus>(CreateSubscriberConfig());
+        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBus>(CreateSubscriberConfig());
 
         var count = services.Count(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>));
 

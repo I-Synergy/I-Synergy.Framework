@@ -5,7 +5,7 @@ namespace ISynergy.Framework.MessageBus.Azure.Abstractions;
 /// <summary>
 /// Azure Service Bus specific queue options.
 /// </summary>
-internal interface IAzureQueueOption : IQueueOption
+public interface IAzureQueueOption : IQueueOption
 {
     /// <summary>
     /// Gets the fully qualified Service Bus namespace, for example

@@ -17,7 +17,12 @@ namespace ISynergy.Framework.MessageBus.Azure.Services.Queue;
 /// </summary>
 /// <typeparam name="TEntity">The type of the t entity.</typeparam>
 /// <typeparam name="TOption">The type of the t option.</typeparam>
-internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>
+/// <remarks>
+/// Derive from this class, implement <see cref="ProcessDataAsync(TEntity)"/> and <see cref="ValidateMessage(TEntity)"/>,
+/// and register the derived type with <c>AddAzureMessageBusSubscribeIntegration</c>. The constructors only validate
+/// the options; the connection to Azure Service Bus is opened by <see cref="SubscribeToMessageBusAsync(CancellationToken)"/>.
+/// </remarks>
+public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>
     where TOption : class, IAzureQueueOption, new()
 {
     /// <summary>
@@ -133,7 +138,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// Validates the message.
     /// </summary>
     /// <param name="message">The message.</param>
-    /// <returns><c>true</c> if XXXX, <c>false</c> otherwise.</returns>
+    /// <returns><c>true</c> if the message is valid and should be processed, <c>false</c> otherwise.</returns>
     public abstract bool ValidateMessage(TEntity message);
 
     /// <summary>
