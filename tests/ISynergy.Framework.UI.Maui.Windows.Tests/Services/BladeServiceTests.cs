@@ -148,7 +148,7 @@ public class BladeServiceTests
         var service = CreateService(typeof(BladeProbeView));
         using var provider = _services.BuildServiceProvider();
 
-        await service.Open(_owner.Object, _blade.Object, provider);
+        await OnUiThreadAsync(() => service.Open(_owner.Object, _blade.Object, provider));
 
         Assert.HasCount(1, _owner.Object.Blades!);
         Assert.IsInstanceOfType<BladeProbeView>(_owner.Object.Blades![0]);
@@ -218,7 +218,7 @@ public class BladeServiceTests
         var service = CreateService(typeof(BladeProbePage));
         using var provider = _services.BuildServiceProvider();
 
-        await service.Open(_owner.Object, _blade.Object, provider);
+        await OnUiThreadAsync(() => service.Open(_owner.Object, _blade.Object, provider));
 
         Assert.HasCount(1, _owner.Object.Blades!);
         Assert.IsInstanceOfType<BladeProbePage>(_owner.Object.Blades![0]);
@@ -237,7 +237,7 @@ public class BladeServiceTests
         using var application = new PlatformApplicationScope(provider);
         var service = CreateService(typeof(BladeProbePage));
 
-        await service.Open(_owner.Object, _blade.Object, provider);
+        await OnUiThreadAsync(() => service.Open(_owner.Object, _blade.Object, provider));
 
         GC.KeepAlive(host);
         Assert.HasCount(1, _owner.Object.Blades!);
