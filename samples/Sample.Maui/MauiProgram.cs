@@ -9,10 +9,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+#if DEBUG
 using Microsoft.Maui.DevFlow.Agent;
+#endif
 using Microsoft.Maui.LifecycleEvents;
 using Sample.Abstractions.Services;
 using Sample.Diagnostics;
+using Sample.Licensing;
 using Sample.Extensions;
 using Sample.OpenTelemetry;
 using Sample.Services;
@@ -29,6 +32,12 @@ public static class MauiProgram
     {
         // Opt-in: only logs when SAMPLE_DIAGNOSTIC_LOG names a file (see Diagnostics/StartupDiagnostics.cs).
         StartupDiagnostics.Enable();
+
+        // Syncfusion license key from the process environment only; registered before any Syncfusion control exists.
+        // Only the outcome is logged, never the key.
+        StartupDiagnostics.Milestone(SyncfusionLicensing.RegisterFromEnvironment()
+            ? "syncfusion license key registered"
+            : "syncfusion license key not set");
 
         var builder = MauiApp.CreateBuilder();
 

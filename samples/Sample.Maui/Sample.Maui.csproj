@@ -128,7 +128,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Maui.MediaElement" />
-		<PackageReference Include="Microsoft.Maui.DevFlow.Agent" />
+		<PackageReference Include="Microsoft.Maui.DevFlow.Agent" Condition="'$(Configuration)' == 'Debug'" />
 		<PackageReference Include="Syncfusion.Maui.Core" />
 	</ItemGroup>
 

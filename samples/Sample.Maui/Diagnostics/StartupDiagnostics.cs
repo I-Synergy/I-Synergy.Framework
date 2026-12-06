@@ -66,16 +66,12 @@ public static class StartupDiagnostics
     public static void Milestone(string name) => Write("MILESTONE", name);
 
     /// <summary>
-    /// Opens each page of the sample through the navigation service and logs whether it opened without an exception.
-    /// Every page is closed again before the next one. Does nothing unless logging is enabled.
-    /// </summary>
-    /// <param name="navigation">The navigation service of the running app.</param>
-    /// <param name="cancellationToken">Cancels the walk.</param>
-    /// <summary>
     /// Opens the settings blade and closes it while its view is still loading, then reopens it and closes it
     /// normally. A blade closed during its load must not be shown afterwards, and the owner must hold no blade
     /// once both opens are closed. Every count is logged for the run to check.
     /// </summary>
+    /// <param name="services">The service provider of the running app.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
     public static async Task OpenBladeCloseAndReopenAsync(IServiceProvider services, CancellationToken cancellationToken = default)
     {
         if (!IsEnabled)
@@ -125,6 +121,12 @@ public static class StartupDiagnostics
             ? windows[0].Page?.Navigation.ModalStack.Count ?? 0
             : 0;
 
+    /// <summary>
+    /// Opens each page of the sample through the navigation service and logs whether it opened without an exception.
+    /// Every page is closed again before the next one. Does nothing unless logging is enabled.
+    /// </summary>
+    /// <param name="navigation">The navigation service of the running app.</param>
+    /// <param name="cancellationToken">Cancels the walk.</param>
     public static async Task NavigateEachPageAsync(INavigationService navigation, CancellationToken cancellationToken = default)
     {
         if (!IsEnabled)
