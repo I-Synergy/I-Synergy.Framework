@@ -1,6 +1,7 @@
 using Microsoft.Maui.Controls.Xaml;
 using ISynergy.Framework.Globalization.Services;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.UI.Markup;
 
@@ -35,6 +36,7 @@ public class LocalizedStringsExtension : IMarkupExtension<BindingBase>
     {
     }
 
+    [SetsRequiredMembers]
     public LocalizedStringsExtension(string key)
     {
         Key = key;

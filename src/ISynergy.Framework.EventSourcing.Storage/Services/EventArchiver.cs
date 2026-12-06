@@ -94,7 +94,10 @@ public sealed class EventArchiver : IEventArchiver
                     stream.TenantId, stream.AggregateType, stream.AggregateId, cutoff, ct)
                     .ConfigureAwait(false);
 
-                streamsArchived++;
+                // A stream that was skipped (no snapshot could be guaranteed) archived nothing and is not counted.
+                if (archived > 0)
+                    streamsArchived++;
+
                 eventsArchived += archived;
             }
             catch (Exception ex)

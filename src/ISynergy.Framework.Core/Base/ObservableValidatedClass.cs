@@ -240,7 +240,7 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
             return Enumerable.Empty<string>();
         }
 
-        return Errors is not null ? Errors.SelectMany(m => m.Value.ToList()).ToList() : Enumerable.Empty<string>();
+        return Errors is not null ? Errors.Select(m => m.Value).ToList() : Enumerable.Empty<string>();
     }
 
     [JsonIgnore]
