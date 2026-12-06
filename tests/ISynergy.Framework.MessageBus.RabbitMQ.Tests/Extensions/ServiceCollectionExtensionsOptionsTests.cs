@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization.Metadata;
 
 namespace ISynergy.Framework.MessageBus.RabbitMQ.Tests.Extensions;
@@ -152,13 +153,13 @@ public class ServiceCollectionExtensionsOptionsTests
             () => provider.GetRequiredService<IPublisherServiceBus<TestMessage>>());
     }
 
-#pragma warning disable IL2026, IL3050 // Reflection-based overloads are exercised on purpose; AOT is not a test concern.
-
     // ------------------------------------------------------------------ //
     // Publish integration, reflection-based
     // ------------------------------------------------------------------ //
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public async Task AddRabbitMQMessageBusPublishIntegration_Reflection_BindsOptionsAndResolvesPublisher()
     {
         var services = new ServiceCollection();
@@ -173,6 +174,8 @@ public class ServiceCollectionExtensionsOptionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddRabbitMQMessageBusPublishIntegration_ReflectionWithPrefix_BindsFromPrefixedSection()
     {
         var services = new ServiceCollection();
@@ -184,8 +187,6 @@ public class ServiceCollectionExtensionsOptionsTests
 
         Assert.AreEqual("amqp://guest:guest@broker:5672", options.ConnectionString);
     }
-
-#pragma warning restore IL2026, IL3050
 
     // ------------------------------------------------------------------ //
     // Subscribe integration, AOT-safe (JsonTypeInfo)
@@ -255,7 +256,24 @@ public class ServiceCollectionExtensionsOptionsTests
         var descriptor = services.Single(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>));
 
         Assert.AreEqual(ServiceLifetime.Singleton, descriptor.Lifetime);
-        Assert.AreEqual(typeof(TestSubscriberServiceBusAot), descriptor.ImplementationType);
+        Assert.IsNotNull(descriptor.ImplementationFactory, "The interface forwards to the registered implementation.");
+        Assert.AreEqual(
+            ServiceLifetime.Singleton,
+            services.Single(d => d.ServiceType == typeof(TestSubscriberServiceBusAot)).Lifetime);
+    }
+
+    [TestMethod]
+    public async Task AddRabbitMQMessageBusSubscribeIntegration_JsonTypeInfo_ResolvesConcreteAndInterfaceToSameSingleton()
+    {
+        var services = new ServiceCollection();
+        services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
+            CreateConfiguration(nameof(RabbitMQSubscriberOptions)), TestJsonContext.Default.TestMessage);
+        await using var provider = BuildProvider(services);
+
+        var concrete = provider.GetRequiredService<TestSubscriberServiceBusAot>();
+
+        Assert.AreSame(concrete, provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>());
+        Assert.AreSame(concrete, provider.GetRequiredService<TestSubscriberServiceBusAot>());
     }
 
     [TestMethod]
@@ -316,13 +334,13 @@ public class ServiceCollectionExtensionsOptionsTests
                 CreateConfiguration(nameof(RabbitMQSubscriberOptions)), TestJsonContext.Default.TestMessage));
     }
 
-#pragma warning disable IL2026, IL3050
-
     // ------------------------------------------------------------------ //
     // Subscribe integration, reflection-based
     // ------------------------------------------------------------------ //
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public async Task AddRabbitMQMessageBusSubscribeIntegration_Reflection_ResolvesSubscriberAndBindsOptions()
     {
         var services = new ServiceCollection();
@@ -341,6 +359,8 @@ public class ServiceCollectionExtensionsOptionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddRabbitMQMessageBusSubscribeIntegration_ReflectionWithPrefix_BindsFromPrefixedSection()
     {
         var services = new ServiceCollection();
@@ -354,6 +374,8 @@ public class ServiceCollectionExtensionsOptionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddRabbitMQMessageBusSubscribeIntegration_Reflection_AbstractImplementation_ThrowsArgumentException()
     {
         var services = new ServiceCollection();
@@ -362,6 +384,4 @@ public class ServiceCollectionExtensionsOptionsTests
             services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, SubscriberServiceBus<TestMessage, RabbitMQSubscriberOptions>>(
                 CreateConfiguration(nameof(RabbitMQSubscriberOptions))));
     }
-
-#pragma warning restore IL2026, IL3050
 }

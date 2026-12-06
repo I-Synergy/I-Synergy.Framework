@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization.Metadata;
 
 namespace ISynergy.Framework.MessageBus.Azure.Extensions;
@@ -170,13 +171,13 @@ public class ServiceCollectionExtensionsTests
         Assert.AreEqual(1, services.Count(d => d.ServiceType == typeof(IPublisherServiceBus<TestMessage>)));
     }
 
-#pragma warning disable IL2026, IL3050 // Reflection-based overloads are exercised on purpose; AOT is not a test concern.
-
     // ------------------------------------------------------------------ //
     // Publish integration, reflection-based
     // ------------------------------------------------------------------ //
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddAzureMessageBusPublishIntegration_Reflection_BindsOptionsAndResolvesSingletonPublisher()
     {
         var services = new ServiceCollection();
@@ -193,6 +194,8 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddAzureMessageBusPublishIntegration_ReflectionWithPrefix_BindsFromPrefixedSection()
     {
         var services = new ServiceCollection();
@@ -272,12 +275,31 @@ public class ServiceCollectionExtensionsTests
         using var provider = BuildProvider(services);
 
         var descriptor = services.Single(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>));
+        var implementation = services.Single(d => d.ServiceType == typeof(TestSubscriberServiceBusAot));
 
         Assert.AreEqual(ServiceLifetime.Singleton, descriptor.Lifetime);
-        Assert.AreEqual(typeof(TestSubscriberServiceBusAot), descriptor.ImplementationType);
+        Assert.AreEqual(ServiceLifetime.Singleton, implementation.Lifetime);
+        Assert.IsNotNull(descriptor.ImplementationFactory, "The interface forwards to the registered implementation.");
+        Assert.AreSame(
+            provider.GetRequiredService<TestSubscriberServiceBusAot>(),
+            provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>());
         Assert.AreSame(
             provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>(),
             provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>());
+    }
+
+    [TestMethod]
+    public void AddAzureMessageBusSubscribeIntegration_JsonTypeInfo_ResolvesConcreteAndInterfaceToSameSingleton()
+    {
+        var services = new ServiceCollection();
+        services.AddAzureMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(
+            CreateConfiguration(nameof(AzureSubscriberOptions)), TestJsonContext.Default.TestMessage);
+        using var provider = BuildProvider(services);
+
+        var concrete = provider.GetRequiredService<TestSubscriberServiceBusAot>();
+
+        Assert.AreSame(concrete, provider.GetRequiredService<ISubscriberServiceBus<TestMessage>>());
+        Assert.AreSame(concrete, provider.GetRequiredService<TestSubscriberServiceBusAot>());
     }
 
     [TestMethod]
@@ -332,13 +354,13 @@ public class ServiceCollectionExtensionsTests
                 CreateConfiguration(nameof(AzureSubscriberOptions)), TestJsonContext.Default.TestMessage));
     }
 
-#pragma warning disable IL2026, IL3050 // Reflection-based overloads are exercised on purpose; AOT is not a test concern.
-
     // ------------------------------------------------------------------ //
     // Subscribe integration, reflection-based
     // ------------------------------------------------------------------ //
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddAzureMessageBusSubscribeIntegration_Reflection_ResolvesSubscriberAndBindsOptions()
     {
         var services = new ServiceCollection();
@@ -359,6 +381,8 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddAzureMessageBusSubscribeIntegration_ReflectionWithPrefix_BindsFromPrefixedSection()
     {
         var services = new ServiceCollection();
@@ -372,6 +396,8 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based overload of the message bus registration.")]
+    [RequiresDynamicCode("Calls the reflection-based overload of the message bus registration.")]
     public void AddAzureMessageBusSubscribeIntegration_Reflection_AbstractImplementation_ThrowsArgumentException()
     {
         var services = new ServiceCollection();
@@ -380,6 +406,4 @@ public class ServiceCollectionExtensionsTests
             services.AddAzureMessageBusSubscribeIntegration<TestMessage, SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>(
                 CreateConfiguration(nameof(AzureSubscriberOptions))));
     }
-
-#pragma warning restore IL2026, IL3050
 }

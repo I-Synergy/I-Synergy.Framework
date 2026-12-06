@@ -2,6 +2,7 @@ using ISynergy.Framework.MessageBus.RabbitMQ.Options.Queue;
 using ISynergy.Framework.MessageBus.RabbitMQ.Services.Queue;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.MessageBus.RabbitMQ.Tests.Fixtures;
 
@@ -10,12 +11,12 @@ namespace ISynergy.Framework.MessageBus.RabbitMQ.Tests.Fixtures;
 /// </summary>
 internal class TestPublisherServiceBus : PublisherServiceBus<TestMessage, RabbitMQPublisherOptions>
 {
-#pragma warning disable IL2026, IL3050 // Reflection-based serializer used in tests; AOT not a test concern.
+    [RequiresUnreferencedCode("Uses the reflection-based base constructor; use the JsonTypeInfo<T> overload when trimming.")]
+    [RequiresDynamicCode("Uses the reflection-based base constructor; use the JsonTypeInfo<T> overload when publishing with Native AOT.")]
     public TestPublisherServiceBus(
         IOptions<RabbitMQPublisherOptions> options,
         ILogger<PublisherServiceBus<TestMessage, RabbitMQPublisherOptions>> logger)
         : base(options, logger)
     {
     }
-#pragma warning restore IL2026, IL3050
 }
