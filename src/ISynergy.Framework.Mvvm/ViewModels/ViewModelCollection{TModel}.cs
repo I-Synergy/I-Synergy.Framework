@@ -1,11 +1,13 @@
 using System.Text.Json.Serialization;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Extensions;
+using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Commands;
 using ISynergy.Framework.Mvvm.Events;
 using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Windows.Input;
 
 namespace ISynergy.Framework.Mvvm.ViewModels;
 
@@ -15,7 +17,7 @@ namespace ISynergy.Framework.Mvvm.ViewModels;
 /// </summary>
 /// <typeparam name="TModel">The type of the items in the collection.</typeparam>
 /// <seealso cref="ViewModelSelectable{TModel}" />
-public abstract class ViewModelCollection<TModel> : ViewModelSelectable<TModel>
+public abstract class ViewModelCollection<TModel> : ViewModelSelectable<TModel>, ICollectionViewModel
 {
     /// <summary>
     /// Gets or sets the items.
@@ -55,6 +57,14 @@ public abstract class ViewModelCollection<TModel> : ViewModelSelectable<TModel>
     /// Gets the search command.
     /// </summary>
     public AsyncRelayCommand<object> SearchCommand { get; private set; }
+
+    ICommand? ICollectionViewModel.AddCommand => AddCommand;
+
+    ICommand? ICollectionViewModel.EditCommand => EditCommand;
+
+    ICommand? ICollectionViewModel.DeleteCommand => DeleteCommand;
+
+    ICommand? ICollectionViewModel.RefreshCommand => RefreshCommand;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ViewModelCollection{TModel}"/> class.

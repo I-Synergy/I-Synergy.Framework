@@ -46,6 +46,15 @@ public partial class Window : ContentDialog, IWindow // NOSONAR - the dispose pa
     }
 
     /// <summary>
+    /// Releases the view model and the data context without disposing the view model.
+    /// </summary>
+    internal void ReleaseViewModel()
+    {
+        _viewModel = null;
+        DataContext = null;
+    }
+
+    /// <summary>
     /// Default constructor.
     /// </summary>
     public Window()

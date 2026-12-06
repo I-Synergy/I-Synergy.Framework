@@ -382,6 +382,11 @@ public partial class DialogService : BaseDialogService, IDialogService, IDisposa
                     initialization?.Invoke((TViewModel)viewmodel);
                     configure?.Invoke(viewmodel);
 
+                    // Subscribed first, so it runs before the callback that disposes the scope and with it the view
+                    // model while the dialog is still closing. A compiled two-way binding writes back when its control
+                    // loses focus, so the dialog has to release the view model before that.
+                    viewmodel.Closed += (_, _) => dialog.ReleaseViewModel();
+
                     AttachDialogCallbacks<TWindow, TViewModel, TEntity>(
                         viewmodel, submittedEventHandler, cancelledEventHandler, closedEventHandler, scope);
 

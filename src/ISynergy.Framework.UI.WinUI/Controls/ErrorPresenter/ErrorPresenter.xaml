@@ -6,7 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Margin="0,5"
     Opacity="0.85"
-    Visibility="{Binding HasErrors}"
+    Visibility="{x:Bind Validated.HasErrors, Mode=OneWay, FallbackValue=Collapsed}"
     mc:Ignorable="d">
 
     <UserControl.Resources>
@@ -22,10 +22,10 @@
         <Grid x:Name="RootGrid">
             <ListView
                 x:Name="ErrorList"
-                ItemsSource="{Binding Errors}"
+                ItemsSource="{x:Bind Messages}"
                 SelectionMode="None">
                 <ListView.ItemTemplate>
-                    <DataTemplate>
+                    <DataTemplate x:DataType="x:String">
                         <TextBlock Foreground="White">
                             <Run
                                 FontFamily="{StaticResource SegoeMdl2}"
@@ -36,7 +36,7 @@
                             <Run
                                 FontSize="12"
                                 FontWeight="Bold"
-                                Text="{Binding Value}" />
+                                Text="{x:Bind}" />
                         </TextBlock>
                     </DataTemplate>
                 </ListView.ItemTemplate>
