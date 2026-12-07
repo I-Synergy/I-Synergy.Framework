@@ -101,7 +101,8 @@ services.AddSendGridMailIntegration(configuration);
 
 - `MailMessage` takes a `List<string>` of recipients, the subject, the body and `sendCopy`. Each address is checked for CR, LF and `;` and for empty values, and an invalid address throws `ArgumentException`.
 - `SetCc` and `SetBcc` replace the copy lists with the same checks.
-- `SendCopy` sends a copy to the sender: the mailbox (Microsoft 365) or the From address (SendGrid, see the defects below).
+- `SetFrom(address)` sets the sender of one message. It is validated like a recipient. Without it, the sender is the `EmailAddress` option, with `Sender` as the display name.
+- `SendCopy` sends a copy to the sender: the resolved From address (the `SetFrom` address, or the configured mailbox).
 
 <!-- example: mail.send -->
 ```csharp
@@ -113,30 +114,23 @@ bool sent = await mail.SendEmailAsync(message, cancellationToken);
 
 ## Behavior that surprises
 
-- The body is always sent as HTML by Microsoft 365, whatever `ContentType` says. Escape user input before you put it in `Message`; a plain-text body that contains `<` is rendered as markup.
-- `ContentType` and `Tag` are set on `MailMessage` but no provider reads them.
-- `MailMessage.EmailAddressFrom` has no setter and no constructor argument, so it is always `null`. The sender is always the `EmailAddress` and `Sender` options. Do not look for a per-message From.
-- The constructor keeps a view of the recipient list you pass in; it does not copy it. Build a new list for each message, and do not change the list after you pass it in, because later changes are not validated.
+- `ContentType` `text/plain` sends a plain-text body. Any other value, including empty, sends HTML. Escape user input before you put it in `Message` when the body is HTML.
+- `Tag` is set on `MailMessage` but no provider reads it.
+- The constructor copies the recipient list, so later changes to your list are not sent.
 - Microsoft 365 throws the Graph SDK's exceptions (`ODataError` and the HTTP errors) on failure and returns `true` on success. Catch them at the call site.
-- SendGrid returns `false` on any non-200 response and does not log the response. See the defects below.
+- SendGrid returns `true` for any 2xx response (SendGrid answers accepted mail with `202`) and `false` otherwise. It does not log the response body.
 - The Microsoft 365 provider creates a Graph client for each send, and a credential once per service instance.
 - Options are read once, when the provider is first resolved. Changes need a restart.
 
-## Known defects (current build, found by reading the source)
+## Known defects
 
-Do not rely on these paths until the installed version's CHANGELOG says they are fixed.
-
-- SendGrid: `From` is always `null`, because `MailMessage.EmailAddressFrom` is never set. The configured `EmailAddress` and `Sender` are validated but never used. SendGrid may reject a message without a From address (not run against the service).
-- SendGrid: a successful send returns `202 Accepted`, but the code returns `true` only for `200 OK`. A successful send is reported as `false` (not run against the service).
-- SendGrid: `PlainTextContent` and `HtmlContent` are both set to the body, so the plain-text part contains HTML when the body is HTML.
-- Microsoft 365: `Endpoint` is bound from configuration but never used.
-- Microsoft 365: the lazily created credential is not guarded by a lock. Two first sends in parallel can each create one.
+None are open in this build. The owner decisions that remain are listed in the release notes, not in this skill.
 
 ## Provider differences
 
 | Topic | Microsoft 365 | SendGrid |
 |---|---|---|
-| Sender | `EmailAddress` mailbox, display name `Sender` | Not used (defect) |
+| Sender | `EmailAddress` mailbox, display name `Sender` | `EmailAddress` with display name `Sender` |
 | Identity | Identity first (see above), client secret fallback | API key only |
 | Body | Always HTML | Plain text and HTML, both the body |
 | Success result | `true` | `false` on success (defect) |

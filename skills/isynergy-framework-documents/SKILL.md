@@ -93,26 +93,19 @@ Mail merge rules:
 
 ## Behavior that surprises
 
-- An empty `Template` produces no error: `GenerateDocumentAsync` returns an empty stream. Check the length before you store or send the result.
-- `CancellationToken` is accepted but never observed. The work is synchronous and finishes before the returned task completes.
+- An empty or missing `Template` throws `ArgumentException`. Check the template before you call the method.
+- `CancellationToken` is checked before the merge and again before the export. The merge and export are synchronous and cannot be stopped part way.
 - On failure the exception propagates, and no stream is returned.
-- The service is a singleton. Image fields in a template are tracked in a list that is never cleared (see the defects). Serialize document generation, and do not use the `Image` field, until it is fixed.
+- The service is a singleton, but each generation keeps its image-field paragraphs in its own list, so generations do not share state.
 - The Excel path builds the table from `T`'s public properties. Types without public properties produce an empty sheet.
-- `DYMO`: `PrintLabelAsync(content, copies)` ignores `content` in the current build (see the defects). It prints whatever the shared label instance holds. Do not rely on it for content.
-- `DYMO` prints to the first printer that DYMO Connect lists. There is no printer selection. With no printer it throws `NotSupportedException`. `copies` is not validated.
+- `DYMO`: `content` is DYMO label XML (the contents of a `.label` file). It is loaded into the shared label before each print. An empty `content` throws `ArgumentException`.
+- `DYMO`: calls are serialized within one service instance, so two prints do not interleave.
+- `DYMO` prints to the first printer that DYMO Connect lists. There is no printer selection. With no printer it throws `NotSupportedException`. `copies` below 1 throws `ArgumentOutOfRangeException`.
 - `DYMO` concurrent calls share one label instance.
 
-## Known defects (current build, found by reading the source)
+## Known defects
 
-Do not rely on these paths until the installed version's CHANGELOG says they are fixed.
-
-- High, Syncfusion: `DocumentService` keeps `mailMergeImageParagraph`, a list of paragraphs from every merge that has an `Image` field, in a singleton and never clears it. The list grows with each such merge. `ScaleMailMergeImages` then rescales paragraphs from earlier documents, which may be disposed. Concurrent merges share the list, so they race.
-- High, DYMO: `LabelPrinterService.PrintLabelAsync` does not use its `content` argument. The printed label is the shared instance's current content.
-- Medium, Syncfusion: an empty `Template` returns an empty stream without an error (see above).
-- Medium, DYMO: all calls share `DymoLabel.LabelSharedInstance`, so concurrent calls race on the same label.
-- Low, Syncfusion: `ScaleMailMergeImages` computes `Math.Max(height, 1) - 10`. For a very short image the height becomes negative (-9 or -10).
-- Low, Syncfusion: on an exception the `MemoryStream` the method created is neither returned nor disposed.
-- Low, DYMO: the XML documentation names `NotImplementedException`, but the code throws `NotSupportedException`.
+None are open in this build.
 
 ## Provider differences
 
@@ -121,6 +114,6 @@ Do not rely on these paths until the installed version's CHANGELOG says they are
 | Interface | `IDocumentService` | `ILabelPrinterService` |
 | Output | `.xlsx`, `.docx` or PDF stream | Prints to the first installed DYMO printer |
 | Configuration | `SyncfusionLicenseOptions:LicenseKey` | None |
-| Cancellation | Accepted, not observed | Used by no operation |
+| Cancellation | Checked before merge and export | Used by no operation |
 | Native AOT | Not compatible | No claim |
-| Known defects | Image-field state, empty template | Content ignored, shared label |
+| Known defects | None open | None open |

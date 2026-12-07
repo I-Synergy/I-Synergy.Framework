@@ -75,7 +75,7 @@ services.AddOpenBaoKeyVaultIntegration(configuration);
 
 - `KeyVaultOptions:Uri` is required. An empty value throws `InvalidOperationException` when `IKeyVaultService` is first resolved.
 - The token comes from `KeyVaultOptions:Token` when it is non-empty; otherwise it comes from the state file in `StateDirectory`. Bind `Token` from an environment variable (for example `KeyVaultOptions__Token`). The library does not read `VAULT_TOKEN` itself.
-- `StateDirectory` is relative to the working directory. A leading `~/` is expanded; `~\` is not.
+- `StateDirectory` is relative to the working directory. A leading `~/` or `~\` is expanded to the user profile.
 - Use a static token only for local development, and keep it out of source control and backups. The library supports no AppRole or Kubernetes login.
 
 ### ASP.NET Core Data Protection keys
@@ -107,14 +107,15 @@ IReadOnlyList<string> paths = await keyVault.ListPathsAsync("app", "secret", can
 
 - A missing secret throws the vault's HTTP error. `GetSecretAsync` never returns an empty dictionary for a missing path.
 - Values are strings. Read them as `string?`; convert in your code.
-- Azure does not round-trip `SetSecretAsync` and `GetSecretAsync` (see the table). Azure `GetSecretAsync` reads one secret named `{mountPoint}--{path}` with dashes for slashes, and returns it under the key `value` only. Azure `SetSecretAsync` writes one secret per key, named `{mountPoint}--{path}-{key}`. Reading a value you set through this service therefore fails or returns the wrong secret on Azure. Use the `SecretClient` that the registration puts in DI, with the names `set` wrote, until the library is fixed.
-- Azure secret names allow only letters, digits and dashes. Paths that contain other characters are rejected by the service, and `a/b` and `a-b` map to the same secret name.
+- Azure `SetSecretAsync` writes one secret per key, named `{mountPoint}--{path}-{key}`, with dashes for slashes. `GetSecretAsync` reads every enabled secret with that prefix, so a value you set comes back under its key. A secret stored under `{mountPoint}--{path}` alone (written by earlier versions) is returned under `value`.
+- Azure name mapping is not one-to-one: `app/db` and `app-db` share a name prefix, so a `GetSecretAsync` on `app` also returns the fields of `app-db`. Choose path names that do not share a dash-prefix. Changing the mapping would make stored secrets unreadable, so it is an owner decision.
+- Azure secret names allow only letters, digits and dashes, up to 127 characters. Paths that produce any other name throw `ArgumentException` before a call is made.
 - Azure `ListPathsAsync` throws `NotSupportedException`.
 - Azure `SetSecretAsync` writes key by key. A failure part way leaves the earlier keys written.
-- OpenBao reads the token once, when `IKeyVaultService` is first resolved, and never renews it. After the token expires, calls fail until the process restarts.
+- OpenBao reads the token once, when `IKeyVaultService` is first resolved, and never renews it. After the token expires, calls fail until the process restarts. Renewal is a feature that is not built yet.
 - Options are a snapshot. Changes to `KeyVaultOptions` or `VaultStateOptions` take effect after a restart.
 - `CancellationToken` stops the wait on OpenBao; the request already sent may still complete on the server.
-- Data Protection key storage logs and skips failures. If the vault cannot be listed, or a key cannot be read, the library logs a warning (`Failed to list data protection keys` or `Failed to read data protection key`) and continues without that key. Data Protection may then create a new key. Check the logs for these warnings after any vault outage, before relying on existing protected data.
+- Data Protection key storage fails loudly. If the key list cannot be read, a key cannot be read, or a stored key is missing its XML or is not valid XML, the start-up that resolves Data Protection throws `InvalidOperationException`. No partial key set is returned, because Data Protection would create a new key and existing protected data would become unreadable. A key path that does not exist yet means no keys.
 
 ## Provider differences
 
@@ -123,7 +124,7 @@ IReadOnlyList<string> paths = await keyVault.ListPathsAsync("app", "secret", can
 | Configuration | Vault URI and credential in code | `KeyVaultOptions` and `VaultStateOptions` sections |
 | Authentication | Identity only: explicit credential, else `DefaultAzureCredential` | Static token from configuration or the state file |
 | Mount point | Name prefix `{mountPoint}--{path}` | KV v2 mount |
-| Get returns | `{"value": ...}` for the mapped name | The secret's fields |
-| Set and Get round-trip | No (see above) | Yes |
+| Get returns | The enabled secrets under the path prefix; `value` for a legacy secret | The secret's fields |
+| Set and Get round-trip | Yes | Yes |
 | List | Not supported | Supported |
 | Native AOT | Compatible with an explicit credential | No claim |

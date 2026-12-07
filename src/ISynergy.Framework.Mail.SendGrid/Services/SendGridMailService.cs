@@ -2,7 +2,7 @@ using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.Mail.Abstractions.Services;
 using ISynergy.Framework.Mail.Models;
 using ISynergy.Framework.Mail.SendGrid.Options;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SendGrid;
 using SendGrid.Helpers.Mail;
@@ -22,22 +22,38 @@ namespace ISynergy.Framework.Mail.SendGrid.Services;
 /// </remarks>
 internal class SendGridMailService : IMailService
 {
+    private readonly SendGridMailOptions _options;
     private readonly SendGridClient _sendGridClient;
 
     /// <summary>
     /// Constructor of Email Service.
     /// </summary>
     /// <param name="sendGridOptions">The configuration.</param>
+    [ActivatorUtilitiesConstructor]
     public SendGridMailService(
         IOptions<SendGridMailOptions> sendGridOptions)
+        : this(sendGridOptions, httpClient: null)
     {
-        var options = sendGridOptions.Value;
-        Argument.IsNotNullOrEmpty(options.EmailAddress);
-        Argument.IsNotNullOrEmpty(options.Sender);
-        Argument.IsNotNullOrEmpty(options.Key);
+    }
+
+    /// <summary>
+    /// Constructor that allows the HTTP client to be replaced, so that tests can answer requests without SendGrid.
+    /// </summary>
+    /// <param name="sendGridOptions">The configuration.</param>
+    /// <param name="httpClient">The HTTP client to use, or <c>null</c> for the SendGrid default.</param>
+    internal SendGridMailService(
+        IOptions<SendGridMailOptions> sendGridOptions,
+        HttpClient? httpClient)
+    {
+        _options = sendGridOptions.Value;
+        Argument.IsNotNullOrEmpty(_options.EmailAddress);
+        Argument.IsNotNullOrEmpty(_options.Sender);
+        Argument.IsNotNullOrEmpty(_options.Key);
 
         // Create the client once to avoid exposing the API key in stack traces on every call.
-        _sendGridClient = new SendGridClient(options.Key);
+        _sendGridClient = httpClient is null
+            ? new SendGridClient(_options.Key)
+            : new SendGridClient(httpClient, _options.Key);
     }
 
     /// <summary>
@@ -45,45 +61,47 @@ internal class SendGridMailService : IMailService
     /// </summary>
     /// <param name="emailMessage">The email message.</param>
     /// <param name="cancellationToken"></param>
-    /// <returns><c>true</c> if XXXX, <c>false</c> otherwise.</returns>
+    /// <returns><c>true</c> when SendGrid accepts the message (HTTP 2xx), <c>false</c> otherwise.</returns>
     public async Task<bool> SendEmailAsync(MailMessage emailMessage, CancellationToken cancellationToken = default)
     {
-            var personalization = new Personalization();
+        var fromAddress = emailMessage.EmailAddressFrom ?? _options.EmailAddress;
 
-            if (emailMessage.EmailAddressesTo.Count > 0)
-                personalization.Tos = emailMessage.EmailAddressesTo.Select(s => new EmailAddress(s)).ToList();
+        var personalization = new Personalization();
 
-            if (emailMessage.EmailAddressesCc.Count > 0)
-                personalization.Ccs = emailMessage.EmailAddressesCc.Select(s => new EmailAddress(s)).ToList();
+        if (emailMessage.EmailAddressesTo.Count > 0)
+            personalization.Tos = emailMessage.EmailAddressesTo.Select(s => new EmailAddress(s)).ToList();
 
-            if (emailMessage.EmailAddressesBcc.Count > 0)
-                personalization.Bccs = emailMessage.EmailAddressesBcc.Select(s => new EmailAddress(s)).ToList();
+        if (emailMessage.EmailAddressesCc.Count > 0)
+            personalization.Ccs = emailMessage.EmailAddressesCc.Select(s => new EmailAddress(s)).ToList();
 
-            if (emailMessage.SendCopy)
-            {
-                if (personalization.Bccs is null)
-                    personalization.Bccs = [];
+        if (emailMessage.EmailAddressesBcc.Count > 0)
+            personalization.Bccs = emailMessage.EmailAddressesBcc.Select(s => new EmailAddress(s)).ToList();
 
-                personalization.Bccs.Add(new EmailAddress(emailMessage.EmailAddressFrom));
-            }
+        if (emailMessage.SendCopy)
+        {
+            personalization.Bccs ??= [];
+            personalization.Bccs.Add(new EmailAddress(fromAddress));
+        }
 
-            personalization.Subject = emailMessage.Subject;
+        personalization.Subject = emailMessage.Subject;
 
-            var msg = new SendGridMessage()
-            {
-                From = new EmailAddress(emailMessage.EmailAddressFrom),
-                PlainTextContent = emailMessage.Message,
-                HtmlContent = emailMessage.Message,
-                Personalizations = [personalization]
-            };
+        var msg = new SendGridMessage()
+        {
+            From = emailMessage.EmailAddressFrom is null
+                ? new EmailAddress(_options.EmailAddress, _options.Sender)
+                : new EmailAddress(emailMessage.EmailAddressFrom),
+            Personalizations = [personalization]
+        };
 
-            var response = await _sendGridClient.SendEmailAsync(msg, cancellationToken).ConfigureAwait(false);
+        // Send the body in the type the caller declared. An empty type is treated as HTML.
+        if (string.Equals(emailMessage.ContentType, "text/plain", StringComparison.OrdinalIgnoreCase))
+            msg.PlainTextContent = emailMessage.Message;
+        else
+            msg.HtmlContent = emailMessage.Message;
 
-            if (response.StatusCode == System.Net.HttpStatusCode.OK)
-            {
-                return true;
-            }
+        var response = await _sendGridClient.SendEmailAsync(msg, cancellationToken).ConfigureAwait(false);
 
-            return false;
+        // SendGrid answers an accepted message with 202 Accepted, so any 2xx status is a success.
+        return (int)response.StatusCode is >= 200 and <= 299;
     }
 }

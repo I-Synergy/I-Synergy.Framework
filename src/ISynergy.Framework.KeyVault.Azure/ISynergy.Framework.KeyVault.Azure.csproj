@@ -15,6 +15,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ISynergy.Framework.KeyVault.Azure.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\ISynergy.Framework.KeyVault\ISynergy.Framework.KeyVault.csproj" />
   </ItemGroup>
 

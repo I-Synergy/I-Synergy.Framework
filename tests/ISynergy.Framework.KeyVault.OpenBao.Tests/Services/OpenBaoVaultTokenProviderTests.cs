@@ -83,5 +83,28 @@ public class OpenBaoVaultTokenProviderTests
         }
     }
 
+    [TestMethod]
+    public async Task GetToken_ExpandsBackslashTildePrefix_InStateDirectory()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var relPath = ".test-vault-state-" + Guid.NewGuid().ToString("N");
+        var fullDir = Path.Combine(home, relPath);
+        Directory.CreateDirectory(fullDir);
+        var stateFile = Path.Combine(fullDir, "vault-state.json");
+        await File.WriteAllTextAsync(stateFile, """{"RootToken":"home-token","Keys":[]}""", TestContext.CancellationToken);
+
+        try
+        {
+            var provider = CreateProvider(stateDirectory: "~\\" + relPath);
+            var token = provider.GetToken();
+
+            Assert.AreEqual("home-token", token);
+        }
+        finally
+        {
+            Directory.Delete(fullDir, recursive: true);
+        }
+    }
+
     public TestContext TestContext { get; set; }
 }

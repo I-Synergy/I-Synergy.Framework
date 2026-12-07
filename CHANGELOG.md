@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **ISynergy.Framework.EntityFramework (`ApplyTenantFilters<TContext>`)**: `ApplyTenantFilters<TContext>(modelBuilder, context, tenantId)` takes the tenant from the context instance that runs each query, so a cached model filters each context by its own tenant. Use it when the tenant is held by the context. `QueryableExtensions.CountPagesAsync(pageSize, cancellationToken)` counts pages without blocking.
 
+- **ISynergy.Framework.Mail (`MailMessage.SetFrom`)**: sets the sender of one message. The address is validated like a recipient. `EmailAddressFrom` is now readable and settable through this method.
+
 ### Changed
 
 - **[BREAKING] ISynergy.Framework.AspNetCore.Monitoring (hub authentication)**: the hub no longer declares its authentication scheme as an attribute. `UseMonitorSignalR()` requires the scheme in `MonitorSignalROptions.AuthenticationScheme`, which defaults to the OpenIddict validation scheme, so OpenIddict deployments are unchanged. An application that uses another scheme sets it when it registers the hub. The hub also aborts a connection that is not authenticated, so an application that maps `MonitorHub` with `MapHub` directly must add its own authorization. Migration: none for OpenIddict applications that call `UseMonitorSignalR()`.
@@ -148,6 +150,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.Automations (`AutomationConditionValidator`)**: the first condition's result starts the evaluation. Before, the conditions were folded onto `true`, so a first `Or` condition made the automation always run.
 - **ISynergy.Framework.EntityFramework (`ApplyDecimalPrecision`)**: a column type configured before the call is kept. Before, the call overwrote it.
 - **ISynergy.Framework.CQRS (`AddCQRSLogging`, `AddCommandNotifications`)**: decorators are registered as a keyed inner handler plus a decorated registration. Calling a decorator method again no longer wraps a registration twice.
+- **[BREAKING] ISynergy.Framework.Documents.Syncfusion (`GenerateDocumentAsync`)**: an empty or missing `Template` throws `ArgumentException` instead of returning an empty stream.
+- **[BREAKING] ISynergy.Framework.KeyVault.OpenBao (Data Protection key storage)**: `GetAllElements` throws `InvalidOperationException` when the key list or a key cannot be read, or a stored key is not valid XML. It used to log a warning and return the keys it had, so Data Protection could create a new key. A key path that does not exist yet still returns no keys. Applications that start while the vault is down, or that hold a corrupt key, now fail at start-up.
+- **[BREAKING] ISynergy.Framework.Printer.Label.Dymo (`PrintLabelAsync`)**: `content` is loaded into the label before printing. It must be DYMO label XML (the contents of a `.label` file). It used to be ignored. Empty content throws `ArgumentException`, and `copies` below 1 throws `ArgumentOutOfRangeException`.
+- **ISynergy.Framework.Mail.SendGrid (`SendEmailAsync`)**: a message is sent from the configured `EmailAddress` and `Sender` unless `SetFrom` was called. A message with `ContentType` `text/plain` is sent as plain text only. Any other `ContentType` is sent as HTML only, where the body used to be sent as both parts.
+- **ISynergy.Framework.Mail.Microsoft365 (`SendEmailAsync`)**: a message with `ContentType` `text/plain` is sent as text. Any other value is sent as HTML. The `Endpoint` option is now used as the Graph base address.
+- **ISynergy.Framework.KeyVault.Azure (`GetSecretAsync`)**: reads the fields written by `SetSecretAsync`, so the two calls round-trip. A secret stored under the path name alone is still read, under the key `value`. Secret names that contain characters other than letters, digits and dashes, or are longer than 127 characters, throw `ArgumentException`.
+
 ### Fixed
 
 - **ISynergy.Framework.EventSourcing.Storage (`EventArchiver`)**: a cancelled run throws `OperationCanceledException` instead of counting each stream as an error. A failed stream no longer leaves its staged snapshot or index row to be saved with the next stream. Only the leading run of old events is archived, so a recent event with a later version keeps the hot tier contiguous.
@@ -217,6 +226,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.CQRS (inner handlers of the decorators)**: the container creates and disposes the inner handler, so an `IDisposable` handler is disposed with its scope.
 - **ISynergy.Framework.CQRS (`CommandDispatcher`)**: a cancelled command is not logged as an error, which matches the query dispatcher.
 - **Documentation**: the EntityFramework `ApplyVersioning` remarks say it does not add a concurrency token, which a row version needs. `ApplyModelBuilderConfigurations(IReadOnlyList<Type>)` is annotated `RequiresDynamicCode`; it is not AOT-safe. The CQRS readme shows the real namespaces and registers decorators by hand, because there is no public `Decorate` method. The `ISynergy.Framework.CQRS.SourceGenerator`, `AddCqrsHandlers()` and `AddQueryDispatchTable()` named in earlier entries are not in this repository.
+
+- **ISynergy.Framework.Mail.SendGrid**: the sender is set on every message (it was always empty). A successful send returns `true` for any 2xx response, so `202 Accepted` is no longer reported as a failure.
+- **ISynergy.Framework.Mail.Microsoft365**: the credential and the Graph client are created once, under a lock, so parallel first sends share them.
+- **ISynergy.Framework.Mail (`MailMessage`)**: the recipient list is copied in the constructor, so changes to the caller's list after construction are not sent unvalidated.
+- **ISynergy.Framework.KeyVault.OpenBao (`OpenBaoVaultTokenProvider`)**: a leading `~\` in the state directory is expanded as `~/` already was. The remarks no longer describe a `VAULT_TOKEN` read or a `Token` property that the library does not have.
+- **ISynergy.Framework.KeyVault.OpenBao**: the unused `WaitUntilUnsealedAsync` method is removed; it could not be reached through `IKeyVaultService`.
+- **ISynergy.Framework.Documents.Syncfusion (`GenerateDocumentAsync`)**: image-field paragraphs are kept per generation. A singleton used to accumulate them across generations and rescale paragraphs from earlier documents. The cancellation token is checked before the merge and the export, and the output stream is disposed when generation fails.
+- **ISynergy.Framework.Documents.Syncfusion (`GenerateExcelSheetAsync`)**: the cancellation token is checked before work starts, and the output stream is disposed when generation fails.
+- **ISynergy.Framework.Documents.Syncfusion (image scaling)**: the height of a scaled image is the scaled height minus 10 points, with a minimum of 1. It used to be negative for very short images.
+- **ISynergy.Framework.Printer.Label.Dymo (`LabelPrinterService`)**: calls are serialized, so two prints do not load and print the shared label at the same time. The documentation names `NotSupportedException`, the exception the code throws.
 
 ### Removed
 

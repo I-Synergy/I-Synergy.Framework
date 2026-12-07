@@ -27,17 +27,4 @@ internal sealed class OpenBaoKeyVaultService(IVaultClient vaultClient) : IKeyVau
             .WaitAsync(cancellationToken);
         return result.Data.Keys.ToList();
     }
-
-    public async Task WaitUntilUnsealedAsync(CancellationToken cancellationToken = default)
-    {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            var status = await vaultClient.V1.System.GetSealStatusAsync();
-
-            if (!status.Sealed)
-                return;
-
-            await Task.Delay(2000, cancellationToken);
-        }
-    }
 }

@@ -9,7 +9,7 @@ public class MailMessage
     /// Gets the email address from.
     /// </summary>
     /// <value>The email address from.</value>
-    public string? EmailAddressFrom { get; }
+    public string? EmailAddressFrom { get; private set; }
 
     /// <summary>
     /// Gets the email addresses to.
@@ -80,10 +80,23 @@ public class MailMessage
         foreach (var address in emailAddressesTo)
             ValidateEmailAddress(address);
 
-        EmailAddressesTo = emailAddressesTo.AsReadOnly();
+        // Copy the list so that later changes to the caller's list cannot bypass the validation above.
+        EmailAddressesTo = emailAddressesTo.ToList().AsReadOnly();
         Subject = subject;
         Message = message;
         SendCopy = sendCopy;
+    }
+
+    /// <summary>
+    /// Sets the sender address, validating it to reject header-injection characters.
+    /// When no sender is set, the provider's configured sender address is used.
+    /// </summary>
+    /// <param name="address">The sender email address.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="address"/> is null, empty, or contains header-injection characters.</exception>
+    public void SetFrom(string address)
+    {
+        ValidateEmailAddress(address);
+        EmailAddressFrom = address;
     }
 
     /// <summary>

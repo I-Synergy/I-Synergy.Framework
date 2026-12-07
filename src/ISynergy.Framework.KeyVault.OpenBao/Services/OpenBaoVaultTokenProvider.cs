@@ -42,13 +42,14 @@ public sealed class OpenBaoVaultTokenProvider(
     /// <remarks>
     /// Token resolution order:
     /// <list type="number">
-    ///   <item><description><c>KeyVaultOptions:Token</c>, if present and non-empty.</description></item>
+    ///   <item><description><c>KeyVaultOptions:Token</c>, if present and non-empty. Map the <c>VAULT_TOKEN</c>
+    ///       environment variable to this setting in configuration; the library does not read the variable itself.</description></item>
     ///   <item><description>The <c>RootToken</c> field read from the JSON vault-state file whose path is
     ///       resolved via <see cref="VaultStateOptions.StateDirectory"/>, defaulting to <c>.secrets/vault-state</c>.
     ///       The environment variable <c>VaultStateOptions__StateDirectory</c> is supported via the standard
     ///       configuration double-underscore convention.</description></item>
     /// </list>
-    /// A leading <c>~/</c> in the state-directory path is expanded to the current user's home directory.
+    /// A leading <c>~/</c> or <c>~\</c> in the state-directory path is expanded to the current user's home directory.
     /// </remarks>
     /// <returns>The root token string required to authenticate vault API calls.</returns>
     /// <exception cref="InvalidOperationException">
@@ -67,7 +68,7 @@ public sealed class OpenBaoVaultTokenProvider(
         // 2. Resolve state directory from VaultStateOptions
         var stateDirectory = vaultStateOptions.Value.StateDirectory;
 
-        if (stateDirectory.StartsWith("~/"))
+        if (stateDirectory.StartsWith("~/", StringComparison.Ordinal) || stateDirectory.StartsWith("~\\", StringComparison.Ordinal))
             stateDirectory = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                 stateDirectory[2..]);

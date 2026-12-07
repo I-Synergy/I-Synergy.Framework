@@ -152,7 +152,10 @@
     <Project Path="tests/ISynergy.Framework.Geography.Tests/ISynergy.Framework.Geography.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Globalization.Tests/ISynergy.Framework.Globalization.Tests.csproj" Id="58151af4-6381-4298-8e3a-3645b5e027f1" />
     <Project Path="tests/ISynergy.Framework.IO.Tests/ISynergy.Framework.IO.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.KeyVault.Azure.Tests/ISynergy.Framework.KeyVault.Azure.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.KeyVault.OpenBao.Tests/ISynergy.Framework.KeyVault.OpenBao.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Printer.Label.Dymo.Tests/ISynergy.Framework.Printer.Label.Dymo.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Mail.Tests/ISynergy.Framework.Mail.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Mail.Microsoft365.Tests/ISynergy.Framework.Mail.Microsoft365.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Mail.SendGrid.Tests/ISynergy.Framework.Mail.SendGrid.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Mathematics.Tests/ISynergy.Framework.Mathematics.Tests.csproj" />
