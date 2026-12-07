@@ -307,7 +307,7 @@ public static partial class Matrix
     /// <summary>
     ///     Gets the minimum values across one dimension of a matrix.
     /// </summary>
-    public static T[] Min<T>(this T[][] matrix, int dimension) // NOSONAR
+    public static T[] Min<T>(this T[][] matrix, int dimension)
         where T : IComparable<T>
     {
         var s = GetLength(matrix, dimension);
@@ -319,7 +319,7 @@ public static partial class Matrix
     /// <summary>
     ///     Gets the minimum values across one dimension of a matrix.
     /// </summary>
-    public static T[] Min<T>(this T[][] matrix, int dimension, T[] result) // NOSONAR
+    public static T[] Min<T>(this T[][] matrix, int dimension, T[] result)
         where T : IComparable<T>
     {
         var s = GetLength(matrix, dimension);
@@ -330,7 +330,7 @@ public static partial class Matrix
     /// <summary>
     ///     Gets the minimum values across one dimension of a matrix.
     /// </summary>
-    public static T[] Min<T>(this T[][] matrix, int dimension, out int[] indices) // NOSONAR
+    public static T[] Min<T>(this T[][] matrix, int dimension, out int[] indices)
         where T : IComparable<T>
     {
         var s = GetLength(matrix, dimension);
@@ -342,7 +342,7 @@ public static partial class Matrix
     /// <summary>
     ///     Gets the minimum values across one dimension of a matrix.
     /// </summary>
-    public static T[] Min<T>(this T[][] matrix, int dimension, out int[] indices, T[] result) // NOSONAR
+    public static T[] Min<T>(this T[][] matrix, int dimension, out int[] indices, T[] result)
         where T : IComparable<T>
     {
         var s = GetLength(matrix, dimension);

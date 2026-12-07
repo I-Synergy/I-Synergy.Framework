@@ -33,7 +33,7 @@ public struct SquareEuclidean :
     ///   to the distance function implemented by this class.
     /// </returns>
     /// 
-    public double Distance(double[] x, double[] y) // NOSONAR
+    public double Distance(double[] x, double[] y)
     {
         double sum = 0.0;
 

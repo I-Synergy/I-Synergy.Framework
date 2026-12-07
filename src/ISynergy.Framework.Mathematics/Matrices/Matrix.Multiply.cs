@@ -76,7 +76,7 @@ public static partial class Elementwise
     /// <param name="a">The matrix <c>A</c>.</param>
     /// <param name="b">The matrix <c>B</c>.</param>
     /// 
-    public static double[,] Multiply(this Matrix<double> a, Matrix<double> b) // NOSONAR
+    public static double[,] Multiply(this Matrix<double> a, Matrix<double> b)
     {
         return Multiply(a, b, new Matrix<double>(MatrixCreateAs<double, double>(a)));
     }
@@ -224,7 +224,7 @@ public static partial class Elementwise
     /// <param name="result">The vector where the result should be stored. Pass the same
     ///   vector as one of the arguments to perform the operation in place.</param>
     /// 
-    public static double[,] Multiply(this Matrix<double> a, Matrix<double> b, Matrix<double> result) // NOSONAR
+    public static double[,] Multiply(this Matrix<double> a, Matrix<double> b, Matrix<double> result)
     {
         var aArray = a.Array;
         var bArray = b.Array;

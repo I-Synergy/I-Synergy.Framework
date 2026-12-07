@@ -142,7 +142,7 @@ public struct Matrix4x4
     /// 
     /// <returns>Returns rotation matrix to rotate an object around Y axis.</returns>
     /// 
-    public static Matrix4x4 CreateRotationY(float radians) // NOSONAR
+    public static Matrix4x4 CreateRotationY(float radians)
     {
         Matrix4x4 m = Identity;
 

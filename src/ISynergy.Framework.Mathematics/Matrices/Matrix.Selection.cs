@@ -268,7 +268,7 @@ public static partial class Matrix
     /// <param name="keys">The key value for each column.</param>
     /// <param name="values">The matrix to be sorted.</param>
     /// <param name="comparer">The comparer to use.</param>
-    public static TValue[][] Sort<TKey, TValue>(TKey[] keys, Jagged<TValue> values, IComparer<TKey> comparer) // NOSONAR
+    public static TValue[][] Sort<TKey, TValue>(TKey[] keys, Jagged<TValue> values, IComparer<TKey> comparer)
     {
         var valuesArray = values.Array;
         var indices = Vector.Range(keys.Length);

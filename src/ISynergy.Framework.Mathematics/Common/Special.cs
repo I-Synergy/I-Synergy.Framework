@@ -239,7 +239,7 @@ public static class Special
     /// </summary>
     public static double Log1pexp(double x)
     {
-        // Computes Math.Log(1.0 / (1.0 + Math.Exp(-sum))); // NOSONAR - reference formula comment
+        // Computes Math.Log(1.0 / (1.0 + Math.Exp(-sum)));
         // https://cran.r-project.org/web/packages/Rmpfr/vignettes/log1mexp-note.pdf
 
         if (x < -37)

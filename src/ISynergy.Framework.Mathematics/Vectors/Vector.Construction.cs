@@ -184,7 +184,7 @@ public static partial class Vector
     /// 
     /// <param name="mask">The boolean mask determining where the values will be placed.</param>
     /// 
-    public static T[] OneHot<T>(bool mask) // NOSONAR
+    public static T[] OneHot<T>(bool mask)
     {
         return OneHot<T>(mask, new T[2]);
     }
@@ -197,7 +197,7 @@ public static partial class Vector
     /// <param name="mask">The boolean mask determining where the values will be placed.</param>
     /// <param name="result">The vector where the one-hot should be marked.</param>
     /// 
-    public static T[] OneHot<T>(bool mask, T[] result) // NOSONAR
+    public static T[] OneHot<T>(bool mask, T[] result)
     {
         return OneHot<T>(mask ? 0 : 1, result);
     }
@@ -309,7 +309,7 @@ public static partial class Vector
     ///
     /// <returns>A k-hot vector where the indicated positions are one and the others are zero.</returns>
     /// 
-    public static T[] KHot<T>(bool[] mask, T[] result) // NOSONAR
+    public static T[] KHot<T>(bool[] mask, T[] result)
     {
         var one = Constants.One<T>();
         for (var i = 0; i < mask.Length; i++)

@@ -73,7 +73,7 @@ public class Haar : IWavelet
     /// <summary>
     ///     Discrete Haar Wavelet Transform
     /// </summary>
-    public static void FWT(double[] data) // NOSONAR
+    public static void FWT(double[] data)
     {
         var temp = new double[data.Length];
 

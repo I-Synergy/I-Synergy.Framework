@@ -15,7 +15,7 @@ public abstract class REnvironment
     ///   Creates a new vector.
     /// </summary>
     /// 
-    protected static Vec c(params double[] values) // NOSONAR
+    protected static Vec CreateVector(params double[] values)
     {
         return values;
     }
@@ -24,7 +24,7 @@ public abstract class REnvironment
     ///   Creates a new matrix.
     /// </summary>
     /// 
-    protected static Mat matrix(double[] values, int rows, int cols) // NOSONAR
+    protected static Mat CreateMatrix(double[] values, int rows, int cols)
     {
         return Matrix.Reshape(values, rows, cols, MatrixOrder.FortranColumnMajor);
     }
@@ -46,7 +46,7 @@ public abstract class REnvironment
         ///   Inner vector object
         /// </summary>
         ///
-        public double[] vector { get; set; } // NOSONAR
+        public double[] Elements { get; set; }
 
         /// <summary>
         ///   Initializes a new instance of the <see cref="Vec"/> class.
@@ -54,7 +54,7 @@ public abstract class REnvironment
         ///
         public Vec(double[] values)
         {
-            this.vector = values;
+            this.Elements = values;
         }
 
         /// <summary>
@@ -72,7 +72,7 @@ public abstract class REnvironment
         /// 
         public static Vec operator <(Vec a, Vec v)
         {
-            a.vector = v.vector;
+            a.Elements = v.Elements;
             return a;
         }
 
@@ -102,7 +102,7 @@ public abstract class REnvironment
         /// 
         public static implicit operator double[](Vec v)
         {
-            return v.vector;
+            return v.Elements;
         }
     }
 
@@ -116,7 +116,7 @@ public abstract class REnvironment
         ///   Inner matrix object.
         /// </summary>
         ///
-        public double[,] data { get; set; } // NOSONAR
+        public double[,] Elements { get; set; }
 
         /// <summary>
         ///   Initializes a new instance of the <see cref="Mat"/> class.
@@ -124,7 +124,7 @@ public abstract class REnvironment
         ///
         public Mat(Matrix<double> values)
         {
-            this.data = values.Array;
+            this.Elements = values.Array;
         }
 
         /// <summary>
@@ -142,7 +142,7 @@ public abstract class REnvironment
         /// 
         public static Mat operator <(Mat a, Mat v)
         {
-            a.data = v.data;
+            a.Elements = v.Elements;
             return a;
         }
 
@@ -173,7 +173,7 @@ public abstract class REnvironment
         /// 
         public static implicit operator double[,](Mat v)
         {
-            return v.data;
+            return v.Elements;
         }
     }
 }

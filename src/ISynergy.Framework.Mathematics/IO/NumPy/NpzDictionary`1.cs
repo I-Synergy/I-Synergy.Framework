@@ -66,11 +66,8 @@ public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICo
     /// <value><c>true</c> if this instance is read only; otherwise, <c>false</c>.</value>
     public bool IsReadOnly => true;
 
-    IEnumerator<T> IEnumerable<T>.GetEnumerator() // NOSONAR
-    {
-        foreach (var entry in archive.Entries) // NOSONAR
-            yield return OpenEntry(entry);
-    }
+    IEnumerator<T> IEnumerable<T>.GetEnumerator()
+        => archive.Entries.Select(entry => OpenEntry(entry)).GetEnumerator();
 
     /// <summary>
     ///     Copies the elements of the <see cref="T:System.Collections.Generic.ICollection`1" /> to an

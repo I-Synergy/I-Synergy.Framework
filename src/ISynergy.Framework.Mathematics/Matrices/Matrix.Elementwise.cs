@@ -867,7 +867,7 @@ public static partial class Matrix
     /// <param name="value">A matrix.</param>
     /// <param name="y">A power.</param>
     /// 
-    public static double[,] SignedPow(this double[,] value, double y) // NOSONAR
+    public static double[,] SignedPow(this double[,] value, double y)
     {
         return SignedPow(new Matrix<double>(value), y, new Matrix<double>(MatrixCreateAs<double, double>(value)));
     }
