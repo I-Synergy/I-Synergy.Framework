@@ -16,7 +16,7 @@ namespace ISynergy.Framework.UI.Controls;
 /// <seealso cref="IView" />
 [Bindable(true)]
 [Lifetime(Lifetimes.Singleton)]
-public abstract partial class View : Page, IView // NOSONAR - the dispose pattern is split across TFM #if branches
+public abstract partial class View : Page, IView
 {
     private IViewModel? _viewModel;
     private bool _isWrapped;
@@ -117,8 +117,6 @@ public abstract partial class View : Page, IView // NOSONAR - the dispose patter
     }
 
     #region IDisposable
-    // Dispose() calls Dispose(true)
-#if WINDOWS
     /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
     /// </summary>
@@ -127,37 +125,7 @@ public abstract partial class View : Page, IView // NOSONAR - the dispose patter
         Dispose(true);
         GC.SuppressFinalize(this);
     }
-#else
-    /// <summary>
-    /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
-    /// </summary>
-    public new void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-        base.Dispose();
-    }
-#endif
 
-    // The bulk of the clean-up code is implemented in Dispose(bool)
-
-#if IOS || MACCATALYST || ANDROID
-    /// <summary>
-    /// Releases unmanaged and - optionally - managed resources.
-    /// </summary>
-    /// <param name="disposing"><c>true</c> to release both managed and unmanaged resources; <c>false</c> to release only unmanaged resources.</param>
-    protected virtual new void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            // Release the ViewModel reference without disposing — its lifecycle
-            // is managed by the DI scope that created it.
-            _viewModel = null;
-        }
-
-        base.Dispose(disposing);
-    }
-#else
     /// <summary>
     /// Releases unmanaged and - optionally - managed resources.
     /// </summary>
@@ -171,6 +139,5 @@ public abstract partial class View : Page, IView // NOSONAR - the dispose patter
             _viewModel = null;
         }
     }
-#endif
     #endregion
 }

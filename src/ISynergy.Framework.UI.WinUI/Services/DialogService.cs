@@ -802,7 +802,7 @@ public partial class DialogService : BaseDialogService, IDialogService, IDisposa
                     try
                     {
                         // Synchronous close during disposal — async context not available
-                        _ = _activeDialog.CloseAsync(); // NOSONAR - fire-and-forget acceptable in Dispose
+                        _activeDialog.Hide(); // Window.CloseAsync only hides the dialog and returns a completed task; Hide is its synchronous equivalent
                     }
                     catch (Exception ex)
                     {

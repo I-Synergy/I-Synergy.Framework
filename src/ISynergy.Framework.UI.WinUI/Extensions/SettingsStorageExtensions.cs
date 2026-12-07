@@ -47,21 +47,6 @@ public static class SettingsStorageExtensions
     }
 
     /// <summary>
-    /// save as an asynchronous operation.
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="settings">The settings.</param>
-    /// <param name="key">The key.</param>
-    /// <param name="value">The value.</param>
-    [RequiresUnreferencedCode("JSON serialization and deserialization might require types that cannot be statically analyzed. Make sure all of the required types are preserved, or use a serializer configured with a JsonSerializerContext.")]
-    [RequiresDynamicCode("JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
-    public static Task SaveAsync<T>(this ApplicationDataContainer settings, string key, T value) // NOSONAR
-    {
-        settings.SaveString(key, JsonSerializer.Serialize(value));
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
     /// Saves <paramref name="content"/> as a JSON file in the folder. Trim- and AOT-safe: the serializer comes from
     /// <paramref name="typeInfo"/>, a source-generated <c>JsonSerializerContext</c>, so no types are found by reflection.
     /// </summary>
@@ -76,6 +61,21 @@ public static class SettingsStorageExtensions
         var fileContent = JsonSerializer.Serialize(content, typeInfo);
 
         await FileIO.WriteTextAsync(file, fileContent);
+    }
+
+    /// <summary>
+    /// save as an asynchronous operation.
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    /// <param name="settings">The settings.</param>
+    /// <param name="key">The key.</param>
+    /// <param name="value">The value.</param>
+    [RequiresUnreferencedCode("JSON serialization and deserialization might require types that cannot be statically analyzed. Make sure all of the required types are preserved, or use a serializer configured with a JsonSerializerContext.")]
+    [RequiresDynamicCode("JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
+    public static Task SaveAsync<T>(this ApplicationDataContainer settings, string key, T value)
+    {
+        settings.SaveString(key, JsonSerializer.Serialize(value));
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -101,25 +101,6 @@ public static class SettingsStorageExtensions
     }
 
     /// <summary>
-    /// read as an asynchronous operation.
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="settings">The settings.</param>
-    /// <param name="key">The key.</param>
-    /// <returns>T.</returns>
-    [RequiresUnreferencedCode("JSON serialization and deserialization might require types that cannot be statically analyzed. Make sure all of the required types are preserved, or use a serializer configured with a JsonSerializerContext.")]
-    [RequiresDynamicCode("JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
-    public static Task<T?> ReadAsync<T>(this ApplicationDataContainer settings, string key) // NOSONAR
-    {
-        if (settings.Values.TryGetValue(key, out var obj))
-        {
-            return Task.FromResult(JsonSerializer.Deserialize<T>((string)obj, CachedJsonOptions));
-        }
-
-        return Task.FromResult<T?>(default);
-    }
-
-    /// <summary>
     /// Reads a JSON file from the folder. Trim- and AOT-safe: the deserializer comes from <paramref name="typeInfo"/>.
     /// </summary>
     /// <typeparam name="T">The type of the content.</typeparam>
@@ -138,6 +119,25 @@ public static class SettingsStorageExtensions
         var fileContent = await FileIO.ReadTextAsync(file);
 
         return JsonSerializer.Deserialize(fileContent, typeInfo);
+    }
+
+    /// <summary>
+    /// read as an asynchronous operation.
+    /// </summary>
+    /// <typeparam name="T"></typeparam>
+    /// <param name="settings">The settings.</param>
+    /// <param name="key">The key.</param>
+    /// <returns>T.</returns>
+    [RequiresUnreferencedCode("JSON serialization and deserialization might require types that cannot be statically analyzed. Make sure all of the required types are preserved, or use a serializer configured with a JsonSerializerContext.")]
+    [RequiresDynamicCode("JSON serialization and deserialization might require types that cannot be statically analyzed and might need runtime code generation. Use System.Text.Json source generation for native AOT applications.")]
+    public static Task<T?> ReadAsync<T>(this ApplicationDataContainer settings, string key)
+    {
+        if (settings.Values.TryGetValue(key, out var obj))
+        {
+            return Task.FromResult(JsonSerializer.Deserialize<T>((string)obj, CachedJsonOptions));
+        }
+
+        return Task.FromResult<T?>(default);
     }
 
     /// <summary>

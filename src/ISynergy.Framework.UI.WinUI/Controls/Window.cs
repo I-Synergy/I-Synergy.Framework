@@ -16,7 +16,7 @@ namespace ISynergy.Framework.UI.Controls;
 /// <seealso cref="Mvvm.Abstractions.IWindow" />
 [Bindable(true)]
 [Lifetime(Lifetimes.Scoped)]
-public partial class Window : ContentDialog, IWindow // NOSONAR - the dispose pattern is split across TFM #if branches
+public partial class Window : ContentDialog, IWindow
 {
     private IViewModel? _viewModel;
 
@@ -123,9 +123,6 @@ public partial class Window : ContentDialog, IWindow // NOSONAR - the dispose pa
     }
 
     #region IDisposable
-    // Dispose() calls Dispose(true)
-#if WINDOWS
-    // Dispose() calls Dispose(true)
     /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
     /// </summary>
@@ -134,41 +131,7 @@ public partial class Window : ContentDialog, IWindow // NOSONAR - the dispose pa
         Dispose(true);
         GC.SuppressFinalize(this);
     }
-#else
-    /// <summary>
-    /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
-    /// </summary>
-    public new void Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-        base.Dispose();
-    }
-#endif
 
-#if IOS || MACCATALYST || ANDROID
-
-    /// <summary>
-    /// Releases unmanaged and - optionally - managed resources.
-    /// </summary>
-    /// <param name="disposing"><c>true</c> to release both managed and unmanaged resources; <c>false</c> to release only unmanaged resources.</param>
-    protected virtual new void Dispose(bool disposing)
-    {
-        if (disposing)
-        {
-            // DO NOT dispose ViewModel here.
-            // The Window may be disposed by the DI scope after the dialog is shown
-            // but before it is closed. Disposing the ViewModel prematurely clears its
-            // Closed event, preventing the DialogService's close handler from firing.
-            // The ViewModel lifecycle is managed by the DialogService close handler.
-            // ViewModel?.Dispose();
-        }
-
-        // free native resources if there are any.
-
-        base.Dispose(disposing);
-    }
-#else
     /// <summary>
     /// Releases unmanaged and - optionally - managed resources.
     /// </summary>
@@ -181,6 +144,5 @@ public partial class Window : ContentDialog, IWindow // NOSONAR - the dispose pa
         // Closed event, preventing the DialogService's close handler from firing.
         // The ViewModel lifecycle is managed by the DialogService close handler.
     }
-#endif
     #endregion
 }

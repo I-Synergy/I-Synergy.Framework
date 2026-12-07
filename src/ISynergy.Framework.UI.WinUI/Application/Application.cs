@@ -419,42 +419,17 @@ public abstract class Application : Microsoft.UI.Xaml.Application, IDisposable
     /// Invoked when the application is launched. Override this method to perform application initialization and to display initial content in the associated Window.
     /// </summary>
     /// <param name="args">Event data for the event.</param>
-    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args) // NOSONAR
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
         try
         {
             var theme = _settingsService?.LocalSettings?.Theme ?? ISynergy.Framework.Core.Enumerations.Themes.Default;
             var language = _settingsService?.LocalSettings?.Language ?? GlobalizationConstants.DefaultCultureInfoName;
 
-            try
-            {
-                _mainWindow = WindowHelper.CreateWindow(theme, language);
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogWarning(ex, "Error creating main window; falling back to default theme");
-                _mainWindow = WindowHelper.CreateWindow(ISynergy.Framework.Core.Enumerations.Themes.Default, language);
-            }
+            _mainWindow = CreateMainWindow(theme, language);
 
             _logger?.LogTrace("Loading custom resource dictionaries");
-
-            if (Application.Current.Resources?.MergedDictionaries is not null)
-            {
-                var additionalDictionaries = GetAdditionalResourceDictionaries().EnsureNotNull();
-
-                foreach (var item in additionalDictionaries)
-                {
-                    try
-                    {
-                        if (!Application.Current.Resources.MergedDictionaries.Contains(item))
-                            Application.Current.Resources.MergedDictionaries.Add(item);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger?.LogWarning(ex, "Error adding resource dictionary");
-                    }
-                }
-            }
+            AddAdditionalResourceDictionaries();
 
             _logger?.LogTrace("Setting up theming.");
 
@@ -474,13 +449,7 @@ public abstract class Application : Microsoft.UI.Xaml.Application, IDisposable
             // and the root that ApplyTheme themed above has just been replaced. Leaving it on the
             // system default makes system-drawn chrome (caption buttons) follow the OS theme.
             if (_mainWindow.Content is FrameworkElement windowRoot)
-            {
-                windowRoot.ApplyFlowDirection(language);
-
-                // The stored preference is applied, not the resolved theme: Themes.Default must stay
-                // on ElementTheme.Default so the root keeps following the OS.
-                windowRoot.ApplyRequestedTheme(theme);
-            }
+                ApplyRootElementSettings(windowRoot, theme, language);
 
             _mainWindow.Activate();
 
@@ -489,30 +458,96 @@ public abstract class Application : Microsoft.UI.Xaml.Application, IDisposable
         catch (Exception ex)
         {
             _logger?.LogCritical(ex, "Critical error in OnLaunched");
+            ShowCriticalErrorWindow(ex);
+        }
+    }
 
-            // Create a basic error window as a last resort
+    /// <summary>
+    /// Creates the main window with the stored theme, falling back to the default theme when that fails.
+    /// </summary>
+    /// <param name="theme">The stored theme preference.</param>
+    /// <param name="language">The stored language.</param>
+    /// <returns>The main window.</returns>
+    private Microsoft.UI.Xaml.Window CreateMainWindow(ISynergy.Framework.Core.Enumerations.Themes theme, string language)
+    {
+        try
+        {
+            return WindowHelper.CreateWindow(theme, language);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Error creating main window; falling back to default theme");
+            return WindowHelper.CreateWindow(ISynergy.Framework.Core.Enumerations.Themes.Default, language);
+        }
+    }
+
+    /// <summary>
+    /// Merges the additional resource dictionaries into the application, skipping those already merged.
+    /// </summary>
+    private void AddAdditionalResourceDictionaries()
+    {
+        if (Application.Current.Resources?.MergedDictionaries is null)
+            return;
+
+        var additionalDictionaries = GetAdditionalResourceDictionaries().EnsureNotNull();
+
+        foreach (var item in additionalDictionaries)
+        {
             try
             {
-                var errorWindow = new Microsoft.UI.Xaml.Window();
-                var textBlock = new Microsoft.UI.Xaml.Controls.TextBlock
-                {
-                    Text = $"Critical application error: {ex.Message}",
-                    VerticalAlignment = VerticalAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
-                };
-
-                var grid = new Microsoft.UI.Xaml.Controls.Grid();
-                grid.Children.Add(textBlock);
-
-                errorWindow.Content = grid;
-                errorWindow.Activate();
+                if (!Application.Current.Resources.MergedDictionaries.Contains(item))
+                    Application.Current.Resources.MergedDictionaries.Add(item);
             }
-            catch
+            catch (Exception ex)
             {
-                // Last resort - can't even show an error window
-                Environment.Exit(1);
+                _logger?.LogWarning(ex, "Error adding resource dictionary");
             }
+        }
+    }
+
+    /// <summary>
+    /// Applies the stored language flow direction and theme to the root element of the main window.
+    /// </summary>
+    /// <param name="windowRoot">The root element of the main window.</param>
+    /// <param name="theme">The stored theme preference.</param>
+    /// <param name="language">The stored language.</param>
+    private static void ApplyRootElementSettings(FrameworkElement windowRoot, ISynergy.Framework.Core.Enumerations.Themes theme, string language)
+    {
+        windowRoot.ApplyFlowDirection(language);
+
+        // The stored preference is applied, not the resolved theme: Themes.Default must stay
+        // on ElementTheme.Default so the root keeps following the OS.
+        windowRoot.ApplyRequestedTheme(theme);
+    }
+
+    /// <summary>
+    /// Shows a basic error window as a last resort when the application cannot start its main window.
+    /// </summary>
+    /// <param name="exception">The exception that stopped the application from launching.</param>
+    private static void ShowCriticalErrorWindow(Exception exception)
+    {
+        // Create a basic error window as a last resort
+        try
+        {
+            var errorWindow = new Microsoft.UI.Xaml.Window();
+            var textBlock = new Microsoft.UI.Xaml.Controls.TextBlock
+            {
+                Text = $"Critical application error: {exception.Message}",
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap
+            };
+
+            var grid = new Microsoft.UI.Xaml.Controls.Grid();
+            grid.Children.Add(textBlock);
+
+            errorWindow.Content = grid;
+            errorWindow.Activate();
+        }
+        catch
+        {
+            // Last resort - can't even show an error window
+            Environment.Exit(1);
         }
     }
 

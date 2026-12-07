@@ -210,11 +210,8 @@ public abstract class Application : System.Windows.Application, IDisposable
     {
         var commandLineArgs = Environment.GetCommandLineArgs();
 
-        foreach (var arg in commandLineArgs.EnsureNotNull()) // NOSONAR
+        foreach (var arg in commandLineArgs.Where(static value => !string.IsNullOrEmpty(value)))
         {
-            if (string.IsNullOrEmpty(arg))
-                continue;
-
             // Look for query string format arguments (e.g., "?environment=development&country=nl")
             if (arg.Contains('?'))
             {
