@@ -181,12 +181,17 @@ public class WeakAction
             return;
         }
 
-        if (IsAlive && Method is not null && (LiveReference is not null || ActionReference is not null) && ActionTarget is not null) // NOSONAR
+        if (IsAlive && Method is not null && HasReferenceTarget && ActionTarget is not null)
         {
             Method.Invoke(ActionTarget, null);
             return;
         }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether a live or weak action reference is held.
+    /// </summary>
+    private bool HasReferenceTarget => LiveReference is not null || ActionReference is not null;
 
     /// <summary>
     /// Marks for deletion.

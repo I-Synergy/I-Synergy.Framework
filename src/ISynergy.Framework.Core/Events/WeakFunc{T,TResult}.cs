@@ -94,6 +94,11 @@ public class WeakFunc<T, TResult> : WeakFunc<TResult>, IExecuteWithObjectAndResu
     }
 
     /// <summary>
+    /// Gets a value indicating whether a live or weak func reference is held.
+    /// </summary>
+    private bool HasReferenceTarget => LiveReference is not null || FuncReference is not null;
+
+    /// <summary>
     /// Executes this instance.
     /// </summary>
     /// <returns>TResult.</returns>
@@ -116,9 +121,9 @@ public class WeakFunc<T, TResult> : WeakFunc<TResult>, IExecuteWithObjectAndResu
 
         var funcTarget = FuncTarget;
 
-        if (IsAlive // NOSONAR
+        if (IsAlive
             && Method is not null
-            && (LiveReference is not null || FuncReference is not null)
+            && HasReferenceTarget
             && funcTarget is not null)
         {
             return (TResult?)Method.Invoke(

@@ -82,37 +82,22 @@ internal class Microsoft365MailService : IMailService
     {
         var message = new Message();
 
+        static Recipient CreateRecipient(string address) => new Recipient { EmailAddress = new EmailAddress { Address = address } };
+
         if (emailMessage.EmailAddressFrom is not null)
             message.From = new Recipient { EmailAddress = new EmailAddress { Address = emailMessage.EmailAddressFrom } };
         else
             message.From = new Recipient { EmailAddress = new EmailAddress { Address = _mailOptions.EmailAddress, Name = _mailOptions.Sender } };
 
         if (emailMessage.EmailAddressesTo.Count > 0)
-        {
-            var recipients = new List<Recipient>();
-
-            foreach (var address in emailMessage.EmailAddressesTo.EnsureNotNull()) // NOSONAR
-                recipients.Add(new Recipient { EmailAddress = new EmailAddress { Address = address } });
-
-            message.ToRecipients = recipients;
-        }
+            message.ToRecipients = emailMessage.EmailAddressesTo.EnsureNotNull().Select(CreateRecipient).ToList();
 
         if (emailMessage.EmailAddressesCc.Count > 0)
-        {
-            var recipients = new List<Recipient>();
-
-            foreach (var address in emailMessage.EmailAddressesCc.EnsureNotNull()) // NOSONAR
-                recipients.Add(new Recipient { EmailAddress = new EmailAddress { Address = address } });
-
-            message.CcRecipients = recipients;
-        }
+            message.CcRecipients = emailMessage.EmailAddressesCc.EnsureNotNull().Select(CreateRecipient).ToList();
 
         if (emailMessage.EmailAddressesBcc.Count > 0 || emailMessage.SendCopy)
         {
-            var recipients = new List<Recipient>();
-
-            foreach (var address in emailMessage.EmailAddressesBcc.EnsureNotNull()) // NOSONAR
-                recipients.Add(new Recipient { EmailAddress = new EmailAddress { Address = address } });
+            var recipients = emailMessage.EmailAddressesBcc.EnsureNotNull().Select(CreateRecipient).ToList();
 
             if (emailMessage.SendCopy)
                 recipients.Add(message.From);

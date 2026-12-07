@@ -108,7 +108,7 @@ public struct GlobalPosition : IComparable<GlobalPosition>, IEquatable<GlobalPos
     {
         var hash = Coordinates.GetHashCode();
 
-        if (Elevation != 0) hash *= (int)Elevation; // NOSONAR
+        if (!Elevation.Equals(0d)) hash *= (int)Elevation;
 
         return hash;
     }

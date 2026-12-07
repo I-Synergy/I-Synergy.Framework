@@ -80,6 +80,63 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
     }
 
     /// <summary>
+    /// Determines whether a new execution may start. A running command rejects a new execution unless concurrent executions are allowed.
+    /// </summary>
+    /// <returns><see langword="true"/> if the execution may proceed; otherwise, <see langword="false"/>.</returns>
+    protected bool TryBeginExecution()
+    {
+        lock (_syncLock)
+        {
+            return !IsRunning || (_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) != 0;
+        }
+    }
+
+    /// <summary>
+    /// Cancels any running operation and creates the cancellation state for a new cancelable execution.
+    /// </summary>
+    /// <returns>The linked cancellation token source for the new execution.</returns>
+    protected CancellationTokenSource BeginCancelableExecution()
+    {
+        lock (_syncLock)
+        {
+            // Cancel any existing operation
+            if (_cancellationTokenSource != null)
+                _cancellationTokenSource.Cancel();
+
+            // Create a new cancellation token source for this execution
+            _cancellationTokenSource = new CancellationTokenSource();
+
+            var linkedCts = CreateTimeoutTokenSource();
+
+            // Add to tracking collection for cleanup
+            _cancellationTokenSources.Add(_cancellationTokenSource);
+
+            return linkedCts;
+        }
+    }
+
+    /// <summary>
+    /// Resets the execution state after an execution completes, including after an exception.
+    /// </summary>
+    /// <param name="hasStarted">Whether the execution task was published and must therefore be cleared.</param>
+    protected void EndExecution(bool hasStarted)
+    {
+        // Always ensure we reset the execution state, especially after exceptions
+        lock (_syncLock)
+        {
+            // Only clear ExecutionTask if we set it in the first place
+            if (hasStarted)
+            {
+                ExecutionTask = null;
+            }
+        }
+
+        // Update CanExecute state if needed
+        if ((_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) == 0)
+            OnCanExecuteChanged();
+    }
+
+    /// <summary>
     /// Raises the <see cref="CanExecuteChanged"/> event.
     /// </summary>
     protected void OnCanExecuteChanged()
@@ -144,7 +201,7 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
                 _executionTask = value;
             }
 
-            // valueChanged is always true here (we return early above if !valueChanged) // NOSONAR
+            // Reaching this point means the value changed, because unchanged values return early above.
             // Collect all property changes to batch them
             var propertyChanges = new List<PropertyChangedEventArgs> { ExecutionTaskChangedEventArgs };
 
@@ -170,7 +227,7 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
             // Batch raise all property changes
             RaisePropertyChangedBatch(propertyChanges.ToArray());
 
-            // value is not null when !isAlreadyCompletedOrNull (null value would make it true) // NOSONAR
+            // A task that has not completed is never null, because a null value counts as completed.
             if (!isAlreadyCompletedOrNull)
             {
                 MonitorTask(value!);

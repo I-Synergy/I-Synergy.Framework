@@ -51,18 +51,22 @@ internal static class ViewTypeRegistry
 /// </summary>
 public static class ViewModelExtensions
 {
-    private static Func<Assembly, bool> assemblyFilter => // NOSONAR
-        (x =>
-        !x.IsDynamic &&
-        x.FullName is { } name &&
-        !name.StartsWith("System", StringComparison.Ordinal) &&
-        !name.StartsWith("WinRT", StringComparison.Ordinal) &&
-        !name.StartsWith("Microsoft", StringComparison.Ordinal) &&
-        !name.StartsWith("Syncfusion", StringComparison.Ordinal) &&
-        !name.StartsWith("Snippets", StringComparison.Ordinal) &&
-        !name.StartsWith("Xamarin", StringComparison.Ordinal) &&
-        !name.StartsWith("netstandard", StringComparison.Ordinal) &&
-        !name.StartsWith("mscorlib", StringComparison.Ordinal));
+    private static readonly string[] ExcludedAssemblyPrefixes =
+    [
+        "System",
+        "WinRT",
+        "Microsoft",
+        "Syncfusion",
+        "Snippets",
+        "Xamarin",
+        "netstandard",
+        "mscorlib"
+    ];
+
+    private static bool IsViewModelAssembly(Assembly assembly) =>
+        !assembly.IsDynamic
+        && assembly.FullName is { } name
+        && !ExcludedAssemblyPrefixes.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal));
 
     /// <summary>
     /// In case of an generic viewmodel, this function returns the base name from IViewModel. 
@@ -217,13 +221,13 @@ public static class ViewModelExtensions
     [RequiresUnreferencedCode("Searches the loaded assemblies for a view type by name.")]
     private static Type? FindViewTypeByScanning(string name) =>
         AppDomain.CurrentDomain.GetAssemblies()
-            .Where(assemblyFilter)
+            .Where(IsViewModelAssembly)
             .Reverse()
             .Select(assembly => assembly.GetType(name))
             .FirstOrDefault(t => t is not null)
         ??
         AppDomain.CurrentDomain.GetAssemblies()
-            .Where(assemblyFilter)
+            .Where(IsViewModelAssembly)
             .Reverse()
             .SelectMany(assembly => assembly.GetExportedTypes())
             .FirstOrDefault(t => t.Name.Equals(name));

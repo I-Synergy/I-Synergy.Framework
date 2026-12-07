@@ -100,9 +100,14 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     /// <param name="sessionId">The session identifier.</param>
     /// <returns>Task.</returns>
     /// <exception cref="ArgumentException">Entity should be type of IQueueMessage{TModel} instead of {queueMessage.GetType().FullName}</exception>
-    public virtual async Task SendMessageAsync(TQueueMessage queueMessage, Guid sessionId) // NOSONAR
+    public virtual Task SendMessageAsync(TQueueMessage queueMessage, Guid sessionId)
     {
-        if (queueMessage is { } model)
+        if (queueMessage is null)
+            throw new ArgumentException("Entity should be type of IQueueMessage<TModel>");
+
+        return sendMessageAsync();
+
+        async Task sendMessageAsync()
         {
             await using var client = AzureServiceBusClientFactory.Create(_option, _credential);
             var sender = client.CreateSender(_option.QueueName);
@@ -116,18 +121,14 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
                 message.SessionId = sessionId.ToString();
 
             //If a ContentType is provided, add ContentType to session.
-            if (!string.IsNullOrEmpty(model.ContentType))
-                message.ContentType = model.ContentType;
+            if (!string.IsNullOrEmpty(queueMessage.ContentType))
+                message.ContentType = queueMessage.ContentType;
 
             //If a Tag is provided, add label to session.
-            if (!string.IsNullOrEmpty(model.Tag))
-                message.Subject = model.Tag;
+            if (!string.IsNullOrEmpty(queueMessage.Tag))
+                message.Subject = queueMessage.Tag;
 
             await sender.SendMessageAsync(message);
-        }
-        else
-        {
-            throw new ArgumentException("Entity should be type of IQueueMessage<TModel>");
         }
     }
 }

@@ -114,9 +114,9 @@ public class WeakAction<T> : WeakAction, IExecuteWithObject
 
         var actionTarget = ActionTarget;
 
-        if (IsAlive // NOSONAR
+        if (IsAlive
             && Method is not null
-            && (LiveReference is not null || ActionReference is not null)
+            && HasReferenceTarget
             && actionTarget is not null)
         {
             Method.Invoke(
@@ -157,6 +157,11 @@ public class WeakAction<T> : WeakAction, IExecuteWithObject
             Execute(default!);
         }
     }
+
+    /// <summary>
+    /// Gets a value indicating whether a live or weak action reference is held.
+    /// </summary>
+    private bool HasReferenceTarget => LiveReference is not null || ActionReference is not null;
 
     /// <summary>
     /// Marks for deletion.

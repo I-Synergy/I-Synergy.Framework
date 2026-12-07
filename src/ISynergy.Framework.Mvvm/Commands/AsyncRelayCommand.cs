@@ -165,19 +165,11 @@ public sealed class AsyncRelayCommand : BaseAsyncRelayCommand
     /// </summary>
     /// <param name="parameter">Data used by the command. If the command does not require data to be passed, this object can be set to null.</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
-    public override async Task ExecuteAsync(object? parameter) // NOSONAR
+    public override async Task ExecuteAsync(object? parameter)
     {
-        // Use a lock to ensure thread safety when checking and setting execution state
-        bool canProceed;
-        lock (_syncLock)
-        {
-            canProceed = !IsRunning || (_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) != 0;
+        if (!TryBeginExecution())
+            return;
 
-            if (!canProceed)
-                return;
-        }
-
-        CancellationTokenSource? linkedCts = null;
         bool hasStarted = false;
 
         try
@@ -190,20 +182,7 @@ public sealed class AsyncRelayCommand : BaseAsyncRelayCommand
             }
             else
             {
-                lock (_syncLock)
-                {
-                    // Cancel any existing operation
-                    if (_cancellationTokenSource != null)
-                        _cancellationTokenSource.Cancel();
-
-                    // Create a new cancellation token source for this execution
-                    _cancellationTokenSource = new CancellationTokenSource();
-
-                    linkedCts = CreateTimeoutTokenSource();
-
-                    // Add to tracking collection for cleanup
-                    _cancellationTokenSources.Add(_cancellationTokenSource);
-                }
+                var linkedCts = BeginCancelableExecution();
 
                 // Use the linked token for execution
                 executionTask = _cancelableExecute!(linkedCts.Token);
@@ -218,19 +197,7 @@ public sealed class AsyncRelayCommand : BaseAsyncRelayCommand
         }
         finally
         {
-            // Always ensure we reset the execution state, especially after exceptions
-            lock (_syncLock)
-            {
-                // Only clear ExecutionTask if we set it in the first place
-                if (hasStarted)
-                {
-                    ExecutionTask = null;
-                }
-            }
-
-            // Update CanExecute state if needed
-            if ((_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) == 0)
-                OnCanExecuteChanged();
+            EndExecution(hasStarted);
         }
     }
 }

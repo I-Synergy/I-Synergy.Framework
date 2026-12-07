@@ -206,23 +206,15 @@ public sealed class AsyncRelayCommand<T> : BaseAsyncRelayCommand, IAsyncRelayCom
     /// </summary>
     /// <param name="parameter">Data used by the command.</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
-    public async Task ExecuteAsync(T? parameter) // NOSONAR
+    public async Task ExecuteAsync(T? parameter)
     {
-        // Use a lock to ensure thread safety when checking and setting execution state
-        bool canProceed;
-        lock (_syncLock)
-        {
-            canProceed = !IsRunning || (_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) != 0;
-            if (!canProceed) return;
-        }
+        if (!TryBeginExecution())
+            return;
 
-        CancellationTokenSource? linkedCts = null;
         bool hasStarted = false;
 
         try
         {
-            Task executionTask;
-
             // Handle null parameter safely
             // If parameter is null and we can't handle it, return early
             if (parameter is null && typeof(T).IsValueType && !typeof(T).IsGenericType)
@@ -231,26 +223,15 @@ public sealed class AsyncRelayCommand<T> : BaseAsyncRelayCommand, IAsyncRelayCom
                 return;
             }
 
+            Task executionTask;
+
             if (_execute is not null)
             {
                 executionTask = _execute(parameter!);
             }
             else
             {
-                lock (_syncLock)
-                {
-                    // Cancel any existing operation
-                    if (_cancellationTokenSource != null)
-                        _cancellationTokenSource.Cancel();
-
-                    // Create a new cancellation token source for this execution
-                    _cancellationTokenSource = new CancellationTokenSource();
-
-                    linkedCts = CreateTimeoutTokenSource();
-
-                    // Add to tracking collection for cleanup
-                    _cancellationTokenSources.Add(_cancellationTokenSource);
-                }
+                var linkedCts = BeginCancelableExecution();
 
                 executionTask = _cancelableExecute!(parameter!, linkedCts.Token);
             }
@@ -264,19 +245,7 @@ public sealed class AsyncRelayCommand<T> : BaseAsyncRelayCommand, IAsyncRelayCom
         }
         finally
         {
-            // Always ensure we reset the execution state, especially after exceptions
-            lock (_syncLock)
-            {
-                // Only clear ExecutionTask if we set it in the first place
-                if (hasStarted)
-                {
-                    ExecutionTask = null;
-                }
-            }
-
-            // Update CanExecute state if needed
-            if ((_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) == 0)
-                OnCanExecuteChanged();
+            EndExecution(hasStarted);
         }
     }
 }

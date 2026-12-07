@@ -85,8 +85,7 @@ public sealed class AggregateRepository<TAggregate, TId> : IAggregateRepository<
 
         var events = records
             .Select(r => DeserializeEvent(r))
-            .Where(e => e is not null)
-            .Cast<IDomainEvent>() // NOSONAR - narrows IDomainEvent? to IDomainEvent for LoadFromHistory
+            .OfType<IDomainEvent>()
             .ToList();
 
         aggregate.LoadFromHistory(events);
