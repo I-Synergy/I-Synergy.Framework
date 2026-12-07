@@ -1,31 +1,13 @@
-using ISynergy.Framework.Globalization.Services;
-using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Geography.Projection;
+using ISynergy.Framework.Globalization.Services;
 
 namespace ISynergy.Framework.Geography.Common;
 
 /// <summary>
 /// This class specifically models two-dimensional points in a flat plane
 /// </summary>
-public class EuclidianCoordinate
+public sealed class EuclidianCoordinate : EuclidianCoordinateBase, IEquatable<EuclidianCoordinate>
 {
-    /// <summary>
-    /// The default precision
-    /// </summary>
-    private const double DefaultPrecision = 1e-12;
-
-    /// <summary>
-    /// The X coordinate
-    /// </summary>
-    /// <value>The x.</value>
-    public double X { get; set; }
-
-    /// <summary>
-    /// The Y coordinate
-    /// </summary>
-    /// <value>The y.</value>
-    public double Y { get; set; }
-
     /// <summary>
     /// Instantiate a new point
     /// </summary>
@@ -33,10 +15,8 @@ public class EuclidianCoordinate
     /// <param name="x">The X coordinate</param>
     /// <param name="y">The Y coordinate</param>
     public EuclidianCoordinate(MercatorProjection projection, double x, double y)
+        : base(projection, x, y)
     {
-        Projection = projection;
-        X = x;
-        Y = y;
     }
 
     /// <summary>
@@ -54,61 +34,8 @@ public class EuclidianCoordinate
     /// <param name="xy">List of xy coordinates</param>
     /// <exception cref="ArgumentException">Thrown when <paramref name="xy"/> does not contain exactly 2 elements.</exception>
     public EuclidianCoordinate(MercatorProjection projection, IReadOnlyList<double> xy)
+        : base(projection, RequireTwoDimensions(xy)[0], xy[1])
     {
-        if (xy.Count != 2)
-            throw new ArgumentException(LanguageService.Default.GetString("COORD_ARRAY_MUST_BE_2DIM"), nameof(xy));
-
-        Projection = projection;
-        X = xy[0];
-        Y = xy[1];
-    }
-
-    /// <summary>
-    /// The Mercator projection that owns these coordinates
-    /// </summary>
-    /// <value>The projection.</value>
-    public MercatorProjection Projection { get; protected set; }
-
-    /// <summary>
-    /// Check whether another euclidian point belongs to the same projection
-    /// </summary>
-    /// <param name="other">The other point</param>
-    /// <returns>True if they belong to the same projection, false otherwise</returns>
-    public virtual bool IsSameProjection(EuclidianCoordinate other)
-    {
-        return other is not null && other.Projection.Equals(Projection);
-    }
-
-    /// <summary>
-    /// Compute the euclidian distance to another point
-    /// </summary>
-    /// <param name="other">The other point</param>
-    /// <returns>The distance</returns>
-    /// <exception cref="ArgumentException"></exception>
-    public virtual double DistanceTo(EuclidianCoordinate other)
-    {
-        if (!IsSameProjection(other))
-            throw new ArgumentException(LanguageService.Default.GetString("POINT_NOT_SAME_PROJECTION"), nameof(other));
-
-        return Math.Sqrt((X - other.X) * (X - other.X) + (Y - other.Y) * (Y - other.Y));
-    }
-
-    /// <summary>
-    /// Check wether another coordinate is close to this one in a given precision
-    /// </summary>
-    /// <param name="other">The other coordinate</param>
-    /// <param name="precision">The precision (defaults to some small value)</param>
-    /// <returns>True if the coordinates are nearly the same.</returns>
-    public virtual bool IsApproximatelyEqual(
-        EuclidianCoordinate other,
-        double precision = DefaultPrecision)
-    {
-        if (!IsSameProjection(other))
-            return false;
-
-        return other is not null && other.Projection.Equals(Projection) &&
-                other.X.IsApproximatelyEqual(X, precision) &&
-                other.Y.IsApproximatelyEqual(Y, precision);
     }
 
     /// <summary>
@@ -128,21 +55,25 @@ public class EuclidianCoordinate
     /// <returns>True if the object is the same coordinate</returns>
     public override bool Equals(object? obj)
     {
-        if (obj is EuclidianCoordinate coordinate)
-        {
-            return Equals(coordinate);
-        }
-
-        return false;
+        return obj is EuclidianCoordinate coordinate && Equals(coordinate);
     }
 
     /// <summary>
-    /// The Hashcode of the coordinates
+    /// The hash code is based on the reference globe only. Equal coordinates always share a projection,
+    /// and therefore a globe, so equal instances produce equal hash codes even though the coordinate
+    /// comparison is approximate.
     /// </summary>
     /// <returns>A hash code for this instance, suitable for use in hashing algorithms and data structures like a hash table.</returns>
     public override int GetHashCode()
     {
-        double[] xy = [X, Y, Projection.ReferenceGlobe.SemiMajorAxis, Projection.ReferenceGlobe.Flattening];
-        return xy.GetHashCode();
+        return HashCode.Combine(Projection.ReferenceGlobe.SemiMajorAxis, Projection.ReferenceGlobe.Flattening);
+    }
+
+    private static IReadOnlyList<double> RequireTwoDimensions(IReadOnlyList<double> xy)
+    {
+        if (xy.Count != 2)
+            throw new ArgumentException(LanguageService.Default.GetString("COORD_ARRAY_MUST_BE_2DIM"), nameof(xy));
+
+        return xy;
     }
 }

@@ -46,7 +46,7 @@ public abstract class GlobalMercatorProjection : MercatorProjection
     /// </summary>
     /// <param name="coordinates">The latitude/longitude coordinates in degrees</param>
     /// <returns>The euclidian coordinates of that point</returns>
-    public override EuclidianCoordinate ToEuclidian(GlobalCoordinates coordinates)
+    public override EuclidianCoordinateBase ToEuclidian(GlobalCoordinates coordinates)
     {
         return new EuclidianCoordinate(this)
         {
@@ -60,7 +60,7 @@ public abstract class GlobalMercatorProjection : MercatorProjection
     /// </summary>
     /// <param name="xy">The euclidien coordinates</param>
     /// <returns>The latitude/longitude coordinates of that point</returns>
-    public override GlobalCoordinates FromEuclidian(EuclidianCoordinate xy)
+    public override GlobalCoordinates FromEuclidian(EuclidianCoordinateBase xy)
     {
         return new GlobalCoordinates(YToLatitude(xy.Y), XToLongitude(xy.X));
     }

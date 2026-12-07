@@ -102,14 +102,15 @@ public class EuclidianCoordinateTests
     }
 
     /// <summary>
-    /// Defines the test method TestHash.
+    /// Approximately equal coordinates are equal, so they must share a hash code (IEquatable contract).
     /// </summary>
     [TestMethod]
-    public void TestHash()
+    public void GetHashCode_ApproximatelyEqualCoordinates_ReturnsSameHashCode()
     {
         EuclidianCoordinate e1 = new(projection, -3, -4);
         EuclidianCoordinate e2 = new(projection, -3, -4 + 1e-13);
-        Assert.AreNotEqual(e1.GetHashCode(), e2.GetHashCode());
+        Assert.AreEqual(e1, e2);
+        Assert.AreEqual(e1.GetHashCode(), e2.GetHashCode());
     }
 
     /// <summary>
@@ -121,5 +122,24 @@ public class EuclidianCoordinateTests
         EuclidianCoordinate e1 = new(projection, -3, -4);
         EuclidianCoordinate e2 = new(new EllipticalMercatorProjection(), -3, -4);
         Assert.Throws<ArgumentException>(() => e1.DistanceTo(e2));
+    }
+
+    [TestMethod]
+    public void GetHashCode_EqualCoordinates_ReturnsSameHashCode()
+    {
+        var projection = new EllipticalMercatorProjection();
+        EuclidianCoordinate first = new(projection, -3, -4);
+        EuclidianCoordinate second = new(projection, -3, -4);
+
+        Assert.IsTrue(first.Equals(second));
+        Assert.AreEqual(first.GetHashCode(), second.GetHashCode());
+    }
+
+    [TestMethod]
+    public void Equals_OtherObjectType_ReturnsFalse()
+    {
+        EuclidianCoordinate coordinate = new(new EllipticalMercatorProjection(), -3, -4);
+
+        Assert.IsFalse(coordinate.Equals((object)"-3;-4"));
     }
 }

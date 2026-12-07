@@ -9,7 +9,7 @@ namespace ISynergy.Framework.Geography.Projection;
 /// Base class for Mercator projections tranlating longitude/longitude values on the globe
 /// into X/Y coordinates on a flat map.
 /// </summary>
-public abstract class MercatorProjection
+public abstract class MercatorProjection : IEquatable<MercatorProjection>
 {
     /// <summary>
     /// The typical reference Meridian
@@ -58,14 +58,14 @@ public abstract class MercatorProjection
     /// </summary>
     /// <param name="coordinates">The latitude/longitude coordinates in degrees</param>
     /// <returns>The euclidian coordinates of that point</returns>
-    public abstract EuclidianCoordinate ToEuclidian(GlobalCoordinates coordinates);
+    public abstract EuclidianCoordinateBase ToEuclidian(GlobalCoordinates coordinates);
 
     /// <summary>
     /// Get the latitude/longitude coordinates from the euclidian coordinates
     /// </summary>
     /// <param name="xy">The euclidien coordinates</param>
     /// <returns>The latitude/longitude coordinates of that point</returns>
-    public abstract GlobalCoordinates FromEuclidian(EuclidianCoordinate xy);
+    public abstract GlobalCoordinates FromEuclidian(EuclidianCoordinateBase xy);
 
     /// <summary>
     /// Two projections are considered Equal if they are based on
@@ -152,7 +152,7 @@ public abstract class MercatorProjection
     /// <returns>The distance between the points</returns>
     /// <exception cref="ArgumentNullException"></exception>
     /// <exception cref="ArgumentException"></exception>
-    public double EuclidianDistance(EuclidianCoordinate point1, EuclidianCoordinate point2)
+    public double EuclidianDistance(EuclidianCoordinateBase point1, EuclidianCoordinateBase point2)
     {
         ArgumentNullException.ThrowIfNull(point1);
 

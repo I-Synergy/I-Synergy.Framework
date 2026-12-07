@@ -18,6 +18,6 @@ The logic flow in this class is straightforward. When you create a BinaryNode, y
 
 An important aspect of this class is that it's generic, using the type parameter TNode. This allows the class to be used with different types of nodes, as long as those types inherit from BinaryNode. This flexibility makes the class more versatile and reusable in different contexts.
 
-The class also implements the IEquatable interface, which suggests that it provides a way to compare nodes for equality, although the implementation of this is not shown in the provided code snippet.
+The class does not override equality: two nodes are equal only when they are the same instance (reference equality, the default of object). It is not sealed, because it is the node constraint of the tree types and RedBlackTreeNode<T> derives from it.
 
 In summary, this code provides a fundamental building block for creating binary tree structures in C#, offering a flexible and reusable way to represent nodes in such trees.

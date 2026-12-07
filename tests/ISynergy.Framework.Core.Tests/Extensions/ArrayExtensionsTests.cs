@@ -34,4 +34,34 @@ public class ArrayExtensionsTests
     {
         Assert.ThrowsAsync<NullReferenceException>(() => Task.FromResult(((object[]?)null)!.Length));
     }
+
+    [TestMethod]
+    public void GetLength_JaggedArrayMaximum_ReturnsLargestInnerLengthPerDimension()
+    {
+        int[][] jagged = [[1], [1, 2, 3], [1, 2]];
+
+        var length = ArrayExtensions.GetLength(jagged, true, true);
+
+        Assert.AreSequenceEqual(new[] { 3, 3 }, length);
+    }
+
+    [TestMethod]
+    public void GetLength_JaggedArrayWithoutMaximum_ReturnsFirstInnerLength()
+    {
+        int[][] jagged = [[1], [1, 2, 3], [1, 2]];
+
+        var length = ArrayExtensions.GetLength(jagged, true, false);
+
+        Assert.AreSequenceEqual(new[] { 3, 1 }, length);
+    }
+
+    [TestMethod]
+    public void GetLength_EmptyJaggedArray_ReturnsEmptyLength()
+    {
+        int[][] empty = [];
+
+        var length = ArrayExtensions.GetLength(empty, true, true);
+
+        Assert.IsEmpty(length);
+    }
 }

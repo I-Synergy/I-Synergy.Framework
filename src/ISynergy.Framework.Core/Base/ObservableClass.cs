@@ -19,7 +19,7 @@ namespace ISynergy.Framework.Core.Base;
 /// equality and data validation (<see cref="IObservableValidatedClass"/>).
 /// </summary>
 [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
-public abstract class ObservableClass : IObservableClass, IObservableValidatedClass
+public abstract class ObservableClass : IObservableValidatedClass
 {
     protected PropertyChangedEventHandler? _propertyChanged;
     protected EventHandler<DataErrorsChangedEventArgs>? _errorsChanged;

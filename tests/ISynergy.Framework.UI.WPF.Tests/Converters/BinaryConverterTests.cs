@@ -74,7 +74,7 @@ public class BinaryConverterTests
         var bytes = BinaryConverter.ToByteArray(original);
         var restored = BinaryConverter.FromByteArray<PointerProbe>(bytes);
 
-        Assert.AreEqual(IntPtr.Size * 2, bytes.Length);
+        Assert.HasCount(IntPtr.Size * 2, bytes);
         Assert.AreEqual(original.PointerValue, restored.PointerValue);
         Assert.AreEqual(original.ByteValue, restored.ByteValue);
     }

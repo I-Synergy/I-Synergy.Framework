@@ -372,6 +372,8 @@ public class BaseNavigationServiceTests
 
         public Task InitializeViewAsync(IView view) => InitializeViewAndViewModel(view, backNavigation: false);
 
+        public void ReleaseUnmanagedResources() => Dispose(false);
+
         protected override void DetachFrameView(IView view)
         {
             if (UseDefaultDetach)
@@ -389,4 +391,27 @@ public class BaseNavigationServiceTests
     }
 
     #endregion
+
+    [TestMethod]
+    public async Task Dispose_NavigatedFrame_DisposesCurrentViewModel()
+    {
+        var service = new TestNavigationService();
+        await service.NavigateAsync<FirstNavigationViewModel>(null!);
+
+        service.Dispose();
+
+        Assert.Contains("FirstNavigationViewModel disposed, bound=True", service.Recorder.Disposals);
+    }
+
+    [TestMethod]
+    public async Task Dispose_AfterReleaseUnmanagedResources_LeavesFrameUndisposed()
+    {
+        var service = new TestNavigationService();
+        await service.NavigateAsync<FirstNavigationViewModel>(null!);
+
+        service.ReleaseUnmanagedResources();
+        service.Dispose();
+
+        Assert.IsEmpty(service.Recorder.Disposals);
+    }
 }

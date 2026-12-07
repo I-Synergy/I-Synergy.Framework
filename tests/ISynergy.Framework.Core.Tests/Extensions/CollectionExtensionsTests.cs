@@ -100,4 +100,36 @@ public class CollectionExtensionsTests
             throw new Exception();
         }
     }
+
+    [TestMethod]
+    public void CanMoveItemUp_ItemAfterFirst_ReturnsTrue()
+    {
+        var list = new List<string> { "a", "b", "c" };
+
+        Assert.IsTrue(list.CanMoveItemUp("b"));
+    }
+
+    [TestMethod]
+    public void CanMoveItemUp_FirstItem_ReturnsFalse()
+    {
+        var list = new List<string> { "a", "b", "c" };
+
+        Assert.IsFalse(list.CanMoveItemUp("a"));
+    }
+
+    [TestMethod]
+    public void CanMoveItemUp_NullItem_ReturnsFalse()
+    {
+        var list = new List<string> { "a", "b" };
+
+        Assert.IsFalse(list.CanMoveItemUp(null));
+    }
+
+    [TestMethod]
+    public void CanMoveItemUp_SingleItemList_ReturnsFalse()
+    {
+        var list = new List<string> { "a" };
+
+        Assert.IsFalse(list.CanMoveItemUp("a"));
+    }
 }

@@ -124,4 +124,16 @@ public class TreeNodeDisposeTests
         Assert.IsTrue(root.IsDisposed);
     }
 
+
+    [TestMethod]
+    public void Dispose_CalledTwice_DisposesModelOnlyOnce()
+    {
+        var log = new List<string>();
+        var root = new TreeNode<Guid, DisposableModel>(new DisposableModel("root", log));
+
+        root.Dispose();
+        root.Dispose();
+
+        Assert.AreSequenceEqual(new[] { "root" }, log);
+    }
 }

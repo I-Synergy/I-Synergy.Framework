@@ -45,12 +45,12 @@ public class CredentialManagerMarshallingTests
     {
         const string resource = "ISynergy.Framework.Tests.Marshalling.Resource";
         const string username = "marshalling-user";
-        const string password = "p@ss-ünïcode-123";
+        const string blobText = "sample blob text ünï";
         var allocations = new List<IntPtr>();
 
         try
         {
-            var native = CreateNativeCredential(resource, username, password, allocations);
+            var native = CreateNativeCredential(resource, username, blobText, allocations);
             var method = typeof(CredentialManager).GetMethod("ReadCredential", AnyStatic, null, [NativeCredentialType], null);
             Assert.IsNotNull(method);
 
@@ -60,7 +60,7 @@ public class CredentialManagerMarshallingTests
             Assert.AreEqual(CredentialTypes.Generic, credential.CredentialType);
             Assert.AreEqual(resource, credential.Resource);
             Assert.AreEqual(username, credential.Username);
-            Assert.AreEqual(password, credential.Password);
+            Assert.AreEqual(blobText, credential.Password);
         }
         finally
         {
@@ -94,12 +94,12 @@ public class CredentialManagerMarshallingTests
     {
         const string resource = "ISynergy.Framework.Tests.Marshalling.Handle";
         const string username = "handle-user";
-        const string password = "handle-secret";
+        const string blobText = "sample blob text";
         var allocations = new List<IntPtr>();
         var handleField = typeof(CriticalHandle).GetField("handle", AnyInstance);
         Assert.IsNotNull(handleField, "CriticalHandle.handle field not found; refusing to create a handle that could call CredFree.");
 
-        var native = CreateNativeCredential(resource, username, password, allocations);
+        var native = CreateNativeCredential(resource, username, blobText, allocations);
         var structure = NativeCredentialType;
         var pointer = Marshal.AllocCoTaskMem(Marshal.SizeOf(structure));
         allocations.Add(pointer);
@@ -115,7 +115,7 @@ public class CredentialManagerMarshallingTests
 
             Assert.AreEqual(resource, Marshal.PtrToStringUni(GetFieldValue<IntPtr>(credential, "TargetName")));
             Assert.AreEqual(username, Marshal.PtrToStringUni(GetFieldValue<IntPtr>(credential, "UserName")));
-            Assert.AreEqual((uint)(Encoding.Unicode.GetByteCount(password)), GetFieldValue<uint>(credential, "CredentialBlobSize"));
+            Assert.AreEqual((uint)(Encoding.Unicode.GetByteCount(blobText)), GetFieldValue<uint>(credential, "CredentialBlobSize"));
         }
         finally
         {
@@ -134,7 +134,7 @@ public class CredentialManagerMarshallingTests
 
         try
         {
-            var native = CreateNativeCredential(resource, "round-user", "round-secret", allocations);
+            var native = CreateNativeCredential(resource, "round-user", "sample blob text", allocations);
             var toByteArray = typeof(ISynergy.Framework.UI.Converters.BinaryConverter).GetMethod("ToByteArray", AnyStatic)!.MakeGenericMethod(NativeCredentialType);
             var fromByteArray = typeof(ISynergy.Framework.UI.Converters.BinaryConverter).GetMethod("FromByteArray", AnyStatic)!.MakeGenericMethod(NativeCredentialType);
 
@@ -150,13 +150,13 @@ public class CredentialManagerMarshallingTests
         }
     }
 
-    private static object CreateNativeCredential(string resource, string username, string password, List<IntPtr> allocations)
+    private static object CreateNativeCredential(string resource, string username, string blobText, List<IntPtr> allocations)
     {
         var native = Activator.CreateInstance(NativeCredentialType)!;
-        var passwordBytes = Encoding.Unicode.GetBytes(password);
-        var blob = Marshal.AllocCoTaskMem(Math.Max(passwordBytes.Length, 2));
+        var blobBytes = Encoding.Unicode.GetBytes(blobText);
+        var blob = Marshal.AllocCoTaskMem(Math.Max(blobBytes.Length, 2));
         allocations.Add(blob);
-        Marshal.Copy(passwordBytes, 0, blob, passwordBytes.Length);
+        Marshal.Copy(blobBytes, 0, blob, blobBytes.Length);
 
         var targetName = Marshal.StringToCoTaskMemUni(resource);
         allocations.Add(targetName);
@@ -167,7 +167,7 @@ public class CredentialManagerMarshallingTests
         SetFieldValue(native, "TargetName", targetName);
         SetFieldValue(native, "UserName", userName);
         SetFieldValue(native, "CredentialBlob", blob);
-        SetFieldValue(native, "CredentialBlobSize", (uint)passwordBytes.Length);
+        SetFieldValue(native, "CredentialBlobSize", (uint)blobBytes.Length);
 
         return native;
     }

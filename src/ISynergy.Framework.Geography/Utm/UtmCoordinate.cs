@@ -7,7 +7,7 @@ namespace ISynergy.Framework.Geography.Utm;
 /// UTM Coordinates need additionally the zone and the band info
 /// to identify the grid to which the X/Y values belong
 /// </summary>
-public sealed class UtmCoordinate : EuclidianCoordinate, IEquatable<UtmCoordinate>
+public sealed class UtmCoordinate : EuclidianCoordinateBase, IEquatable<UtmCoordinate>
 {
     /// <summary>
     /// The default precision
@@ -99,7 +99,7 @@ public sealed class UtmCoordinate : EuclidianCoordinate, IEquatable<UtmCoordinat
     /// </summary>
     /// <param name="other">The other point</param>
     /// <returns>True if they belong to the same projection, false otherwise</returns>
-    public override bool IsSameProjection(EuclidianCoordinate other)
+    public override bool IsSameProjection(EuclidianCoordinateBase other)
     {
         if (other is UtmCoordinate utmOther)
         {
@@ -123,7 +123,7 @@ public sealed class UtmCoordinate : EuclidianCoordinate, IEquatable<UtmCoordinat
     /// <param name="other">The other point</param>
     /// <returns>The distance</returns>
     /// <exception cref="ArgumentException"></exception>
-    public override double DistanceTo(EuclidianCoordinate other)
+    public override double DistanceTo(EuclidianCoordinateBase other)
     {
         if (!(other is UtmCoordinate obj) || !Grid.Equals(obj.Grid))
             throw new ArgumentException(null, nameof(other));
@@ -162,7 +162,7 @@ public sealed class UtmCoordinate : EuclidianCoordinate, IEquatable<UtmCoordinat
     /// <returns>The hash code</returns>
     public override int GetHashCode()
     {
-        return base.GetHashCode();
+        return HashCode.Combine(Projection.ReferenceGlobe.SemiMajorAxis, Projection.ReferenceGlobe.Flattening);
     }
 
     /// <summary>

@@ -7,7 +7,7 @@ namespace ISynergy.Framework.Geography.Projection;
 /// This is the Mercator projection assuming the earth is a perfect sphere.
 /// It's less exact, but the math is slightly easier and thus faster.
 /// </summary>
-public class SphericalMercatorProjection : GlobalMercatorProjection
+public sealed class SphericalMercatorProjection : GlobalMercatorProjection
 {
     /// <summary>
     /// Instantiate a spherical Mercator projection
