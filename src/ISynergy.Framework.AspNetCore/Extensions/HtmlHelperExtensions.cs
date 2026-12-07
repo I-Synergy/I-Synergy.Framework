@@ -15,30 +15,21 @@ public static class HtmlHelperExtensions
     /// <summary>
     /// Gets the type of the file content.
     /// </summary>
-    /// <param name="path">The path.</param>
+    /// <param name="pathOrExtension">A file name, or an extension with or without the leading dot.</param>
     /// <returns>System.String.</returns>
     /// <exception cref="ArgumentException">Unknown file type</exception>
-    private static string GetFileContentType(string path)
+    private static string GetFileContentType(string pathOrExtension)
     {
-        if (path.EndsWith(".JPG", StringComparison.OrdinalIgnoreCase))
-        {
-            return "image/jpeg";
-        }
+        var extension = pathOrExtension.Contains('.') ? Path.GetExtension(pathOrExtension) : "." + pathOrExtension;
 
-        if (path.EndsWith(".GIF", StringComparison.OrdinalIgnoreCase))
+        return extension.ToLowerInvariant() switch
         {
-            return "image/gif";
-        }
-        if (path.EndsWith(".PNG", StringComparison.OrdinalIgnoreCase))
-        {
-            return "image/png";
-        }
-        if (path.EndsWith(".WEBP", StringComparison.OrdinalIgnoreCase))
-        {
-            return "image/webp";
-        }
-
-        throw new ArgumentException("Unknown file type", nameof(path));
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".gif" => "image/gif",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => throw new ArgumentException("Unknown file type", nameof(pathOrExtension)),
+        };
     }
 
     /// <summary>
@@ -50,8 +41,10 @@ public static class HtmlHelperExtensions
     /// <param name="extension">The extension.</param>
     /// <param name="attributes">
     /// Optional HTML attributes as a dictionary. Prefer this overload over the <c>object?</c> overload for AOT-safe publishing.
+    /// Attribute names must be valid HTML names; values are HTML-encoded.
     /// </param>
     /// <returns>HtmlString.</returns>
+    /// <exception cref="ArgumentException">An attribute name is not a valid HTML name, or the file type is unknown.</exception>
     public static HtmlString InlineImageAsync(this IHtmlHelper html, string path, byte[] image, string extension, IDictionary<string, object?>? attributes)
     {
         if (image is not null && !string.IsNullOrWhiteSpace(extension))
@@ -123,10 +116,7 @@ public static class HtmlHelperExtensions
     {
         var base64 = Convert.ToBase64String(array);
 
-        // HTML-encode attribute values to prevent attribute-injection attacks.
-        var attrs = (attributes is null)
-            ? string.Empty
-            : string.Join(" ", attributes.Select(x => string.Format("{0}=\"{1}\"", x.Key, HtmlEncoder.Default.Encode(x.Value?.ToString() ?? string.Empty))));
+        var attrs = (attributes is null) ? string.Empty : FormatAttributes(attributes);
 
         var img = $"<img src=\"data:{contentType};base64,{base64}\" {attrs}/>";
 
@@ -147,13 +137,33 @@ public static class HtmlHelperExtensions
 
         var props = attributes?.GetType().GetProperties().ToDictionary(x => x.Name, x => x.GetValue(attributes));
 
-        // HTML-encode attribute values to prevent attribute-injection attacks.
-        var attrs = (props is null)
-            ? string.Empty
-            : string.Join(" ", props.Select(x => string.Format("{0}=\"{1}\"", x.Key, HtmlEncoder.Default.Encode(x.Value?.ToString() ?? string.Empty))));
+        var attrs = (props is null) ? string.Empty : FormatAttributes(props);
 
         var img = $"<img src=\"data:{contentType};base64,{base64}\" {attrs}/>";
 
         return new HtmlString(img);
+    }
+
+    /// <summary>
+    /// Formats attributes as name="value" pairs. Names are checked, because a name is written unencoded; values are HTML-encoded.
+    /// </summary>
+    /// <param name="attributes">The attributes.</param>
+    /// <returns>The attribute text.</returns>
+    /// <exception cref="ArgumentException">An attribute name is not a valid HTML name.</exception>
+    private static string FormatAttributes(IEnumerable<KeyValuePair<string, object?>> attributes) =>
+        string.Join(" ", attributes.Select(x =>
+        {
+            if (!IsValidAttributeName(x.Key))
+                throw new ArgumentException($"'{x.Key}' is not a valid HTML attribute name.", nameof(attributes));
+
+            return $"{x.Key}=\"{HtmlEncoder.Default.Encode(x.Value?.ToString() ?? string.Empty)}\"";
+        }));
+
+    private static bool IsValidAttributeName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || !(char.IsAsciiLetter(name[0]) || name[0] is '_' or ':'))
+            return false;
+
+        return name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or ':' or '.');
     }
 }

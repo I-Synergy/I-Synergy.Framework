@@ -20,7 +20,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.UI.Maui (`PreferencesSettingsService<TLocalSettings, TGlobalSettings>`)**: a reusable base settings service on MAUI `IPreferences`. Roaming settings are created by the overridable `CreateRoamingSettings`, so the class has two type parameters. An application derives from it and keeps only its own parts. It stores the same preference keys and representations the sample wrote (native primitives, JSON for `List<string>` and the `Themes` enum), reads the framework's own JSON metadata, and takes an application `JsonSerializerContext` (or a `ResolveJsonTypeInfo` override) for its own JSON types. Each setting is read and written on its own: one unreadable value keeps only its default, and a setting without metadata or that cannot be written is logged with its name. The class is trim-safe: the generic settings types carry `DynamicallyAccessedMembers` annotations and the JSON path uses source-generated metadata only.
 - **Trim smoke tests for UI.WinUI and UI.Maui**: `tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests` and `tests/ISynergy.Framework.UI.Maui.TrimSmokeTests` run the shared scenarios fully trimmed (`TrimMode=full`). `scripts/Invoke-TrimSmoke.ps1` publishes, attributes ILLink warnings, proves the output is trimmed, runs the app and compares with an untrimmed control. A `trim-smoke` CI job runs it on Windows; it has not run green yet.
 
+- **ISynergy.Framework.AspNetCore.Monitoring (`MonitorSignalROptions`, `AddMonitorSignalR` configure overloads)**: options for the monitor hub: `AuthenticationScheme` (default: the OpenIddict validation scheme), `TenantIdClaimType` (default `tenant`) and `EnableDetailedErrors` (default `false`). Additive: `AddMonitorSignalR<TEntity>()` without arguments keeps the existing behaviour, apart from the detailed-errors default below.
+
+- **ISynergy.Framework.Monitoring.Client (`BaseClientMonitorService.ConnectWithTokenProviderAsync`, `ConfigureHttpConnection`)**: connects with a token provider that SignalR calls before each request, including automatic reconnects, so a refreshed token is used. `ConfigureHttpConnection` is a protected hook for transport options. The service implements `IDisposable` and `IAsyncDisposable`, so a singleton registration is disposed whichever way the container disposes it. Additive.
+
+- **ISynergy.Framework.AspNetCore (`BaseViewModel.CurrencySymbol`)**: exposes the currency symbol passed to the constructor. Additive; `IsInitialized` now has a protected setter so a derived view model can set it.
+
 ### Changed
+
+- **[BREAKING] ISynergy.Framework.AspNetCore.Monitoring (hub authentication)**: the hub no longer declares its authentication scheme as an attribute. `UseMonitorSignalR()` requires the scheme in `MonitorSignalROptions.AuthenticationScheme`, which defaults to the OpenIddict validation scheme, so OpenIddict deployments are unchanged. An application that uses another scheme sets it when it registers the hub. The hub also aborts a connection that is not authenticated, so an application that maps `MonitorHub` with `MapHub` directly must add its own authorization. Migration: none for OpenIddict applications that call `UseMonitorSignalR()`.
+
+- **[BREAKING] ISynergy.Framework.AspNetCore.Monitoring (server errors)**: `EnableDetailedErrors` is `false` by default. Before, the hub sent server exception details to every connected client. Set `MonitorSignalROptions.EnableDetailedErrors` to `true` to restore them while debugging.
+
+- **ISynergy.Framework.AspNetCore.Monitoring (tenant claim and disconnect)**: the hub reads the tenant claim named by `MonitorSignalROptions.TenantIdClaimType` (default `tenant`, as before), so it can match a tenant middleware that uses another claim. On disconnect the hub removes the connection from the user's own group; it used the tenant identifier, so the user group was never removed.
+
+- **ISynergy.Framework.Monitoring.Client (`BaseClientMonitorService.ConnectAsync`)**: the previous `HubConnection` is disposed when a new connection starts, and `DisconnectAsync` releases the connection. The method body is now `async`; its signature is unchanged.
+
+- **[BREAKING] ISynergy.Framework.AspNetCore.Globalization (`RouteDataRequestCultureProvider`)**: the route provider gives no result when the path does not start with a supported culture, instead of the default culture. The query string, cookie and `Accept-Language` providers then decide the culture of such requests. Before, with the default `Route` provider they were ignored. Migration: an application that relied on the default culture for requests without a culture segment and also sends a query string, cookie or `Accept-Language` header gets the culture those providers name; set `DefaultCulture` or remove the providers that must not apply.
+
+- **[BREAKING] ISynergy.Framework.AspNetCore.Authentication (`IdentityPasswordValidator<TUser>`)**: the rules of `IdentityPasswordOptions` (length, character classes, unique characters) are enforced in addition to the `IdentityOptions.Password` rules, and `RequiredRegexMatch` is still enforced. Before, the length and character settings had no effect. A password that the configured rules reject now fails. Migration: review the `IdentityPasswordOptions` values and remove any that must not apply.
+
+- **[BREAKING] ISynergy.Framework.OpenTelemetry (`AddOtlpExporter`)**: an OTLP endpoint that is set but is not an absolute `http` or `https` URI (for example `localhost:4317`) throws `InvalidOperationException` when the exporter is added. Before, it was accepted and failed at export. Migration: write the scheme, for example `http://localhost:4317`.
+
+- **ISynergy.Framework.OpenTelemetry (`UserContextEnrichingLogProcessor`)**: appends its attributes to the attributes the log record already has, instead of replacing them, so message template values and other attributes reach the exporter.
+
+- **[BREAKING] ISynergy.Framework.AspNetCore (`DateTimeModelBinder`)**: a value that is present but is not a date adds a model error and fails the binding. Before, it was ignored silently. An empty or white-space value still leaves the model unset without an error. Migration: APIs with `[ApiController]` now answer 400 for such input.
+
+- **[BREAKING] ISynergy.Framework.AspNetCore (`HtmlHelperExtensions.InlineImageAsync`)**: an attribute name that is not a valid HTML name throws `ArgumentException`. Attribute values are still HTML-encoded. The extension may be given with or without its leading dot.
+
+- **[BREAKING] ISynergy.Framework.AspNetCore (`MapTelemetryHealthChecks`)**: each `Data` value is written as its string form. Before, a value of a runtime type that the source-generated serializer did not know failed the whole response, and numbers were written as JSON numbers. Migration: clients that read numeric check data must parse the string.
+
+- **ISynergy.Framework.AspNetCore (`NoNullModelsFilterAttribute`)**: a null optional argument no longer gets a model error when another argument is a null required argument.
+
+- **ISynergy.Framework.AspNetCore (`HttpRequestExtensions.CreateProxyHttpRequest`, `HttpContextExtensions.SendProxiedHttpRequestAsync`)**: hop-by-hop headers (`Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`) are not forwarded in either direction.
+
+- **ISynergy.Framework.AspNetCore (`ToResult`, `ToPaginatedResult`)**: the overloads without a `JsonTypeInfo` take an optional `CancellationToken`. Source compatible.
+
+- **ISynergy.Framework.AspNetCore (`X509CertUtilities.FindCertFromStore`)**: the certificates that are not returned are disposed.
+
+- **ISynergy.Framework.AspNetCore.MultiTenancy (`TenantResolutionOptions.TenantIdFallbackClaimType`, `TenantResolutionMiddleware`)**: the documentation no longer suggests a user identifier claim such as `sub` as the fallback tenant claim. The middleware logs a warning, without the claim value, when it fails a request for a missing tenant claim, and an unreachable exception handler is removed.
 
 - **[BREAKING] ISynergy.Framework.EventSourcing (`AggregateRoot.GetSnapshotData`, archiving)**: the default throws `NotSupportedException` instead of returning `"{}"`, and the archiver checks that each snapshot restores the state it was taken from. An aggregate type that does not override both `GetSnapshotData` and `RestoreState` is no longer archived: its events stay in the hot tier and an error is logged. Previously its events were deleted and its state was lost. Archive counts drop for such streams.
 - **[BREAKING] ISynergy.Framework.EventSourcing.EntityFramework (`EventStore.SaveSnapshotAsync`)**: a snapshot older than the stored snapshot for the same aggregate and tenant is rejected with `InvalidOperationException`. The stored row is matched on the snapshot's own tenant, not the ambient tenant.

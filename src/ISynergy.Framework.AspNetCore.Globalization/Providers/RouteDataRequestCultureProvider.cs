@@ -26,48 +26,34 @@ public class RouteDataRequestCultureProvider : RequestCultureProvider
     }
 
     /// <summary>
-    /// Determines the provider culture result.
+    /// Determines the provider culture result from the first path segment.
     /// </summary>
+    /// <remarks>
+    /// Returns <c>null</c> when the path does not start with a supported culture. A result is never
+    /// substituted with the default culture here: the default is applied by the request localization
+    /// middleware, and a <c>null</c> result lets the next provider (query string, cookie or Accept-Language)
+    /// decide the culture.
+    /// </remarks>
     /// <param name="httpContext">The HTTP context.</param>
-    /// <returns>Task&lt;ProviderCultureResult&gt;.</returns>
+    /// <returns>Task&lt;ProviderCultureResult&gt;, or <c>null</c> when no supported culture is in the path.</returns>
     /// <exception cref="ArgumentNullException">httpContext</exception>
     public override Task<ProviderCultureResult?> DetermineProviderCultureResult(HttpContext httpContext)
     {
         Argument.IsNotNull(httpContext);
 
-        // Create the default result task based on configuration
-        var defaultResultTask = Task.FromResult<ProviderCultureResult?>(
-            new ProviderCultureResult(_options.DefaultCulture, _options.DefaultCulture));
+        // Split the path and get the first segment (an empty or root path has none)
+        var segments = (httpContext.Request.Path.Value ?? string.Empty)
+            .Split('/', StringSplitOptions.RemoveEmptyEntries);
 
-        // Get the path value
-        var path = httpContext.Request.Path.Value;
+        if (segments.Length == 0 || _options.SupportedCultures is null)
+            return Task.FromResult<ProviderCultureResult?>(null);
 
-        // Handle empty paths or root URL
-        if (string.IsNullOrEmpty(path) || path == "/")
-            return defaultResultTask;
-
-        // Split the path and get the first segment
-        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-
-        // If no segments, return default
-        if (segments.Length == 0)
-            return defaultResultTask;
-
-        // Get the culture from the first segment
+        // Get the culture from the first segment and check that it is supported
         var culture = segments[0];
 
-        // Check if the culture is supported
-        if (_options.SupportedCultures == null || !_options.SupportedCultures.Contains(culture, StringComparer.OrdinalIgnoreCase))
-            return defaultResultTask;
+        if (!_options.SupportedCultures.Contains(culture, StringComparer.OrdinalIgnoreCase))
+            return Task.FromResult<ProviderCultureResult?>(null);
 
-        try
-        {
-            var providerResultCulture = new ProviderCultureResult(culture, culture);
-            return Task.FromResult<ProviderCultureResult?>(providerResultCulture);
-        }
-        catch (Exception)
-        {
-            return defaultResultTask;
-        }
+        return Task.FromResult<ProviderCultureResult?>(new ProviderCultureResult(culture, culture));
     }
 }

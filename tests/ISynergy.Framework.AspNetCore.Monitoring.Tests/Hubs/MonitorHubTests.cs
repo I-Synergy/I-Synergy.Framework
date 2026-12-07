@@ -1,70 +1,64 @@
+using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.Core.Constants;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using System.Security.Claims;
+using System.Threading;
 
 namespace ISynergy.Framework.AspNetCore.Monitoring.Hubs;
 
 [TestClass()]
 public class MonitorHubTests
 {
-    private string connectionId = "1";
-    private Guid userId = Guid.NewGuid();
-    private string userName = "userName";
-    private Guid groupName = Guid.NewGuid();
+    private const string connectionId = "1";
+    private const string userName = "userName";
+    private readonly Guid userId = Guid.NewGuid();
+    private readonly Guid groupName = Guid.NewGuid();
 
-    private readonly Mock<IGroupManager> _mockGroupManager;
-    private readonly Mock<HubCallerContext> _mockHubCallerContext;
-    private readonly Mock<IHubCallerClients> _mockClients;
-    private readonly Mock<IClientProxy> _mockClientProxy;
-    private readonly Mock<ILogger<MonitorHub>> _mockLogger;
-    private readonly MonitorHub _monitorHub;
+    private readonly Mock<IGroupManager> _mockGroupManager = new();
+    private readonly Mock<IHubCallerClients> _mockClients = new();
+    private readonly Mock<IClientProxy> _mockClientProxy = new();
 
-    public MonitorHubTests()
+    private static ClaimsPrincipal CreatePrincipal(string tenantClaimType, string tenantValue, string userIdValue)
     {
-        _mockClientProxy = new Mock<IClientProxy>();
-        _mockClients = new Mock<IHubCallerClients>();
-        _mockGroupManager = new Mock<IGroupManager>();
+        var identity = new ClaimsIdentity("OAuth", Claims.Username, Claims.Role);
+        identity.AddClaim(new Claim(tenantClaimType, tenantValue));
+        identity.AddClaim(new Claim(Claims.Name, "Test"));
+        identity.AddClaim(new Claim(Claims.Username, userName));
+        identity.AddClaim(new Claim(Claims.UserId, userIdValue));
 
-        _mockLogger = new Mock<ILogger<MonitorHub>>();
+        return new ClaimsPrincipal(identity);
+    }
 
-        _mockHubCallerContext = new Mock<HubCallerContext>();
-        _mockHubCallerContext.Setup(x => x.ConnectionId).Returns(connectionId);
-        _mockHubCallerContext.Setup(x => x.User)
-            .Returns(() =>
-            {
-                ClaimsIdentity identity = new(
-                    "OAuth",
-                    Claims.Username,
-                    Claims.Role);
+    private MonitorHub CreateHub(ClaimsPrincipal user, MonitorSignalROptions? options = null)
+    {
+        var context = new Mock<HubCallerContext>();
+        context.Setup(x => x.ConnectionId).Returns(connectionId);
+        context.Setup(x => x.User).Returns(user);
 
-                identity.AddClaim(new Claim(Claims.TenantId, groupName.ToString()));
-                identity.AddClaim(new Claim(Claims.Name, "Test"));
-                identity.AddClaim(new Claim(Claims.Username, userName));
-                identity.AddClaim(new Claim(Claims.UserId, userId.ToString()));
+        _mockClients.Setup(x => x.OthersInGroup(It.IsAny<string>())).Returns(_mockClientProxy.Object);
 
-                return new ClaimsPrincipal(identity);
-            });
-
-        _mockClients.Setup(x => x.All)
-            .Returns(_mockClientProxy.Object);
-
-        _mockClients.Setup(x => x.OthersInGroup(groupName.ToString()))
-            .Returns(_mockClientProxy.Object);
-
-        _monitorHub = new MonitorHub(_mockLogger.Object)
+        return new MonitorHub(
+            NullLogger<MonitorHub>.Instance,
+            Microsoft.Extensions.Options.Options.Create(options ?? new MonitorSignalROptions()))
         {
             Clients = _mockClients.Object,
-            Context = _mockHubCallerContext.Object,
+            Context = context.Object,
             Groups = _mockGroupManager.Object
         };
     }
 
+    private MonitorHub CreateDefaultHub() =>
+        CreateHub(CreatePrincipal(Claims.TenantId, groupName.ToString(), userId.ToString()));
+
     [TestMethod()]
     public async Task OnConnectedAsyncTest()
     {
-        await _monitorHub.OnConnectedAsync();
+        var hub = CreateDefaultHub();
+
+        await hub.OnConnectedAsync();
 
         _mockClients.Verify(x => x.OthersInGroup(groupName.ToString()), Times.Once);
         _mockClients.Verify(x => x.All, Times.Never);
@@ -77,7 +71,9 @@ public class MonitorHubTests
     [TestMethod()]
     public async Task OnDisconnectedAsyncTest()
     {
-        await _monitorHub.OnDisconnectedAsync(null);
+        var hub = CreateDefaultHub();
+
+        await hub.OnDisconnectedAsync(null);
 
         _mockClients.Verify(x => x.OthersInGroup(groupName.ToString()), Times.Once);
         _mockClients.Verify(x => x.All, Times.Never);
@@ -85,5 +81,64 @@ public class MonitorHubTests
                 "Disconnected",
                 It.Is<object[]>(o => o != null),
                 default), Times.Once);
+    }
+
+    [TestMethod()]
+    public async Task OnDisconnectedAsync_RemovesTheConnectionFromTheUserGroup()
+    {
+        var hub = CreateDefaultHub();
+
+        await hub.OnDisconnectedAsync(null);
+
+        _mockGroupManager.Verify(x => x.RemoveFromGroupAsync(connectionId, userId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockGroupManager.Verify(x => x.RemoveFromGroupAsync(connectionId, groupName.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod()]
+    public async Task OnConnectedAsync_ConfiguredTenantClaim_UsesThatClaimForTheTenantGroup()
+    {
+        var options = new MonitorSignalROptions { TenantIdClaimType = "tenant_id" };
+        var hub = CreateHub(CreatePrincipal("tenant_id", groupName.ToString(), userId.ToString()), options);
+
+        await hub.OnConnectedAsync();
+
+        _mockClients.Verify(x => x.OthersInGroup(groupName.ToString()), Times.Once);
+    }
+
+    [TestMethod()]
+    public async Task OnConnectedAsync_UnauthenticatedConnection_AbortsWithoutJoiningGroups()
+    {
+        var context = new Mock<HubCallerContext>();
+        context.Setup(x => x.ConnectionId).Returns(connectionId);
+        context.Setup(x => x.User).Returns(new ClaimsPrincipal(new ClaimsIdentity()));
+        var hub = new MonitorHub(NullLogger<MonitorHub>.Instance, Microsoft.Extensions.Options.Options.Create(new MonitorSignalROptions()))
+        {
+            Clients = _mockClients.Object,
+            Context = context.Object,
+            Groups = _mockGroupManager.Object
+        };
+
+        await hub.OnConnectedAsync();
+
+        context.Verify(x => x.Abort(), Times.Once);
+        _mockGroupManager.Verify(x => x.AddToGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod()]
+    public async Task OnDisconnectedAsync_UnauthenticatedConnection_DoesNotThrow()
+    {
+        var context = new Mock<HubCallerContext>();
+        context.Setup(x => x.ConnectionId).Returns(connectionId);
+        context.Setup(x => x.User).Returns(new ClaimsPrincipal(new ClaimsIdentity()));
+        var hub = new MonitorHub(NullLogger<MonitorHub>.Instance, Microsoft.Extensions.Options.Options.Create(new MonitorSignalROptions()))
+        {
+            Clients = _mockClients.Object,
+            Context = context.Object,
+            Groups = _mockGroupManager.Object
+        };
+
+        await hub.OnDisconnectedAsync(null);
+
+        _mockGroupManager.Verify(x => x.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

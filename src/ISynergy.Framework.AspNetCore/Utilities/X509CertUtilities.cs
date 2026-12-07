@@ -20,7 +20,17 @@ public static class X509CertUtilities
     {
         using var store = new X509Store(name, location);
         store.Open(OpenFlags.ReadOnly);
-        var certificateCollection = store.Certificates.Find(findType, findValue, validOnly);
-        return certificateCollection.Count == 0 ? null : certificateCollection[0];
+
+        // Find returns a new copy of every match, and each copy holds native resources. Keep the first match and
+        // dispose the rest.
+        var matches = store.Certificates.Find(findType, findValue, validOnly);
+
+        if (matches.Count == 0)
+            return null;
+
+        for (var i = 1; i < matches.Count; i++)
+            matches[i].Dispose();
+
+        return matches[0];
     }
 }

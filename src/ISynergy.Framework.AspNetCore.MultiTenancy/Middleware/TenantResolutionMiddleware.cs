@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using ISynergy.Framework.Core.Exceptions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -39,33 +38,25 @@ public class TenantResolutionMiddleware(
 
         if (context.User.Identity?.IsAuthenticated == true)
         {
-            try
-            {
-                tenantId = ResolveTenantId(context.User);
+            tenantId = ResolveTenantId(context.User);
 
-                if (tenantId == Guid.Empty)
+            if (tenantId == Guid.Empty)
+            {
+                // An authenticated user without a tenant indicates a misconfigured token. By default fail
+                // loudly so the misconfiguration is visible immediately rather than silently allowing
+                // un-tenanted data access; a host whose provider legitimately issues tenantless
+                // authenticated principals can set RequireTenant to false.
+                if (_options.RequireTenant)
                 {
-                    // An authenticated user without a tenant indicates a misconfigured token. By default fail
-                    // loudly so the misconfiguration is visible immediately rather than silently allowing
-                    // un-tenanted data access; a host whose provider legitimately issues tenantless
-                    // authenticated principals can set RequireTenant to false.
-                    if (_options.RequireTenant)
-                    {
-                        throw new InvalidOperationException(
-                            "Tenant ID could not be resolved for an authenticated user. " +
-                            $"Ensure the JWT token contains a valid '{_options.TenantIdClaimType}' claim.");
-                    }
-                }
-                else
-                {
-                    userName = ResolveUserName(context.User);
+                    logger.LogWarning("An authenticated request carries no valid '{TenantIdClaimType}' claim.", _options.TenantIdClaimType);
+                    throw new InvalidOperationException(
+                        "Tenant ID could not be resolved for an authenticated user. " +
+                        $"Ensure the JWT token contains a valid '{_options.TenantIdClaimType}' claim.");
                 }
             }
-            catch (ClaimAuthorizationException ex)
+            else
             {
-                tenantId = Guid.Empty;
-                userName = string.Empty;
-                logger.LogError(ex, "Tenant resolution failed: {Message}", ex.Message);
+                userName = ResolveUserName(context.User);
             }
         }
         else if (_options.RequireTenant && context.Features.Get<IAuthenticationFeature>() is null)

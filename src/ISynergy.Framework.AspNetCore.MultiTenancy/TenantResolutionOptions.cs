@@ -31,7 +31,9 @@ public sealed class TenantResolutionOptions
 
     /// <summary>
     /// Gets or sets an optional fallback claim type consulted when <see cref="TenantIdClaimType"/> is
-    /// absent from the principal (for example <c>"sub"</c>). When <see langword="null"/> no fallback is used.
+    /// absent from the principal. When <see langword="null"/> no fallback is used. The claim must carry the tenant
+    /// identifier, never a claim that identifies the user: a user identifier such as <c>"sub"</c> would then act as
+    /// the tenant, and each user would see a tenant of their own.
     /// </summary>
     public string? TenantIdFallbackClaimType { get; set; }
 

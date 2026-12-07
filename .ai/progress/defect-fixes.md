@@ -6,7 +6,7 @@ Started: 2026-12-07
 - [x] Access control
 - [x] Event sourcing
 - [x] Message bus
-- [ ] Rest of aspnetcore and observability
+- [x] Rest of aspnetcore and observability
 - [ ] Automations, entity-framework, cqrs
 - [ ] Mail, key-vault, documents, label printing
 - [ ] Mvvm, ui, ui-blazor

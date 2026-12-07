@@ -82,7 +82,7 @@ public sealed record ItemResponse(Guid Id, string Name);
 - `MapDefaultHealthEndpoints()` maps `/health` (all checks must pass) and `/alive` (only checks tagged `live`). Both answer 200 or 503 with `text/plain`. It uses the output cache and request timeout policy named `HealthChecks`, so call `AddDefaultHealthPolicies()` before `Build()` when the timeout middleware is used.
 - `ConfigureDefaultJsonSerialization(services)` configures only minimal API JSON, and it is reflection-based. Prefer the `JsonSerializerContext` overload; every serialized type must appear on the context.
 - `GlobalExceptionHandler` returns a 500 `ProblemDetails` for any unhandled exception, with the trace identifier and no exception message. A cancelled request (client gone) writes nothing and is logged at Debug.
-- `MapTelemetryHealthChecks(path)` (on `IApplicationBuilder`) writes each check's description and `Data` as JSON. Do not map it on an anonymous route if a check puts internal details in `Data`.
+- `MapTelemetryHealthChecks(path)` (on `IApplicationBuilder`) writes each check's description and `Data` as JSON. Every `Data` value is written as its string form. The route is anonymous unless you add authorization, so do not put internal details in `Data` on an anonymous route.
 
 ## Multi-tenancy
 
@@ -123,7 +123,7 @@ await work(cancellationToken);
 - The tenant claim must be a GUID. A value that does not parse is treated as missing, and `TenantIdFallbackClaimType` is then consulted. Configure a fallback only if it carries the tenant identifier.
 - `TenantContext` is an `AsyncLocal` store. The middleware sets it for every request, to an empty value when the request resolves no tenant, and restores the previous value when the request completes. Code that runs after the middleware sees only the current request's tenant.
 - `TenantContext.Use(tenantId)` sets the tenant for a background scope and restores the previous values on dispose. Its default user name is `System`.
-- The claim names in the middleware are configurable, but `ISynergy.Framework.Core` helpers (`GetTenantId()`, `GetUserId()`) and the monitor hub read the fixed claim `tenant`. Use `tenant` as the tenant claim type, or those helpers fail for the same principal.
+- The claim names in the middleware are configurable, but `ISynergy.Framework.Core` helpers (`GetTenantId()`, `GetUserId()`) read the fixed claim `tenant`. Use `tenant` as the tenant claim type when you use those helpers. The monitor hub reads the claim in `MonitorSignalROptions.TenantIdClaimType` (default `tenant`); set it to the same claim as the middleware when they differ.
 - `GetTenantId()` and `GetSingleClaim` reject a principal with two tenant claims. The middleware takes the first one.
 
 ## Globalization
@@ -149,7 +149,7 @@ app.UseGlobalization();
 ```
 
 - `ProviderType` (`Route`, `QueryString`, `Cookie`, `AcceptLanguageHeader`) sets the order of the request culture providers. Route is the default.
-- The route provider answers for every request: when the first path segment is not a supported culture, it returns `DefaultCulture`. Because the framework stops at the first provider that returns a result, providers placed after the route provider never run. With the default `Route` the query string, cookie and `Accept-Language` are ignored. With `Cookie`, `QueryString` and `AcceptLanguageHeader` the route provider is second, so the providers after it are ignored. Verify the culture a request gets before relying on a fallback.
+- The route provider answers only when the first path segment is a supported culture. Otherwise it gives no result, and the providers that follow it (query string, cookie, `Accept-Language`, in the order `ProviderType` sets) decide the culture, then `DefaultCulture`. Verify the culture a request gets before relying on a fallback.
 - Options are read once when the pipeline is built. Restart after a change.
 - `CultureRouteConstraint` is registered in DI but is not added to the route constraint map. Add it yourself if you use culture route segments.
 
@@ -172,18 +172,18 @@ services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
 ```
 
 - `JwtOptions` has `SymmetricKeySecret` (at least 32 characters, checked for length only), `Issuer` and `Audience` (checked for non-empty). Source the secret from a secret store, never from `appsettings.json`. The library does not create or validate tokens: `IJwtTokenService` is an interface with no implementation in the package, and `JwtOptionsValidator` is not registered by any extension method.
-- `IdentityPasswordValidator<TUser>` adds one check: the password must match `IdentityPasswordOptions.RequiredRegexMatch`. Its inherited `PasswordOptions` members (length, digits, and so on) are not what the base validator enforces; set those on `IdentityOptions.Password`. The validator is added next to the framework's default validator, and both run.
+- `IdentityPasswordValidator<TUser>` enforces the rules of `IdentityOptions.Password` (the base validator) and, in addition, the inherited `IdentityPasswordOptions` members (length, character classes, unique characters) and `RequiredRegexMatch`. The stricter rule applies. Set the rules on `IdentityPasswordOptions` only when they must be stricter than `IdentityOptions.Password`.
 - `ClaimNotFoundExceptionFilterAttribute` turns a `ClaimAuthorizationException` into a challenge. Apply it to MVC controllers or actions only.
 
 ## Filters and helpers
 
-- `ValidateModelFilterAttribute` returns 400 when `ModelState` is invalid. `NoNullModelsFilterAttribute` adds a model error for each null argument, including optional ones that were allowed to be null.
+- `ValidateModelFilterAttribute` returns 400 when `ModelState` is invalid. `NoNullModelsFilterAttribute` adds a model error for each null required argument. An optional argument that is null is allowed.
 - `NullResultFilterAttribute` turns a 200 `ObjectResult` with a null value into 404.
 - `NoCacheFilterAttribute` sets `Cache-Control: no-cache`.
 - `RequestShouldBeLocalFilterAttribute` is for diagnostics. Do not use it as access control. It returns `ForbidResult` with no scheme, which needs an authentication scheme configured. A request that carries a forwarding header (`Forwarded`, `Via`, `X-Forwarded-*`, `X-Real-IP`) is never local, so a reverse proxy on the same host does not make a remote request pass.
 - `CorsOptions`, `MaxConcurrentRequestsOptions`, `EnviromentalOptions`, `AuthenticationEndpointOptions` and `IntrospectionOptions` are plain classes. The framework does not read them. Configure CORS with `AddCors` and the other features directly.
-- `HttpRequestExtensions.CreateProxyHttpRequest` and `HttpContextExtensions.SendProxiedHttpRequestAsync` forward the request's headers. Review the headers before you send the request to a target you do not control.
-- `ReadAsAsync`, `ToResult` and `ToPaginatedResult` read the body without a cancellation token, except the overloads that take a `JsonTypeInfo`.
+- `HttpRequestExtensions.CreateProxyHttpRequest` and `HttpContextExtensions.SendProxiedHttpRequestAsync` do not forward hop-by-hop headers (`Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`). They forward every other header, including `Cookie` and `Authorization`. Review the headers before you send the request to a target you do not control.
+- `ToResult` and `ToPaginatedResult` take an optional `CancellationToken` in every overload. Pass the request's token when the call can be cancelled.
 
 ## Behavior that surprises
 
@@ -191,8 +191,8 @@ services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
 - `AddTelemetry` (on `ILoggingBuilder`) registers OpenTelemetry for the host and console exporters in Development only. Add the exporters with the `isynergy-framework-observability` skill.
 - `IHttpContextAccessor` is registered by the globalization and monitor registrations with `TryAdd`. Register it yourself if you depend on its lifetime.
 - `IsLocal()` treats a request with no addresses and no forwarding header as local (in-memory test servers, unix sockets). A request with a forwarding header is never local. It cannot detect a proxy that adds no forwarding header, or forwarded-headers configuration that rewrites the address to a local one and removes the headers. Use it only for diagnostics.
-- `IsInitialized` on `BaseViewModel` is never set by the base class; the derived view model must set it.
+- `BaseViewModel.IsInitialized` is set by the derived view model through its protected setter; the base class does not set it. `CurrencySymbol` exposes the symbol passed to the constructor.
 
 ## Not exhaustive
 
-This skill covers the entry points of the five packages. The Razor view helpers (`InlineImageAsync`, `HtmlHelperExtensions`), the MVC model binder and provider, and the monitor hub are not documented in full. Inline image helpers need a dot-prefixed extension (`.png`). Pass only fixed attribute names.
+This skill covers the entry points of the five packages. The Razor view helpers (`InlineImageAsync`, `HtmlHelperExtensions`), the MVC model binder and provider, and the monitor hub are not documented in full. Inline image helpers accept an extension with or without the leading dot. An attribute name that is not a valid HTML name throws `ArgumentException`; values are HTML-encoded.

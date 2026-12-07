@@ -29,13 +29,15 @@ public sealed class NoNullModelsFilterAttribute : ActionFilterAttribute
             .Select(p => p.Name)
             .ToList();
 
-        if (context.ActionArguments.Any(arg => arg.Value is null && !optionalParameters.Contains(arg.Key)))
+        // Only required arguments are reported; an optional argument that is null is allowed.
+        var names = context.ActionArguments
+            .Where(arg => arg.Value is null && !optionalParameters.Contains(arg.Key))
+            .Select(arg => arg.Key)
+            .ToList();
+
+        foreach (var name in names.EnsureNotNull())
         {
-            var names = context.ActionArguments.Where(arg => arg.Value is null).Select(arg => arg.Key).ToList();
-            foreach (var name in names.EnsureNotNull())
-            {
-                context.ModelState.TryAddModelError(name, $"The {name} field is required.");
-            }
+            context.ModelState.TryAddModelError(name, $"The {name} field is required.");
         }
     }
 }

@@ -34,7 +34,7 @@ public static class HealthCheckExtensions
                         Description: e.Value.Description,
                         Status: e.Value.Status.ToString(),
                         Duration: e.Value.Duration,
-                        Data: e.Value.Data
+                        Data: ToJsonValues(e.Value.Data)
                     )).ToList()
                 );
 
@@ -44,6 +44,24 @@ public static class HealthCheckExtensions
                     HealthCheckJsonContext.Default.HealthCheckResponse);
             }
         });
+    }
+
+    /// <summary>
+    /// Converts check data to strings. The source-generated serializer only knows the types it is given, so a value of
+    /// any other runtime type (an int, an object) fails the whole response. Each value is written as its string form.
+    /// </summary>
+    /// <param name="data">The data reported by a health check.</param>
+    /// <returns>The data with JSON-compatible values.</returns>
+    private static IReadOnlyDictionary<string, object> ToJsonValues(IReadOnlyDictionary<string, object> data)
+    {
+        var result = new Dictionary<string, object>(data.Count);
+
+        foreach (var (key, value) in data)
+        {
+            result[key] = value?.ToString() ?? string.Empty;
+        }
+
+        return result;
     }
 }
 

@@ -48,7 +48,27 @@ public class NoNullModelsFilterAttributeTests
         Assert.IsTrue(context.ModelState.IsValid);
     }
 
+    [TestMethod]
+    public void OnActionExecuting_NullRequiredAndNullOptionalArgument_AddsErrorOnlyForTheRequiredOne()
+    {
+        var optional = new ControllerParameterDescriptor
+        {
+            Name = "extra",
+            ParameterInfo = typeof(NoNullModelsFilterAttributeTests).GetMethod(nameof(MixedParameterTarget))!.GetParameters()[1]
+        };
+        var context = CreateContext(new Dictionary<string, object?> { ["model"] = null, ["extra"] = null }, [optional]);
+
+        new NoNullModelsFilterAttribute().OnActionExecuting(context);
+
+        Assert.AreEqual("The model field is required.", context.ModelState["model"]!.Errors[0].ErrorMessage);
+        Assert.IsFalse(context.ModelState.ContainsKey("extra"));
+    }
+
     public static void OptionalParameterTarget(string? model = null)
+    {
+    }
+
+    public static void MixedParameterTarget(string model, string? extra = null)
     {
     }
 

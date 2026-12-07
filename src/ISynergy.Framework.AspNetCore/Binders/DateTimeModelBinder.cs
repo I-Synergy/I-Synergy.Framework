@@ -53,11 +53,17 @@ public class DateTimeModelBinder : IModelBinder
         if (valueResult == ValueProviderResult.None)
             return Task.CompletedTask;
 
-        if (valueResult.FirstValue is null)
+        // An empty value means no value was sent: the model stays unset, as for any other binder.
+        if (string.IsNullOrWhiteSpace(valueResult.FirstValue))
             return Task.CompletedTask;
 
+        // A value that is present but not a date is an error, not a silently ignored input.
         if (!DateTime.TryParse(valueResult.FirstValue, CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+        {
+            bindingContext.ModelState.AddModelError(bindingContext.ModelName, "The value is not a valid date and time.");
+            bindingContext.Result = ModelBindingResult.Failed();
             return Task.CompletedTask;
+        }
 
         EnumUtility.ThrowIfUndefined(typeof(DateTimeKind), value.Kind);
 

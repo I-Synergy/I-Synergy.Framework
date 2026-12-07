@@ -1,5 +1,7 @@
 using ISynergy.Framework.AspNetCore.Monitoring.Hubs;
+using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.Monitoring.Abstractions.Services;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -23,5 +25,42 @@ public class ServiceCollectionExtensionsTests
     {
         Assert.IsNotNull(_serviceProvider.GetRequiredService<IMonitorService<object>>());
         Assert.IsNotNull(_serviceProvider.GetRequiredService<MonitorHub>());
+    }
+
+    [TestMethod()]
+    public void AddMonitorSignalR_Default_UsesTheOpenIddictScheme()
+    {
+        var options = _serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<MonitorSignalROptions>>().Value;
+
+        Assert.AreEqual("OpenIddict.Validation.AspNetCore", options.AuthenticationScheme);
+        Assert.AreEqual("tenant", options.TenantIdClaimType);
+    }
+
+    [TestMethod()]
+    public void AddMonitorSignalR_Default_DoesNotSendDetailedErrors()
+    {
+        var hubOptions = _serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<HubOptions>>().Value;
+
+        Assert.IsFalse(hubOptions.EnableDetailedErrors);
+    }
+
+    [TestMethod()]
+    public void AddMonitorSignalR_Configured_AppliesTheOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddMonitorSignalR<object>(options =>
+        {
+            options.AuthenticationScheme = "Bearer";
+            options.TenantIdClaimType = "tenant_id";
+            options.EnableDetailedErrors = true;
+        });
+        var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<MonitorSignalROptions>>().Value;
+        var hubOptions = provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<HubOptions>>().Value;
+
+        Assert.AreEqual("Bearer", options.AuthenticationScheme);
+        Assert.AreEqual("tenant_id", options.TenantIdClaimType);
+        Assert.IsTrue(hubOptions.EnableDetailedErrors);
     }
 }

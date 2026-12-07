@@ -84,11 +84,11 @@ telemetry
 ```
 
 - `AddTelemetry` takes the host builder and an `IInfoService` (product name and version go into the resource). It adds the console exporters in Development only.
-- Each exporter is optional and does nothing without its configuration: no `Telemetry:Endpoint` (or one that is not an absolute URI), no connection string, or no DSN. The skip is silent in Release; a `Debug.WriteLine` is the only trace. When telemetry is missing, check these keys first.
-- A malformed endpoint such as `localhost:4317` (no scheme) is accepted as an absolute URI and fails at export time, not at startup.
+- Each exporter is optional and does nothing without its configuration: no `Telemetry:Endpoint`, no connection string, or no DSN. The Application Insights and Sentry exporters skip silently in that case, so when telemetry is missing, check these keys first. An OTLP endpoint that is set but is not an absolute `http` or `https` URI throws `InvalidOperationException` when the exporter is added.
+- An endpoint with no scheme, such as `localhost:4317`, is rejected at startup with the message above. Use `http://localhost:4317` for a local collector.
 - The exporters take optional `Action<...>` overrides that run after the configuration is read.
 - `AddSentryExporter` calls the global `SentrySdk.Init` and adds a log processor that sends every Error and Critical record as a Sentry event. Each log attribute becomes a Sentry tag. `SendDefaultPii` does not change that, so keep sensitive values out of log attributes.
-- `UserContextEnrichingLogProcessor` is public but not registered by `AddTelemetry`. It replaces each record's attribute list with its own attributes, so the values from the message template are lost for the exporter. Do not register it until that is fixed.
+- `UserContextEnrichingLogProcessor` is public but not registered by `AddTelemetry`. It appends its attributes to each record's own attributes, so the message template values are kept. Register it yourself when you want the user context attached.
 - The Application Insights credential is created from `UseManagedIdentity` even when the exporter is not used, and `DefaultAzureCredential` is not trim-safe.
 
 ## Monitor hub (server)
@@ -114,11 +114,11 @@ app.UseMonitorSignalR();
 return monitor.PublishAsync(tenantId.ToString(), "OrderChanged", data, cancellationToken);
 ```
 
-- The hub is `[Authorize(AuthenticationSchemes = "OpenIddict.Validation.AspNetCore")]`. The scheme name is fixed. An application that uses JWT bearer only must register that scheme, or every connection is refused. The `ISynergy.Framework.Monitoring` sample registers no authentication, so its hub refuses clients.
-- On connect, the hub reads the tenant and user id claims with `GetTenantId()` and `GetUserId()`. Each must be present exactly once, or the connection fails. The claim names are `tenant` and `user`.
+- `UseMonitorSignalR()` maps the hub so that a connection must authenticate with `MonitorSignalROptions.AuthenticationScheme`. The default is `OpenIddict.Validation.AspNetCore`, so applications that already use OpenIddict need no change. An application that uses another scheme sets it when it registers the hub, for example `builder.AddMonitorSignalR<OrderChangedEvent>(o => o.AuthenticationScheme = JwtBearerDefaults.AuthenticationScheme);`. `null` requires the default scheme. A connection that is not authenticated is aborted, also when the hub is mapped without `UseMonitorSignalR()`. The `ISynergy.Framework.Monitoring` sample registers no authentication, so its hub refuses clients.
+- On connect, the hub reads the tenant claim named by `MonitorSignalROptions.TenantIdClaimType` (default `tenant`) and the user id with `GetUserId()`. Each must be present exactly once, or the connection fails. Set `TenantIdClaimType` to the claim the tenant middleware uses when they differ.
 - The hub adds each connection to a group named by the tenant and a group named by the user (`Guid.ToString()`). Publish to the tenant's group by passing `tenantId.ToString()` as the channel. The channel is not checked: build it from trusted server data only.
 - On connect and disconnect, the hub sends `Connected` or `Disconnected` with the user name to the other connections in the tenant group.
-- The hub sets `EnableDetailedErrors = true`. For production, turn it off by configuring `HubOptions` after `AddMonitorSignalR` (`services.Configure<HubOptions>(o => o.EnableDetailedErrors = false)`).
+- The hub does not send server exception details to clients. Set `MonitorSignalROptions.EnableDetailedErrors` to `true` only while debugging.
 - `OnDisconnectedAsync` uses the tenant id where it should use the user id for the user group. SignalR removes a connection from its groups on disconnect, so the effect is small.
 
 ## Monitor client
@@ -149,13 +149,13 @@ return monitor.ConnectAsync(accessToken, connection => connection.On<OrderChange
 ```
 
 - Subclass `BaseClientMonitorService`. Its constructor must take `IOptions<ClientMonitorOptions>` and `ILogger<BaseClientMonitorService>`, and the two abstract methods receive the hub's `Connected` and `Disconnected` messages.
-- `ConnectAsync` creates a new `HubConnection` each time and overwrites the previous one without disposing it. Call `DisconnectAsync()` before connecting again.
-- The access token is captured once. The connection passes the same string on every reconnect, so after the token expires the reconnect fails. Reconnect by calling `DisconnectAsync()` and then `ConnectAsync` with a fresh token.
+- `ConnectAsync` creates a new `HubConnection` and disposes the previous one. `DisconnectAsync()` closes the connection. The service is usually a singleton; it implements both `IDisposable` and `IAsyncDisposable`, so the container can dispose it either way.
+- `ConnectAsync(string, ...)` sends the same token on every request of the connection, so after the token expires a reconnect fails. Use `ConnectWithTokenProviderAsync(tokenProvider, ...)` with a provider that returns the current token: SignalR calls it before each request, including reconnects. Override `ConfigureHttpConnection` to set transport options.
 - Handlers registered in the `connectionAction` callback receive the events the server sends with the matching name; `Connected` and `Disconnected` are handled by the subclass.
 
 ## Behavior that surprises
 
-- Telemetry that is configured but silent usually has a missing key, a relative endpoint, or a Release build that hides the `Debug.WriteLine` skip message.
+- Telemetry that is configured but silent usually has a missing key. A relative OTLP endpoint now fails at startup instead of at export.
 - Logs from any package still reach Sentry as events when they log at Error or Critical, whatever the PII setting.
 
 ## Not exhaustive

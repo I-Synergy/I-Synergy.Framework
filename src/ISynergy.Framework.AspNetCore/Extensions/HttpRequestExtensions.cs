@@ -104,6 +104,9 @@ public static class HttpRequestExtensions
     /// </summary>
     private static void CopyProxyHeader(HttpRequestMessage result, KeyValuePair<string, StringValues> header)
     {
+        if (HopByHopHeaders.Contains(header.Key))
+            return;
+
         if (!result.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()) && result.Content is not null)
         {
             result.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());

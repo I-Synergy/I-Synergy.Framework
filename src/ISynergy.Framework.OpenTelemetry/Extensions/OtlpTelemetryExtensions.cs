@@ -37,8 +37,14 @@ public static class OtlpTelemetryExtensions
         var section = telemetryBuilder.Configuration.GetSection(TelemetryConstants.TelemetrySection);
         var options = new OtlpExporterOptions();
 
-        if (Uri.TryCreate(section[nameof(OtlpExporterOptions.Endpoint)], UriKind.Absolute, out var endpoint))
+        if (section[nameof(OtlpExporterOptions.Endpoint)] is { Length: > 0 } endpointValue)
+        {
+            if (!Uri.TryCreate(endpointValue, UriKind.Absolute, out var endpoint))
+                throw new InvalidOperationException(
+                    $"{TelemetryConstants.TelemetrySection}:{nameof(OtlpExporterOptions.Endpoint)} must be an absolute http or https URI, for example http://localhost:4317.");
+
             options.Endpoint = endpoint;
+        }
         if (section[nameof(OtlpExporterOptions.Headers)] is { Length: > 0 } headers)
             options.Headers = headers;
         if (int.TryParse(section[nameof(OtlpExporterOptions.TimeoutMilliseconds)], out var timeoutMilliseconds))
@@ -60,11 +66,15 @@ public static class OtlpTelemetryExtensions
 
         telemetryExporterOptions?.Invoke(options);
 
-        if (string.IsNullOrWhiteSpace(options.Endpoint?.ToString()))
-        {
-            System.Diagnostics.Debug.WriteLine("OTLP endpoint is not configured. Skipping OTLP exporter registration.");
+        // No endpoint means OTLP is not used: the exporter is not registered.
+        if (options.Endpoint is null)
             return telemetryBuilder;
-        }
+
+        // A value that is not an absolute http or https URI (for example "localhost:4317") is accepted by the
+        // URI parser as a different scheme and fails only at export. Reject it here, where the configuration is read.
+        if (!options.Endpoint.IsAbsoluteUri || (options.Endpoint.Scheme != Uri.UriSchemeHttp && options.Endpoint.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidOperationException(
+                $"{TelemetryConstants.TelemetrySection}:{nameof(OtlpExporterOptions.Endpoint)} must be an absolute http or https URI, for example http://localhost:4317.");
 
         telemetryBuilder
             .OpenTelemetryBuilder
