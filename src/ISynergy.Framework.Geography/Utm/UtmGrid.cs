@@ -467,7 +467,7 @@ public struct UtmGrid : IEquatable<UtmGrid>
     /// <returns>True if they are equal</returns>
     public bool Equals(UtmGrid other)
     {
-        return other.Projection.Equals(Projection) &&
+        return other.Projection.ReferenceGlobe.Equals(Projection.ReferenceGlobe) &&
                 _band == other._band && _zone == other._zone;
     }
 

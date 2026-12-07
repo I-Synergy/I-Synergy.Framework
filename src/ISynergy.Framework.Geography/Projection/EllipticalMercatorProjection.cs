@@ -7,7 +7,7 @@ namespace ISynergy.Framework.Geography.Projection;
 /// This is the Mercator projection assuming the earth is a perfect elipsoid.
 /// It's more exact, but the math is slightly more complex and thus slower.
 /// </summary>
-public sealed class EllipticalMercatorProjection : GlobalMercatorProjection, IEquatable<MercatorProjection>
+public sealed class EllipticalMercatorProjection : GlobalMercatorProjection, IEquatable<EllipticalMercatorProjection>
 {
     /// <summary>
     /// Instantiate an elliptical Mercator projection with WGS84 as Ellipsoid
@@ -23,6 +23,28 @@ public sealed class EllipticalMercatorProjection : GlobalMercatorProjection, IEq
     public EllipticalMercatorProjection(Ellipsoid referenceGlobe)
         : base(referenceGlobe)
     {
+    }
+
+    /// <summary>
+    /// Two projections are considered equal if they are based on the same reference globe.
+    /// </summary>
+    /// <param name="other">The projection to compare against</param>
+    /// <returns>True if they are equal</returns>
+    public bool Equals(EllipticalMercatorProjection? other)
+    {
+        return IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+    {
+        return obj is MercatorProjection other && IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return ReferenceGlobe.GetHashCode();
     }
 
     // The implementation is based on the recommendations of the OpenStreetMap project-

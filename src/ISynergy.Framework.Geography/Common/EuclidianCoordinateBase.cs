@@ -55,7 +55,7 @@ public abstract class EuclidianCoordinateBase
     /// <returns>True if they belong to the same projection, false otherwise</returns>
     public virtual bool IsSameProjection(EuclidianCoordinateBase other)
     {
-        return other is not null && other.Projection.Equals(Projection);
+        return other is not null && other.Projection.ReferenceGlobe.Equals(Projection.ReferenceGlobe);
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ public abstract class EuclidianCoordinateBase
         if (!IsSameProjection(other))
             return false;
 
-        return other.Projection.Equals(Projection) &&
+        return other.Projection.ReferenceGlobe.Equals(Projection.ReferenceGlobe) &&
                 other.X.IsApproximatelyEqual(X, precision) &&
                 other.Y.IsApproximatelyEqual(Y, precision);
     }

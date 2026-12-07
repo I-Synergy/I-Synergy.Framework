@@ -7,13 +7,35 @@ namespace ISynergy.Framework.Geography.Projection;
 /// This is the Mercator projection assuming the earth is a perfect sphere.
 /// It's less exact, but the math is slightly easier and thus faster.
 /// </summary>
-public sealed class SphericalMercatorProjection : GlobalMercatorProjection, IEquatable<MercatorProjection>
+public sealed class SphericalMercatorProjection : GlobalMercatorProjection, IEquatable<SphericalMercatorProjection>
 {
     /// <summary>
     /// Instantiate a spherical Mercator projection
     /// </summary>
     public SphericalMercatorProjection() : base(Ellipsoid.Sphere)
     {
+    }
+
+    /// <summary>
+    /// Two projections are considered equal if they are based on the same reference globe.
+    /// </summary>
+    /// <param name="other">The projection to compare against</param>
+    /// <returns>True if they are equal</returns>
+    public bool Equals(SphericalMercatorProjection? other)
+    {
+        return IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+    {
+        return obj is MercatorProjection other && IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return ReferenceGlobe.GetHashCode();
     }
 
     /// <summary>

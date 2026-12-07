@@ -8,7 +8,7 @@ namespace ISynergy.Framework.Geography.Utm;
 /// <summary>
 /// The Universal Transverse Mercator Projection
 /// </summary>
-public sealed class UtmProjection : MercatorProjection, IEquatable<MercatorProjection>
+public sealed class UtmProjection : MercatorProjection, IEquatable<UtmProjection>
 {
     /// <summary>
     /// Instantiate an UTM projection with WGS84 as reference
@@ -26,6 +26,28 @@ public sealed class UtmProjection : MercatorProjection, IEquatable<MercatorProje
         : base(referenceGlobe)
     {
         _m = new MathConsts(referenceGlobe);
+    }
+
+    /// <summary>
+    /// Two projections are considered equal if they are based on the same reference globe.
+    /// </summary>
+    /// <param name="other">The projection to compare against</param>
+    /// <returns>True if they are equal</returns>
+    public bool Equals(UtmProjection? other)
+    {
+        return IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+    {
+        return obj is MercatorProjection other && IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return ReferenceGlobe.GetHashCode();
     }
 
     /// <summary>

@@ -86,3 +86,12 @@ Plan: `.ai/plans/sonar-issues-cleanup.md`
 - Directory.Build.props (repo root) still carries a NoWarn list (1701;1702;CS1591;CS8002;...;S107;MAUIX2005). Not changed in this round (out of the twelve issues); needs a decision.
 - Verification (Release, MSBUILDDISABLENODEREUSE=1, -nodeReuse:false -maxcpucount:1, one build at a time): Geography.Tests 164/0/0; Core.Tests 826/0/0; AspNetCore.Tests 49/0/0; UI.Maui.Windows.Tests 290/0/5. Each build 0 warnings, 0 errors (UI.Maui.Windows build also built Sample.Maui as a dependency; no sample was run).
 - Line endings: all 11 changed files keep CRLF (numstat 1/1 per file, no whole-file churn).
+
+### Round H4 (MercatorProjection S3897 vs S4035, no suppression)
+- The Round H3 fix (public `Equals(MercatorProjection?)` kept on the base) is superseded. The abstract base now declares no equality members (no Equals, no GetHashCode, no operators). The protected helper `IsSameReferenceGlobe(MercatorProjection?)` shares the comparison.
+- Sealed leaves implement `IEquatable<TSelf>` (Elliptical, Spherical, UtmProjection) with `Equals(TSelf?)`, `Equals(object)` (any MercatorProjection with the same reference globe, as before, so cross-leaf equality is unchanged) and `GetHashCode` (ReferenceGlobe), same value semantics as before.
+- Call sites that compared a base-typed projection by value (would have silently become reference equality): EuclidianCoordinateBase.IsSameProjection and IsApproximatelyEqual, UtmGrid.Equals, MercatorProjection.EuclidianDistance. They now compare `ReferenceGlobe` directly or use the protected helper. Hash codes of EuclidianCoordinate/UtmCoordinate/UtmGrid already used ReferenceGlobe or Ordinal: unchanged.
+- Tests: no test called Equals on a base-typed projection (UtmGridTests Assert.AreEqual compares the same instance). No test changed; Geography.Tests stays 164.
+- Docs: MercatorProjection.md paragraph rewritten. CHANGELOG Unreleased BREAKING entry rewritten (BOM kept).
+- Verification (Release, MSBUILDDISABLENODEREUSE=1, -nodeReuse:false -maxcpucount:1, one build at a time): Geography.Tests build 0 warnings, 0 errors (net11.0); Geography library net10.0 build 0 warnings, 0 errors; Geography.Tests 164/0/0. Only other project referencing MercatorProjection: none (grep over the solution sources).
+- Line endings: all changed files keep CRLF (numstat 1/1 for CHANGELOG, MercatorProjection.md, UtmGrid, EuclidianCoordinateBase; leaves and base are targeted edits).

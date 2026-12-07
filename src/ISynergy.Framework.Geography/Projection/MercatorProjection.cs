@@ -68,26 +68,14 @@ public abstract class MercatorProjection
     public abstract GlobalCoordinates FromEuclidian(EuclidianCoordinateBase xy);
 
     /// <summary>
-    /// Two projections are considered Equal if they are based on
-    /// the same Reference-Globe
+    /// Check whether another projection is based on the same reference globe.
+    /// The sealed projections use this to implement value equality; the base type declares no equality itself.
     /// </summary>
     /// <param name="other">The projection to compare against</param>
-    /// <returns>True if they are equal</returns>
-    public bool Equals(MercatorProjection? other)
+    /// <returns>True if both projections use the same reference globe</returns>
+    protected bool IsSameReferenceGlobe(MercatorProjection? other)
     {
         return null != other && other.ReferenceGlobe.Equals(ReferenceGlobe);
-    }
-
-    /// <inheritdoc />
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as MercatorProjection);
-    }
-
-    /// <inheritdoc />
-    public override int GetHashCode()
-    {
-        return ReferenceGlobe.GetHashCode();
     }
 
     #region Latitude/Longitude limits
@@ -158,7 +146,7 @@ public abstract class MercatorProjection
 
         ArgumentNullException.ThrowIfNull(point2);
 
-        if (!(point1.Projection.Equals(this) && point2.Projection.Equals(this)))
+        if (!(point1.Projection.IsSameReferenceGlobe(this) && point2.Projection.IsSameReferenceGlobe(this)))
             throw new ArgumentException(LanguageService.Default.GetString("POINT_NOT_OWNED"), nameof(point1));
 
         return point1.DistanceTo(point2);
