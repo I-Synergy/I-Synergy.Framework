@@ -1,6 +1,5 @@
 using Microsoft.Maui.Controls.Xaml;
 using ISynergy.Framework.Core.Extensions;
-using ISynergy.Framework.Core.Validation;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 
@@ -12,7 +11,7 @@ namespace ISynergy.Framework.UI.Markup;
 public class EnumCollectionExtension : IMarkupExtension<List<Enum>>
 {
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)]
-    public required Type EnumType { get; set; }
+    public Type? EnumType { get; set; }
 
     public EnumCollectionExtension()
         : base()
@@ -27,7 +26,7 @@ public class EnumCollectionExtension : IMarkupExtension<List<Enum>>
 
     public List<Enum> ProvideValue(IServiceProvider serviceProvider)
     {
-        Argument.IsNotNull(EnumType);
+        ArgumentNullException.ThrowIfNull(EnumType);
         return EnumType.ToList();
     }
 
