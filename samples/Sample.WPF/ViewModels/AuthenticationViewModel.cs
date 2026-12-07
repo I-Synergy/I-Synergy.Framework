@@ -164,7 +164,7 @@ public class AuthenticationViewModel : ViewModel
     public AsyncRelayCommand SignUpCommand { get; private set; }
     public AsyncRelayCommand ForgotPasswordCommand { get; private set; }
 
-    public AuthenticationViewModel( // NOSONAR - high complexity is inherent in authentication validation setup
+    public AuthenticationViewModel(
         ICommonServices commonServices,
         Sample.Abstractions.Services.IAuthenticationService authenticationService,
         IDialogService dialogService,

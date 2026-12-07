@@ -26,7 +26,7 @@ internal class LabelPrinterService : ILabelPrinterService
     /// </summary>
     public LabelPrinterService()
     {
-        DymoSDK.App.Init(); // NOSONAR
+        DymoSDK.App.Init();
 
         _label = DymoLabel.LabelSharedInstance;
     }

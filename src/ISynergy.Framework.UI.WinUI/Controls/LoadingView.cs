@@ -190,7 +190,7 @@ public partial class LoadingView : Page
         mainGrid.Background = (Brush)Application.Current.Resources["TintedBackgroundBrush"];
 
         // Add background element based on type
-        if (_backgroundImage is not null) // NOSONAR
+        if (_backgroundImage is not null)
         {
             mainGrid.Children.Add(_backgroundImage);
         }

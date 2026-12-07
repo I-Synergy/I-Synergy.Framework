@@ -44,7 +44,7 @@ public abstract class View : ContentPage, IView
     /// Initializes a new instance of the view class.
     /// </summary>
     /// <param name="viewModelType"></param>
-    protected View(Type viewModelType) // NOSONAR
+    protected View(Type viewModelType)
     : this()
     {
         Argument.IsNotNull(viewModelType);

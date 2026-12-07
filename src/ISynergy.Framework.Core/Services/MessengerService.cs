@@ -214,7 +214,7 @@ public sealed class MessengerService : IMessengerService
     /// <param name="message">The message to send to registered recipients.</param>
     /// <param name="targetType">The type of recipients that will receive the message, or <see langword="null"/> for any.</param>
     /// <param name="token">A token for a messaging channel, or <see langword="null"/>.</param>
-    public void SendToTargetOrType<TMessage>( // NOSONAR
+    public void SendToTargetOrType<TMessage>(
         TMessage message,
         Type? targetType,
         object? token)

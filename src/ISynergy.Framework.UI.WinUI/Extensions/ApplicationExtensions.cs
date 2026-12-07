@@ -6,7 +6,7 @@ namespace ISynergy.Framework.UI.Extensions;
 
 public static class ApplicationExtensions
 {
-    public static Microsoft.UI.Xaml.Application SetApplicationColor(this Microsoft.UI.Xaml.Application application, Color color) // NOSONAR
+    public static Microsoft.UI.Xaml.Application SetApplicationColor(this Microsoft.UI.Xaml.Application application, Color color)
     {
         // Remove existing theme dictionaries: either a dynamic IThemeResourceDictionary,
         // or a XAML-backed theme dict identified by its source URI.

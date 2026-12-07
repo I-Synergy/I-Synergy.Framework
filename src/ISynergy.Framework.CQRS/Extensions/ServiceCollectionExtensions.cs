@@ -133,7 +133,7 @@ public static class ServiceCollectionExtensions
             throw new InvalidOperationException($"Service of type {serviceType.Name} is not registered.");
         }
 
-        foreach (var descriptor in descriptors) // NOSONAR
+        foreach (var descriptor in descriptors)
         {
             var index = services.IndexOf(descriptor);
             services.Remove(descriptor);
@@ -175,11 +175,11 @@ public static class ServiceCollectionExtensions
             .Where(t => t.GetInterfaces().Any(i => IsCommandHandlerInterface(i)))
             .ToList();
 
-        foreach (var handlerType in handlerTypes) // NOSONAR
+        foreach (var handlerType in handlerTypes)
         {
             var handlerInterfaces = handlerType.GetInterfaces().Where(IsCommandHandlerInterface);
 
-            foreach (var handlerInterface in handlerInterfaces) // NOSONAR
+            foreach (var handlerInterface in handlerInterfaces)
             {
                 services.AddScoped(handlerInterface, handlerType);
             }
@@ -195,11 +195,11 @@ public static class ServiceCollectionExtensions
             .Where(t => t.GetInterfaces().Any(i => IsQueryHandlerInterface(i)))
             .ToList();
 
-        foreach (var handlerType in handlerTypes) // NOSONAR
+        foreach (var handlerType in handlerTypes)
         {
             var handlerInterfaces = handlerType.GetInterfaces().Where(IsQueryHandlerInterface);
 
-            foreach (var handlerInterface in handlerInterfaces) // NOSONAR
+            foreach (var handlerInterface in handlerInterfaces)
             {
                 services.AddScoped(handlerInterface, handlerType);
             }

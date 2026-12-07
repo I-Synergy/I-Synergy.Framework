@@ -33,7 +33,7 @@ public class RedBlackTreeDictionary<TKey, TValue> : IDictionary<TKey, TValue>
     ///   Creates a new <see cref="RedBlackTreeDictionary{TKey, TValue}"/>.
     /// </summary>
     /// 
-    public RedBlackTreeDictionary(IComparer<TKey> comparer) // NOSONAR
+    public RedBlackTreeDictionary(IComparer<TKey> comparer)
     {
         ArgumentNullException.ThrowIfNull(comparer);
 
