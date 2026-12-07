@@ -20,7 +20,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI;
 

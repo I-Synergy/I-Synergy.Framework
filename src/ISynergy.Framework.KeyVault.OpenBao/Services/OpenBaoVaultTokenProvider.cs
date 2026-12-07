@@ -12,13 +12,13 @@ namespace ISynergy.Framework.KeyVault.OpenBao.Services;
 /// <remarks>
 /// <para>
 /// <strong>Security notice:</strong> This provider supports reading the root token either from
-/// <see cref="KeyVaultOptions.Token"/> (for backward compatibility only) or from a local
+/// <c>KeyVaultOptions:Token</c> (for backward compatibility only) or from a local
 /// <c>vault-state.json</c> file. Both mechanisms carry inherent risks in production environments:
 /// </para>
 /// <list type="bullet">
 ///   <item><description>
 ///     <strong>Preferred:</strong> Set the <c>VAULT_TOKEN</c> environment variable and supply it via
-///     <see cref="KeyVaultOptions.Token"/> (sourced from the environment, not from <c>appsettings.json</c>).
+///     <c>KeyVaultOptions:Token</c> (sourced from the environment, not from <c>appsettings.json</c>).
 ///   </description></item>
 ///   <item><description>
 ///     <strong>vault-state.json:</strong> This file is written in plaintext by the VaultInitializer.
@@ -42,7 +42,7 @@ public sealed class OpenBaoVaultTokenProvider(
     /// <remarks>
     /// Token resolution order:
     /// <list type="number">
-    ///   <item><description><see cref="KeyVaultOptions.Token"/>, if present and non-empty.</description></item>
+    ///   <item><description><c>KeyVaultOptions:Token</c>, if present and non-empty.</description></item>
     ///   <item><description>The <c>RootToken</c> field read from the JSON vault-state file whose path is
     ///       resolved via <see cref="VaultStateOptions.StateDirectory"/>, defaulting to <c>.secrets/vault-state</c>.
     ///       The environment variable <c>VaultStateOptions__StateDirectory</c> is supported via the standard

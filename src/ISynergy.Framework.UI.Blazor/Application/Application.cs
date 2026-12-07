@@ -14,7 +14,6 @@ using Microsoft.Extensions.Options;
 using System.Diagnostics;
 using System.Globalization;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI;
 

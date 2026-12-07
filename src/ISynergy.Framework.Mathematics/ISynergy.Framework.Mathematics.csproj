@@ -5,7 +5,6 @@
         <PackageId>I-Synergy.Framework.Mathematics</PackageId>
         <Description>I-Synergy Mathematics Framework</Description>
         <PackageTags>I-Synergy, Framework, Mathematics</PackageTags>
-        <NoWarn>CS8981;CS1591</NoWarn>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <Nullable>disable</Nullable>
         <!--

@@ -1,21 +1,22 @@
-namespace Sample.Monitor.SignalR;
+using ISynergy.Framework.AspNetCore.Monitoring.Extensions;
 
-public class Program
+// Minimal hosting: the pipeline that used to live in Startup (ConfigureServices/Configure) is registered here.
+var builder = WebApplication.CreateBuilder(args);
+
+// Override if you want to use custom implementation.
+builder.Services.AddMonitorSignalR<object>();
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
 {
-    /// <summary>
-    /// Default constructor.
-    /// </summary>
-    protected Program() { }
-
-    public static void Main(string[] args)
-    {
-        CreateHostBuilder(args).Build().Run();
-    }
-
-    public static IHostBuilder CreateHostBuilder(string[] args) =>
-        Host.CreateDefaultBuilder(args)
-            .ConfigureWebHostDefaults(webBuilder =>
-            {
-                webBuilder.UseStartup<Startup>();
-            });
+    app.UseDeveloperExceptionPage();
 }
+
+app.UseRouting();
+
+app.UseMonitorSignalR();
+
+app.MapGet("/", (RequestDelegate)(context => context.Response.WriteAsync("Hello World!")));
+
+app.Run();

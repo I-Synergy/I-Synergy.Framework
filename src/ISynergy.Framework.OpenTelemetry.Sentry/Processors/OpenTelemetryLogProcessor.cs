@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using OpenTelemetry;
 using OpenTelemetry.Logs;
 
-#pragma warning disable S3267 // foreach loop uses side-effects; cannot be simplified to LINQ
 
 namespace ISynergy.Framework.OpenTelemetry.Sentry.Processors;
 /// <summary>
@@ -30,11 +29,8 @@ internal class OpenTelemetryLogProcessor : BaseProcessor<LogRecord>
                 };
 
                 // Add attributes as tags
-                foreach (var attr in data.Attributes.EnsureNotNull()) // NOSONAR
-                {
-                    if (attr.Value is not null)
-                        sentryEvent.SetTag(attr.Key, attr.Value.ToString()!);
-                }
+                foreach (var attr in data.Attributes.EnsureNotNull().Where(attr => attr.Value is not null))
+                    sentryEvent.SetTag(attr.Key, attr.Value!.ToString()!);
 
                 SentrySdk.CaptureEvent(sentryEvent);
             }

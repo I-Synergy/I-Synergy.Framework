@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Windows.ApplicationModel.Activation;
 
-#pragma warning disable IDE0130, S1200
 #nullable enable
 
 namespace ISynergy.Framework.UI.Extensions;

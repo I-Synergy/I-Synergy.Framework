@@ -1,8 +1,8 @@
 using ISynergy.Framework.Core.Extensions;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Primitives;
 using System.Net;
 
-#pragma warning disable S3267 // foreach loop builds result with early-return pattern; cannot be safely converted to LINQ
 
 namespace ISynergy.Framework.AspNetCore.Extensions;
 
@@ -56,18 +56,24 @@ public static class HttpRequestExtensions
         }
 
         // Copy the request headers
-        foreach (var header in request.Headers.EnsureNotNull()) // NOSONAR
-        {
-            if (!result.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()) && result.Content is not null)
-            {
-                result.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
-            }
-        }
+        foreach (var header in request.Headers.EnsureNotNull())
+            CopyProxyHeader(result, header);
 
         result.Headers.Host = uri.Authority;
         result.RequestUri = uri;
         result.Method = new HttpMethod(request.Method);
 
         return result;
+    }
+
+    /// <summary>
+    /// Copies one incoming header to the proxied request. A header the request headers reject is copied to its content instead.
+    /// </summary>
+    private static void CopyProxyHeader(HttpRequestMessage result, KeyValuePair<string, StringValues> header)
+    {
+        if (!result.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()) && result.Content is not null)
+        {
+            result.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray());
+        }
     }
 }

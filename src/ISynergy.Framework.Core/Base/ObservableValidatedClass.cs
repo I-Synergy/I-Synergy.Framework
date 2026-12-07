@@ -4,8 +4,6 @@ using ISynergy.Framework.Core.Extensions;
 using System.Collections;
 using System.Collections.ObjectModel;
 
-#pragma warning disable S3267 // foreach loops used to unsubscribe delegates; cannot be LINQ due to collection mutation
-#pragma warning disable S3172 // delegate subtraction is intentional for event handler cleanup
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
@@ -274,14 +272,8 @@ public abstract class ObservableValidatedClass : ObservableClass, IObservableVal
 
             Errors = null;
 
-            if (_errorsChanged is not null)
-            {
-                foreach (var @delegate in _errorsChanged.GetInvocationList())
-                {
-                    if (@delegate is not null)
-                        _errorsChanged -= (EventHandler<DataErrorsChangedEventArgs>)@delegate;
-                }
-            }
+            // Removing every handler of the invocation list leaves no subscribers.
+            _errorsChanged = null;
         }
     }
 

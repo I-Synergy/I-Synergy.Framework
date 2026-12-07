@@ -14,7 +14,6 @@ namespace ISynergy.Framework.Core.Base;
 
 // S3881: this type has no finalizer, so GC.SuppressFinalize() is deliberately omitted (Sonar S3971 forbids
 // calling it without a finalizer). Adding it would break the repository-wide dispose convention.
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
 public abstract class ObservableClass : IObservableClass
 {
@@ -336,4 +335,3 @@ public abstract class ObservableClass : IObservableClass
     }
     #endregion
 }
-#pragma warning restore S3881

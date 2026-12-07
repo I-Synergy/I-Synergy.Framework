@@ -15,9 +15,7 @@ namespace ISynergy.Framework.UI.Services;
 public class ClipboardService : IClipboardService
 {
     [StructLayout(LayoutKind.Sequential)]
-#pragma warning disable S101 // Win32 P/Invoke interop struct name must match the native type.
-    private struct BITMAPINFOHEADER
-#pragma warning restore S101
+    private struct BitmapInfoHeader
     {
         public int biSize;
         public int biWidth;
@@ -33,9 +31,7 @@ public class ClipboardService : IClipboardService
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 2)]
-#pragma warning disable S101 // Win32 P/Invoke interop struct name must match the native type.
-    private struct BITMAPFILEHEADER
-#pragma warning restore S101
+    private struct BitmapFileHeader
     {
         public static readonly short BM = 0x4d42;
 
@@ -62,22 +58,22 @@ public class ClipboardService : IClipboardService
             var buffer = new byte[Convert.ToInt32(memoryStream.Length - 1) + 1];
             _ = memoryStream.Read(buffer, 0, buffer.Length);
 
-            BITMAPINFOHEADER iInfoHeader = BinaryConverter.FromByteArray<BITMAPINFOHEADER>(buffer);
+            BitmapInfoHeader iInfoHeader = BinaryConverter.FromByteArray<BitmapInfoHeader>(buffer);
 
-            var fileHeaderSize = Marshal.SizeOf<BITMAPFILEHEADER>();
+            var fileHeaderSize = Marshal.SizeOf<BitmapFileHeader>();
             var infoHeaderSize = iInfoHeader.biSize;
             var fileSize = fileHeaderSize + iInfoHeader.biSize + iInfoHeader.biSizeImage;
 
-            var header = new BITMAPFILEHEADER
+            var header = new BitmapFileHeader
             {
-                bfType = BITMAPFILEHEADER.BM,
+                bfType = BitmapFileHeader.BM,
                 bfSize = fileSize,
                 bfReserved1 = 0,
                 bfReserved2 = 0,
                 bfOffBits = fileHeaderSize + infoHeaderSize + iInfoHeader.biClrUsed * 4
             };
 
-            var bytes = BinaryConverter.ToByteArray<BITMAPFILEHEADER>(header);
+            var bytes = BinaryConverter.ToByteArray<BitmapFileHeader>(header);
 
             var stream = new MemoryStream();
             stream.Write(bytes, 0, fileHeaderSize);

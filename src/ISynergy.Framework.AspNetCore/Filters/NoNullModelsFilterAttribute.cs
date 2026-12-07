@@ -2,7 +2,6 @@ using ISynergy.Framework.Core.Extensions;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 
-#pragma warning disable S3267 // foreach loop builds key list with early-return; cannot be converted to LINQ
 
 namespace ISynergy.Framework.AspNetCore.Filters;
 
@@ -33,7 +32,7 @@ public sealed class NoNullModelsFilterAttribute : ActionFilterAttribute
         if (context.ActionArguments.Any(arg => arg.Value is null && !optionalParameters.Contains(arg.Key)))
         {
             var args = context.ActionArguments.Where(arg => arg.Value is null).ToList();
-            foreach (var arg in args.EnsureNotNull()) // NOSONAR
+            foreach (var arg in args.EnsureNotNull())
             {
                 context.ModelState.TryAddModelError(arg.Key, $"The {arg.Key} field is required.");
             }

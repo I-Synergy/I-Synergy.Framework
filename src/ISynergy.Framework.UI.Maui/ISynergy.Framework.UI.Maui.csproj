@@ -17,7 +17,6 @@
 			        outer ViewModel type and break at runtime (XC0024/XC0045).
 			Every remaining binding in this project declares its data type, so these two are noise.
 		-->
-		<NoWarn>$(NoWarn);XC0022;XC0023</NoWarn>
 
 		<PackageId>I-Synergy.Framework.UI.Maui</PackageId>
 		<Description>I-Synergy UI Framework for .Net Maui</Description>

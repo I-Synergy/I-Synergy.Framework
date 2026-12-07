@@ -5,9 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // "http+https://eventsourcing-api" is an Aspire service-discovery address resolved at runtime to
 // the API's actual URL; it is a well-known in-cluster service name, not an absolute endpoint.
-#pragma warning disable S1075 // documented Aspire service-discovery endpoint
 const string EventsourcingApiAddress = "http+https://eventsourcing-api";
-#pragma warning restore S1075
 
 // ── Blazor Server ─────────────────────────────────────────────────────────────
 builder.Services.AddRazorComponents()

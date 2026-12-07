@@ -34,9 +34,7 @@ public static class NetworkUtility
             // S1313: these are the published, well-known public DNS resolver addresses used to probe
             // connectivity; they are not configurable endpoints and contain no sensitive data.
             // Try multiple reliable DNS servers in case one fails
-            #pragma warning disable S1313 // well-known public DNS resolver addresses
             string[] hosts = { "8.8.8.8", "1.1.1.1", "8.8.4.4" };
-            #pragma warning restore S1313
 
             foreach (var host in hosts)
             {
@@ -79,20 +77,6 @@ public static class NetworkUtility
 
         return "127.0.0.1";
     }
-
-    /// <summary>
-    /// Gets the internet IP address synchronously. This method blocks the calling thread.
-    /// Consider using GetInternetIPAddressAsync() instead.
-    /// </summary>
-    /// <returns>The IP address or "127.0.0.1" if unable to retrieve.</returns>
-    // S1133: kept for binary compatibility with existing consumers; removal would be a breaking public API change.
-    #pragma warning disable S1133 // obsolete public API kept for backward compatibility
-    [Obsolete("Use GetInternetIPAddressAsync() instead. This method can cause deadlocks.")]
-    public static string GetInternetIPAddress()
-    {
-        return GetInternetIPAddressAsync().GetAwaiter().GetResult();
-    }
-    #pragma warning restore S1133
 
     /// <summary>
     /// Determines whether [is valid ip] [the specified test address].

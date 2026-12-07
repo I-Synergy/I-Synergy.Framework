@@ -58,14 +58,8 @@ public sealed class WindowsAppSdkHostBuilder<[DynamicallyAccessedMembers(Dynamic
         _hostingEnvironment.ContentRootFileProvider = _defaultProvider = new PhysicalFileProvider(_hostingEnvironment.ContentRootPath);
 
         _services.AddSingleton<TApp>();
-#pragma warning disable CS0618
-        _services.AddSingleton<IHostingEnvironment>(_hostingEnvironment);
-#pragma warning restore CS0618
         _services.AddSingleton<IHostEnvironment>(_hostingEnvironment);
         _services.AddSingleton<IConfiguration>(_ => _configuration);
-#pragma warning disable CS0618
-        _services.AddSingleton(s => (IApplicationLifetime)s.GetService<IHostApplicationLifetime>()!);
-#pragma warning restore CS0618
         _services.AddSingleton<IHostApplicationLifetime, ApplicationLifetime>();
         _services.AddSingleton<IHostLifetime, ConsoleLifetime>();
         _services.AddOptions().Configure<HostOptions>(options => options.Initialize(_configuration));

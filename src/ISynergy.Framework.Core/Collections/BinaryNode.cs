@@ -11,7 +11,6 @@ namespace ISynergy.Framework.Core.Collections;
 [Serializable]
 // S4035: this is a public base class that cannot be sealed without breaking derived node types such as
 // RedBlackTreeNode<T>; the equality members are inherited by those extensible node types by design.
-#pragma warning disable S4035 // public base class designed for inheritance
 public class BinaryNode<TNode> : IEquatable<TNode>, IBinaryTreeNode<TNode>
     where TNode : BinaryNode<TNode>
 {
@@ -67,4 +66,3 @@ public class BinaryNode<TNode> : IEquatable<TNode>, IBinaryTreeNode<TNode>
     }
 
 }
-#pragma warning restore S4035

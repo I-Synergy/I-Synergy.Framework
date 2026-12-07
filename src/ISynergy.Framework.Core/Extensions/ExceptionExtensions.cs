@@ -4,8 +4,6 @@ using System.Collections;
 using System.Text;
 using System.Text.RegularExpressions;
 
-#pragma warning disable S3776 // cognitive complexity is inherent in exception formatting logic
-#pragma warning disable S3427 // 2-param overload is intentional backward-compatible wrapper; default params in full overload are by design
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -125,7 +123,7 @@ public static class ExceptionExtensions
     /// <param name="includeEnvironmentStack">Whether to include the environment stack trace.</param>
     /// <param name="sanitizeSensitiveData">Whether to sanitize sensitive data from the output.</param>
     /// <returns>Formatted exception message with stack trace</returns>
-    public static string ToMessage( // NOSONAR
+    public static string ToMessage(
         this Exception exception,
         string environmentStackTrace,
         ExceptionVerbosityLevels verbosity = ExceptionVerbosityLevels.Full,
@@ -144,59 +142,10 @@ public static class ExceptionExtensions
             sb.AppendLine($"Message: {exceptionMessage}");
 
             if (verbosity >= ExceptionVerbosityLevels.Standard)
-            {
-                // Add exception data if available
-                if (exception.Data.Count > 0)
-                {
-                    sb.AppendLine("Exception Data:");
-                    foreach (DictionaryEntry entry in exception.Data)
-                    {
-                        var value = entry.Value?.ToString() ?? string.Empty;
-                        if (sanitizeSensitiveData)
-                            value = SanitizeSensitiveData(value);
-                        sb.AppendLine($"  {entry.Key}: {value}");
-                    }
-                }
-
-                // Add specialized exception information
-                AppendSpecializedExceptionInfo(sb, exception);
-
-                // Handle AggregateException specially
-                if (exception is AggregateException aggregateException)
-                {
-                    AppendAggregateException(sb, aggregateException, verbosity, sanitizeSensitiveData);
-                }
-                else if (exception.InnerException is not null)
-                {
-                    // Add inner exception details with recursion limit
-                    AppendInnerExceptions(sb, exception.InnerException, verbosity, sanitizeSensitiveData);
-                }
-            }
+                AppendStandardDetails(sb, exception, verbosity, sanitizeSensitiveData);
 
             if (verbosity == ExceptionVerbosityLevels.Full)
-            {
-                // Add stack trace information
-                var stackTrace = exception.StackTrace ?? string.Empty;
-                if (sanitizeSensitiveData)
-                    stackTrace = SanitizeSensitiveData(stackTrace);
-                
-                var stackTraceLines = GetStackTraceLines(stackTrace);
-
-                if (includeEnvironmentStack && !string.IsNullOrEmpty(environmentStackTrace))
-                {
-                    var envStackTrace = sanitizeSensitiveData ? SanitizeSensitiveData(environmentStackTrace) : environmentStackTrace;
-                    var environmentStackTraceLines = GetEnvironmentStackTraceLines(envStackTrace);
-                    stackTraceLines ??= new List<string>();
-                    stackTraceLines.AddRange(environmentStackTraceLines);
-                }
-
-                if (stackTraceLines?.Count > 0)
-                {
-                    var fullStackTrace = string.Join(Environment.NewLine, stackTraceLines);
-                    sb.AppendLine("Stack trace:");
-                    sb.AppendLine(fullStackTrace);
-                }
-            }
+                AppendStackTrace(sb, exception, environmentStackTrace, includeEnvironmentStack, sanitizeSensitiveData);
 
             var result = sb.ToString();
             return sanitizeSensitiveData ? SanitizeSensitiveData(result) : result;
@@ -209,14 +158,61 @@ public static class ExceptionExtensions
     }
 
     /// <summary>
-    /// Provides full stack trace for the exception that occurred (backward compatibility).
+    /// Appends the data, specialized information and inner exception details of an exception.
     /// </summary>
-    /// <param name="exception">Exception object.</param>
-    /// <param name="environmentStackTrace">Environment stack trace, for pulling additional stack frames.</param>
-    /// <returns>Formatted exception message with stack trace</returns>
-    public static string ToMessage(this Exception exception, string environmentStackTrace)
+    private static void AppendStandardDetails(StringBuilder sb, Exception exception, ExceptionVerbosityLevels verbosity, bool sanitizeSensitiveData)
     {
-        return ToMessage(exception, environmentStackTrace, ExceptionVerbosityLevels.Full, true, true);
+        AppendExceptionData(sb, exception.Data, sanitizeSensitiveData);
+
+        AppendSpecializedExceptionInfo(sb, exception);
+
+        // Handle AggregateException specially
+        if (exception is AggregateException aggregateException)
+            AppendAggregateException(sb, aggregateException, verbosity, sanitizeSensitiveData);
+        else if (exception.InnerException is not null)
+            AppendInnerExceptions(sb, exception.InnerException, verbosity, sanitizeSensitiveData);
+    }
+
+    /// <summary>
+    /// Appends the entries of an exception's <c>Data</c> dictionary, when there are any.
+    /// </summary>
+    private static void AppendExceptionData(StringBuilder sb, IDictionary data, bool sanitizeSensitiveData)
+    {
+        if (data.Count == 0)
+            return;
+
+        sb.AppendLine("Exception Data:");
+        foreach (DictionaryEntry entry in data)
+        {
+            var value = entry.Value?.ToString() ?? string.Empty;
+            if (sanitizeSensitiveData)
+                value = SanitizeSensitiveData(value);
+            sb.AppendLine($"  {entry.Key}: {value}");
+        }
+    }
+
+    /// <summary>
+    /// Appends the stack trace of the exception, optionally followed by the environment stack frames.
+    /// </summary>
+    private static void AppendStackTrace(StringBuilder sb, Exception exception, string environmentStackTrace, bool includeEnvironmentStack, bool sanitizeSensitiveData)
+    {
+        var stackTrace = exception.StackTrace ?? string.Empty;
+        if (sanitizeSensitiveData)
+            stackTrace = SanitizeSensitiveData(stackTrace);
+
+        var stackTraceLines = GetStackTraceLines(stackTrace);
+
+        if (includeEnvironmentStack && !string.IsNullOrEmpty(environmentStackTrace))
+        {
+            var envStackTrace = sanitizeSensitiveData ? SanitizeSensitiveData(environmentStackTrace) : environmentStackTrace;
+            stackTraceLines.AddRange(GetEnvironmentStackTraceLines(envStackTrace));
+        }
+
+        if (stackTraceLines.Count > 0)
+        {
+            sb.AppendLine("Stack trace:");
+            sb.AppendLine(string.Join(Environment.NewLine, stackTraceLines));
+        }
     }
 
     /// <summary>
@@ -251,7 +247,7 @@ public static class ExceptionExtensions
     /// <param name="sanitizeSensitiveData">Whether to sanitize sensitive data.</param>
     /// <param name="currentDepth">Current recursion depth.</param>
     /// <param name="maxDepth">Maximum recursion depth.</param>
-    private static void AppendInnerExceptions( // NOSONAR
+    private static void AppendInnerExceptions(
         StringBuilder sb,
         Exception innerException,
         ExceptionVerbosityLevels verbosity,
@@ -272,17 +268,8 @@ public static class ExceptionExtensions
         sb.AppendLine($"Inner exception: {innerException.GetType().FullName}");
         sb.AppendLine($"Message: {innerMessage}");
 
-        if (verbosity == ExceptionVerbosityLevels.Full && innerException.Data.Count > 0)
-        {
-            sb.AppendLine("Exception Data:");
-            foreach (DictionaryEntry entry in innerException.Data)
-            {
-                var value = entry.Value?.ToString() ?? string.Empty;
-                if (sanitizeSensitiveData)
-                    value = SanitizeSensitiveData(value);
-                sb.AppendLine($"  {entry.Key}: {value}");
-            }
-        }
+        if (verbosity == ExceptionVerbosityLevels.Full)
+            AppendExceptionData(sb, innerException.Data, sanitizeSensitiveData);
 
         if (innerException.InnerException is not null)
             AppendInnerExceptions(sb, innerException.InnerException, verbosity, sanitizeSensitiveData, currentDepth + 1, maxDepth);

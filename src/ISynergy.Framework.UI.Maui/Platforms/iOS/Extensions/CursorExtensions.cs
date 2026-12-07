@@ -4,7 +4,6 @@ using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Platform;
 using UIKit;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI.Extensions;
 public static class CursorExtensions

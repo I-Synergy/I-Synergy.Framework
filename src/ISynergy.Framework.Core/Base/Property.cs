@@ -12,7 +12,6 @@ namespace ISynergy.Framework.Core.Base;
 /// <typeparam name="T"></typeparam>
 /// <seealso cref="IProperty{T}" />
 // S3881: no finalizer on this type, so GC.SuppressFinalize() is omitted (Sonar S3971 forbids it).
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 public class Property<T> : IProperty<T>, IDisposable
 {
     /// <summary>
@@ -172,4 +171,3 @@ public class Property<T> : IProperty<T>, IDisposable
             ValueChanged = null;
     }
 }
-#pragma warning restore S3881

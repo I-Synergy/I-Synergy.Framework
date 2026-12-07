@@ -216,7 +216,7 @@ ISynergy.Framework.AspNetCore/
 │   └── IJwtTokenService
 │
 └── Options/                   # Configuration options
-    ├── CORSOptions
+    ├── CorsOptions
     └── TelemetryOptions
 ```
 
@@ -574,7 +574,7 @@ using ISynergy.Framework.AspNetCore.Options;
 // In Program.cs
 var corsOptions = builder.Configuration
     .GetSection("CORS")
-    .Get<CORSOptions>();
+    .Get<CorsOptions>();
 
 builder.Services.AddCors(options =>
 {

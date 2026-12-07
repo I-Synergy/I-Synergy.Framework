@@ -15,6 +15,7 @@
   <ItemGroup>
     <!-- The OpenBao provider reads the internal backing store of the legacy KeyVaultOptions.Token. -->
     <InternalsVisibleTo Include="ISynergy.Framework.KeyVault.OpenBao" />
+    <InternalsVisibleTo Include="ISynergy.Framework.KeyVault.OpenBao.Tests" />
   </ItemGroup>
 
 </Project>

@@ -8,7 +8,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Windows.ApplicationModel.Activation;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI.Extensions;
 

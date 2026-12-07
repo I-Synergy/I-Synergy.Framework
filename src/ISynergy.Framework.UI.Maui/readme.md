@@ -49,7 +49,7 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
 
         builder
-            .UseMauiApp<App>()
+            .UseMauiAppForCurrentHead<App>()
             .ConfigureLogging((appBuilder, logging) =>
             {
 #if DEBUG
@@ -73,6 +73,13 @@ public static class MauiProgram
     }
 }
 ```
+
+`UseMauiAppForCurrentHead<App>()` starts the MAUI application for the current head and also registers the
+CommunityToolkit MediaElement handlers. The framework's `LoadingView` renders a `MediaElement` for the splash
+video, so do not call `UseMauiApp<App>()` or `UseMauiCommunityToolkitMediaElement()` yourself: the analyzer
+(MCTME001) requires the toolkit call in the same method as `UseMauiApp<T>()`, which the wrapper provides.
+On Android the registration is skipped below API 26, the minimum the toolkit supports; the splash video is
+not rendered on those devices.
 
 #### Trimming: register views, windows and view models explicitly
 

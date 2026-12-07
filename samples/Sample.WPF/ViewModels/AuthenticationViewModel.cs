@@ -203,7 +203,7 @@ public class AuthenticationViewModel : ViewModel
             AddValidationError(nameof(Username), _commonServices.LanguageService.GetString("WarningUsernameSize"));
         }
 
-        if (string.IsNullOrEmpty(Password) || !Regex.IsMatch(Password, GenericConstants.PasswordRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
+        if (string.IsNullOrEmpty(Password) || !Regex.IsMatch(Password, GenericConstants.CredentialStrengthRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
         {
             AddValidationError(nameof(Password), _commonServices.LanguageService.GetString(WarningPasswordSizeKey));
         }
@@ -231,7 +231,7 @@ public class AuthenticationViewModel : ViewModel
             AddValidationError(nameof(Registration_Password), _commonServices.LanguageService.GetString(WarningPasswordSizeKey));
         }
 
-        if (string.IsNullOrEmpty(Registration_Password) || !Regex.IsMatch(Registration_Password, GenericConstants.PasswordRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
+        if (string.IsNullOrEmpty(Registration_Password) || !Regex.IsMatch(Registration_Password, GenericConstants.CredentialStrengthRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
         {
             AddValidationError(nameof(Registration_Password), _commonServices.LanguageService.GetString(WarningPasswordSizeKey));
         }

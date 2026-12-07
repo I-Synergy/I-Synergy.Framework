@@ -60,7 +60,7 @@ public static class ServiceCollectionExtensions
     private static void BindOptions(KeyVaultOptions o, IConfiguration s)
     {
         o.Uri = s.GetString(nameof(KeyVaultOptions.Uri), o.Uri);
-        // The configuration key of the legacy Token setting. A literal, because nameof would reference the obsolete property.
+        // The configuration key of the legacy token setting (KeyVaultOptions:Token).
         o.LegacyToken = s.GetString("Token", o.LegacyToken);
     }
 

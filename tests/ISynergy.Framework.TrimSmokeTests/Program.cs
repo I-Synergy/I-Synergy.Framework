@@ -56,7 +56,7 @@ void Expect(string name, string expected, Func<string?> test)
 
 Console.WriteLine("Core: type activation");
 Expect("CreateInstance<T>", "0", () => TypeActivator.CreateInstance<System.Text.StringBuilder>().Length.ToString());
-Check("CreateInstance by name", () => TypeActivator.CreateInstance(typeof(System.Text.StringBuilder).AssemblyQualifiedName!).GetType().Name);
+Check("CreateInstance by Type", () => TypeActivator.CreateInstance(typeof(System.Text.StringBuilder)).GetType().Name);
 
 Console.WriteLine("Core: enum helpers");
 Expect("GetUniqueFlags", "Active", () => string.Join(",", SmokeStatus.Active.GetUniqueFlags()));

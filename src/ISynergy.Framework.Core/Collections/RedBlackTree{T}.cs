@@ -1,13 +1,5 @@
 using System.Collections;
 
-#pragma warning disable S907  // goto is required in ported numerical algorithms
-#pragma warning disable S1244 // float equality is intentional in numerical algorithms
-#pragma warning disable S3776 // cognitive complexity is inherent in numerical algorithms
-#pragma warning disable S2368 // object overloads are part of the library API
-#pragma warning disable S1905 // casts may be intentional for type clarity
-#pragma warning disable S1199 // nested blocks required in algorithm implementation
-#pragma warning disable S2589 // null checks after null-forgiving operator are intentional defensive runtime guards
-#pragma warning disable S2589 // null checks after null-forgiving operator are defensive runtime guards
 
 
 namespace ISynergy.Framework.Core.Collections;
@@ -874,6 +866,28 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
             return true;
         }
 
+        if (!HasOrderedChildLinks(n))
+            return false;
+
+        if (n.Color == RedBlackTreeNodeTypes.Red && HasRedChild(n))
+            return false;
+
+        if (!(check_node(n.Right, ref nbl) && check_node(n.Left, ref nbr)))
+            return false;
+
+        if (nbl != nbr)
+            return false;
+
+        nblack = nbl + (n.Color == RedBlackTreeNodeTypes.Black ? 1 : 0);
+
+        return true;
+    }
+
+    /// <summary>
+    ///   Checks that both children, when present, point back to <paramref name="n"/> and are ordered correctly relative to it.
+    /// </summary>
+    private bool HasOrderedChildLinks(RedBlackTreeNode<T> n)
+    {
         if (n.Right is not null && n.Right.Parent != n)
             return false;
 
@@ -886,25 +900,15 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
         if (n.Left is not null && _compare.Compare(n.Left.Value, n.Value) > 0)
             return false;
 
-        if (n.Color == RedBlackTreeNodeTypes.Red)
-        {
-            if (n.Right is not null && n.Right.Color == RedBlackTreeNodeTypes.Red)
-                return false;
-
-            if (n.Left is not null && n.Left.Color == RedBlackTreeNodeTypes.Red)
-                return false;
-        }
-
-        if (!(check_node(n.Right, ref nbl) && check_node(n.Left, ref nbr)))
-            return false;
-
-        if (nbl != nbr)
-            return false;
-
-        nblack = nbl + (n.Color == RedBlackTreeNodeTypes.Black ? 1 : 0);
-
         return true;
     }
+
+    /// <summary>
+    ///   Checks whether a child of <paramref name="n"/> is red (a red node may not have a red child).
+    /// </summary>
+    private static bool HasRedChild(RedBlackTreeNode<T> n) =>
+        (n.Right is not null && n.Right.Color == RedBlackTreeNodeTypes.Red)
+        || (n.Left is not null && n.Left.Color == RedBlackTreeNodeTypes.Red);
 
     internal bool check()
     {

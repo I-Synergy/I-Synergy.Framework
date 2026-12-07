@@ -227,50 +227,6 @@ public static class ModelBuilderExtensions
     }
 
     /// <summary>
-    /// Applies all <see cref="IEntityTypeConfiguration{TEntity}"/> implementations found in the supplied
-    /// assemblies to the <paramref name="modelBuilder"/>.
-    /// </summary>
-    /// <param name="modelBuilder">The model builder.</param>
-    /// <param name="assemblies">The assemblies to scan for configuration types.</param>
-    /// <returns>The <paramref name="modelBuilder"/> for chaining.</returns>
-    /// <remarks>
-    /// This overload scans assemblies at runtime using <see cref="Assembly.GetExportedTypes()"/>, which the
-    /// trimmer cannot analyse. Prefer the <see cref="ApplyModelBuilderConfigurations(ModelBuilder, IReadOnlyList{Type})"/>
-    /// overload that accepts an explicit list of configuration types, which avoids the assembly scan.
-    /// Both overloads rely on EF Core, which is not trim or Native AOT compatible.
-    /// </remarks>
-    // S1133: this overload is kept for backward compatibility (existing callers and binaries);
-    // removal would be a breaking public API change.
-    #pragma warning disable S1133 // obsolete public API kept for backward compatibility
-    [Obsolete("Prefer the overload accepting IReadOnlyList<Type>. This overload scans the exported types of the assemblies at run time.")]
-    [RequiresUnreferencedCode("Builds EF Core model configuration through reflection and expression trees; EF Core itself is not trim compatible.")]
-    public static ModelBuilder ApplyModelBuilderConfigurations(this ModelBuilder modelBuilder, Assembly[] assemblies)
-    {
-        // Get the open generic type for IEntityTypeConfiguration
-        var configurationInterface = typeof(IEntityTypeConfiguration<>);
-
-        // Filter assemblies that contain classes implementing IEntityTypeConfiguration<>
-        var entityAssemblies = assemblies
-            .Where(a => !a.IsDynamic &&
-                        a.GetExportedTypes().Any(t =>
-                            t.IsClass &&
-                            !t.IsAbstract &&
-                            t.GetInterfaces().Any(i =>
-                                i.IsGenericType &&
-                                i.GetGenericTypeDefinition() == configurationInterface)))
-            .ToList();
-
-        // Apply configurations from each relevant assembly
-        foreach (var assembly in entityAssemblies.EnsureNotNull())
-        {
-            modelBuilder.ApplyConfigurationsFromAssembly(assembly);
-        }
-
-        return modelBuilder;
-    }
-    #pragma warning restore S1133
-
-    /// <summary>
     /// Applies the supplied <see cref="IEntityTypeConfiguration{TEntity}"/> implementation types to the
     /// <paramref name="modelBuilder"/> without performing any assembly scanning.
     /// </summary>
@@ -282,8 +238,8 @@ public static class ModelBuilderExtensions
     /// <returns>The <paramref name="modelBuilder"/> for chaining.</returns>
     /// <remarks>
     /// <para>
-    /// This overload is the preferred alternative to <see cref="ApplyModelBuilderConfigurations(ModelBuilder, Assembly[])"/>:
-    /// the caller supplies the types, so no assembly scan is needed. It is still reflection-based and not trim or
+    /// This overload takes the configuration types explicitly, so no assembly scan is needed.
+    /// The caller supplies the types It is still reflection-based and not trim or
     /// Native AOT compatible, because EF Core is not.
     /// </para>
     /// <para>

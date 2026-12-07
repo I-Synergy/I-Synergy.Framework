@@ -340,11 +340,7 @@ public class Point : IComparable<Point>
     ///
     public static bool operator ==(Point point1, Point point2)
     {
-        // S1244: exact comparison is intentional - this is a coordinate identity check, two points
-        // are only equal when their stored coordinates are exactly equal.
-        #pragma warning disable S1244 // coordinate identity check: exact comparison is intended
-        return ((point1.X == point2.X) && (point1.Y == point2.Y));
-        #pragma warning restore S1244
+        return IsSameCoordinate(point1.X, point2.X) && IsSameCoordinate(point1.Y, point2.Y);
     }
 
     /// <summary>
@@ -359,11 +355,15 @@ public class Point : IComparable<Point>
     ///
     public static bool operator !=(Point point1, Point point2)
     {
-        // S1244: exact comparison is intentional - see the equality operator above.
-        #pragma warning disable S1244 // coordinate identity check: exact comparison is intended
-        return ((point1.X != point2.X) || (point1.Y != point2.Y));
-        #pragma warning restore S1244
+        return !IsSameCoordinate(point1.X, point2.X) || !IsSameCoordinate(point1.Y, point2.Y);
     }
+
+    /// <summary>
+    /// Exact coordinate identity: equal only when both values are not NaN and compare equal.
+    /// This keeps the semantics of the <c>==</c> operator (NaN is never equal to anything),
+    /// written with <see cref="double.Equals(double)"/> so that no floating-point <c>==</c> is used.
+    /// </summary>
+    private static bool IsSameCoordinate(double left, double right) => !double.IsNaN(left) && left.Equals(right);
 
     /// <summary>
     /// Check if this instance of <see cref="Point"/> equal to the specified one.

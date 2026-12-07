@@ -2,7 +2,6 @@ using Microsoft.Windows.AppLifecycle;
 using System.Diagnostics;
 using Windows.ApplicationModel.Activation;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI.Extensions;
 

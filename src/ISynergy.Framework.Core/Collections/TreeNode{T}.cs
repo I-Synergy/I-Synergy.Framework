@@ -17,7 +17,6 @@ namespace ISynergy.Framework.Core.Collections;
 /// <seealso cref="ObservableValidatedClass" />
 /// <seealso cref="IDisposable" />
 // S3881: the base type is finalizer-free and deliberately omits GC.SuppressFinalize() (Sonar S3971 forbids it).
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 public class TreeNode<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TModel> : ObservableValidatedClass
     where TKey : struct
     where TModel : class
@@ -269,4 +268,3 @@ public class TreeNode<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMembe
     }
     #endregion
 }
-#pragma warning restore S3881

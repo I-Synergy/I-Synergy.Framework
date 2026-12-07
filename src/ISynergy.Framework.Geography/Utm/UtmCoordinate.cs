@@ -9,7 +9,6 @@ namespace ISynergy.Framework.Geography.Utm;
 /// </summary>
 // S4035: public coordinate type intentionally left open for consumers, which may derive from it;
 // sealing it would be a breaking public API change.
-#pragma warning disable S4035 // public type designed for inheritance
 public class UtmCoordinate : EuclidianCoordinate, IEquatable<UtmCoordinate>
 {
     /// <summary>
@@ -181,4 +180,3 @@ public class UtmCoordinate : EuclidianCoordinate, IEquatable<UtmCoordinate>
                + y.ToString(NumberFormatInfo.InvariantInfo);
     }
 }
-#pragma warning restore S4035

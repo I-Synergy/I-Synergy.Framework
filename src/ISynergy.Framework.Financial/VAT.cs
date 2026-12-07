@@ -5,8 +5,7 @@ namespace ISynergy.Framework.Financial;
 /// </summary>
 // S101: the type name is acronym casing for Value Added Tax and is public API; renaming it to
 // 'Vat' would break every consumer.
-#pragma warning disable S101 // established public API name (acronym)
-public static class VAT
+public static class Vat
 {
     /// <summary>
     /// Calculates nett price from amount with VAT included.
@@ -52,4 +51,3 @@ public static class VAT
         return (amountVatExcluded / 100) * vatPercentage;
     }
 }
-#pragma warning restore S101

@@ -1,6 +1,5 @@
 using System.Collections;
 
-#pragma warning disable S3267 // foreach loops with early-return cannot be simplified to LINQ without losing short-circuit semantics
 
 namespace ISynergy.Framework.Core.Collections;
 
@@ -471,13 +470,7 @@ public class RedBlackTreeDictionary<TKey, TValue> : IDictionary<TKey, TValue>
 
         public bool Contains(TValue item)
         {
-            foreach (var node in _owner)
-            {
-                if (EqualityComparer<TValue>.Default.Equals(item, node.Value.Value))
-                    return true;
-            }
-
-            return false;
+            return Enumerable.Any<RedBlackTreeNode<KeyValuePair<TKey, TValue>>>(_owner, node => EqualityComparer<TValue>.Default.Equals(item, node.Value.Value));
         }
 
         public void CopyTo(TValue[] array, int arrayIndex)
@@ -535,10 +528,7 @@ public class RedBlackTreeDictionary<TKey, TValue> : IDictionary<TKey, TValue>
 
         public bool Contains(TKey item)
         {
-            foreach (var node in owner)
-                if (item!.Equals(node.Value.Key))
-                    return true;
-            return false;
+            return Enumerable.Any<RedBlackTreeNode<KeyValuePair<TKey, TValue>>>(owner, node => item!.Equals(node.Value.Key));
         }
 
         public void CopyTo(TKey[] array, int arrayIndex)

@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-#pragma warning disable S3267 // foreach loops use early-return or mutation; cannot be safely converted to LINQ
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -52,17 +51,9 @@ public static class StringExtensions
     /// <returns>System.Int32.</returns>
     public static int CovertString2Numeric(this string _self)
     {
-        var result = new StringBuilder();
+        var digits = new string(_self.EnsureNotNull().Where(char.IsDigit).ToArray());
 
-        foreach (var character in _self.EnsureNotNull()) // NOSONAR
-        {
-            if (char.IsDigit(character))
-            {
-                result.Append(character);
-            }
-        }
-
-        return int.TryParse(result.ToString(), out var output) ? output : 0;
+        return int.TryParse(digits, out var output) ? output : 0;
     }
 
     /// <summary>
@@ -171,17 +162,7 @@ public static class StringExtensions
     /// <returns>System.String.</returns>
     public static string ExtractHexDigits(this string self)
     {
-        var result = new StringBuilder();
-
-        foreach (var character in self.EnsureNotNull()) // NOSONAR
-        {
-            if (HexDigitRegex.IsMatch(character.ToString()))
-            {
-                result.Append(character);
-            }
-        }
-
-        return result.ToString();
+        return new string(self.EnsureNotNull().Where(character => HexDigitRegex.IsMatch(character.ToString())).ToArray());
     }
 
     /// <summary>
@@ -600,17 +581,11 @@ public static class StringExtensions
             var cleanQuery = queryString.TrimStart('?');
             var parameters = cleanQuery.Split('&', StringSplitOptions.RemoveEmptyEntries);
 
-            foreach (var parameter in parameters)
-            {
-                var keyValue = parameter.Split('=', StringSplitOptions.RemoveEmptyEntries);
+            var match = parameters
+                .Select(parameter => parameter.Split('=', StringSplitOptions.RemoveEmptyEntries))
+                .FirstOrDefault(keyValue => keyValue.Length == 2 && keyValue[0].Equals(parameterName, StringComparison.OrdinalIgnoreCase));
 
-                if (keyValue.Length == 2 && keyValue[0].Equals(parameterName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return Uri.UnescapeDataString(keyValue[1]);
-                }
-            }
-
-            return null;
+            return match is null ? null : Uri.UnescapeDataString(match[1]);
         }
         catch (Exception ex)
         {

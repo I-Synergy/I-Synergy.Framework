@@ -82,17 +82,9 @@ public static class MauiProgram
             .AddOtlpExporter();
 
         var mauiBuilder = builder
-            // The framework picks the hosting backend for the current head.
+            // The framework picks the hosting backend for the current head and registers
+            // the MediaElement handlers the framework's LoadingView needs.
             .UseMauiAppForCurrentHead<App>();
-
-#if ANDROID
-        // UseMauiCommunityToolkitMediaElement is only supported on Android 26.0+ (CA1416).
-        if (OperatingSystem.IsAndroidVersionAtLeast(26))
-            mauiBuilder = mauiBuilder.UseMauiCommunityToolkitMediaElement(false);
-#else
-        // Every other supported head meets the API's minimum OS version.
-        mauiBuilder = mauiBuilder.UseMauiCommunityToolkitMediaElement(false);
-#endif
 
         mauiBuilder
             .UseFonts(fonts =>

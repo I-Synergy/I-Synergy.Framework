@@ -9,6 +9,7 @@ using ISynergy.Framework.Globalization.Services;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.UI.Abstractions.Providers;
 using ISynergy.Framework.UI.Abstractions.Services;
+using CommunityToolkit.Maui;
 using ISynergy.Framework.UI.Options;
 using ISynergy.Framework.UI.Providers;
 using ISynergy.Framework.UI.Services;
@@ -256,6 +257,12 @@ public static class MauiAppBuilderExtensions
     /// Every supported head uses Microsoft.Maui.Controls' own hosting (<c>UseMauiApp</c>); the wrapper
     /// keeps hosting out of the application's startup code, so consumers do not depend on the MAUI
     /// hosting entry point directly.
+    /// <para>
+    /// The wrapper also registers the CommunityToolkit MediaElement handlers (<c>UseMauiCommunityToolkitMediaElement</c>),
+    /// because the framework's <c>LoadingView</c> renders a <c>MediaElement</c> for the splash video. Applications must
+    /// not call <c>UseMauiCommunityToolkitMediaElement</c> themselves. On Android the registration is skipped below API 26,
+    /// the minimum the toolkit supports; the splash video is then not rendered there.
+    /// </para>
     /// </remarks>
     /// <typeparam name="TApplication">The MAUI application type.</typeparam>
     /// <param name="appBuilder">The MAUI app builder.</param>
@@ -263,14 +270,18 @@ public static class MauiAppBuilderExtensions
     public static MauiAppBuilder UseMauiAppForCurrentHead<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApplication>(this MauiAppBuilder appBuilder)
         where TApplication : class, IApplication
     {
-        // MCTME001 (CommunityToolkit.Maui) expects UseMauiApp<T>() in the application's own chain; it
-        // cannot see through this wrapper, so the diagnostic is suppressed here instead of pushing the
-        // hosting call back into every application.
-#pragma warning disable MCTME001
-        appBuilder.UseMauiApp<TApplication>();
-#pragma warning restore MCTME001
+        var mauiAppBuilder = appBuilder.UseMauiApp<TApplication>();
 
-        return appBuilder;
+#if ANDROID
+        // UseMauiCommunityToolkitMediaElement is only supported on Android 26.0+ (CA1416).
+        if (OperatingSystem.IsAndroidVersionAtLeast(26))
+            mauiAppBuilder = mauiAppBuilder.UseMauiCommunityToolkitMediaElement(false);
+#else
+        // Every other supported head meets the API's minimum OS version.
+        mauiAppBuilder = mauiAppBuilder.UseMauiCommunityToolkitMediaElement(false);
+#endif
+
+        return mauiAppBuilder;
     }
 
     /// <summary>
