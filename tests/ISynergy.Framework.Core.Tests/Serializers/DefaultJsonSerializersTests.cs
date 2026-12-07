@@ -1,9 +1,12 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace ISynergy.Framework.Core.Serializers;
 
 [TestClass]
+[RequiresUnreferencedCode("These tests exercise the reflection-based DefaultJsonSerializers options and System.Text.Json serializer paths.")]
+[RequiresDynamicCode("These tests exercise the reflection-based DefaultJsonSerializers options and System.Text.Json serializer paths.")]
 public class DefaultJsonSerializersTests
 {
     private static JsonElement StatusOf(string json)

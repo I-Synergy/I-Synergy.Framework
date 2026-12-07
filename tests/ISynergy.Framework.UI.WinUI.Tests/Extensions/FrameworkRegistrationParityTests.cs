@@ -1,6 +1,7 @@
 using ISynergy.Framework.UI.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.UI.WinUI.Tests.Extensions;
 
@@ -20,17 +21,16 @@ public class FrameworkRegistrationParityTests
             .Distinct().Order().ToList();
 
     [TestMethod]
+    [RequiresUnreferencedCode("Assembly scanning is the reference these tests compare against; it runs on the JIT only.")]
     public void ExplicitRegistration_MatchesAssemblyScanning()
     {
         var scanned = new ServiceCollection();
-#pragma warning disable IL2026 // Scanning is the reference this test compares against.
         scanned.RegisterAssemblies(
         [
             typeof(ISynergy.Framework.UI.SingleSelectionView).Assembly,
             typeof(ISynergy.Framework.UI.ViewModels.BladeHostViewModel).Assembly,
             typeof(ISynergy.Framework.Mvvm.ViewModels.ViewModel).Assembly
         ]);
-#pragma warning restore IL2026
 
         var explicitly = new ServiceCollection();
         explicitly.RegisterHeadFrameworkTypes();

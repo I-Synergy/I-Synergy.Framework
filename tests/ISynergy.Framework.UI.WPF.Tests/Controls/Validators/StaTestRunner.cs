@@ -1,4 +1,5 @@
 using ISynergy.Framework.UI.Controls.Validators;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 
@@ -54,7 +55,7 @@ internal static class StaTestRunner
         ResetControlField(typeof(RegexValidator));
     }
 
-    private static void ResetControlField(Type validatorType) =>
+    private static void ResetControlField([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicFields)] Type validatorType) =>
         validatorType
             .GetField("_control", BindingFlags.NonPublic | BindingFlags.Static)?
             .SetValue(null, null);

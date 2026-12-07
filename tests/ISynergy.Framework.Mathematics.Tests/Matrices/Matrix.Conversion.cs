@@ -3,6 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Data;
 
 using ISynergy.Framework.Mathematics.Abstractions;
+using System.Diagnostics.CodeAnalysis;
 namespace ISynergy.Framework.Mathematics.Tests;
 public partial class MatrixTest
 {
@@ -180,6 +181,7 @@ public partial class MatrixTest
     private static readonly int[] expectedArray0 = new[] { 4, 2, 3 };
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void FromJaggedToMultidimensional()
     {
         // Declare a jagged matrix that we would like to convert to multi-dimensional
@@ -259,6 +261,8 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void example_matrix()
     {
         #region doc_convert_matrix
@@ -299,6 +303,8 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void example_jagged()
     {
         #region doc_convert_jagged
@@ -339,6 +345,8 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void to_test()
     {
         double[,] a =
@@ -362,6 +370,8 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void ScalarFromAnyToDouble()
     {
         double[,] from =
@@ -376,6 +386,8 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void MatrixFromAnyToDouble()
     {
         string[,] from =
@@ -392,6 +404,8 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void JaggedFromAnyToDouble()
     {
         string[][] from =
@@ -408,6 +422,8 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void VectorFromAnyToDouble()
     {
         string[] from = ["0", "1", "2"];
@@ -419,6 +435,8 @@ public partial class MatrixTest
         test(from.ToInt32(), from.ToDouble());
     }
 
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     private static void test<T>(T[,] from, double[,] expected)
     {
         double[,] z = new Matrix<T>(from).Convert<T, double>();
@@ -438,6 +456,8 @@ public partial class MatrixTest
         Assert.IsTrue(expected.IsEqual(f));
     }
 
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     private static void test<T>(T[][] from, double[][] expected)
     {
         double[][] z = from.Convert<T, double>();
@@ -457,6 +477,8 @@ public partial class MatrixTest
         Assert.IsTrue(expected.IsEqual(f));
     }
 
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     private static void test<T>(T[] from, double[] expected)
     {
         double[] actual1 = Matrix.Convert<T, double>(from);

@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -32,6 +33,7 @@ namespace ISynergy.Framework.UI.WinUI.Services;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresDynamicCode("The private generic DialogService helpers are invoked with MakeGenericMethod.")]
 public class DialogServiceCoverageTests
 {
     private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace ISynergy.Framework.UI.Blazor.Tests.Extensions;
@@ -245,6 +246,7 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The assembly scanning overload of ConfigureServices is the subject of this test.")]
     public void ConfigureServices_WithAssemblyScan_RegistersViewModelsFoundInTheAssembly()
     {
         var services = new ServiceCollection();
@@ -258,6 +260,7 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The assembly scanning overload of ConfigureServices is the subject of this test.")]
     public void ConfigureServices_WithAssemblyScan_InvokesTheConfigurationAction()
     {
         var services = new ServiceCollection();

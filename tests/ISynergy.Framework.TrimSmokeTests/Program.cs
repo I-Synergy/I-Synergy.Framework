@@ -65,15 +65,19 @@ Expect("HasFlag composition", "Active,Retired", () => string.Join(",", (SmokeSta
 
 Console.WriteLine("Core: JSON with a source-generated context (trim-safe path)");
 var webOptions = DefaultJsonSerializers.WithContext(SmokeJsonContext.Default, web: true);
+// The metadata comes from the options that WithContext built, so each check still proves that those options resolve
+// the source-generated type through the trimmed application (and a failure is reported by Check, not thrown here).
 Check("Serialize enum as string", () =>
 {
-    var json = JsonSerializer.Serialize(new SmokePayload { Status = SmokeStatus.Active }, webOptions);
+    var payloadInfo = webOptions.GetTypeInfo<SmokePayload>();
+    var json = JsonSerializer.Serialize(new SmokePayload { Status = SmokeStatus.Active }, payloadInfo);
     return json.Contains("\"Active\"", StringComparison.Ordinal) ? "Active (string)" : $"unexpected: {json}";
 });
 Check("Round-trip", () =>
 {
-    var json = JsonSerializer.Serialize(new SmokePayload { Status = SmokeStatus.Retired }, webOptions);
-    return JsonSerializer.Deserialize<SmokePayload>(json, webOptions)?.Status.ToString();
+    var payloadInfo = webOptions.GetTypeInfo<SmokePayload>();
+    var json = JsonSerializer.Serialize(new SmokePayload { Status = SmokeStatus.Retired }, payloadInfo);
+    return JsonSerializer.Deserialize(json, payloadInfo)?.Status.ToString();
 });
 
 Console.WriteLine("Core: enum types known only at run time");

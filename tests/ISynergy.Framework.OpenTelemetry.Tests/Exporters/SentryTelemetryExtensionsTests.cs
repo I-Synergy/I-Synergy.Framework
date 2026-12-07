@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using OpenTelemetry;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -97,6 +98,8 @@ public class SentryTelemetryExtensionsTests
     /// <c>JsonSerializerOptions.Default.Converters.Add(...)</c> approach is not reintroduced.
     /// </summary>
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based System.Text.Json serializer and its default options.")]
+    [RequiresDynamicCode("The test exercises the reflection-based System.Text.Json serializer and its default options.")]
     public void JsonSerializerOptionsDefault_IsReadOnly_AndRejectsConverterRegistration()
     {
         Assert.IsTrue(JsonSerializerOptions.Default.IsReadOnly);
@@ -110,6 +113,8 @@ public class SentryTelemetryExtensionsTests
     /// <c>KeyValuePair&lt;string, bool&gt;</c>) from failing serialization, so verify it still does that.
     /// </summary>
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based System.Text.Json serializer and its default options.")]
+    [RequiresDynamicCode("The test exercises the reflection-based System.Text.Json serializer and its default options.")]
     public void KeyValuePairJsonConverterFactory_SerializesKeyValuePair()
     {
         var options = CachedJsonOptions;

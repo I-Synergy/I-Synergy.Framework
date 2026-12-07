@@ -10,6 +10,7 @@ using ISynergy.Framework.Mathematics.Matrices;
 using ISynergy.Framework.Mathematics.Vectors;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Data;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.Tests;
 public partial class MatrixTest
@@ -2330,6 +2331,7 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void GeneralizedTransposeTest()
     {
         double[,] a =

@@ -2,6 +2,7 @@ using ISynergy.Framework.AspNetCore.Extensions;
 using ISynergy.Framework.Core.Models.Results;
 using ISynergy.Framework.Core.Serializers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 
@@ -12,6 +13,8 @@ namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
 /// <see cref="HttpResponseMessage"/> without source-generated metadata.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("These tests call the reflection-based JSON serialization APIs of the library.")]
+[RequiresDynamicCode("These tests call the reflection-based JSON serialization APIs of the library.")]
 public class ResultExtensionsHttpResponseTests
 {
     private static readonly string[] ExpectedMessages = ["boom"];

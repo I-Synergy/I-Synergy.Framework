@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Utilities;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Core.Tests.Utilities;
 
@@ -80,6 +81,7 @@ public class TypeActivatorTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("TypeActivator.CreateInstance(string) resolves an arbitrary type by name.")]
     public void CreateInstance_AssemblyQualifiedName_ReturnsInstanceOfThatType()
     {
         var name = typeof(WithDefaultConstructor).AssemblyQualifiedName!;
@@ -90,6 +92,7 @@ public class TypeActivatorTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("TypeActivator.CreateInstance(string) resolves an arbitrary type by name.")]
     public void CreateInstance_UnknownAssemblyQualifiedName_ThrowsArgumentException()
     {
         var exception = Assert.ThrowsExactly<ArgumentException>(() => TypeActivator.CreateInstance("No.Such.Type, NoSuchAssembly"));

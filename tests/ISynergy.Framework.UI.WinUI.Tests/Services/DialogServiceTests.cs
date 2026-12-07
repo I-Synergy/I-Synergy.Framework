@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace ISynergy.Framework.UI.WinUI.Services;
@@ -27,6 +28,8 @@ namespace ISynergy.Framework.UI.WinUI.Services;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresUnreferencedCode("The private generic DialogService helpers are invoked by reflection with MakeGenericMethod.")]
+[RequiresDynamicCode("The private generic DialogService helpers are invoked by reflection with MakeGenericMethod.")]
 public partial class DialogServiceTests
 {
     public TestContext TestContext { get; set; } = null!;

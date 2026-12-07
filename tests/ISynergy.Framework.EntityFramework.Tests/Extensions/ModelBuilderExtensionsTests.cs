@@ -2,11 +2,14 @@ using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.EntityFramework.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 
 namespace ISynergy.Framework.EntityFramework.Extensions;
 
 [TestClass]
+[RequiresUnreferencedCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
+[RequiresDynamicCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
 public class ModelBuilderExtensionsTests
 {
     private DbContextOptions<DbContext> _options;

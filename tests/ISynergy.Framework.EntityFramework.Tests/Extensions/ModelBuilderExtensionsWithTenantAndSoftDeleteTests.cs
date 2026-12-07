@@ -1,10 +1,13 @@
 using ISynergy.Framework.EntityFramework.Entities;
 using ISynergy.Framework.EntityFramework.Fixtures;
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EntityFramework.Extensions;
 
 [TestClass]
+[RequiresUnreferencedCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
+[RequiresDynamicCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
 public class ModelBuilderExtensionsWithTenantAndSoftDeleteTests
 {
     private TestDataContextWithTenantFilterAndSoftDeleteFilter _context;

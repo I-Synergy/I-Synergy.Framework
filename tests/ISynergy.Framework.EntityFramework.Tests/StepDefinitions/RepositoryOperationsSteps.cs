@@ -3,6 +3,7 @@ using ISynergy.Framework.EntityFramework.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Reqnroll;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EntityFramework.StepDefinitions;
 
@@ -11,6 +12,8 @@ namespace ISynergy.Framework.EntityFramework.StepDefinitions;
 /// Demonstrates BDD testing for Entity Framework CRUD operations.
 /// </summary>
 [Binding]
+[RequiresUnreferencedCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
+[RequiresDynamicCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
 public class RepositoryOperationsSteps
 {
     private readonly ILogger<RepositoryOperationsSteps> _logger;

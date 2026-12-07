@@ -2,6 +2,7 @@ using ISynergy.Framework.Core.Data.TestClasses;
 using ISynergy.Framework.Core.Exceptions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -41,6 +42,7 @@ public class EnumerableExtensionsTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("ToDataTable reflects over the element type.")]
     public void IEnumerableTToDataTableTest()
     {
         List<Product> collection =
@@ -72,6 +74,7 @@ public class EnumerableExtensionsTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("ToDataTable reflects over the element type.")]
     public void IEnumerableToDataTableTest()
     {
         List<Product> collection =

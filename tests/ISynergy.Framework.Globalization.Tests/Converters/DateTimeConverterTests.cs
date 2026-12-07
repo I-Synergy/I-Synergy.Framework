@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -5,6 +6,8 @@ using System.Text.RegularExpressions;
 namespace ISynergy.Framework.Globalization.Converters;
 
 [TestClass()]
+[RequiresUnreferencedCode("The converters are exercised through the reflection-based System.Text.Json serializer.")]
+[RequiresDynamicCode("The converters are exercised through the reflection-based System.Text.Json serializer.")]
 public class DateTimeConverterTests
 {
     private readonly DateTime _dateUnspecified;

@@ -2,6 +2,7 @@ using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Azure.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace ISynergy.Framework.EventSourcing.Storage.Azure.Tests.Services;
@@ -27,6 +28,8 @@ public class EventArchiveJsonContextTest
     ];
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test compares the source-generated output with the legacy reflection-based System.Text.Json output.")]
+    [RequiresDynamicCode("The test compares the source-generated output with the legacy reflection-based System.Text.Json output.")]
     public void Serialize_MatchesLegacyReflectionOutput()
     {
         var generated = JsonSerializer.Serialize(Events, EventArchiveJsonContext.Default.IReadOnlyListEventRecord);
@@ -36,6 +39,8 @@ public class EventArchiveJsonContextTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test compares the source-generated output with the legacy reflection-based System.Text.Json output.")]
+    [RequiresDynamicCode("The test compares the source-generated output with the legacy reflection-based System.Text.Json output.")]
     public void Deserialize_ReadsLegacyOutput_RoundTrip()
     {
         var legacyJson = JsonSerializer.Serialize(Events, Legacy);

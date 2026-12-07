@@ -4,6 +4,7 @@ using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.ViewModels;
 using Microsoft.Extensions.Logging;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mvvm.Extensions.Tests;
 
@@ -253,11 +254,10 @@ public class ViewModelExtensionTests
 
     // Assembly scanning is opt-in now; this is what the scanning registration relies on.
     [TestMethod]
+    [RequiresUnreferencedCode("Reflection resolution is the subject of this test.")]
     public void GetRelatedViewType_AfterEnablingReflectionResolution_FindsUnregisteredTypes()
     {
-#pragma warning disable IL2026 // Reflection resolution is the subject of this test.
         ViewModelExtensions.EnableReflectionViewResolution();
-#pragma warning restore IL2026
 
         Assert.AreEqual(typeof(ScannedOnlyView), nameof(ScannedOnlyView).GetRelatedViewType());
         Assert.AreEqual(typeof(ScannedOnlyView), typeof(ScannedOnlyView).FullName!.GetRelatedViewType());

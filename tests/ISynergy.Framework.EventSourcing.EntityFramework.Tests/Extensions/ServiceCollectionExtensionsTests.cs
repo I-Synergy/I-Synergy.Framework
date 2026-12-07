@@ -8,6 +8,7 @@ using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
 using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles.ScanA;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
 
@@ -15,12 +16,12 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
 /// Tests the registration of the Entity Framework event store. The store runs on the EF Core in-memory provider.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("These tests register the Entity Framework event store, which is reflection based and requires dynamic code.")]
+[RequiresDynamicCode("These tests register the Entity Framework event store, which is reflection based and requires dynamic code.")]
 public class ServiceCollectionExtensionsTests
 {
     private static readonly System.Reflection.Assembly TestAssembly = typeof(OrderPlaced).Assembly;
     private static readonly string[] ExpectedGlobalNamespaceNames = ["GlobalNamespaceScanEvent"];
-
-#pragma warning disable IL2026, IL3050 // The reflection-based registration is exercised on purpose; AOT is not a test concern.
 
     private static ServiceCollection CreateServices(TestTenantService? tenantService = null)
     {
@@ -241,8 +242,6 @@ public class ServiceCollectionExtensionsTests
         Assert.AreEqual("Alice", loaded.CustomerName);
         Assert.AreEqual(150m, loaded.Total);
     }
-
-#pragma warning restore IL2026, IL3050
 
     public TestContext TestContext { get; set; }
 }

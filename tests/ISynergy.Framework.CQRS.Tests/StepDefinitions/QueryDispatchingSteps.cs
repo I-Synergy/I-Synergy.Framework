@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Reqnroll;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.CQRS.StepDefinitions;
 
@@ -14,6 +15,8 @@ namespace ISynergy.Framework.CQRS.StepDefinitions;
 /// Demonstrates proper CQRS query handling patterns.
 /// </summary>
 [Binding]
+[RequiresUnreferencedCode("The reflection based query dispatch and handler registration paths are the subject of these tests.")]
+[RequiresDynamicCode("The reflection based query dispatch and handler registration paths are the subject of these tests.")]
 public class QueryDispatchingSteps
 {
     private readonly ILogger<QueryDispatchingSteps> _logger;

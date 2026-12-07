@@ -7,6 +7,7 @@ using ISynergy.Framework.Mathematics.Optimization.Constrained.Constraints;
 using ISynergy.Framework.Mathematics.Optimization.Unconstrained;
 using ISynergy.Framework.Mathematics.Random;
 using ISynergy.Framework.Mathematics.Vectors;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.Optimization;
 
@@ -123,6 +124,7 @@ public class AugmentedLagrangianTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void AugmentedLagrangianSolverConstructorTest3()
     {
         // min x*y+ y*z
@@ -188,6 +190,7 @@ public class AugmentedLagrangianTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void AugmentedLagrangianSolverConstructorTest4()
     {
         // min x*y+ y*z
@@ -259,6 +262,7 @@ public class AugmentedLagrangianTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void AugmentedLagrangianSolverConstructorTest5()
     {
         #region doc_lambda
@@ -718,6 +722,7 @@ public class AugmentedLagrangianTest
     }
 
     //[TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public static void constructorTest5()
     {
         // AugmentedLagrangian with NonlinearConstraints

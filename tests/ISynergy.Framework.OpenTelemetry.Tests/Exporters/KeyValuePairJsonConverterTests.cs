@@ -1,10 +1,13 @@
 using ISynergy.Framework.OpenTelemetry.Sentry.Converters;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace ISynergy.Framework.OpenTelemetry.Exporters.Tests;
 
 [TestClass]
+[RequiresUnreferencedCode("These tests exercise the reflection-based System.Text.Json converter and serializer paths.")]
+[RequiresDynamicCode("These tests exercise the reflection-based System.Text.Json converter and serializer paths.")]
 public class KeyValuePairJsonConverterTests
 {
     private sealed record Payload(string Name, int Count);

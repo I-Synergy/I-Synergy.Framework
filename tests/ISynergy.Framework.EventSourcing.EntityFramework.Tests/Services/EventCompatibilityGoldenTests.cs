@@ -5,6 +5,7 @@ using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
@@ -16,6 +17,8 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 /// reflection serializer before that serializer was removed.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("These tests register the Entity Framework event store, which is reflection based and requires dynamic code.")]
+[RequiresDynamicCode("These tests register the Entity Framework event store, which is reflection based and requires dynamic code.")]
 public class EventCompatibilityGoldenTests
 {
     /// <summary>A stored <c>OrderPlaced</c> payload as the reflection path wrote it.</summary>

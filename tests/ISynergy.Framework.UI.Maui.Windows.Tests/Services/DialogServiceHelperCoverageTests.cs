@@ -7,6 +7,7 @@ using ISynergy.Framework.Mvvm.Events;
 using ISynergy.Framework.UI.Services;
 using Microsoft.Extensions.Logging;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace ISynergy.Framework.UI.Maui.Services;
@@ -30,6 +31,7 @@ namespace ISynergy.Framework.UI.Maui.Services;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresDynamicCode("The private generic DialogService helper is invoked with MakeGenericMethod.")]
 public class DialogServiceHelperCoverageTests
 {
     public TestContext TestContext { get; set; } = null!;

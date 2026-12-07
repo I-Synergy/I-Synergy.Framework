@@ -2,12 +2,15 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections;
 
 using ISynergy.Framework.Mathematics.Abstractions;
+using System.Diagnostics.CodeAnalysis;
 namespace ISynergy.Framework.Mathematics.Matrices;
 [TestClass]
 public partial class MatrixTensor
 {
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void squeeze_by_conversion()
     {
         double[,,,] a =
@@ -33,6 +36,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void jagged_to_multidimensional()
     {
         double[][] a = Jagged.Magic(3);
@@ -44,6 +49,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void string_to_multidimensional()
     {
         string[][] a = Jagged.Magic(3).Apply((x, i, j) => x.ToString());
@@ -55,6 +62,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void string_to_jagged()
     {
         string[][] a = Jagged.Magic(3).Apply((x, i, j) => x.ToString());
@@ -68,6 +77,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void expand_and_squeeze()
     {
         double[,] a =
@@ -111,6 +122,7 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void flatten_and_reshape()
     {
         double[] expected, actual;
@@ -153,6 +165,7 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void transpose()
     {
         double[,,,] target =
@@ -173,6 +186,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void convert_with_squeeze()
     {
         double[,,,] a =
@@ -193,6 +208,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void convert_to_scalar()
     {
         double[,,,] a =
@@ -206,6 +223,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void convert_to_bool_true()
     {
         double[,,,] a =
@@ -219,6 +238,8 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void convert_to_bool_false()
     {
         double[,,,] a =
@@ -232,6 +253,7 @@ public partial class MatrixTensor
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void slice_dimension()
     {
         double[,] x =
@@ -295,6 +317,8 @@ public partial class MatrixTensor
     private static readonly int[] expectedArray1 = new[] { 2, 3 };
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void create_as()
     {
         double[,] a =

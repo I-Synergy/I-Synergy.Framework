@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics;
 
 namespace ISynergy.Framework.UI.WinUI.Hosting;
@@ -124,6 +125,7 @@ public class WindowsAppSdkHostBuilderTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Build() scans assemblies by reflection.")]
     public void Build_CalledAfterBuildWithoutDiagnostics_ThrowsInvalidOperationException()
     {
         var builder = new WindowsAppSdkHostBuilder<SmokeHostApplication>();
@@ -133,6 +135,7 @@ public class WindowsAppSdkHostBuilderTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Build() scans assemblies by reflection.")]
     public void Build_WithoutListener_ReturnsAHost()
     {
         var builder = new WindowsAppSdkHostBuilder<SmokeHostApplication>();
@@ -143,6 +146,7 @@ public class WindowsAppSdkHostBuilderTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("Build() scans assemblies by reflection.")]
     public void Build_WithListener_WritesTheHostBuildingAndHostBuiltEvents()
     {
         using var listener = new Listener();

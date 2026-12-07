@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.Serialization;
 using ISynergy.Framework.UI.Extensions;
@@ -30,6 +31,7 @@ namespace ISynergy.Framework.UI.WinUI.Extensions;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresUnreferencedCode("The internal AppActivationExtensions type is reached by name and its members by reflection.")]
 public class AppActivationExtensionsTests
 {
     private static readonly Type? s_targetType;

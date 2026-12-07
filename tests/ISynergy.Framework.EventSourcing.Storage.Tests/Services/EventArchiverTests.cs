@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using ISynergy.Framework.Core.Abstractions.Services;
@@ -95,13 +96,13 @@ public class EventArchiverTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestInitialize]
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
     public void Setup()
     {
-#pragma warning disable IL2026, IL3050 // The EF Core in-memory context is created in tests only.
         _context = new EventSourcingDbContext(
             new DbContextOptionsBuilder<EventSourcingDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
             new FixedTenantService(_tenantId));
-#pragma warning restore IL2026, IL3050
         _storage = new RecordingArchiveStorage();
         _serializer = new JsonSourceGeneratedEventSerializer(ArchiverEventJsonContext.Default);
         _resolver = new DictionaryEventTypeResolver(new Dictionary<string, Type> { [nameof(Deposited)] = typeof(Deposited) });

@@ -1,6 +1,7 @@
 using ISynergy.Framework.Mathematics.IO.Mat;
 using ISynergy.Framework.Mathematics.Matrices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.IO;
 [TestClass]
@@ -14,6 +15,7 @@ public class MatReaderTest
 
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void matrix_test_int32()
     {
         string localPath = Path.Combine(System.Environment.CurrentDirectory, "Assets", "mat");
@@ -57,6 +59,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void matrix_test_bytes()
     {
         string localPath = Path.Combine(System.Environment.CurrentDirectory, "Assets", "mat");
@@ -91,6 +94,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void structure_test()
     {
         string localPath = Path.Combine(System.Environment.CurrentDirectory, "Assets", "mat");
@@ -157,6 +161,7 @@ public class MatReaderTest
 
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readInt8()
     {
         FileStream file = GetMat("int8.mat");
@@ -181,6 +186,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readInt32()
     {
         FileStream file = GetMat("int32.mat");
@@ -205,6 +211,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readInt64()
     {
         FileStream file = GetMat("int64.mat");
@@ -229,6 +236,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readInt64_2()
     {
         FileStream file = GetMat("a64.mat");
@@ -257,6 +265,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readUInt64()
     {
         FileStream file = GetMat("uint64.mat");
@@ -281,6 +290,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readSingle()
     {
         FileStream file = GetMat("single.mat");
@@ -305,6 +315,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readDouble()
     {
         FileStream file = GetMat("matnativedouble.mat");
@@ -331,6 +342,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readDouble2()
     {
         FileStream file = GetMat("matnativedouble2.mat");
@@ -357,6 +369,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readLogical()
     {
         FileStream file = GetMat("logical.mat");
@@ -381,6 +394,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readStruct()
     {
         FileStream file = GetMat("simplestruct.mat");
@@ -415,6 +429,7 @@ public class MatReaderTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void readCell()
     {
         FileStream file = GetMat("cell.mat");

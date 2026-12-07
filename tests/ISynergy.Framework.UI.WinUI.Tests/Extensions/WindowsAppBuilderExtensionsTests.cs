@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.UI.WinUI.Extensions;
 
@@ -18,6 +19,7 @@ namespace ISynergy.Framework.UI.WinUI.Extensions;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresUnreferencedCode("The assembly scanning overload of ConfigureServices is the subject of these tests.")]
 public class WindowsAppBuilderExtensionsTests
 {
     private static readonly string[] EnglishOnly = ["en"];

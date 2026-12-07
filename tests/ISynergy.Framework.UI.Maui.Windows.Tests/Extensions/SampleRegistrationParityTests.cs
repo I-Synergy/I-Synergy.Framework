@@ -2,6 +2,7 @@ using ISynergy.Framework.UI.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Sample.Extensions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.UI.Maui.Extensions;
 
@@ -13,6 +14,7 @@ namespace ISynergy.Framework.UI.Maui.Extensions;
 public class SampleRegistrationParityTests
 {
     [TestMethod]
+    [RequiresUnreferencedCode("Assembly scanning is the reference these tests compare against; it runs on the JIT only.")]
     public void RegisterSampleTypes_MatchesAssemblyScanning()
     {
         var assemblies = new[]
@@ -21,13 +23,11 @@ public class SampleRegistrationParityTests
             typeof(Sample.Models.TestItem).Assembly
         };
 
-#pragma warning disable IL2026 // Scanning is the reference this test compares against; it runs on the JIT only.
         var scanned = assemblies.ToViewTypes()
             .Concat(assemblies.ToWindowTypes())
             .Concat(assemblies.ToViewModelTypes())
             .Distinct()
             .ToList();
-#pragma warning restore IL2026
 
         var services = new ServiceCollection();
         services.RegisterSampleTypes();

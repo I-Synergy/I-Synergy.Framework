@@ -4,6 +4,7 @@ using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Mathematics.Matrices;
 using ISynergy.Framework.Mathematics.Vectors;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.Tests;
 public partial class VectorTest
@@ -107,6 +108,7 @@ public partial class VectorTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void range_step_test()
     {
         // Sanity checks
@@ -138,6 +140,7 @@ public partial class VectorTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void enumerable_range_step_test()
     {
         // Sanity checks
@@ -173,6 +176,7 @@ public partial class VectorTest
         TestArray(start, end, () => func().ToArray());
     }
 
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     private static void Test(double start, double end, double step, Func<IEnumerable<double>> func)
     {
         TestArray(start, end, step, () => func().ToArray());
@@ -198,6 +202,7 @@ public partial class VectorTest
         }
     }
 
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     private static void TestArray(double start, double end, double step, Func<double[]> func)
     {
         double tol = 1e-10;

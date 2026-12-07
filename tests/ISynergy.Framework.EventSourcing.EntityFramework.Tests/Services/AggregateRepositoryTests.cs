@@ -2,6 +2,7 @@ using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 
@@ -16,6 +17,8 @@ public class AggregateRepositoryTests
     private AggregateRepository<OrderAggregate, Guid> _repository = null!;
 
     [TestInitialize]
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
     public void Setup()
     {
         _tenantService = new TestTenantService();

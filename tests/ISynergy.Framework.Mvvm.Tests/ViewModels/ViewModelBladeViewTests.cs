@@ -4,10 +4,13 @@ using ISynergy.Framework.Globalization.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using Microsoft.Extensions.Logging;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mvvm.ViewModels.Tests;
 
 [TestClass]
+[RequiresUnreferencedCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
+[RequiresDynamicCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
 public class ViewModelBladeViewTests
 {
     private Mock<ICommonServices> _mockCommonServices;
@@ -24,6 +27,8 @@ public class ViewModelBladeViewTests
 
     public class TestBladeViewModel : ViewModelBladeView<TestEntity>
     {
+        [RequiresUnreferencedCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
+        [RequiresDynamicCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
         public TestBladeViewModel(ICommonServices commonServices, ILogger<TestBladeViewModel> logger)
             : base(commonServices, logger)
         {
@@ -60,6 +65,8 @@ public class ViewModelBladeViewTests
     {
         public int PropertyChangedCallCount { get; private set; }
 
+        [RequiresUnreferencedCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
+        [RequiresDynamicCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
         public TestObservableBladeViewViewModel(ICommonServices commonServices, ILogger<TestObservableBladeViewViewModel> logger)
   : base(commonServices, logger)
         {

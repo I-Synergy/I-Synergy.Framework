@@ -4,10 +4,13 @@ using ISynergy.Framework.CQRS.Queries;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.CQRS.Handlers;
 
 [TestClass]
+[RequiresUnreferencedCode("The reflection based query dispatch and handler registration paths are the subject of these tests.")]
+[RequiresDynamicCode("The reflection based query dispatch and handler registration paths are the subject of these tests.")]
 public class CancellationTokenTests
 {
     [TestMethod]

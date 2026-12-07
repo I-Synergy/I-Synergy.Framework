@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Core.Utilities;
 
@@ -29,6 +30,7 @@ public class CompareUtilityTest
     /// Defines the test method CompareObject.
     /// </summary>
     [TestMethod]
+    [RequiresUnreferencedCode("CompareUtility.CompareObject reflects over the object properties.")]
     public void CompareObject()
     {
         EmployeeRecord oOldRecord = new()

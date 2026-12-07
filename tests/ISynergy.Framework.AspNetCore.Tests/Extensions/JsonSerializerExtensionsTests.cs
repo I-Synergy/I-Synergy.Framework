@@ -2,6 +2,7 @@ using ISynergy.Framework.AspNetCore.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -12,6 +13,8 @@ namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
 /// Minimal API JSON options.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("These tests call the reflection-based JSON serialization APIs of the library.")]
+[RequiresDynamicCode("These tests call the reflection-based JSON serialization APIs of the library.")]
 public class JsonSerializerExtensionsTests
 {
     private sealed class MarkerConverter : JsonConverter<int>

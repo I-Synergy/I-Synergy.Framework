@@ -1,6 +1,7 @@
 using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 
@@ -29,6 +30,8 @@ public class EventTypeResolverDefaultTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
     public async Task GetEventsByTypeAsync_ResolverWithoutOverride_MatchesRowsStoredUnderTheWriteName()
     {
         var tenantService = new TestTenantService();

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
 namespace ISynergy.Framework.Core.Extensions;
@@ -93,6 +94,8 @@ public class BinaryReaderExtensionsTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("ReadMatrix(Type, ...) builds an array type from a runtime type.")]
+    [RequiresDynamicCode("ReadMatrix(Type, ...) builds an array type from a runtime type.")]
     public void ReadMatrix_ByRuntimeType_ReturnsArrayWithRequestedLengths()
     {
         using var reader = ReaderOf(1, 2, 3, 4, 5, 6);

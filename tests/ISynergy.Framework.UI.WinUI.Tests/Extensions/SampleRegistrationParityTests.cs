@@ -1,4 +1,5 @@
 using ISynergy.Framework.UI.Extensions;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace ISynergy.Framework.UI.Extensions;
@@ -30,21 +31,21 @@ public class SampleRegistrationParityTests
 
     // The sample is loaded from the file next to the test, because the test host cannot resolve it by name.
     [ClassInitialize]
+    [RequiresUnreferencedCode("Assembly scanning is the reference these tests compare against; it runs on the JIT only.")]
     public static void LoadSample(TestContext _) =>
         _sample = Assembly.LoadFrom(Path.Combine(AppContext.BaseDirectory, "Sample.dll"));
 
     [TestMethod]
+    [RequiresUnreferencedCode("Assembly scanning is the reference these tests compare against; it runs on the JIT only.")]
     public void RegisterSampleTypes_MatchesAssemblyScanning()
     {
         var assemblies = new[] { _sample };
 
-#pragma warning disable IL2026 // Scanning is the reference this test compares against; it runs on the JIT only.
         var scanned = assemblies.ToViewTypes()
             .Concat(assemblies.ToWindowTypes())
             .Concat(assemblies.ToViewModelTypes())
             .Distinct()
             .ToList();
-#pragma warning restore IL2026
 
         var registered = RegisteredTypes(_sample).Distinct().ToList();
 
@@ -60,6 +61,7 @@ public class SampleRegistrationParityTests
     /// tokens are resolved from the method body. The reader accepts only the opcodes that this method uses and fails
     /// on anything else, so a change to the method cannot silently weaken the check.
     /// </summary>
+    [RequiresUnreferencedCode("Assembly scanning is the reference these tests compare against; it runs on the JIT only.")]
     private static List<Type> RegisteredTypes(Assembly sample)
     {
         var method = sample.GetType(RegistrationClass, throwOnError: true)!

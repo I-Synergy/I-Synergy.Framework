@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using MsOptions = Microsoft.Extensions.Options.Options;
 
@@ -22,6 +23,8 @@ namespace ISynergy.Framework.UI.WinUI.Hosting;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresUnreferencedCode("The generic WindowsAppSdkHost type is built and inspected by reflection.")]
+[RequiresDynamicCode("The generic WindowsAppSdkHost type is built and inspected by reflection.")]
 public partial class WindowsAppSdkHostTests
 {
     private static readonly Type OpenType =

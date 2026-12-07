@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Automations.Tests.Extensions;
 
@@ -16,6 +17,8 @@ namespace ISynergy.Framework.Automations.Tests.Extensions;
 /// Tests for <see cref="ServiceCollectionExtensions.AddAutomationServices"/>: option binding and service registration.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("AddAutomationServices binds options and scans for executors by reflection.")]
+[RequiresDynamicCode("AddAutomationServices binds options and scans for executors by reflection.")]
 public class ServiceCollectionExtensionsTests
 {
     private static IConfiguration Configuration(IDictionary<string, string?> values) =>

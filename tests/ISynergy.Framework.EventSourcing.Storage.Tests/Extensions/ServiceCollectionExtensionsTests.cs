@@ -14,10 +14,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.Storage.Tests.Extensions;
 
 [TestClass]
+[RequiresUnreferencedCode("These tests register the Entity Framework event store, which is reflection based and requires dynamic code.")]
+[RequiresDynamicCode("These tests register the Entity Framework event store, which is reflection based and requires dynamic code.")]
 public class ServiceCollectionExtensionsTests
 {
     private static IConfiguration Configuration(params (string Key, string Value)[] values) =>

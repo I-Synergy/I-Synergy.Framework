@@ -1,10 +1,13 @@
 using ISynergy.Framework.OpenTelemetry.Abstractions.Options;
 using ISynergy.Framework.OpenTelemetry.Constants;
 using Microsoft.Extensions.Configuration;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.OpenTelemetry.Extensions.Tests
 {
     [TestClass]
+    [RequiresUnreferencedCode("ConfigurationBinder.Bind and Get<T> bind options by reflection.")]
+    [RequiresDynamicCode("ConfigurationBinder.Bind and Get<T> bind options by reflection.")]
     public class ConfigurationExtensionsTests
     {
         private class TestTelemetryOptions : ITelemetryOptions
