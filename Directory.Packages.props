@@ -19,7 +19,7 @@
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="CommunityToolkit.WinUI.Behaviors" Version="8.3.261203" />
-    <PackageVersion Include="CompareNETObjects" Version="4.84.0" />
+    <PackageVersion Include="CompareNETObjects" Version="4.85.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="DYMO.Connect.SDK" Version="1.6.0" />
     <PackageVersion Include="Microsoft.ApplicationInsights" Version="3.2.0" />
