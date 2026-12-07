@@ -119,6 +119,34 @@ $projects = @{
     Maui  = 'tests/ISynergy.Framework.UI.Maui.TrimSmokeTests/ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj'
 }
 
+# Console output. Every Write-Host of this script is in one of these Show- helpers, so the functions that return data
+# never print into their own pipeline output.
+
+function Show-Line {
+    param([string] $Text)
+    Write-Host $Text
+}
+
+function Show-Step {
+    param([string] $Text)
+    Write-Host "  $Text"
+}
+
+function Show-Expectation {
+    param([bool] $Condition, [string] $Label)
+    Write-Host ("  {0} {1}" -f $(if ($Condition) { 'ok  ' } else { 'FAIL' }), $Label)
+}
+
+function Show-PublishCommand {
+    param([string[]] $Arguments)
+    Write-Host "    dotnet $($Arguments -join ' ')"
+}
+
+function Show-LaunchLine {
+    param([string] $Label, [int] $Launch, [int] $Launches, [object] $Run, [object] $Verdict)
+    Write-Host "    $Label launch $Launch of ${Launches}: exit $(if ($Run.TimedOut) { 'killed' } else { $Run.ExitCode }); $($Verdict.Passed)/$($Verdict.Total) passed; $(if ($Verdict.Pass) { 'PASS' } else { 'FAIL' })"
+}
+
 function Get-IlLinkFindings {
     <#
     Attributes every "warning ILxxxx" line. Duplicates (the same text) are counted once.
@@ -179,6 +207,64 @@ function Get-IlLinkGate {
     }
 }
 
+function Get-ExitCodeReasons {
+    <#
+    The reasons a process exit fails a run. Empty for exit code 0 of a process that was not killed.
+    #>
+    param([AllowNull()][Nullable[int]] $ExitCode, [bool] $TimedOut)
+
+    if ($TimedOut) { return , @('process did not exit within the wait limit (killed by the script)') }
+    if ($ExitCode -eq 2) { return , @('exit code 2: no result before the app timeout') }
+    if ($ExitCode -eq 1) { return , @('exit code 1: a scenario failed or the run ended early') }
+    if ($ExitCode -ne 0) { return , @("unexpected exit code $ExitCode") }
+    return , @()
+}
+
+function Get-ScenarioSummaryVerdict {
+    <#
+    Reads the "Summary: n/n passed" line of a result file text. Passed and Total are 0 when there is no such line.
+    #>
+    param([string] $ResultText)
+
+    $summaryMatch = [regex]::Match($ResultText, '(?m)^Summary: (\d+)/(\d+) passed')
+    if (-not $summaryMatch.Success) {
+        return [pscustomobject]@{ Passed = 0; Total = 0; Reasons = @('result has no Summary line') }
+    }
+
+    $passed = [int] $summaryMatch.Groups[1].Value
+    $total = [int] $summaryMatch.Groups[2].Value
+    $reasons = [System.Collections.Generic.List[string]]::new()
+    if ($total -eq 0) { $reasons.Add('no scenario ran (Summary 0/0)') }
+    elseif ($passed -ne $total) { $reasons.Add("$passed of $total scenarios passed") }
+
+    [pscustomobject]@{ Passed = $passed; Total = $total; Reasons = $reasons.ToArray() }
+}
+
+function Get-ResultFileVerdict {
+    <#
+    Checks the text of one result file: the run kind, the scenario summary and the RESULT line. A missing or empty
+    text is one reason, with no kind and no counts.
+    #>
+    param([AllowNull()][string] $ResultText, [string] $ExpectedKind)
+
+    if ([string]::IsNullOrWhiteSpace($ResultText)) {
+        return [pscustomobject]@{ Kind = $null; Passed = 0; Total = 0; Reasons = @('result file missing or empty') }
+    }
+
+    $reasons = [System.Collections.Generic.List[string]]::new()
+    $kind = $null
+    $kindMatch = [regex]::Match($ResultText, '(?m)^Run: (\S+)')
+    if ($kindMatch.Success) { $kind = $kindMatch.Groups[1].Value }
+    if ($kind -ne $ExpectedKind) { $reasons.Add("result says 'Run: $kind', expected '$ExpectedKind' (stale or mixed build)") }
+
+    $summary = Get-ScenarioSummaryVerdict -ResultText $ResultText
+    foreach ($reason in $summary.Reasons) { $reasons.Add($reason) }
+
+    if ($ResultText -notmatch '(?m)^RESULT: PASS\s*$') { $reasons.Add('result line is not RESULT: PASS') }
+
+    [pscustomobject]@{ Kind = $kind; Passed = $summary.Passed; Total = $summary.Total; Reasons = $reasons.ToArray() }
+}
+
 function Get-SmokeVerdict {
     <#
     Decides pass or fail of one app run from its exit code, the timeout flag and the result file text.
@@ -186,41 +272,15 @@ function Get-SmokeVerdict {
     param([AllowNull()][Nullable[int]] $ExitCode, [bool] $TimedOut, [AllowNull()][string] $ResultText, [string] $ExpectedKind)
 
     $reasons = [System.Collections.Generic.List[string]]::new()
-    if ($TimedOut) { $reasons.Add('process did not exit within the wait limit (killed by the script)') }
-    elseif ($ExitCode -eq 2) { $reasons.Add('exit code 2: no result before the app timeout') }
-    elseif ($ExitCode -eq 1) { $reasons.Add('exit code 1: a scenario failed or the run ended early') }
-    elseif ($ExitCode -ne 0) { $reasons.Add("unexpected exit code $ExitCode") }
-
-    $kind = $null
-    $passed = 0
-    $total = 0
-    if ([string]::IsNullOrWhiteSpace($ResultText)) {
-        $reasons.Add('result file missing or empty')
-    }
-    else {
-        $kindMatch = [regex]::Match($ResultText, '(?m)^Run: (\S+)')
-        if ($kindMatch.Success) { $kind = $kindMatch.Groups[1].Value }
-        if ($kind -ne $ExpectedKind) { $reasons.Add("result says 'Run: $kind', expected '$ExpectedKind' (stale or mixed build)") }
-
-        $summaryMatch = [regex]::Match($ResultText, '(?m)^Summary: (\d+)/(\d+) passed')
-        if (-not $summaryMatch.Success) {
-            $reasons.Add('result has no Summary line')
-        }
-        else {
-            $passed = [int] $summaryMatch.Groups[1].Value
-            $total = [int] $summaryMatch.Groups[2].Value
-            if ($total -eq 0) { $reasons.Add('no scenario ran (Summary 0/0)') }
-            elseif ($passed -ne $total) { $reasons.Add("$passed of $total scenarios passed") }
-        }
-
-        if ($ResultText -notmatch '(?m)^RESULT: PASS\s*$') { $reasons.Add('result line is not RESULT: PASS') }
-    }
+    foreach ($reason in (Get-ExitCodeReasons -ExitCode $ExitCode -TimedOut $TimedOut)) { $reasons.Add($reason) }
+    $file = Get-ResultFileVerdict -ResultText $ResultText -ExpectedKind $ExpectedKind
+    foreach ($reason in $file.Reasons) { $reasons.Add($reason) }
 
     [pscustomobject]@{
         Pass     = ($reasons.Count -eq 0)
-        Kind     = $kind
-        Passed   = $passed
-        Total    = $total
+        Kind     = $file.Kind
+        Passed   = $file.Passed
+        Total    = $file.Total
         Reasons  = $reasons.ToArray()
     }
 }
@@ -308,7 +368,7 @@ function Invoke-Publish {
     # Plain `dotnet publish` prefix on purpose: the permission rule matches it. Everything else is switches.
     $arguments = @('publish', $ProjectPath, '-c', $configuration, '-f', $tfm, '-o', $OutputDirectory,
         '-nodeReuse:false', '-maxcpucount:1') + $ExtraArguments
-    Write-Host "    dotnet $($arguments -join ' ')"
+    Show-PublishCommand -Arguments $arguments
     & dotnet @arguments *>&1 | ForEach-Object { "$_" } | Set-Content -LiteralPath $LogPath -Encoding utf8
     return $LASTEXITCODE
 }
@@ -366,7 +426,7 @@ function Invoke-SmokeSeries {
             $shown = [pscustomobject]@{ Found = $true; Exe = $run.Exe; ExitCode = $run.ExitCode; TimedOut = $run.TimedOut; Result = $resultPath }
             $failureShown = -not $verdict.Pass
         }
-        Write-Host "    $Label launch $launch of ${Launches}: exit $(if ($run.TimedOut) { 'killed' } else { $run.ExitCode }); $($verdict.Passed)/$($verdict.Total) passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
+        Show-LaunchLine -Label $Label -Launch $launch -Launches $Launches -Run $run -Verdict $verdict
         if ($run.TimedOut) { break }
     }
 
@@ -380,30 +440,110 @@ function Invoke-SmokeSeries {
     }
 }
 
+function Invoke-SeriesStep {
+    <#
+    Runs the launch series of one published output and records the result in $Section (the summary section of the
+    output): exit code, timeout flag, verdict and result file. Each verdict reason becomes a failure named after
+    $Prefix. Returns the series result; the caller prints the line of its own output.
+    #>
+    param([string] $Directory, [string] $AssemblyName, [string] $Folder, [string] $Label, [string] $ExpectedKind,
+        [string] $Prefix, [System.Collections.IDictionary] $Section, [System.Collections.Generic.List[string]] $Failures)
+
+    $run = Invoke-SmokeSeries -Directory $Directory -AssemblyName $AssemblyName -Folder $Folder -Label $Label -ExpectedKind $ExpectedKind
+    if (-not $run.Found) { $Failures.Add("$Prefix app not found: $($run.Exe)") }
+    foreach ($reason in $run.Verdict.Reasons) { $Failures.Add("$Prefix run: $reason") }
+    $Section['ExitCode'] = $run.ExitCode
+    $Section['TimedOut'] = $run.TimedOut
+    $Section['Verdict'] = $run.Verdict
+    $Section['Result'] = $run.Result
+    return $run
+}
+
+function Invoke-WarningStep {
+    <#
+    Attributes the warnings of one publish log, writes the report file, shows the count and records every own warning
+    as a failure. $Tool names the warning family in the output: ILLink (trimmed publish) or ILC (Native AOT publish).
+    Returns the Warnings section of the summary.
+    #>
+    param([string] $Tool, [string] $LogPath, [string] $ReportPath, [System.Collections.Generic.List[string]] $Failures)
+
+    $findings = Get-IlLinkFindings -Lines (Get-Content -LiteralPath $LogPath) -RepositoryRoot $repoRoot
+    $gate = Get-IlLinkGate -Findings $findings
+    $findings | ForEach-Object { "[{0}] {1}" -f $(if ($_.Ours) { "OURS ($($_.Reason))" } else { 'other' }), $_.Text } |
+        Set-Content -LiteralPath $ReportPath -Encoding utf8
+    Show-Step "$Tool warnings: $($gate.Total) unique; ours $($gate.Own); other $($gate.Other) (listed in $ReportPath)"
+    foreach ($own in $gate.Owned) { $Failures.Add("own $Tool warning ($($own.Reason)): $($own.Text)") }
+    return [ordered]@{ Total = $gate.Total; Own = $gate.Own; Other = $gate.Other; File = $ReportPath }
+}
+
+function New-HeadContext {
+    <#
+    Names and paths of one trimmed head: its smoke project, the assembly name and the run folder under the output root.
+    #>
+    param([string] $Name, [string] $RunStamp)
+
+    $projectPath = Join-Path $repoRoot $projects[$Name]
+    [pscustomobject]@{
+        Name             = $Name
+        ProjectPath      = $projectPath
+        ProjectDirectory = Split-Path -Parent $projectPath
+        AssemblyName     = [IO.Path]::GetFileNameWithoutExtension($projectPath)
+        Folder           = Join-Path $OutputRoot "$Name\$RunStamp"
+    }
+}
+
+function Invoke-ControlStep {
+    <#
+    Step 5 of a trimmed head: the untrimmed control, published with PublishTrimmed=false into its own folder and run the
+    same number of times. Returns the Control section of the summary.
+    #>
+    param([pscustomobject] $Head, [long] $TrimmedCoreLibBytes, [System.Collections.Generic.List[string]] $Failures)
+
+    $controlPublish = Join-Path $Head.Folder 'control'
+    $controlLog = Join-Path $Head.Folder 'publish-control.log'
+    $stale = Remove-StaleSmokeBuildCaches -ProjectDirectory $Head.ProjectDirectory
+    Show-Step "control publish, PublishTrimmed=false (removed $($stale.Count) stale build cache file(s))"
+    $controlExit = Invoke-Publish -ProjectPath $Head.ProjectPath -OutputDirectory $controlPublish -LogPath $controlLog `
+        -ExtraArguments @('-p:PublishTrimmed=false')
+    $control = [ordered]@{ PublishExit = $controlExit; PublishLog = $controlLog }
+    if ($controlExit -ne 0) {
+        $Failures.Add("control publish failed with exit code $controlExit (see $controlLog)")
+        return $control
+    }
+
+    $controlCoreLib = Join-Path $controlPublish 'System.Private.CoreLib.dll'
+    $controlBytes = if (Test-Path -LiteralPath $controlCoreLib) { (Get-Item -LiteralPath $controlCoreLib).Length } else { 0 }
+    if ($controlBytes -le $TrimmedCoreLibBytes) {
+        $Failures.Add("control CoreLib ($controlBytes bytes) is not larger than the trimmed one ($TrimmedCoreLibBytes bytes): the trimmed publish was not trimmed")
+    }
+    $control['CoreLibBytes'] = $controlBytes
+
+    $controlRun = Invoke-SeriesStep -Directory $controlPublish -AssemblyName $Head.AssemblyName -Folder $Head.Folder `
+        -Label 'control' -ExpectedKind 'untrimmed' -Prefix 'control' -Section $control -Failures $Failures
+    Show-Step "control run: $($controlRun.Verdict.Good)/$($controlRun.Verdict.Launches) launches passed; CoreLib $controlBytes bytes; $(if ($controlRun.Verdict.Pass) { 'PASS' } else { 'FAIL' })"
+    return $control
+}
+
 function Invoke-Head {
     param([string] $Name, [string] $RunStamp)
 
-    $projectRelative = $projects[$Name]
-    $projectPath = Join-Path $repoRoot $projectRelative
-    $projectDirectory = Split-Path -Parent $projectPath
-    $assemblyName = [IO.Path]::GetFileNameWithoutExtension($projectPath)
-    $folder = Join-Path $OutputRoot "$Name\$RunStamp"
-    New-Item -ItemType Directory -Force -Path $folder | Out-Null
+    $head = New-HeadContext -Name $Name -RunStamp $RunStamp
+    New-Item -ItemType Directory -Force -Path $head.Folder | Out-Null
 
     $failures = [System.Collections.Generic.List[string]]::new()
     $summary = [ordered]@{
-        Head = $Name; Folder = $folder; Warnings = $null; Trimmed = $null; Control = $null; Failures = $failures
+        Head = $Name; Folder = $head.Folder; Warnings = $null; Trimmed = $null; Control = $null; Failures = $failures
     }
 
-    Write-Host "== $Name ($tfm, win-x64, $configuration)"
+    Show-Line "== $Name ($tfm, win-x64, $configuration)"
 
     # 1. Trimmed publish. The fresh IntermediateLinkDir forces the linker to run and keeps its output for step 3.
-    $trimmedPublish = Join-Path $folder 'trimmed'
-    $linkDirectory = Join-Path $folder 'linked'
-    $trimmedLog = Join-Path $folder 'publish-trimmed.log'
-    $stale = Remove-StaleSmokeBuildCaches -ProjectDirectory $projectDirectory
-    Write-Host "  trimmed publish (removed $($stale.Count) stale build cache file(s))"
-    $exit = Invoke-Publish -ProjectPath $projectPath -OutputDirectory $trimmedPublish -LogPath $trimmedLog `
+    $trimmedPublish = Join-Path $head.Folder 'trimmed'
+    $linkDirectory = Join-Path $head.Folder 'linked'
+    $trimmedLog = Join-Path $head.Folder 'publish-trimmed.log'
+    $stale = Remove-StaleSmokeBuildCaches -ProjectDirectory $head.ProjectDirectory
+    Show-Step "trimmed publish (removed $($stale.Count) stale build cache file(s))"
+    $exit = Invoke-Publish -ProjectPath $head.ProjectPath -OutputDirectory $trimmedPublish -LogPath $trimmedLog `
         -ExtraArguments @("-p:IntermediateLinkDir=$linkDirectory\")
     $summary.Trimmed = [ordered]@{ PublishExit = $exit; PublishLog = $trimmedLog }
     if ($exit -ne 0) {
@@ -412,62 +552,23 @@ function Invoke-Head {
     }
 
     # 2. Warnings from the trimmed publish.
-    $findings = Get-IlLinkFindings -Lines (Get-Content -LiteralPath $trimmedLog) -RepositoryRoot $repoRoot
-    $gate = Get-IlLinkGate -Findings $findings
-    $warningsFile = Join-Path $folder 'ilink-warnings.txt'
-    $findings | ForEach-Object { "[{0}] {1}" -f $(if ($_.Ours) { "OURS ($($_.Reason))" } else { 'other' }), $_.Text } |
-        Set-Content -LiteralPath $warningsFile -Encoding utf8
-    $summary.Warnings = [ordered]@{ Total = $gate.Total; Own = $gate.Own; Other = $gate.Other; File = $warningsFile }
-    Write-Host "  ILLink warnings: $($gate.Total) unique; ours $($gate.Own); other $($gate.Other) (listed in $warningsFile)"
-    foreach ($own in $gate.Owned) { $failures.Add("own ILLink warning ($($own.Reason)): $($own.Text)") }
+    $summary.Warnings = Invoke-WarningStep -Tool 'ILLink' -LogPath $trimmedLog `
+        -ReportPath (Join-Path $head.Folder 'ilink-warnings.txt') -Failures $failures
 
     # 3. The output is the linker's output.
     $proof = Test-LinkedOutput -LinkDirectory $linkDirectory -PublishDirectory $trimmedPublish
     foreach ($reason in $proof.Reasons) { $failures.Add("trimmed proof: $reason") }
     $trimmedCoreLibBytes = $proof.CoreLibBytes
-    Write-Host "  trimmed CoreLib: $trimmedCoreLibBytes bytes"
+    Show-Step "trimmed CoreLib: $trimmedCoreLibBytes bytes"
 
     # 4. Run the trimmed app, repeatedly: a single passing launch does not show that it starts reliably.
-    $run = Invoke-SmokeSeries -Directory $trimmedPublish -AssemblyName $assemblyName -Folder $folder -Label 'trimmed' -ExpectedKind 'trimmed'
-    if (-not $run.Found) { $failures.Add("trimmed app not found: $($run.Exe)") }
-    $verdict = $run.Verdict
-    foreach ($reason in $verdict.Reasons) { $failures.Add("trimmed run: $reason") }
-    $summary.Trimmed['ExitCode'] = $run.ExitCode
-    $summary.Trimmed['TimedOut'] = $run.TimedOut
-    $summary.Trimmed['Verdict'] = $verdict
-    $summary.Trimmed['Result'] = $run.Result
-    Write-Host "  trimmed run: $($verdict.Good)/$($verdict.Launches) launches passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
+    $run = Invoke-SeriesStep -Directory $trimmedPublish -AssemblyName $head.AssemblyName -Folder $head.Folder `
+        -Label 'trimmed' -ExpectedKind 'trimmed' -Prefix 'trimmed' -Section $summary.Trimmed -Failures $failures
+    Show-Step "trimmed run: $($run.Verdict.Good)/$($run.Verdict.Launches) launches passed; $(if ($run.Verdict.Pass) { 'PASS' } else { 'FAIL' })"
 
     # 5. Untrimmed control, its own output folder.
     if (-not $SkipControl -and $run.Found) {
-        $controlPublish = Join-Path $folder 'control'
-        $controlLog = Join-Path $folder 'publish-control.log'
-        $stale = Remove-StaleSmokeBuildCaches -ProjectDirectory $projectDirectory
-        Write-Host "  control publish, PublishTrimmed=false (removed $($stale.Count) stale build cache file(s))"
-        $controlExit = Invoke-Publish -ProjectPath $projectPath -OutputDirectory $controlPublish -LogPath $controlLog `
-            -ExtraArguments @('-p:PublishTrimmed=false')
-        $summary.Control = [ordered]@{ PublishExit = $controlExit; PublishLog = $controlLog }
-        if ($controlExit -ne 0) {
-            $failures.Add("control publish failed with exit code $controlExit (see $controlLog)")
-        }
-        else {
-            $controlCoreLib = Join-Path $controlPublish 'System.Private.CoreLib.dll'
-            $controlBytes = if (Test-Path -LiteralPath $controlCoreLib) { (Get-Item -LiteralPath $controlCoreLib).Length } else { 0 }
-            if ($controlBytes -le $trimmedCoreLibBytes) {
-                $failures.Add("control CoreLib ($controlBytes bytes) is not larger than the trimmed one ($trimmedCoreLibBytes bytes): the trimmed publish was not trimmed")
-            }
-
-            $controlRun = Invoke-SmokeSeries -Directory $controlPublish -AssemblyName $assemblyName -Folder $folder -Label 'control' -ExpectedKind 'untrimmed'
-            if (-not $controlRun.Found) { $failures.Add("control app not found: $($controlRun.Exe)") }
-            $controlVerdict = $controlRun.Verdict
-            foreach ($reason in $controlVerdict.Reasons) { $failures.Add("control run: $reason") }
-            $summary.Control['CoreLibBytes'] = $controlBytes
-            $summary.Control['ExitCode'] = $controlRun.ExitCode
-            $summary.Control['TimedOut'] = $controlRun.TimedOut
-            $summary.Control['Verdict'] = $controlVerdict
-            $summary.Control['Result'] = $controlRun.Result
-            Write-Host "  control run: $($controlVerdict.Good)/$($controlVerdict.Launches) launches passed; CoreLib $controlBytes bytes; $(if ($controlVerdict.Pass) { 'PASS' } else { 'FAIL' })"
-        }
+        $summary.Control = Invoke-ControlStep -Head $head -TrimmedCoreLibBytes $trimmedCoreLibBytes -Failures $failures
     }
 
     return [pscustomobject]$summary
@@ -537,10 +638,10 @@ function Invoke-AotHead {
         Head = $Name; Mode = 'Aot'; Folder = $folder; Warnings = $null; Aot = $null; Failures = $failures
     }
 
-    Write-Host "== $Name AOT ($tfm, $configuration)"
+    Show-Line "== $Name AOT ($tfm, $configuration)"
     $tree = Join-Path $folder 'tree'
     $copied = Copy-WorkingTreeForAot -Destination $tree
-    Write-Host "  copied $copied file(s) to $tree"
+    Show-Step "copied $copied file(s) to $tree"
 
     $treeProject = Join-Path $tree $projects[$Name]
     $propsPath = Join-Path $folder 'aot.props'
@@ -566,14 +667,8 @@ function Invoke-AotHead {
     }
 
     # 2. Warnings. Our own warnings fail the gate; the copy lies under the repository, so its file paths count as ours.
-    $findings = Get-IlLinkFindings -Lines (Get-Content -LiteralPath $publishLog) -RepositoryRoot $repoRoot
-    $gate = Get-IlLinkGate -Findings $findings
-    $warningsFile = Join-Path $folder 'ilc-warnings.txt'
-    $findings | ForEach-Object { "[{0}] {1}" -f $(if ($_.Ours) { "OURS ($($_.Reason))" } else { 'other' }), $_.Text } |
-        Set-Content -LiteralPath $warningsFile -Encoding utf8
-    $summary.Warnings = [ordered]@{ Total = $gate.Total; Own = $gate.Own; Other = $gate.Other; File = $warningsFile }
-    Write-Host "  ILC warnings: $($gate.Total) unique; ours $($gate.Own); other $($gate.Other) (listed in $warningsFile)"
-    foreach ($own in $gate.Owned) { $failures.Add("own ILC warning ($($own.Reason)): $($own.Text)") }
+    $summary.Warnings = Invoke-WarningStep -Tool 'ILC' -LogPath $publishLog `
+        -ReportPath (Join-Path $folder 'ilc-warnings.txt') -Failures $failures
 
     # 3. The output is a Native AOT output.
     foreach ($reason in (Test-AotOutput -PublishDirectory $publishDirectory -AssemblyName $projectName)) {
@@ -581,15 +676,9 @@ function Invoke-AotHead {
     }
 
     # 4. Run, repeatedly. Every result must say "Run: aot" and pass.
-    $run = Invoke-SmokeSeries -Directory $publishDirectory -AssemblyName $projectName -Folder $folder -Label 'aot' -ExpectedKind 'aot'
-    if (-not $run.Found) { $failures.Add("AOT app not found: $($run.Exe)") }
-    $verdict = $run.Verdict
-    foreach ($reason in $verdict.Reasons) { $failures.Add("AOT run: $reason") }
-    $summary.Aot['ExitCode'] = $run.ExitCode
-    $summary.Aot['TimedOut'] = $run.TimedOut
-    $summary.Aot['Verdict'] = $verdict
-    $summary.Aot['Result'] = $run.Result
-    Write-Host "  AOT run: $($verdict.Good)/$($verdict.Launches) launches passed; $(if ($verdict.Pass) { 'PASS' } else { 'FAIL' })"
+    $run = Invoke-SeriesStep -Directory $publishDirectory -AssemblyName $projectName -Folder $folder `
+        -Label 'aot' -ExpectedKind 'aot' -Prefix 'AOT' -Section $summary.Aot -Failures $failures
+    Show-Step "AOT run: $($run.Verdict.Good)/$($run.Verdict.Launches) launches passed; $(if ($run.Verdict.Pass) { 'PASS' } else { 'FAIL' })"
 
     return [pscustomobject]$summary
 }
@@ -601,7 +690,7 @@ function Invoke-SelfTest {
     #>
     $failed = [System.Collections.Generic.List[string]]::new()
     function Expect([bool] $Condition, [string] $Label) {
-        Write-Host ("  {0} {1}" -f $(if ($Condition) { 'ok  ' } else { 'FAIL' }), $Label)
+        Show-Expectation -Condition $Condition -Label $Label
         if (-not $Condition) { $failed.Add($Label) }
     }
 
@@ -621,7 +710,7 @@ function Invoke-SelfTest {
         'Build succeeded.'
     )
 
-    Write-Host 'Warning attribution:'
+    Show-Line 'Warning attribution:'
     $findings = Get-IlLinkFindings -Lines $sample -RepositoryRoot $repoRoot
     Expect ($findings.Count -eq 4) "4 unique warnings from 5 warning lines (got $($findings.Count))"
     Expect ($findings[0].Ours -and $findings[0].Reason -eq 'origin') 'own ILLink warning by origin is OURS'
@@ -637,7 +726,7 @@ function Invoke-SelfTest {
     $unattributed = Get-IlLinkFindings -Lines @('ILLink : warning IL9999: something without an origin') -RepositoryRoot $repoRoot
     Expect ((Get-IlLinkGate -Findings $unattributed).Pass -eq $false) 'an unattributed warning counts as OURS (gate fails)'
 
-    Write-Host 'Run verdict:'
+    Show-Line 'Run verdict:'
     $pass = "Run: trimmed win`nPASS  a :: b`nSummary: 2/2 passed`nRESULT: PASS`n"
     Expect (Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText $pass -ExpectedKind 'trimmed').Pass 'exit 0 + trimmed + all passed = PASS'
     Expect (-not (Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText $pass.Replace('Run: trimmed', 'Run: untrimmed') -ExpectedKind 'trimmed').Pass) 'a run that says untrimmed when trimmed is expected FAILS (mixed build)'
@@ -648,7 +737,7 @@ function Invoke-SelfTest {
     Expect (-not (Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText "Run: trimmed`nSummary: 0/0 passed`nRESULT: PASS`n" -ExpectedKind 'trimmed').Pass) 'Summary 0/0 FAILS'
     Expect (-not (Get-SmokeVerdict -ExitCode 3 -TimedOut $false -ResultText $pass -ExpectedKind 'trimmed').Pass) 'an unexpected exit code FAILS'
 
-    Write-Host 'Launch series verdict:'
+    Show-Line 'Launch series verdict:'
     $good = Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText $pass -ExpectedKind 'trimmed'
     $early = Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText $null -ExpectedKind 'trimmed'
     $unfinished = Get-SmokeVerdict -ExitCode 1 -TimedOut $false -ResultText "Run: trimmed`nERROR: the run did not finish`nRESULT: FAIL`n" -ExpectedKind 'trimmed'
@@ -665,7 +754,7 @@ function Invoke-SelfTest {
     $root = Join-Path $OutputRoot "selftest\$(Get-Date -Format 'yyyyMMdd-HHmmss-fff')"
     New-Item -ItemType Directory -Path $root | Out-Null
 
-    Write-Host 'Trimmed-output proof:'
+    Show-Line 'Trimmed-output proof:'
     $link = Join-Path $root 'linked'
     $publish = Join-Path $root 'publish'
     $linkEmpty = Join-Path $root 'linked-empty'
@@ -679,7 +768,7 @@ function Invoke-SelfTest {
     Expect ((Test-LinkedOutput -LinkDirectory $link -PublishDirectory $publishBig).Reasons.Count -eq 1) 'published copy different from the linker output (untrimmed copy) FAILS'
     Expect ((Test-LinkedOutput -LinkDirectory $linkEmpty -PublishDirectory $publish).Reasons.Count -eq 1) 'no linker output (linker did not run) FAILS'
 
-    Write-Host 'Native AOT proof:'
+    Show-Line 'Native AOT proof:'
     $aotGood = Join-Path $root 'aot-good'
     $aotManaged = Join-Path $root 'aot-managed'
     $aotNoExe = Join-Path $root 'aot-no-exe'
@@ -692,11 +781,11 @@ function Invoke-SelfTest {
     Expect ((Test-AotOutput -PublishDirectory $aotManaged -AssemblyName 'Smoke').Count -eq 1) 'a managed CoreLib next to the executable FAILS the AOT proof'
     Expect ((Test-AotOutput -PublishDirectory $aotNoExe -AssemblyName 'Smoke').Count -eq 2) 'no executable and a managed app DLL FAIL the AOT proof'
 
-    Write-Host 'AOT run verdict:'
+    Show-Line 'AOT run verdict:'
     Expect (Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText "Run: aot`nSummary: 2/2 passed`nRESULT: PASS`n" -ExpectedKind 'aot').Pass 'an aot run passes when aot is expected'
     Expect (-not (Get-SmokeVerdict -ExitCode 0 -TimedOut $false -ResultText "Run: trimmed`nSummary: 2/2 passed`nRESULT: PASS`n" -ExpectedKind 'aot').Pass) 'a trimmed run FAILS when aot is expected (mixed build)'
 
-    Write-Host 'AOT warning attribution:'
+    Show-Line 'AOT warning attribution:'
     $aotSample = @(
         "ILC : warning IL3050: ISynergy.Framework.Core.Utilities.Foo.Bar(): Using method 'System.Enum.GetValues' which requires dynamic code",
         "ILC : warning IL2026: ISynergy.Framework.UI.WinUI.Views.Baz.<>c.<Run>b__1(): Using member 'X' which has RequiresUnreferencedCode",
@@ -711,8 +800,8 @@ function Invoke-SelfTest {
     Expect (-not $aotFindings[3].Ours -and -not $aotFindings[4].Ours) 'MAUI and third-party ILC warnings are reported, not OURS'
     Expect ((Get-IlLinkGate -Findings $aotFindings).Own -eq 3) 'the gate counts exactly the three own warnings'
 
-    Write-Host ''
-    if ($failed.Count -eq 0) { Write-Host 'SELF-TEST PASSED' } else { Write-Host "SELF-TEST FAILED: $($failed.Count) expectation(s)" }
+    Show-Line ''
+    if ($failed.Count -eq 0) { Show-Line 'SELF-TEST PASSED' } else { Show-Line "SELF-TEST FAILED: $($failed.Count) expectation(s)" }
     return $failed.Count
 }
 
