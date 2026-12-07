@@ -10,7 +10,7 @@ public class RedBlackTreeDictionaryTests
     {
         var dictionary = new RedBlackTreeDictionary<string, int> { ["a"] = 1, ["b"] = 2 };
 
-        Assert.IsTrue(dictionary.Values.Contains(2));
+        Assert.Contains(2, dictionary.Values);
     }
 
     [TestMethod]
@@ -18,7 +18,7 @@ public class RedBlackTreeDictionaryTests
     {
         var dictionary = new RedBlackTreeDictionary<string, int> { ["a"] = 1 };
 
-        Assert.IsFalse(dictionary.Values.Contains(5));
+        Assert.DoesNotContain(5, dictionary.Values);
     }
 
     [TestMethod]
@@ -26,7 +26,7 @@ public class RedBlackTreeDictionaryTests
     {
         var dictionary = new RedBlackTreeDictionary<string, int> { ["a"] = 1, ["b"] = 2 };
 
-        Assert.IsTrue(dictionary.Keys.Contains("b"));
+        Assert.IsTrue(dictionary.ContainsKey("b"));
     }
 
     [TestMethod]
@@ -34,6 +34,6 @@ public class RedBlackTreeDictionaryTests
     {
         var dictionary = new RedBlackTreeDictionary<string, int> { ["a"] = 1 };
 
-        Assert.IsFalse(dictionary.Keys.Contains("z"));
+        Assert.IsFalse(dictionary.ContainsKey("z"));
     }
 }

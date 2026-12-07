@@ -8,6 +8,9 @@ namespace ISynergy.Framework.Core.Extensions;
 [TestClass]
 public class ArrayExtensionsTests
 {
+    private static readonly int[] ExpectedMaximumLength = [3, 3];
+    private static readonly int[] ExpectedFirstInnerLength = [3, 1];
+
     /// <summary>
     /// Defines the test method NullArrayNonFailableTest.
     /// </summary>
@@ -42,7 +45,7 @@ public class ArrayExtensionsTests
 
         var length = ArrayExtensions.GetLength(jagged, true, true);
 
-        Assert.AreSequenceEqual(new[] { 3, 3 }, length);
+        Assert.AreSequenceEqual(ExpectedMaximumLength, length);
     }
 
     [TestMethod]
@@ -52,7 +55,7 @@ public class ArrayExtensionsTests
 
         var length = ArrayExtensions.GetLength(jagged, true, false);
 
-        Assert.AreSequenceEqual(new[] { 3, 1 }, length);
+        Assert.AreSequenceEqual(ExpectedFirstInnerLength, length);
     }
 
     [TestMethod]

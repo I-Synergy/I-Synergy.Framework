@@ -10,6 +10,8 @@ namespace ISynergy.Framework.Core.Collections;
 [TestClass]
 public class TreeNodeDisposeTests
 {
+    private static readonly string[] ExpectedRootLog = ["root"];
+
     private static readonly string[] ChildBeforeRoot = ["child", "root"];
     private static readonly string[] RootBeforeChild = ["root", "child"];
     private static readonly string[] ChildrenBeforeRoot = ["child1", "child2", "root"];
@@ -134,6 +136,6 @@ public class TreeNodeDisposeTests
         root.Dispose();
         root.Dispose();
 
-        Assert.AreSequenceEqual(new[] { "root" }, log);
+        Assert.AreSequenceEqual(ExpectedRootLog, log);
     }
 }

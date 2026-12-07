@@ -43,7 +43,7 @@ public class HttpRequestExtensionsTests
         var context = new DefaultHttpContext();
         context.Request.Method = HttpMethods.Post;
         context.Request.Body = new MemoryStream();
-        context.Request.Headers["Content-Type"] = "application/json";
+        context.Request.ContentType = "application/json";
 
         var result = context.CreateProxyHttpRequest(new Uri("https://backend.example.com/api/items"));
 

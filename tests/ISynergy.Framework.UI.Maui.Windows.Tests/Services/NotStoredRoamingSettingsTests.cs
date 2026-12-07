@@ -4,6 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ISynergy.Framework.UI.Services;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class NotStoredRoamingSettingsTests
 {
     [TestMethod]

@@ -7,7 +7,7 @@ namespace ISynergy.Framework.Geography.Projection;
 /// This is the Mercator projection assuming the earth is a perfect elipsoid.
 /// It's more exact, but the math is slightly more complex and thus slower.
 /// </summary>
-public sealed class EllipticalMercatorProjection : GlobalMercatorProjection
+public sealed class EllipticalMercatorProjection : GlobalMercatorProjection, IEquatable<MercatorProjection>
 {
     /// <summary>
     /// Instantiate an elliptical Mercator projection with WGS84 as Ellipsoid

@@ -8,7 +8,7 @@ namespace ISynergy.Framework.Geography.Utm;
 /// <summary>
 /// The Universal Transverse Mercator Projection
 /// </summary>
-public sealed class UtmProjection : MercatorProjection
+public sealed class UtmProjection : MercatorProjection, IEquatable<MercatorProjection>
 {
     /// <summary>
     /// Instantiate an UTM projection with WGS84 as reference
