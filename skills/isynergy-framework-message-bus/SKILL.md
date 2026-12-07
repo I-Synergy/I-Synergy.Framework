@@ -171,7 +171,7 @@ public sealed class OrderPlacedRabbitMqSubscriber : SubscriberServiceBus<OrderPl
     public override bool ValidateMessage(OrderPlacedMessage message) => message.OrderId != Guid.Empty;
 
     /// <inheritdoc />
-    /// <remarks>Return true to acknowledge the message, false to reject it without requeue.</remarks>
+    /// <remarks>Return true to acknowledge the message. False requeues it once; a second failure rejects it without requeue.</remarks>
     public override Task<bool> ProcessDataAsync(OrderPlacedMessage queueMessage) => Task.FromResult(queueMessage.Amount > 0m);
 }
 ```
@@ -193,20 +193,20 @@ await subscriber.UnSubscribeFromMessageBusAsync(cancellationToken);
 | Case | Azure | RabbitMQ |
 |---|---|---|
 | `ProcessDataAsync` returns `true` | Completed | Acknowledged |
-| `ProcessDataAsync` returns `false` | Dead-lettered | Rejected without requeue, so the message is discarded unless the queue has a dead-letter exchange |
-| `ProcessDataAsync` throws | Abandoned by the processor, then the error handler closes the processor (see below) | Rejected without requeue, so the message is discarded |
-| `ValidateMessage` returns `false`, or the body is `null` | Not settled; redelivered after the lock expires until the broker's max delivery count | Rejected without requeue, so the message is discarded |
+| `ProcessDataAsync` returns `false` | Dead-lettered | Requeued once; rejected without requeue if it fails again |
+| `ProcessDataAsync` throws | Abandoned by the processor; redelivered until the queue's maximum delivery count, then dead-lettered by the broker. The processor keeps running | Requeued once; rejected without requeue if it fails again |
+| `ValidateMessage` returns `false`, or the body is `null` | Dead-lettered with reason `ValidationFailed` | Rejected without requeue at once |
+| The body is not valid JSON | Dead-lettered with reason `DeserializationFailed` | Rejected without requeue at once |
 
 Delivery is at least once. A message can be processed twice after a redelivery or a lost acknowledgement, so make processing idempotent. Neither publisher sets a message id, so the broker cannot detect duplicates.
 
 ## Behavior that surprises
 
-- **Azure stops after one handler error.** The Azure subscriber's error handler closes the processor for every error source, including an exception from `ProcessDataAsync` or a deserialization failure. Nothing restarts it. Catch and handle errors inside `ProcessDataAsync`, return `false` for permanent failures, and watch the process for a subscriber that has stopped.
-- **RabbitMQ loses messages on failure.** The subscriber declares the queue without a dead-letter exchange. A message that fails for any reason, including a transient database outage, is rejected without requeue and discarded. Declare a dead-letter exchange on the queue outside the library before relying on it; the log line "dead-lettering" does not match the code.
-- **RabbitMQ publishes are not confirmed.** The publisher does not enable publisher confirms and publishes without the mandatory flag. A message to a queue that is not declared or bound is dropped silently, and the log still says "Published". The publisher does not declare the queue; the subscriber must have run first.
-- **Ordering is not guaranteed on Azure.** The publisher documents FIFO for a session id, but the subscriber uses a plain processor (no session processor) with two concurrent calls. Do not rely on order.
-- **Azure publishes open a new client per message.** Each send creates and disposes a `ServiceBusClient`, and with identity a new credential, so tokens are not reused. Publish in bulk, or accept the overhead.
-- **Subscribe twice.** Calling `SubscribeToMessageBusAsync` again on an Azure subscriber replaces the client without disposing the first one.
+- **RabbitMQ failures are retried once.** A message whose processing fails is requeued once. If it fails again after the redelivery, it is rejected without requeue and discarded, unless the broker applies a dead-letter policy to the queue. A transient outage that lasts longer than one redelivery therefore loses the message. Add a dead-letter policy on the broker (`rabbitmqctl set_policy`); the subscriber does not declare a dead-letter argument, so existing queues keep working.
+- **RabbitMQ publishes are mandatory and confirmed.** A message that no queue receives is returned by the broker, and the publish throws `PublishException` with `IsReturn` set. The publisher logs an error first. The publisher does not declare the queue, so the queue must already exist.
+- **Azure processor errors do not stop the subscription.** The error handler logs the error and the processor keeps receiving. A subscriber that is subscribed again stops the previous processor first.
+- **Azure publishers reuse one client.** Each Azure publisher creates its `ServiceBusClient` and sender once, on first use. Publishers are singletons, so the client lives as long as the application.
+- **Ordering is not guaranteed on Azure.** A session id puts a message in a session, but the order inside a session is only kept on a session-enabled queue read by a session-aware receiver. The built-in subscriber does not use sessions and processes two messages at a time. Do not rely on order.
 - **No tenant in the message.** Neither `IBaseMessage` nor the provider envelope carries a tenant. Put the tenant id in the payload, and validate it in the handler before you set the tenant context for a tenant-filtered store.
 - **Singleton subscribers.** The default registration is a singleton. A subscriber that depends on scoped services (such as a DbContext) must create a scope per message, or be registered with the scoped overload.
 - **Serialization.** Use a `JsonSerializerContext` for every message type. The reflection overloads are not trim or Native AOT safe.
@@ -215,6 +215,6 @@ Delivery is at least once. A message can be processed twice after a redelivery o
 
 - One provider per message type, with the subscriber started on application startup.
 - Each handler is idempotent and returns `false` only for failures that retrying cannot fix.
-- RabbitMQ queues have a dead-letter exchange, and publishers verify delivery by other means if loss matters.
+- RabbitMQ queues have a dead-letter policy on the broker, and publishers verify delivery by other means if loss matters.
 - Azure queues are not session-enabled unless the subscriber supports sessions; do not depend on order.
 - Tenant ids travel in the payload.

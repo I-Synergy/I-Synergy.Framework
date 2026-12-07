@@ -100,9 +100,18 @@ public sealed class EventArchiver : IEventArchiver
 
                 eventsArchived += archived;
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception ex)
             {
                 errors++;
+
+                // Discard the failed stream's staged changes (its snapshot and index row) so the next
+                // stream's SaveChanges cannot commit them without the matching archive.
+                _context.ChangeTracker.Clear();
+
                 _logger.LogError(ex,
                     "Failed to archive stream {AggregateType}/{AggregateId} for tenant {TenantId}",
                     stream.AggregateType, stream.AggregateId, stream.TenantId);
@@ -123,17 +132,19 @@ public sealed class EventArchiver : IEventArchiver
         DateTimeOffset cutoff,
         CancellationToken ct)
     {
-        // Query only the events eligible for archiving (before the cutoff).
-        // Events after the cutoff remain as hot-tier data and do not need to be loaded.
-        var toArchive = await _context.Events
+        // Load the hot events in version order. Timestamps are not guaranteed to increase with the version
+        // (writers on different clocks), so only the leading run of old events is archived: archiving a later
+        // old event past a recent one would leave a gap that a snapshot hides from aggregate loads.
+        var hotEvents = await _context.Events
             .IgnoreQueryFilters()
             .Where(e => e.TenantId == tenantId
                      && e.AggregateType == aggregateType
-                     && e.AggregateId == aggregateId
-                     && e.Timestamp < cutoff)
+                     && e.AggregateId == aggregateId)
             .OrderBy(e => e.AggregateVersion)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+        var toArchive = hotEvents.TakeWhile(e => e.Timestamp < cutoff).ToList();
 
         if (toArchive.Count == 0)
             return 0;
@@ -265,7 +276,30 @@ public sealed class EventArchiver : IEventArchiver
             aggregate.LoadFromHistory([domainEvent]);
         }
 
-        var snapshotData = aggregate.GetSnapshotData();
+        string snapshotData;
+        try
+        {
+            snapshotData = aggregate.GetSnapshotData();
+        }
+        catch (NotSupportedException ex)
+        {
+            _logger.LogError(ex,
+                "Cannot archive {AggregateType}/{AggregateId}: the aggregate does not override GetSnapshotData and RestoreState. " +
+                "Its events are kept in the hot tier.",
+                aggregateType, aggregateId);
+            return false;
+        }
+
+        // The events are deleted after this point, so the snapshot must restore the state it was taken from.
+        if (!SnapshotRoundTrips(aggregateType, snapshotData))
+        {
+            _logger.LogError(
+                "Cannot archive {AggregateType}/{AggregateId}: the snapshot does not restore its own state " +
+                "(RestoreState does not read what GetSnapshotData writes). Its events are kept in the hot tier.",
+                aggregateType, aggregateId);
+            return false;
+        }
+
         var snapshot = new Snapshot(
             AggregateId: aggregateId,
             TenantId: tenantId,
@@ -280,5 +314,19 @@ public sealed class EventArchiver : IEventArchiver
         _context.Snapshots.Add(snapshot);
         // SaveChanges is called by the caller after all changes are staged.
         return true;
+    }
+
+    /// <summary>
+    /// Restores a fresh aggregate from <paramref name="snapshotData"/> and checks that it writes the same data back.
+    /// A mismatch means the aggregate's state is not captured by its snapshot, so archiving would lose it.
+    /// </summary>
+    private bool SnapshotRoundTrips(string aggregateType, string snapshotData)
+    {
+        var probe = _aggregateFactory.Create(aggregateType);
+        if (probe is null)
+            return false;
+
+        probe.RestoreState(snapshotData);
+        return string.Equals(probe.GetSnapshotData(), snapshotData, StringComparison.Ordinal);
     }
 }

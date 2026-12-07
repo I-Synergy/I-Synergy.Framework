@@ -26,12 +26,21 @@ public class S3EventArchiveStorageTransportTests
 
         public List<string> CreatedBuckets { get; } = [];
 
+        public int BucketRequests { get; private set; }
+
+        public bool DenyBucketCreation { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.AbsolutePath.Trim('/'));
 
             if (request.Method == HttpMethod.Put && !path.Contains('/', StringComparison.Ordinal))
             {
+                BucketRequests++;
+
+                if (DenyBucketCreation)
+                    return Failure(HttpStatusCode.Forbidden, "AccessDenied");
+
                 if (CreatedBuckets.Contains(path))
                     return Failure(HttpStatusCode.Conflict, "BucketAlreadyOwnedByYou");
 
@@ -169,6 +178,32 @@ public class S3EventArchiveStorageTransportTests
         Assert.AreEqual($"Order/{StreamId}/3-4.json", key);
         Assert.HasCount(1, service.CreatedBuckets);
         Assert.HasCount(2, service.Objects);
+    }
+
+    [TestMethod]
+    public async Task UploadEventsAsync_RepeatedUploads_RequestsTheBucketOnce()
+    {
+        var (storage, service, client) = CreateStorage();
+        using var _ = client;
+
+        await storage.UploadEventsAsync(TenantId, "Order", StreamId, 1, 2, Events, TestContext.CancellationToken);
+        await storage.UploadEventsAsync(TenantId, "Order", StreamId, 3, 4, Events, TestContext.CancellationToken);
+
+        Assert.AreEqual(1, service.BucketRequests);
+    }
+
+    [TestMethod]
+    public async Task UploadEventsAsync_CallerMayNotCreateBuckets_StillStoresTheObject()
+    {
+        // A bucket provisioned out of band must not make every archive fail for a caller without create rights.
+        var (storage, service, client) = CreateStorage();
+        using var _ = client;
+        service.DenyBucketCreation = true;
+
+        var key = await storage.UploadEventsAsync(TenantId, "Order", StreamId, 1, 2, Events, TestContext.CancellationToken);
+
+        Assert.AreEqual($"Order/{StreamId}/1-2.json", key);
+        Assert.IsTrue(service.Objects.ContainsKey($"{BucketName}/{key}"));
     }
 
     [TestMethod]

@@ -23,7 +23,7 @@ public sealed class OrderPlacedRabbitMqSubscriber : SubscriberServiceBus<OrderPl
     public override bool ValidateMessage(OrderPlacedMessage message) => message.OrderId != Guid.Empty;
 
     /// <inheritdoc />
-    /// <remarks>Return true to acknowledge the message, false to reject it without requeue.</remarks>
+    /// <remarks>Return true to acknowledge the message. False requeues it once; a second failure rejects it without requeue.</remarks>
     public override Task<bool> ProcessDataAsync(OrderPlacedMessage queueMessage) => Task.FromResult(queueMessage.Amount > 0m);
 }
 #endregion

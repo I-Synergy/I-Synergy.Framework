@@ -1,5 +1,8 @@
+using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
+using ISynergy.Framework.EventSourcing.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Diagnostics.CodeAnalysis;
 
@@ -405,6 +408,95 @@ public class EventStoreTests
             _store.AppendEventAsync(
                 tenantId, "OrderAggregate", aggregateId, expectedVersion: 0,
                 new OrderPlaced(aggregateId, "Bob", 50m), cancellationToken: TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task SaveSnapshotAsync_OtherTenantSnapshot_DoesNotReplaceTheCurrentTenantsSnapshot()
+    {
+        var aggregateId = Guid.NewGuid();
+        var otherTenant = Guid.NewGuid();
+        _context.Snapshots.Add(new Models.Snapshot(aggregateId, _tenantService.TenantId, "OrderAggregate", 1L, "current", DateTimeOffset.UtcNow));
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+
+        await _store.SaveSnapshotAsync(
+            new Models.Snapshot(aggregateId, otherTenant, "OrderAggregate", 2L, "other", DateTimeOffset.UtcNow),
+            TestContext.CancellationToken);
+
+        var rows = await _context.Snapshots.IgnoreQueryFilters().Where(s => s.AggregateId == aggregateId).ToListAsync(TestContext.CancellationToken);
+        Assert.HasCount(2, rows);
+        Assert.AreEqual("current", rows.Single(s => s.TenantId == _tenantService.TenantId).Data);
+        Assert.AreEqual("other", rows.Single(s => s.TenantId == otherTenant).Data);
+    }
+
+    [TestMethod]
+    public async Task SaveSnapshotAsync_OlderThanTheStoredSnapshot_ThrowsAndKeepsTheStoredOne()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.SaveSnapshotAsync(
+            new Models.Snapshot(aggregateId, _tenantService.TenantId, "OrderAggregate", 5L, "newer", DateTimeOffset.UtcNow),
+            TestContext.CancellationToken);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            _store.SaveSnapshotAsync(
+                new Models.Snapshot(aggregateId, _tenantService.TenantId, "OrderAggregate", 3L, "older", DateTimeOffset.UtcNow),
+                TestContext.CancellationToken));
+
+        var stored = await _store.GetSnapshotAsync(aggregateId, TestContext.CancellationToken);
+        Assert.AreEqual(5L, stored!.Version);
+        Assert.AreEqual("newer", stored.Data);
+    }
+
+    // ── AppendEventsAsync ─────────────────────────────────────────────────────
+
+    [TestMethod]
+    public async Task AppendEventsAsync_SeveralEvents_WritesAllOfThemAndReturnsTheLastVersion()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+
+        var version = await _store.AppendEventsAsync(
+            tenantId, "OrderAggregate", aggregateId, 0,
+            [new OrderPlaced(aggregateId, "Alice", 10m), new OrderShipped(aggregateId, "TRACK-1")],
+            TestContext.CancellationToken);
+
+        Assert.AreEqual(2L, version);
+        var rows = await _context.Events.IgnoreQueryFilters().OrderBy(e => e.AggregateVersion).ToListAsync(TestContext.CancellationToken);
+        Assert.AreSequenceEqual(new long[] { 1, 2 }, rows.Select(r => r.AggregateVersion));
+    }
+
+    [TestMethod]
+    public async Task AppendEventsAsync_WrongExpectedVersion_ThrowsAndWritesNothing()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            _store.AppendEventsAsync(
+                tenantId, "OrderAggregate", aggregateId, 3,
+                [new OrderPlaced(aggregateId, "Alice", 10m)],
+                TestContext.CancellationToken));
+
+        Assert.IsFalse(await _context.Events.IgnoreQueryFilters().AnyAsync(TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task AppendEventsAsync_SaveFails_DetachesTheRejectedRecords()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+        var @event = new OrderPlaced(aggregateId, "Alice", 10m);
+        // A row with the same key is already stored for another aggregate, so the save is rejected.
+        _context.Events.Add(new EventRecord(@event.EventId, tenantId, "OrderAggregate", Guid.NewGuid(), 1,
+            nameof(OrderPlaced), "{}", null, DateTimeOffset.UtcNow, null, EventRecordTypes.DomainEvent));
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+        _context.ChangeTracker.Clear();
+
+        // The in-memory provider reports a duplicate key as ArgumentException rather than DbUpdateException.
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _store.AppendEventsAsync(tenantId, "OrderAggregate", aggregateId, 0, [@event], TestContext.CancellationToken));
+
+        // The rejected record must not be resent by a later save on the same context.
+        Assert.AreEqual(0, _context.ChangeTracker.Entries<EventRecord>().Count(e => e.State == EntityState.Added));
     }
 
     public TestContext TestContext { get; set; }

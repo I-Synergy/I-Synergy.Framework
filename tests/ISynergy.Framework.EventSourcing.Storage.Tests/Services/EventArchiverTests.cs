@@ -27,7 +27,7 @@ internal sealed partial class ArchiverEventJsonContext : JsonSerializerContext
 }
 
 /// <summary>An aggregate whose snapshot is its balance, so a snapshot shows exactly which events were replayed.</summary>
-public sealed class LedgerAggregate : AggregateRoot<Guid>
+public class LedgerAggregate : AggregateRoot<Guid>
 {
     public decimal Balance { get; private set; }
 
@@ -43,6 +43,24 @@ public sealed class LedgerAggregate : AggregateRoot<Guid>
     public override string GetSnapshotData() => Balance.ToString(CultureInfo.InvariantCulture);
 
     public override void RestoreState(string json) => Balance = decimal.Parse(json, CultureInfo.InvariantCulture);
+}
+
+/// <summary>An aggregate that writes its state but cannot read it back: its snapshot does not round-trip.</summary>
+public sealed class WriteOnlyLedgerAggregate : LedgerAggregate
+{
+    public override void RestoreState(string json)
+    {
+    }
+}
+
+/// <summary>An aggregate that overrides neither snapshot method, so its state cannot be archived.</summary>
+public sealed class PlainAggregate : AggregateRoot<Guid>
+{
+    protected override void When(IDomainEvent @event)
+    {
+        if (@event is Deposited deposited)
+            Id = deposited.AccountId;
+    }
 }
 
 [TestClass]
@@ -72,10 +90,15 @@ public class EventArchiverTests
 
         public Func<Guid, bool> FailForStream { get; set; } = _ => false;
 
+        public Action? BeforeUpload { get; set; }
+
         public Task<string> UploadEventsAsync(
             Guid tenantId, string streamType, Guid streamId, long versionFrom, long versionTo,
             IReadOnlyList<EventRecord> events, CancellationToken ct = default)
         {
+            BeforeUpload?.Invoke();
+            ct.ThrowIfCancellationRequested();
+
             if (FailForStream(streamId))
                 throw new IOException("Cold storage is unavailable.");
 
@@ -119,7 +142,11 @@ public class EventArchiverTests
     {
         var factories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
         if (registerAggregate)
+        {
             DictionaryAggregateFactory.Register<LedgerAggregate>(factories);
+            DictionaryAggregateFactory.Register<WriteOnlyLedgerAggregate>(factories);
+            DictionaryAggregateFactory.Register<PlainAggregate>(factories);
+        }
 
         return new EventArchiver(
             _context,
@@ -131,11 +158,13 @@ public class EventArchiverTests
             NullLogger<EventArchiver>.Instance);
     }
 
-    private EventRecord NewEvent(Guid aggregateId, long version, decimal amount, DateTimeOffset timestamp, Guid? tenantId = null, string? data = null) =>
+    private EventRecord NewEvent(
+        Guid aggregateId, long version, decimal amount, DateTimeOffset timestamp,
+        Guid? tenantId = null, string? data = null, string? aggregateType = null) =>
         new(
             Guid.NewGuid(),
             tenantId ?? _tenantId,
-            AggregateType,
+            aggregateType ?? AggregateType,
             aggregateId,
             version,
             nameof(Deposited),
@@ -352,5 +381,78 @@ public class EventArchiverTests
         Assert.AreEqual(healthy, _storage.Uploads.Single().StreamId);
         var remaining = await _context.Events.IgnoreQueryFilters().SingleAsync(TestContext.CancellationToken);
         Assert.AreEqual(failing, remaining.AggregateId);
+    }
+
+    [TestMethod]
+    public async Task ArchiveOldEventsAsync_UploadFailsForOneStream_DoesNotCommitItsSnapshot()
+    {
+        // The failing stream sorts first, so its staged snapshot would be saved by the next stream's SaveChanges.
+        var failing = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var healthy = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        await SeedAsync(NewEvent(failing, 1, 10m, Old), NewEvent(healthy, 1, 20m, Old));
+        _storage.FailForStream = id => id == failing;
+
+        await CreateArchiver().ArchiveOldEventsAsync(TestContext.CancellationToken);
+
+        Assert.IsFalse(await _context.Snapshots.IgnoreQueryFilters().AnyAsync(s => s.AggregateId == failing, TestContext.CancellationToken));
+        Assert.IsTrue(await _context.Snapshots.IgnoreQueryFilters().AnyAsync(s => s.AggregateId == healthy, TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task ArchiveOldEventsAsync_Cancelled_ThrowsInsteadOfCountingAnError()
+    {
+        using var cts = new CancellationTokenSource();
+        await SeedAsync(NewEvent(Guid.NewGuid(), 1, 10m, Old));
+        _storage.BeforeUpload = () => cts.Cancel();
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            CreateArchiver().ArchiveOldEventsAsync(cts.Token));
+    }
+
+    [TestMethod]
+    public async Task ArchiveOldEventsAsync_OutOfOrderTimestamps_ArchivesOnlyTheContiguousPrefix()
+    {
+        // Version 2 is recent, so version 3 must stay hot: a snapshot at 3 would hide version 2 from loads.
+        var aggregateId = Guid.NewGuid();
+        await SeedAsync(
+            NewEvent(aggregateId, 1, 10m, Old),
+            NewEvent(aggregateId, 2, 20m, Recent),
+            NewEvent(aggregateId, 3, 30m, Old));
+
+        var result = await CreateArchiver().ArchiveOldEventsAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(new EventArchiveResult(1, 1, 0), result);
+        var upload = _storage.Uploads.Single();
+        Assert.AreEqual(1L, upload.VersionFrom);
+        Assert.AreEqual(1L, upload.VersionTo);
+        Assert.AreSequenceEqual(new long[] { 2, 3 }, (await _context.Events.IgnoreQueryFilters().OrderBy(e => e.AggregateVersion).ToListAsync(TestContext.CancellationToken)).Select(e => e.AggregateVersion));
+        Assert.AreEqual("10", (await _context.Snapshots.IgnoreQueryFilters().SingleAsync(TestContext.CancellationToken)).Data);
+    }
+
+    [TestMethod]
+    public async Task ArchiveOldEventsAsync_AggregateDoesNotOverrideSnapshotState_KeepsTheEventsAndWritesNoSnapshot()
+    {
+        var aggregateId = Guid.NewGuid();
+        await SeedAsync(NewEvent(aggregateId, 1, 10m, Old, aggregateType: nameof(PlainAggregate)));
+
+        var result = await CreateArchiver().ArchiveOldEventsAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(new EventArchiveResult(0, 0, 0), result);
+        Assert.IsEmpty(_storage.Uploads);
+        Assert.AreEqual(1, await _context.Events.IgnoreQueryFilters().CountAsync(TestContext.CancellationToken));
+        Assert.IsFalse(await _context.Snapshots.IgnoreQueryFilters().AnyAsync(TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task ArchiveOldEventsAsync_SnapshotDoesNotRestoreItsOwnState_KeepsTheEvents()
+    {
+        var aggregateId = Guid.NewGuid();
+        await SeedAsync(NewEvent(aggregateId, 1, 10m, Old, aggregateType: nameof(WriteOnlyLedgerAggregate)));
+
+        var result = await CreateArchiver().ArchiveOldEventsAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(new EventArchiveResult(0, 0, 0), result);
+        Assert.IsEmpty(_storage.Uploads);
+        Assert.AreEqual(1, await _context.Events.IgnoreQueryFilters().CountAsync(TestContext.CancellationToken));
     }
 }

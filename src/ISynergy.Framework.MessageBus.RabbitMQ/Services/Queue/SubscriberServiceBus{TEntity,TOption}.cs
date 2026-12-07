@@ -180,35 +180,68 @@ public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServic
         }
     }
 
-    private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs args)
+    private Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs args) =>
+        HandleDeliveryAsync(_channel!, args);
+
+    /// <summary>
+    /// Settles one delivery on <paramref name="channel"/>. Internal so the settlement rules can be tested without a broker.
+    /// </summary>
+    /// <remarks>
+    /// A message that cannot be read or fails validation is rejected at once, because it can never succeed.
+    /// A message whose processing fails is requeued once; if it fails again after the redelivery it is rejected.
+    /// The queue is declared without a dead-letter argument, so rejected messages are dropped unless the broker
+    /// applies a dead-letter policy to the queue.
+    /// </remarks>
+    internal async Task HandleDeliveryAsync(IChannel channel, BasicDeliverEventArgs args)
     {
+        TEntity? data;
         try
         {
-            var body = args.Body.ToArray();
+            data = _deserialize(args.Body.ToArray());
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex, "Message from queue {QueueName} is not valid JSON; rejecting it.", _option.QueueName);
+            await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
+            return;
+        }
 
-            var data = _deserialize(body);
+        if (data is null || !ValidateMessage(data))
+        {
+            _logger.LogWarning("Message validation failed for queue {QueueName}; rejecting it.", _option.QueueName);
+            await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
+            return;
+        }
 
-            if (data is not null && ValidateMessage(data))
+        try
+        {
+            if (await ProcessDataAsync(data).ConfigureAwait(false))
             {
-                if (await ProcessDataAsync(data).ConfigureAwait(false))
-                {
-                    await _channel!.BasicAckAsync(args.DeliveryTag, multiple: false).ConfigureAwait(false);
-                }
-                else
-                {
-                    await _channel!.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
-                }
-            }
-            else
-            {
-                _logger.LogWarning("Message validation failed, dead-lettering message");
-                await _channel!.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
+                await channel.BasicAckAsync(args.DeliveryTag, multiple: false).ConfigureAwait(false);
+                return;
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing RabbitMQ message from queue {QueueName}", _option.QueueName);
-            await _channel!.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
         }
+
+        await RequeueOnceOrRejectAsync(channel, args).ConfigureAwait(false);
+    }
+
+    private async Task RequeueOnceOrRejectAsync(IChannel channel, BasicDeliverEventArgs args)
+    {
+        // The Redelivered flag marks a message that has already failed once, so a poison message cannot loop.
+        if (!args.Redelivered)
+        {
+            _logger.LogWarning("Message from queue {QueueName} was not processed; requeuing it once.", _option.QueueName);
+            await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: true).ConfigureAwait(false);
+            return;
+        }
+
+        _logger.LogError(
+            "Message from queue {QueueName} failed again after a redelivery; rejecting it. It is discarded unless the queue has a dead-letter policy.",
+            _option.QueueName);
+        await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
     }
 }

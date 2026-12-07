@@ -25,6 +25,12 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     private readonly TOption _option;
     private readonly Func<TQueueMessage, string> _serialize;
     private readonly TokenCredential? _credential;
+    private readonly SemaphoreSlim _senderLock = new(1, 1);
+
+    // One client and one sender per publisher instance. Both are thread-safe and costly to create per message; the
+    // publisher is registered as a singleton, so the client lives for the application's lifetime, as the SDK recommends.
+    private ServiceBusClient? _client;
+    private ServiceBusSender? _sender;
 
     /// <summary>
     /// Constructor of service bus. Uses AOT-safe source-generated JSON serialization.
@@ -93,7 +99,9 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
 
     /// <summary>
     /// Send message to queue.
-    /// If sessionId is provided, messages retrieval is based on FIFO.
+    /// If sessionId is provided, the message is added to that session. Ordering within a session is only
+    /// delivered to a session-enabled queue read by a session-aware receiver; the built-in subscriber does not
+    /// use sessions, so it does not provide FIFO order.
     /// If sessionId is Guid.Empty, sessionId is not added and retrieval is random.
     /// </summary>
     /// <param name="queueMessage">The queue message.</param>
@@ -109,8 +117,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
 
         async Task sendMessageAsync()
         {
-            await using var client = AzureServiceBusClientFactory.Create(_option, _credential);
-            var sender = client.CreateSender(_option.QueueName);
+            var sender = await GetSenderAsync().ConfigureAwait(false);
 
             var body = _serialize(queueMessage);
 
@@ -130,5 +137,34 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
 
             await sender.SendMessageAsync(message);
         }
+    }
+
+    /// <summary>
+    /// Returns the publisher's sender, creating it on first use.
+    /// </summary>
+    private async Task<ServiceBusSender> GetSenderAsync()
+    {
+        if (_sender is not null)
+            return _sender;
+
+        await _senderLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            _sender ??= CreateSender();
+            return _sender;
+        }
+        finally
+        {
+            _senderLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Creates the sender for the queue, creating the client on first use. Internal and virtual so tests can replace it.
+    /// </summary>
+    internal virtual ServiceBusSender CreateSender()
+    {
+        _client ??= AzureServiceBusClientFactory.Create(_option, _credential);
+        return _client.CreateSender(_option.QueueName);
     }
 }

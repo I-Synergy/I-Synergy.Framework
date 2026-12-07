@@ -59,9 +59,13 @@ public abstract class AggregateRoot<TId> : IAggregateRoot<TId>
     /// <summary>
     /// Returns the domain state as a JSON string suitable for snapshot storage.
     /// Override in aggregate classes that support archiving to capture domain fields.
-    /// Default returns <c>"{}"</c>.
+    /// The default throws <see cref="NotSupportedException"/>: an aggregate without an override
+    /// cannot be archived, because archiving deletes its events and the state would be lost.
     /// </summary>
-    public virtual string GetSnapshotData() => "{}";
+    /// <exception cref="NotSupportedException">The aggregate does not override this method.</exception>
+    public virtual string GetSnapshotData() =>
+        throw new NotSupportedException(
+            $"{GetType().Name} does not override GetSnapshotData and RestoreState, so its events cannot be archived.");
 
     /// <summary>
     /// Restores domain state from a JSON snapshot produced by <see cref="GetSnapshotData"/>.

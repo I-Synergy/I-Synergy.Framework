@@ -5,6 +5,7 @@ using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
 using ISynergy.Framework.EventSourcing.Storage.S3.Serialization;
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 
@@ -21,6 +22,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
     private readonly AmazonS3Client _client;
     private readonly string _bucketNamePrefix;
     private readonly ILogger<S3EventArchiveStorage> _logger;
+    private readonly ConcurrentDictionary<string, bool> _ensuredBuckets = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance of <see cref="S3EventArchiveStorage"/>.</summary>
     /// <param name="client">
@@ -123,6 +125,10 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
 
     private async Task EnsureBucketExistsAsync(string bucketName, CancellationToken ct)
     {
+        // Each bucket is requested once per storage instance; later uploads skip the round trip.
+        if (_ensuredBuckets.ContainsKey(bucketName))
+            return;
+
         try
         {
             await _client.PutBucketAsync(
@@ -133,5 +139,13 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         {
             // Bucket already exists and belongs to this account — safe to continue.
         }
+        catch (AmazonS3Exception ex) when (ex.ErrorCode is "AccessDenied")
+        {
+            // The credentials may not create buckets, so the bucket is expected to be provisioned. A missing
+            // bucket still fails the PutObject call that follows.
+            _logger.LogDebug("Bucket {Bucket} could not be created by these credentials; assuming it is provisioned.", bucketName);
+        }
+
+        _ensuredBuckets.TryAdd(bucketName, true);
     }
 }
