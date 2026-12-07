@@ -28,6 +28,7 @@ internal class AzureStorageService : IStorageService
     private readonly AzureStorageOptions _options;
     private readonly TokenCredential? _credential;
     private readonly BlobServiceClient? _blobServiceClient;
+    private readonly object _credentialLock = new();
 
     private TokenCredential? _resolvedCredential;
 
@@ -61,8 +62,7 @@ internal class AzureStorageService : IStorageService
     /// <param name="request">The upload parameters, see <see cref="UploadFileRequest"/>.</param>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
     /// <returns>Uri.</returns>
-    /// <exception cref="IOException">CloudBlob not found.</exception>
-    /// <exception cref="IOException">CloudBlob not found.</exception>
+    /// <exception cref="RequestFailedException">The blob already exists and <see cref="UploadFileRequest.Overwrite"/> is <c>false</c>.</exception>
     public async Task<Uri> UploadFileAsync(UploadFileRequest request, CancellationToken cancellationToken = default)
     {
         Argument.IsNotNull(request);
@@ -80,22 +80,19 @@ internal class AzureStorageService : IStorageService
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        if (blobContainer.GetBlobClient(Path.Combine(folder, filename)) is { } blobClient)
-        {
-            await blobClient.UploadAsync(
-                    new MemoryStream(fileBytes),
-                    new BlobHttpHeaders
-                    {
-                        ContentType = contentType
-                    },
-                    conditions: overwrite ? null : new BlobRequestConditions { IfNoneMatch = new ETag("*") },
-                    cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+        var blobClient = blobContainer.GetBlobClient(GetBlobName(folder, filename));
 
-            return blobClient.Uri;
-        }
+        await blobClient.UploadAsync(
+                new MemoryStream(fileBytes),
+                new BlobHttpHeaders
+                {
+                    ContentType = contentType
+                },
+                conditions: overwrite ? null : new BlobRequestConditions { IfNoneMatch = new ETag("*") },
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
-        throw new IOException("CloudBlob not found.");
+        return blobClient.Uri;
     }
 
     /// <summary>
@@ -106,29 +103,20 @@ internal class AzureStorageService : IStorageService
     /// <param name="filename">The filename.</param>
     /// <param name="folder">The folder.</param>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
-    /// <returns>MemoryStream.</returns>
+    /// <returns>The file content.</returns>
+    /// <exception cref="RequestFailedException">The blob or the container does not exist.</exception>
     public async Task<byte[]> DownloadFileAsync(string connectionStringName, string containerName, string filename, string folder, CancellationToken cancellationToken = default)
     {
         Argument.IsNotNullOrEmpty(connectionStringName);
         Argument.IsNotNullOrEmpty(containerName);
 
-        var blobContainer = CreateBlobContainerClient(containerName);
+        var blobClient = CreateBlobContainerClient(containerName).GetBlobClient(GetBlobName(folder, filename));
 
-        _ = await blobContainer
-            .CreateIfNotExistsAsync(
-                publicAccessType: PublicAccessType.None,
-                cancellationToken: cancellationToken)
+        using var stream = new MemoryStream();
+
+        await blobClient
+            .DownloadToAsync(stream, cancellationToken)
             .ConfigureAwait(false);
-        var stream = new MemoryStream();
-
-        if (blobContainer.GetBlobClient(Path.Combine(folder, filename)) is { } blobClient)
-        {
-            await blobClient
-                .DownloadToAsync(stream, cancellationToken)
-                .ConfigureAwait(false);
-
-            stream.Seek(0, SeekOrigin.Begin);
-        }
 
         return stream.ToArray();
     }
@@ -144,8 +132,10 @@ internal class AzureStorageService : IStorageService
     /// <param name="folder">The folder.</param>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
     /// <returns>Uri.</returns>
-    /// <exception cref="IOException">CloudBlob not found.</exception>
-    /// <exception cref="IOException">CloudBlob not found.</exception>
+    /// <remarks>
+    /// The blob is replaced in one overwriting upload and is created when it does not exist. The
+    /// previous blob is not deleted first, so its snapshots are kept.
+    /// </remarks>
     public async Task<Uri> UpdateFileAsync(string connectionStringName, string containerName, byte[] fileBytes, string contentType, string filename, string folder, CancellationToken cancellationToken = default)
     {
         Argument.IsNotNullOrEmpty(connectionStringName);
@@ -159,25 +149,19 @@ internal class AzureStorageService : IStorageService
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        if (blobContainer.GetBlobClient(Path.Combine(folder, filename)) is { } blobClient)
-        {
-            _ = await blobClient.DeleteIfExistsAsync(cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+        var blobClient = blobContainer.GetBlobClient(GetBlobName(folder, filename));
 
-            await blobClient.UploadAsync(
-                    new MemoryStream(fileBytes),
-                    new BlobHttpHeaders
-                    {
-                        ContentType = contentType
-                    },
-                    conditions: null,
-                    cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+        await blobClient.UploadAsync(
+                new MemoryStream(fileBytes),
+                new BlobHttpHeaders
+                {
+                    ContentType = contentType
+                },
+                conditions: null,
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
 
-            return blobClient.Uri;
-        }
-
-        throw new IOException("CloudBlob not found.");
+        return blobClient.Uri;
     }
 
     /// <summary>
@@ -188,27 +172,24 @@ internal class AzureStorageService : IStorageService
     /// <param name="filename">The filename.</param>
     /// <param name="folder">The folder.</param>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
-    /// <returns>Task&lt;System.Boolean&gt;.</returns>
+    /// <returns><c>true</c> if the blob was deleted; <c>false</c> if the blob or the container did not exist.</returns>
     public async Task<bool> RemoveFileAsync(string connectionStringName, string containerName, string filename, string folder, CancellationToken cancellationToken = default)
     {
         Argument.IsNotNullOrEmpty(connectionStringName);
         Argument.IsNotNullOrEmpty(containerName);
 
-        var blobContainer = CreateBlobContainerClient(containerName);
+        var blobClient = CreateBlobContainerClient(containerName).GetBlobClient(GetBlobName(folder, filename));
 
-        _ = await blobContainer
-            .CreateIfNotExistsAsync(
-                publicAccessType: PublicAccessType.None,
-                cancellationToken: cancellationToken)
-            .ConfigureAwait(false);
-
-        if (blobContainer.GetBlobClient(Path.Combine(folder, filename)) is { } blobClient)
+        try
         {
-            return await blobClient.DeleteIfExistsAsync(cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+            await blobClient.DeleteAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            return true;
         }
-
-        return false;
+        catch (RequestFailedException exception) when (exception.Status == 404)
+        {
+            // BlobNotFound or ContainerNotFound: nothing to remove.
+            return false;
+        }
     }
 
     /// <summary>
@@ -242,23 +223,51 @@ internal class AzureStorageService : IStorageService
     }
 
     /// <summary>
+    /// Builds the blob name from a folder and a file name. Separators are normalized to '/', and
+    /// empty, '.' and '..' segments are dropped, the same normalization as the S3 provider. A null or
+    /// empty folder yields the file name alone.
+    /// </summary>
+    /// <remarks>
+    /// Azure Blob Storage treats '\' and '/' as different characters, so a blob written before this
+    /// normalization with a '\' separator has a different name than the one this method returns.
+    /// </remarks>
+    internal static string GetBlobName(string? folder, string filename)
+    {
+        var name = string.IsNullOrEmpty(folder)
+            ? filename
+            : $"{folder.TrimEnd('/')}/{filename}";
+
+        var segments = name
+            .Replace('\\', '/')
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Where(segment => segment is not "." and not "..");
+
+        return string.Join('/', segments);
+    }
+
+    /// <summary>
     /// Returns the configured credential, creating it lazily so the service can be resolved
-    /// without acquiring tokens until a storage operation actually runs.
+    /// without acquiring tokens until a storage operation actually runs. Creation is guarded so
+    /// concurrent first calls share one credential.
     /// </summary>
     /// <remarks>
     /// <see cref="DefaultAzureCredential"/> probes several credential sources and is not fully
     /// trim/AOT safe. Applications publishing with <c>PublishAot</c> should inject an explicit
     /// <see cref="TokenCredential"/> (for example <see cref="ManagedIdentityCredential"/>) or set
     /// <see cref="AzureStorageOptions.ManagedIdentityClientId"/> to use
-    /// <see cref="ManagedIdentityCredential"/>.
+    /// <see cref="ManagedIdentityCredential"/>. The credential types do not implement
+    /// <see cref="IDisposable"/>, so this service does not own a disposal step.
     /// </remarks>
     private TokenCredential GetOrCreateCredential()
     {
         if (_credential is not null)
             return _credential;
 
-        return _resolvedCredential ??= string.IsNullOrWhiteSpace(_options.ManagedIdentityClientId)
-            ? new DefaultAzureCredential()
-            : new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(_options.ManagedIdentityClientId));
+        lock (_credentialLock)
+        {
+            return _resolvedCredential ??= string.IsNullOrWhiteSpace(_options.ManagedIdentityClientId)
+                ? new DefaultAzureCredential()
+                : new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(_options.ManagedIdentityClientId));
+        }
     }
 }

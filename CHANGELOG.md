@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **[BREAKING] ISynergy.Framework.Storage.Azure (blob names)**: folder and file name are joined with `/` and normalized the same way as the S3 provider (`\` becomes `/`; a `null` or empty folder is allowed; empty, `.` and `..` segments are dropped), instead of `Path.Combine`. Before, a folder was joined with `\` on Windows, and a `null` folder threw `ArgumentNullException`. Azure Blob Storage treats `\` and `/` as different characters, so a blob written earlier on Windows is not found under its new name: download throws, remove returns `false`, and update writes a second blob beside the old one. Migrate such blobs by copying each one to its `/` name and deleting the old one.
+
 - **ISynergy.Framework.UI.Maui (`EnumCollectionExtension.EnumType`)**: the property is now `Type?` instead of `required Type` (clears MAUIX2005 on XAML usage); a missing value still throws `ArgumentNullException` from `ProvideValue`. The root `NoWarn` list is reduced to `CS1591;XA1023`.
 - **[BREAKING] ISynergy.Framework.Geography (`EuclidianCoordinateBase` constructor)**: a null projection is rejected at construction with `ArgumentNullException`, which `EuclidianCoordinate` and `UtmCoordinate` inherit. Before, the null projection was stored and the first distance, equality or proximity check on the coordinate failed with `NullReferenceException`, because those checks read the projection's reference globe. Non-null projections are unaffected. Not breaking: a null projection was never a documented input.
 
@@ -127,6 +129,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **[BREAKING] ISynergy.Framework.Financial (`VAT`)**: renamed to `Vat`. The members are unchanged.
 - **[BREAKING] ISynergy.Framework.Mvvm and ISynergy.Framework.UI.Blazor (`MessageBoxImages`)**: the aliases `Hand`, `Stop`, `Exclamation` and `Asterisk` are removed. Use `Error`, `Warning`, `Information` or `Question`, which have the same values.
 - **samples/Sample.Monitor.SignalR**: the sample uses minimal hosting (`WebApplication.CreateBuilder`) and no longer has a `Startup` class. `Startup.cs` is kept as a comment-only placeholder.
+
+- **ISynergy.Framework.Storage.Azure (`UpdateFileAsync`)**: the blob is replaced in one overwriting upload instead of a delete followed by an upload, so a reader no longer sees the file missing and a failed upload no longer loses the old content. Snapshots of the blob are kept; before, a blob with snapshots could not be updated because the delete failed. The container is still created when missing.
+- **ISynergy.Framework.Storage.Azure (`DownloadFileAsync`, `RemoveFileAsync`)**: these no longer create the container. `RemoveFileAsync` returns `false` when the blob or the container does not exist; a missing blob makes `DownloadFileAsync` throw `RequestFailedException`, as before.
+- **ISynergy.Framework.Storage.Azure (credential creation)**: the lazily created token credential is created under a lock, so concurrent first calls share one credential instead of racing on `??=`. The credential types are not disposable, so the service owns nothing to dispose.
+- **ISynergy.Framework.Storage.Azure (unreachable branches)**: the "CloudBlob not found" `IOException` branches around `GetBlobClient` are removed. `GetBlobClient` never returns `null`, so there is no behavior change.
+- **ISynergy.Framework.Storage.S3 (returned `Uri`)**: the object key is escaped segment by segment, so `#`, `?` and `%` in a file name are part of the path and the returned `Uri` points to the object. Names without these characters produce the same `Uri` as before.
+- **ISynergy.Framework.Storage.S3 (`UploadFileAsync` with `Overwrite = false`)**: the write is sent with `If-None-Match: *`, so a concurrent upload of the same key cannot overwrite on servers that enforce it. The existence check stays as the guard for servers that ignore the header. A `412` or `409` response is reported as the same `IOException` conflict as before. A server that rejects the header with `501 Not Implemented` gets the check only and a warning in the log.
+- **ISynergy.Framework.Storage.S3 (`S3StorageOptions` XML documentation)**: the documentation no longer says that IAM roles or instance profiles can replace the access and secret keys. Only static keys are supported; no authentication behavior changed.
 
 ### Removed
 
