@@ -23,8 +23,11 @@ public abstract class EuclidianCoordinateBase
     /// <param name="projection">The projection owning these coordinates</param>
     /// <param name="x">The X coordinate</param>
     /// <param name="y">The Y coordinate</param>
+    /// <exception cref="ArgumentNullException">Thrown if <paramref name="projection"/> is null.</exception>
     protected EuclidianCoordinateBase(MercatorProjection projection, double x, double y)
     {
+        ArgumentNullException.ThrowIfNull(projection);
+
         Projection = projection;
         X = x;
         Y = y;

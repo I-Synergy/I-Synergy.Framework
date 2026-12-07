@@ -167,14 +167,11 @@ public abstract class BaseBladeService : IBladeService
     {
         bladeVm.Closed += (_, _) =>
         {
+            // HandleBladeClosedAsync is asynchronous and logs its own failures, so nothing here throws synchronously.
             try
             {
                 if (closedEventHandler is not null)
                     _ = HandleBladeClosedAsync(closedEventHandler, viewModelTypeName).SafeFireAndForget();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Blade close callback failed for {ViewModelType}", viewModelTypeName);
             }
             finally
             {

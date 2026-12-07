@@ -193,7 +193,6 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Adds the short name of each type that has one, unless the short name is shared by two types.
     /// </summary>
-    /// <exception cref="ArgumentException">A short name is the full name of a different type.</exception>
     private static void AddShortNames(List<Type> types, Dictionary<string, Type> readNames)
     {
         foreach (var group in types.GroupBy(type => type.Name, StringComparer.Ordinal))
@@ -202,16 +201,12 @@ public static class ServiceCollectionExtensions
             if (group.Count() > 1)
                 continue;
 
+            // A key that is already present can only be the full name of this same type: a short name without a dot
+            // or plus sign is the full name of a top-level type in the global namespace, whose short name is the same
+            // string, so that type is in this group and the group has more than one member and was skipped above.
             var type = group.Single();
-            if (readNames.TryGetValue(group.Key, out var existing))
-            {
-                // The short name equals the full name of the same type (types in the global namespace).
-                if (existing == type)
-                    continue;
-
-                throw new ArgumentException(
-                    $"The name '{group.Key}' of '{type.FullName}' is also the full name of '{existing.FullName}'.");
-            }
+            if (readNames.ContainsKey(group.Key))
+                continue;
 
             readNames.Add(group.Key, type);
         }

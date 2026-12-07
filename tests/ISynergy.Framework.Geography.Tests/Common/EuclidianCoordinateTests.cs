@@ -142,4 +142,22 @@ public class EuclidianCoordinateTests
 
         Assert.IsFalse(coordinate.Equals((object)"-3;-4"));
     }
+
+    /// <summary>
+    /// A coordinate without a projection is rejected at construction.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_NullProjection_ThrowsArgumentNullException()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new EuclidianCoordinate(null!, -1, -2));
+    }
+
+    /// <summary>
+    /// The array constructor also rejects a missing projection instead of failing later in distance or equality checks.
+    /// </summary>
+    [TestMethod]
+    public void Constructor_NullProjectionFromArray_ThrowsArgumentNullException()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new EuclidianCoordinate(null!, new double[] { -3, -4 }));
+    }
 }
