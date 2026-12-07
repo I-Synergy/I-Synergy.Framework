@@ -173,5 +173,6 @@
     <Project Path="tests/ISynergy.Framework.UI.WinUI.Tests/ISynergy.Framework.UI.WinUI.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.UI.WPF.Tests/ISynergy.Framework.UI.WPF.Tests.csproj" />
     <Project Path="tests/Sample.Blazor.UI.Tests/Sample.Blazor.UI.Tests.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Storage.Examples/ISynergy.Framework.Skills.Storage.Examples.csproj" />
   </Folder>
 </Solution>

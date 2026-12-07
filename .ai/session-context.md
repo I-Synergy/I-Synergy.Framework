@@ -3,6 +3,11 @@
 **Written By:** Claude Code
 **Next Session May Use:** Any
 
+## Consumer skills storage pilot (2026-12-07, Claude Code)
+- Committed, not pushed: `skills/storage`, compiled examples in `tests/skills/`, `scripts/check-consumer-skills.py`, CI step, AGENTS.md rule. No Claude plugin (user decision) (`.ai/completed/consumer-skills-storage-pilot.md`).
+- Storage defects found while writing the skill are fixed with tests. CI not run yet. Each further skill also gets a defect search.
+- Open: whether Azure treats `\` and `/` in blob names as the same is not verified (CHANGELOG and skill state they differ); whether S3 should support IAM roles (user decision).
+
 ## Sonar cleanup on PR 183 (2026-12-07, Claude Code)
 - Pushed up to `50869476d`. On `fa125e49b`: 0 open Sonar issues, gate OK (81.9%). On `50869476d`: all CI checks pass, 0 open issues, gate OK (82.0%) (`.ai/completed/sonar-suppression-removal.md`).
 - User decision: S107 is the only accepted rule (repository-wide, `sonar-project.properties` and `ci.yml`); other findings are fixed, never suppressed.

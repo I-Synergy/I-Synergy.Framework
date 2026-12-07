@@ -149,7 +149,7 @@ jobs:
             # scripts/** is pipeline tooling (versioning, tagging): it is exercised by running CI,
             # not by a test project, so no coverage report can ever cover it. Without the
             # exclusion any edit to a script reports 0% new-code coverage and fails the PR gate.
-            '/d:sonar.coverage.exclusions=src/ISynergy.Framework.Mathematics/**,src/ISynergy.Framework.UI.Maui/Platforms/iOS/**,src/ISynergy.Framework.UI.Maui/Platforms/MacCatalyst/**,src/ISynergy.Framework.UI.Maui/Platforms/Android/**,src/ISynergy.Framework.UI.Maui/Platforms/Tizen/**,scripts/**,src/ISynergy.Framework.UI.WinUI/Application/Application.cs,src/ISynergy.Framework.UI.WinUI/Views/SingleSelectionView.xaml.cs,src/ISynergy.Framework.UI.WinUI/Views/MultipleSelectionView.xaml.cs,src/ISynergy.Framework.UI.WinUI/Controls/ErrorPresenter/ErrorPresenter.xaml.cs,src/ISynergy.Framework.UI.WinUI/Controls/LoadingView.cs',
+            '/d:sonar.coverage.exclusions=src/ISynergy.Framework.Mathematics/**,src/ISynergy.Framework.UI.Maui/Platforms/iOS/**,src/ISynergy.Framework.UI.Maui/Platforms/MacCatalyst/**,src/ISynergy.Framework.UI.Maui/Platforms/Android/**,src/ISynergy.Framework.UI.Maui/Platforms/Tizen/**,scripts/**,src/ISynergy.Framework.UI.WinUI/Application/Application.cs,src/ISynergy.Framework.UI.WinUI/Views/SingleSelectionView.xaml.cs,src/ISynergy.Framework.UI.WinUI/Views/MultipleSelectionView.xaml.cs,src/ISynergy.Framework.UI.WinUI/Controls/ErrorPresenter/ErrorPresenter.xaml.cs,src/ISynergy.Framework.UI.WinUI/Controls/LoadingView.cs,tests/skills/**',
             $multicriteria
           )
 
@@ -196,6 +196,17 @@ jobs:
           -p:ContinuousIntegrationBuild=true
           -p:GeneratePackageOnBuild=false
           -nodeReuse:false
+
+      # Checks the consumer skills under skills/ against the compiled examples in
+      # tests/skills (the examples project is built by the solution build above).
+      - name: Set up Python for the consumer skills check
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check consumer skills
+        shell: pwsh
+        run: python scripts/check-consumer-skills.py
 
       - name: Audit for vulnerable packages
         shell: pwsh
@@ -245,9 +256,10 @@ jobs:
         run: |
           $failed = @()
           # The trim smoke tests are console/WinUI apps, not MSTest projects: they are published trimmed and run
-          # by their own steps, so `dotnet test` must not pick them up here.
+          # by their own steps, so `dotnet test` must not pick them up here. The skill examples are compiled by the
+          # solution build only; they have no tests.
           $projects = Get-ChildItem -Path 'tests' -Filter *.csproj -Recurse |
-            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj', 'ISynergy.Framework.AotCompatibility.csproj') }
+            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj', 'ISynergy.Framework.AotCompatibility.csproj', 'ISynergy.Framework.Skills.Storage.Examples.csproj') }
           foreach ($project in $projects) {
             Write-Host "::group::$($project.Name)"
             dotnet test $project.FullName `
