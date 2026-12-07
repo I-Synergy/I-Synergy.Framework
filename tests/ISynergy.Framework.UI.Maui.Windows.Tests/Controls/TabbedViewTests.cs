@@ -7,9 +7,9 @@ namespace ISynergy.Framework.UI.Maui.Controls;
 
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class TabbedViewTests
+public partial class TabbedViewTests
 {
-    private sealed class TestTabbedView : ISynergy.Framework.UI.Controls.TabbedView
+    private sealed partial class TestTabbedView : ISynergy.Framework.UI.Controls.TabbedView
     {
         public TestTabbedView(IViewModel viewModel) : base(viewModel) { }
 
@@ -77,7 +77,7 @@ public class TabbedViewTests
         Assert.IsTrue(probe.IsDisposed);
     });
 
-    private sealed class DisposableProbe : IDisposable
+    private sealed partial class DisposableProbe : IDisposable
     {
         public DisposableProbe() => Last = this;
 

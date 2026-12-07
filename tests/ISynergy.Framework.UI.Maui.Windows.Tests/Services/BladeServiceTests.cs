@@ -18,13 +18,13 @@ namespace ISynergy.Framework.UI.Maui.Services;
 // view types, the owner and the blade view model are test doubles; the service itself is the real one.
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class BladeServiceTests
+public partial class BladeServiceTests
 {
     public TestContext TestContext { get; set; } = null!;
 
     public sealed class Entity;
 
-    private sealed class BladeProbePage : ContentPage, MvvmIView
+    private sealed partial class BladeProbePage : ContentPage, MvvmIView
     {
         public IViewModel ViewModel { get; set; } = null!;
 
@@ -33,7 +33,7 @@ public class BladeServiceTests
         }
     }
 
-    private sealed class BladeProbeView : MvvmIView
+    private sealed partial class BladeProbeView : MvvmIView
     {
         public IViewModel ViewModel { get; set; } = null!;
 
@@ -429,7 +429,7 @@ public class BladeServiceTests
         Assert.IsTrue(condition(), "The condition was not met within 5 seconds.");
     }
 
-    private sealed class ScopeProbe : IDisposable
+    private sealed partial class ScopeProbe : IDisposable
     {
         public bool IsDisposed { get; private set; }
 

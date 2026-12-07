@@ -4,7 +4,7 @@ namespace ISynergy.Framework.UI.Maui;
 /// Makes <see cref="IPlatformApplication.Current"/> point at a test double for the duration of a test and restores the
 /// previous value on dispose, so controls that resolve services from the running application can be built headless.
 /// </summary>
-internal sealed class PlatformApplicationScope : IDisposable
+internal sealed partial class PlatformApplicationScope : IDisposable
 {
     private readonly IPlatformApplication? _previous = IPlatformApplication.Current;
 

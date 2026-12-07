@@ -34,7 +34,7 @@ namespace ISynergy.Framework.UI.WinUI.Services;
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
 [RequiresDynamicCode("The private generic DialogService helpers are invoked with MakeGenericMethod.")]
-public class DialogServiceCoverageTests
+public partial class DialogServiceCoverageTests
 {
     private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
 
@@ -295,7 +295,7 @@ public class DialogServiceCoverageTests
     // NOTE: The active-dialog branch of Dispose() guards with `_activeDialog != null`, which binds to
     // ContentDialog.op_Inequality. On an uninitialized ContentDialog that operator dereferences the
     // native ThisPtr and throws NullReferenceException *before* entering the try/catch, so the branch
-    // can only be reached with a real (COM-backed) ContentDialog — impossible in a unit-test host.
+    // can only be reached with a real (COM-backed) ContentDialog Â— impossible in a unit-test host.
     // The `_dialogSemaphore.Dispose()` and idempotent second-Dispose paths are already covered by
     // DialogServiceTests.Dispose_CalledTwice_DoesNotThrow.
 
@@ -423,7 +423,7 @@ public class DialogServiceCoverageTests
         public string Name { get; init; } = "entity";
     }
 
-    public sealed class StubWindow : IWindow
+    public sealed partial class StubWindow : IWindow
     {
         public IViewModel ViewModel { get; set; } = null!;
 

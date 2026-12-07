@@ -5,9 +5,9 @@ namespace ISynergy.Framework.UI;
 
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class SelectionCommandTests
+public partial class SelectionCommandTests
 {
-    private sealed class FakeCommand : ICommand
+    private sealed partial class FakeCommand : ICommand
     {
         public bool CanExecuteResult { get; set; } = true;
         public List<object?> Executed { get; } = [];

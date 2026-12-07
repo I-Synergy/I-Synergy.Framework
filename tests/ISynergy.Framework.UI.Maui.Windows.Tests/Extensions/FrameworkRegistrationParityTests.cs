@@ -26,7 +26,7 @@ public class FrameworkRegistrationParityTests
     {
         var scanned = new ServiceCollection();
         scanned.RegisterAssemblies(
-        [
+        (System.Reflection.Assembly[])[
             typeof(ISynergy.Framework.UI.Controls.ErrorPresenter).Assembly,
             typeof(ISynergy.Framework.UI.ViewModels.BladeHostViewModel).Assembly,
             typeof(ISynergy.Framework.Mvvm.ViewModels.ViewModel).Assembly

@@ -8,7 +8,7 @@ namespace ISynergy.Framework.UI.Maui.Converters;
 
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class ConvertBackTests
+public partial class ConvertBackTests
 {
     private static object? Back(IValueConverter converter, object? value, object? parameter = null) =>
         converter.ConvertBack(value, typeof(object), parameter, CultureInfo.InvariantCulture);
@@ -48,7 +48,7 @@ public class ConvertBackTests
         Assert.AreSame(BindableProperty.UnsetValue, Back(new EnumToBooleanConverter { EnumType = typeof(DayOfWeek) }, false, "Anything"));
     }
 
-    public sealed class Source : INotifyPropertyChanged
+    public sealed partial class Source : INotifyPropertyChanged
     {
         private string _value = "red";
 
@@ -68,7 +68,7 @@ public class ConvertBackTests
         public event PropertyChangedEventHandler? PropertyChanged;
     }
 
-    private sealed class Target : BindableObject
+    private sealed partial class Target : BindableObject
     {
         public static readonly BindableProperty FlagProperty =
             BindableProperty.Create(nameof(Flag), typeof(bool), typeof(Target), false, BindingMode.TwoWay);

@@ -4,6 +4,8 @@
     <UseMaui>true</UseMaui>
     <IsPackable>false</IsPackable>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Generated WinRT code for the generic collection interfaces of the types the tests pass around (CsWinRT1030 requires it). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>ISynergy.Framework.UI.Maui</RootNamespace>
     <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
     <!-- The sample is referenced for its types only. Its image and splash assets are processed by the sample's own build, and

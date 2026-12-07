@@ -6,7 +6,7 @@ namespace ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles;
 /// <summary>
 /// A concrete <see cref="TabbedView"/>, which is abstract in the library.
 /// </summary>
-public sealed class SmokeTabbedView : TabbedView
+public sealed partial class SmokeTabbedView : TabbedView
 {
     /// <summary>
     /// Creates the tabbed view bound to <paramref name="viewModel"/>.

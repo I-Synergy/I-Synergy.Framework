@@ -62,6 +62,8 @@
 				<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 				<SelfContained>true</SelfContained>
 				<WindowsAppSdkSelfContained>true</WindowsAppSdkSelfContained>
+				<!-- Generated WinRT code for the generic collection interfaces of the types the scenarios pass around (CsWinRT1030 requires it). -->
+				<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 			</PropertyGroup>
 		</When>
 	</Choose>

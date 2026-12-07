@@ -14,11 +14,11 @@ namespace ISynergy.Framework.UI.WinUI.Hosting;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class WindowsAppSdkHostBuilderTests
+public partial class WindowsAppSdkHostBuilderTests
 {
     private static readonly string[] ExpectedBuildEvents = ["HostBuilding", "HostBuilt"];
 
-    private sealed class Listener : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+    private sealed partial class Listener : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
     {
         private readonly List<IDisposable> _subscriptions = [];
         public List<string> Events { get; } = [];

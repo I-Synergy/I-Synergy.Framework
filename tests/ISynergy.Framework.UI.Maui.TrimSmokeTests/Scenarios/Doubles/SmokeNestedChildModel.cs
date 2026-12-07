@@ -6,7 +6,7 @@ namespace ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles;
 /// <summary>
 /// A validated child model: <see cref="Name"/> is required.
 /// </summary>
-public sealed class SmokeNestedChildModel : ObservableValidatedClass
+public sealed partial class SmokeNestedChildModel : ObservableValidatedClass
 {
     /// <summary>
     /// Initializes the model and its validator.

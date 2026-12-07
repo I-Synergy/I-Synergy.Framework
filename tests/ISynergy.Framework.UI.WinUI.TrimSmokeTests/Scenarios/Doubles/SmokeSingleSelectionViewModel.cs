@@ -8,7 +8,7 @@ namespace ISynergy.Framework.UI.WinUI.TrimSmokeTests.Doubles;
 /// <summary>
 /// A single-selection ViewModel whose select command records the item it was given.
 /// </summary>
-public sealed class SmokeSingleSelectionViewModel : ViewModelSingleSelectionBlade<SmokeItem>
+public sealed partial class SmokeSingleSelectionViewModel : ViewModelSingleSelectionBlade<SmokeItem>
 {
     /// <summary>
     /// Initializes the ViewModel and replaces the base select command, which is disabled until a derived type sets it.

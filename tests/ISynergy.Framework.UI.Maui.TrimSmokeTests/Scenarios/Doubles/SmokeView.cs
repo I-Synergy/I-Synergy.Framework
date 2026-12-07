@@ -6,7 +6,7 @@ namespace ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles;
 /// <summary>
 /// A view that is not a XAML control. It is registered by name to prove that registrations made at run time resolve.
 /// </summary>
-public sealed class SmokeView : ISynergy.Framework.Mvvm.Abstractions.IView
+public sealed partial class SmokeView : ISynergy.Framework.Mvvm.Abstractions.IView
 {
     /// <inheritdoc />
     public IViewModel ViewModel { get; set; } = null!;

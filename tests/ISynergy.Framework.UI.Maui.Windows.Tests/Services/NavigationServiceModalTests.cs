@@ -15,11 +15,11 @@ namespace ISynergy.Framework.UI.Maui.Services;
 // native MAUI one, the pages and the DI scopes are real, and the view model is a double.
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class NavigationServiceModalTests
+public partial class NavigationServiceModalTests
 {
     public interface IModalProbeViewModel : IViewModel;
 
-    public sealed class ModalProbeView : ContentPage, MvvmIView
+    public sealed partial class ModalProbeView : ContentPage, MvvmIView
     {
         public IViewModel ViewModel { get; set; } = null!;
 
@@ -28,14 +28,14 @@ public class NavigationServiceModalTests
         }
     }
 
-    private sealed class ScopeProbe : IDisposable
+    private sealed partial class ScopeProbe : IDisposable
     {
         public bool IsDisposed { get; private set; }
 
         public void Dispose() => IsDisposed = true;
     }
 
-    private sealed class TestNavigationService(
+    private sealed partial class TestNavigationService(
         IExceptionHandlerService exceptionHandler,
         ICommonServices commonServices,
         ILocalSettings localSettings,

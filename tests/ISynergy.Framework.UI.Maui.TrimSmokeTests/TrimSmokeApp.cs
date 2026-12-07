@@ -11,7 +11,7 @@ namespace ISynergy.Framework.UI.Maui.TrimSmokeTests;
 /// code (0 passed, 1 failed, 2 timed out). On the mobile and Apple heads the process keeps running after the log line,
 /// because an app cannot report an exit code there; read the result from the log.
 /// </summary>
-public sealed class TrimSmokeApp : Microsoft.Maui.Controls.Application
+public sealed partial class TrimSmokeApp : Microsoft.Maui.Controls.Application
 {
     private const int ExitPassed = 0;
     private const int ExitFailed = 1;

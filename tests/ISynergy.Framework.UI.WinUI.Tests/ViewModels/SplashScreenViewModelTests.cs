@@ -11,9 +11,9 @@ namespace ISynergy.Framework.UI.ViewModels;
 
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class SplashScreenViewModelTests
+public partial class SplashScreenViewModelTests
 {
-    private sealed class ExtendedSplashScreenViewModel : SplashScreenViewModel
+    private sealed partial class ExtendedSplashScreenViewModel : SplashScreenViewModel
     {
         public ExtendedSplashScreenViewModel()
             : base(Mock.Of<ICommonServices>(), NullLogger<SplashScreenViewModel>.Instance)
@@ -26,7 +26,7 @@ public class SplashScreenViewModelTests
         public override IEnumerable<ICommand> GetCommands() => base.GetCommands().Append(ExtraCommand);
     }
 
-    private sealed class CancellableCommand(bool isCancellationSupported) : ICommand, ICancellationAwareCommand
+    private sealed partial class CancellableCommand(bool isCancellationSupported) : ICommand, ICancellationAwareCommand
     {
         public int CancelCalls { get; private set; }
 
@@ -41,7 +41,7 @@ public class SplashScreenViewModelTests
         public void Execute(object? parameter) => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private sealed class CancellableSplashScreenViewModel(params ICommand[] commands) : SplashScreenViewModel(Mock.Of<ICommonServices>(), NullLogger<SplashScreenViewModel>.Instance)
+    private sealed partial class CancellableSplashScreenViewModel(params ICommand[] commands) : SplashScreenViewModel(Mock.Of<ICommonServices>(), NullLogger<SplashScreenViewModel>.Instance)
     {
         public override IEnumerable<ICommand> GetCommands() => base.GetCommands().Concat(commands);
     }

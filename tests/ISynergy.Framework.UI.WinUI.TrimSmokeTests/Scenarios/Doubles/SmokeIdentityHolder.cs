@@ -5,7 +5,7 @@ namespace ISynergy.Framework.UI.WinUI.TrimSmokeTests.Doubles;
 /// <summary>
 /// Holds a <see cref="SmokeIdentityModel"/> so that assignments go through <c>SetValue</c>.
 /// </summary>
-public sealed class SmokeIdentityHolder : ObservableClass
+public sealed partial class SmokeIdentityHolder : ObservableClass
 {
     /// <summary>
     /// Gets or sets the held model.

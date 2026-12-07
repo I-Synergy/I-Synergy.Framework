@@ -15,13 +15,13 @@ namespace ISynergy.Framework.UI.Maui.Services;
 // handlers). Its window, DI scope and event wiring are real; the dialog view model is a double.
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class DialogServiceModalDialogTests
+public partial class DialogServiceModalDialogTests
 {
     public sealed class Entity;
 
-    public sealed class DialogProbeWindow : ISynergy.Framework.UI.Controls.Window;
+    public sealed partial class DialogProbeWindow : ISynergy.Framework.UI.Controls.Window;
 
-    private sealed class ScopeProbe : IDisposable
+    private sealed partial class ScopeProbe : IDisposable
     {
         public bool IsDisposed { get; private set; }
 

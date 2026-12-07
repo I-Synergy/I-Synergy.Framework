@@ -9,7 +9,7 @@ namespace ISynergy.Framework.UI.WinUI.TrimSmokeTests.Doubles;
 /// <summary>
 /// A multiple-selection ViewModel whose select command records how many items it was given.
 /// </summary>
-public sealed class SmokeMultipleSelectionViewModel : ViewModelMultipleSelectionBlade<SmokeItem>
+public sealed partial class SmokeMultipleSelectionViewModel : ViewModelMultipleSelectionBlade<SmokeItem>
 {
     /// <summary>
     /// Initializes the ViewModel and replaces the base select command, which is disabled until a derived type sets it.

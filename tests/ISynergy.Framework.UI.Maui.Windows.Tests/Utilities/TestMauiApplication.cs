@@ -5,7 +5,7 @@ namespace ISynergy.Framework.UI.Maui;
 /// its window list available, so services that read the root page can run headless; dispose it to clear them again.
 /// Construct it on the WinUI test thread.
 /// </summary>
-internal sealed class TestMauiApplication : Microsoft.Maui.Controls.Application, IDisposable
+internal sealed partial class TestMauiApplication : Microsoft.Maui.Controls.Application, IDisposable
 {
     private readonly Page _root;
 

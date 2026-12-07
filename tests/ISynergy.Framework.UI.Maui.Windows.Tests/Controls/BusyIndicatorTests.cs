@@ -11,9 +11,9 @@ namespace ISynergy.Framework.UI.Maui.Controls;
 // The indicator mirrors the application's busy service: it is visible only while busy and shows the busy message.
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class BusyIndicatorTests
+public partial class BusyIndicatorTests
 {
-    private sealed class Fixture : IDisposable
+    private sealed partial class Fixture : IDisposable
     {
         private readonly ServiceProvider _provider;
         private readonly PlatformApplicationScope _application;

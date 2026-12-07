@@ -10,7 +10,7 @@ namespace ISynergy.Framework.UI.ViewModels;
 
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
-public class BaseShellViewModelTests
+public partial class BaseShellViewModelTests
 {
     public TestContext TestContext { get; set; } = null!;
 
@@ -21,7 +21,7 @@ public class BaseShellViewModelTests
         return commonServices.Object;
     }
 
-    private sealed class TestShellViewModel()
+    private sealed partial class TestShellViewModel()
         : BaseShellViewModel(
             CreateCommonServices(),
             Mock.Of<IDialogService>(),
