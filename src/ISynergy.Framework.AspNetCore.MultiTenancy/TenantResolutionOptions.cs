@@ -36,9 +36,12 @@ public sealed class TenantResolutionOptions
     public string? TenantIdFallbackClaimType { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether an authenticated principal that resolves to no tenant
-    /// makes <see cref="Middleware.TenantResolutionMiddleware"/> throw, so the misconfiguration is visible
-    /// immediately rather than silently allowing un-tenanted data access. Defaults to <see langword="true"/>.
+    /// Gets or sets a value indicating whether a tenant is required. Defaults to <see langword="true"/>.
+    /// When <see langword="true"/>, <see cref="Middleware.TenantResolutionMiddleware"/> throws in two cases:
+    /// an authenticated principal that resolves to no tenant, and a request that reaches the middleware before
+    /// <c>UseAuthentication()</c> (the principal is not populated yet, so the requirement cannot be enforced).
+    /// Anonymous requests that reach the middleware after <c>UseAuthentication()</c> are not affected; they run
+    /// with an empty tenant. When <see langword="false"/>, neither check is made.
     /// </summary>
     public bool RequireTenant { get; set; } = true;
 }

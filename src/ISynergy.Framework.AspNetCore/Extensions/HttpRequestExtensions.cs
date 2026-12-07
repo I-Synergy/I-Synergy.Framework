@@ -11,13 +11,35 @@ namespace ISynergy.Framework.AspNetCore.Extensions;
 /// </summary>
 public static class HttpRequestExtensions
 {
+    // Headers that a reverse proxy, load balancer or gateway adds when it relays a request.
+    private static readonly string[] _relayHeaders =
+    [
+        "Forwarded",
+        "Via",
+        "X-Forwarded-For",
+        "X-Forwarded-Host",
+        "X-Forwarded-Proto",
+        "X-Forwarded-Port",
+        "X-Real-IP",
+    ];
+
     /// <summary>
     /// Determines whether the specified HTTP request is local.
     /// </summary>
+    /// <remarks>
+    /// A request that carries a forwarding header (<c>Forwarded</c>, <c>Via</c>, <c>X-Forwarded-*</c>, <c>X-Real-IP</c>)
+    /// was relayed, so it is not local, even when a proxy on the same host made the connection from a loopback or local address.
+    /// The check fails closed: a relayed request is never local. It cannot detect a proxy that adds no forwarding header,
+    /// or a forwarded-headers configuration that replaces the remote address with a local one and removes the headers.
+    /// A request with no addresses and no forwarding header (in-memory test servers, unix sockets) is local.
+    /// </remarks>
     /// <param name="httpRequest">The HTTP request.</param>
     /// <returns><c>true</c> if the specified HTTP request is local; otherwise, <c>false</c>.</returns>
     public static bool IsLocal(this HttpRequest httpRequest)
     {
+        if (WasRelayed(httpRequest))
+            return false;
+
         var connection = httpRequest.HttpContext.Connection;
 
         // for in memory server or when dealing with default connection info
@@ -29,6 +51,17 @@ public static class HttpRequestExtensions
             return connection.LocalIpAddress is not null
                 ? connection.RemoteIpAddress.Equals(connection.LocalIpAddress)
                 : IPAddress.IsLoopback(connection.RemoteIpAddress);
+        }
+
+        return false;
+    }
+
+    private static bool WasRelayed(HttpRequest httpRequest)
+    {
+        foreach (var header in _relayHeaders)
+        {
+            if (httpRequest.Headers.ContainsKey(header))
+                return true;
         }
 
         return false;

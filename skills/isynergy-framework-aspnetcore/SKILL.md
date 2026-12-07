@@ -119,9 +119,9 @@ await work(cancellationToken);
 ```
 
 - The middleware reads only authenticated principals. It must run after `UseAuthentication()` and `UseAuthorization()`.
-- With `RequireTenant` true (the default), an authenticated principal without a valid tenant claim throws `InvalidOperationException`, which the exception handler turns into a 500. This check runs only when the middleware sees an authenticated user. If the middleware is registered before authentication, nothing is resolved and nothing is reported, so check the order.
+- With `RequireTenant` true (the default), an authenticated principal without a valid tenant claim throws `InvalidOperationException`, which the exception handler turns into a 500. A request that reaches the middleware before `UseAuthentication()` also throws, anonymous or not, so a wrong pipeline order fails every request instead of passing silently. Anonymous requests after `UseAuthentication()` run with an empty tenant. With `RequireTenant` false, neither check is made.
 - The tenant claim must be a GUID. A value that does not parse is treated as missing, and `TenantIdFallbackClaimType` is then consulted. Configure a fallback only if it carries the tenant identifier.
-- `TenantContext` is an `AsyncLocal` store. The middleware sets it and does not reset it, so read it only in code that runs after the middleware has resolved the request.
+- `TenantContext` is an `AsyncLocal` store. The middleware sets it for every request, to an empty value when the request resolves no tenant, and restores the previous value when the request completes. Code that runs after the middleware sees only the current request's tenant.
 - `TenantContext.Use(tenantId)` sets the tenant for a background scope and restores the previous values on dispose. Its default user name is `System`.
 - The claim names in the middleware are configurable, but `ISynergy.Framework.Core` helpers (`GetTenantId()`, `GetUserId()`) and the monitor hub read the fixed claim `tenant`. Use `tenant` as the tenant claim type, or those helpers fail for the same principal.
 - `GetTenantId()` and `GetSingleClaim` reject a principal with two tenant claims. The middleware takes the first one.
@@ -180,7 +180,7 @@ services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
 - `ValidateModelFilterAttribute` returns 400 when `ModelState` is invalid. `NoNullModelsFilterAttribute` adds a model error for each null argument, including optional ones that were allowed to be null.
 - `NullResultFilterAttribute` turns a 200 `ObjectResult` with a null value into 404.
 - `NoCacheFilterAttribute` sets `Cache-Control: no-cache`.
-- `RequestShouldBeLocalFilterAttribute` is for diagnostics. Do not use it as access control. It returns `ForbidResult` with no scheme, which needs an authentication scheme configured.
+- `RequestShouldBeLocalFilterAttribute` is for diagnostics. Do not use it as access control. It returns `ForbidResult` with no scheme, which needs an authentication scheme configured. A request that carries a forwarding header (`Forwarded`, `Via`, `X-Forwarded-*`, `X-Real-IP`) is never local, so a reverse proxy on the same host does not make a remote request pass.
 - `CorsOptions`, `MaxConcurrentRequestsOptions`, `EnviromentalOptions`, `AuthenticationEndpointOptions` and `IntrospectionOptions` are plain classes. The framework does not read them. Configure CORS with `AddCors` and the other features directly.
 - `HttpRequestExtensions.CreateProxyHttpRequest` and `HttpContextExtensions.SendProxiedHttpRequestAsync` forward the request's headers. Review the headers before you send the request to a target you do not control.
 - `ReadAsAsync`, `ToResult` and `ToPaginatedResult` read the body without a cancellation token, except the overloads that take a `JsonTypeInfo`.
@@ -190,7 +190,7 @@ services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
 - The default health routes are anonymous and cached for 5 seconds by the output cache.
 - `AddTelemetry` (on `ILoggingBuilder`) registers OpenTelemetry for the host and console exporters in Development only. Add the exporters with the `isynergy-framework-observability` skill.
 - `IHttpContextAccessor` is registered by the globalization and monitor registrations with `TryAdd`. Register it yourself if you depend on its lifetime.
-- `IsLocal()` treats a request with no addresses as local. Use it only for diagnostics.
+- `IsLocal()` treats a request with no addresses and no forwarding header as local (in-memory test servers, unix sockets). A request with a forwarding header is never local. It cannot detect a proxy that adds no forwarding header, or forwarded-headers configuration that rewrites the address to a local one and removes the headers. Use it only for diagnostics.
 - `IsInitialized` on `BaseViewModel` is never set by the base class; the derived view model must set it.
 
 ## Not exhaustive

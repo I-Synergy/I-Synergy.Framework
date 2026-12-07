@@ -152,7 +152,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpGet("local-only")]
-    [RequestShouldBeLocalFilter] // Only allows requests from localhost
+    [RequestShouldBeLocalFilter] // Only allows direct requests from the local machine; relayed requests are refused
     public IActionResult GetSensitiveData()
     {
         return Ok(new { Secret = "This is sensitive" });
@@ -394,8 +394,8 @@ public class MyMiddleware
         // Get client IP address
         var ipAddress = context.GetClientIpAddress();
 
-        // Check if request is from localhost
-        if (context.IsLocalRequest())
+        // True only for a direct local request; a request relayed by a proxy is not local
+        if (context.Request.IsLocal())
         {
             // Handle local request
         }

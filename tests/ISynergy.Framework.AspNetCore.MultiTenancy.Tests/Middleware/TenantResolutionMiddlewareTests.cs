@@ -1,5 +1,6 @@
 using ISynergy.Framework.Core.Constants;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using System.Security.Claims;
@@ -43,10 +44,13 @@ public class TenantResolutionMiddlewareTests
         return new DefaultHttpContext { User = new ClaimsPrincipal(identity) };
     }
 
-    private static DefaultHttpContext CreateUnauthenticatedContext()
+    // authenticationRan = true simulates UseAuthentication() having run earlier in the pipeline.
+    private static DefaultHttpContext CreateUnauthenticatedContext(bool authenticationRan = true)
     {
         var context = new DefaultHttpContext();
         context.User = new ClaimsPrincipal(new ClaimsIdentity()); // no authentication type → not authenticated
+        if (authenticationRan)
+            context.Features.Set<IAuthenticationFeature>(new AuthenticationFeature { OriginalPath = "/", OriginalPathBase = PathString.Empty });
         return context;
     }
 
@@ -321,5 +325,82 @@ public class TenantResolutionMiddlewareTests
         Assert.AreEqual(tenant1, captured1);
         Assert.AreEqual(tenant2, captured2);
         Assert.AreNotEqual(captured1, captured2);
+    }
+
+    // ------------------------------------------------------------------ //
+    // Ambient tenant is per request: nothing carries over, previous value restored
+    // ------------------------------------------------------------------ //
+
+    [TestMethod]
+    public async Task InvokeAsync_AnonymousRequestAfterTenantWasSet_RunsWithEmptyTenant()
+    {
+        TenantContext.Set(Guid.NewGuid(), "leftover");
+        var capturedId = Guid.NewGuid();
+        var capturedUser = "not-empty";
+        var middleware = CreateMiddleware(_ =>
+        {
+            capturedId = TenantContext.TenantId;
+            capturedUser = TenantContext.UserName;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(CreateUnauthenticatedContext());
+
+        Assert.AreEqual(Guid.Empty, capturedId);
+        Assert.AreEqual(string.Empty, capturedUser);
+    }
+
+    [TestMethod]
+    public async Task InvokeAsync_RequestWithTenant_RestoresPreviousValueAfterRequest()
+    {
+        var previous = Guid.NewGuid();
+        TenantContext.Set(previous, "caller");
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
+
+        await middleware.InvokeAsync(CreateAuthenticatedContext(Guid.NewGuid(), "alice"));
+
+        Assert.AreEqual(previous, TenantContext.TenantId);
+        Assert.AreEqual("caller", TenantContext.UserName);
+    }
+
+    [TestMethod]
+    public async Task InvokeAsync_TenantOfEarlierRequest_IsNotVisibleToLaterAnonymousRequest()
+    {
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
+        await middleware.InvokeAsync(CreateAuthenticatedContext(Guid.NewGuid(), "alice"));
+
+        var capturedId = Guid.NewGuid();
+        var nextMiddleware = CreateMiddleware(_ => { capturedId = TenantContext.TenantId; return Task.CompletedTask; });
+        await nextMiddleware.InvokeAsync(CreateUnauthenticatedContext());
+
+        Assert.AreEqual(Guid.Empty, capturedId);
+    }
+
+    // ------------------------------------------------------------------ //
+    // Pipeline order: the middleware must run after UseAuthentication()
+    // ------------------------------------------------------------------ //
+
+    [TestMethod]
+    public async Task InvokeAsync_RequireTenantAndAuthenticationNotRun_ThrowsBeforeCallingNext()
+    {
+        var nextCalled = false;
+        var middleware = CreateMiddleware(_ => { nextCalled = true; return Task.CompletedTask; });
+        var context = CreateUnauthenticatedContext(authenticationRan: false);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => middleware.InvokeAsync(context));
+
+        Assert.IsFalse(nextCalled);
+    }
+
+    [TestMethod]
+    public async Task InvokeAsync_RequireTenantFalseAndAuthenticationNotRun_CallsNextWithEmptyTenant()
+    {
+        var capturedId = Guid.NewGuid();
+        var options = new TenantResolutionOptions { RequireTenant = false };
+        var middleware = CreateMiddleware(_ => { capturedId = TenantContext.TenantId; return Task.CompletedTask; }, options);
+
+        await middleware.InvokeAsync(CreateUnauthenticatedContext(authenticationRan: false));
+
+        Assert.AreEqual(Guid.Empty, capturedId);
     }
 }

@@ -94,11 +94,13 @@ public class ServiceCollectionExtensionsTests
                     .ConfigureServices(services =>
                     {
                         services.AddRouting();
+                        services.AddAuthentication();
                         services.AddMultiTenancyIntegration();
                     })
                     .Configure(app =>
                     {
                         app.UseRouting();
+                        app.UseAuthentication();
                         app.UseMultiTenancyMiddleware();
                         app.UseEndpoints(e => e.MapGet("/ping", (RequestDelegate)(context => context.Response.WriteAsync("pong", TestContext.CancellationToken))));
                     });
@@ -124,11 +126,13 @@ public class ServiceCollectionExtensionsTests
                     .ConfigureServices(services =>
                     {
                         services.AddRouting();
+                        services.AddAuthentication();
                         services.AddMultiTenancyIntegration();
                     })
                     .Configure(app =>
                     {
                         app.UseRouting();
+                        app.UseAuthentication();
                         app.UseMultiTenancyMiddleware();
                         app.Use(async (_, next) =>
                         {

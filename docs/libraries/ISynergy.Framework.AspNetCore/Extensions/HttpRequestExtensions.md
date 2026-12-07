@@ -8,7 +8,9 @@ To achieve its purpose, the method examines the IP addresses associated with the
 
 The logic flow of the method is as follows:
 
-- First, it checks if both the RemoteIpAddress and LocalIpAddress are null. If they are, it assumes the request is local (this might happen with in-memory servers or default configurations).
+- First, if the request carries a forwarding header (Forwarded, Via, X-Forwarded-For, X-Forwarded-Host, X-Forwarded-Proto, X-Forwarded-Port or X-Real-IP), it was relayed by a proxy, and the method returns false, even when the proxy runs on the same host.
+
+- Then, it checks if both the RemoteIpAddress and LocalIpAddress are null. If they are, it assumes the request is local (this might happen with in-memory servers or default configurations).
 
 - If the RemoteIpAddress is not null, it then checks: a) If the LocalIpAddress is also not null, it compares the two. If they're the same, the request is considered local. b) If the LocalIpAddress is null, it checks if the RemoteIpAddress is a loopback address (like 127.0.0.1, which always refers to the local machine). If it is, the request is considered local.
 
