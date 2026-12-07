@@ -1,5 +1,4 @@
-﻿#pragma warning disable CA1861 // expected values in assertions stay inline
-using ISynergy.Framework.Core.Ranges;
+﻿using ISynergy.Framework.Core.Ranges;
 using ISynergy.Framework.Mathematics.Abstractions;
 using ISynergy.Framework.Mathematics.Common;
 using ISynergy.Framework.Mathematics.Decompositions;
@@ -15,6 +14,10 @@ using System.Diagnostics.CodeAnalysis;
 namespace ISynergy.Framework.Mathematics.Tests;
 public partial class MatrixTest
 {
+    private static readonly int[] MatrixExpectedI_0 = new[] { 0 };
+    private static readonly int[] MatrixExpectedI_0_0_0_100 = new[] { 0, 0, 0, 100 };
+    private static readonly int[] MatrixExpectedI_0_3 = new[] { 0, 3 };
+    private static readonly int[] MatrixExpectedI_1_2_3_100 = new[] { 1, 2, 3, 100 };
 
     #region Comparison
     [TestMethod]
@@ -220,14 +223,10 @@ public partial class MatrixTest
     {
         double[] actual;
 
-#pragma warning disable CS0618 // Type or member is obsolete
         actual = Vector.Interval(0.0, 0.0, 1.0);
-#pragma warning restore CS0618 // Type or member is obsolete
         Assert.AreEqual(0, actual[0]);
 
-#pragma warning disable CS0618 // Type or member is obsolete
         actual = Vector.Interval(0.0, 0.0, 5.0);
-#pragma warning restore CS0618 // Type or member is obsolete
         Assert.AreEqual(0, actual[0]);
         Assert.HasCount(1, actual);
     }
@@ -262,9 +261,7 @@ public partial class MatrixTest
         double to = 1;
         double stepSize = 0.2;
         double[] expected = [-1.0, -0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
-#pragma warning disable CS0618 // Type or member is obsolete
         double[] actual = Vector.Interval(from, to, stepSize);
-#pragma warning restore CS0618 // Type or member is obsolete
         double[] round = Matrix.Round(actual, 15);
         Assert.IsTrue(Matrix.IsEqual(expected, round));
     }
@@ -276,9 +273,7 @@ public partial class MatrixTest
         double to = -1;
         double stepSize = 0.2;
         double[] expected = [-1.0, -0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
-#pragma warning disable CS0618 // Type or member is obsolete
         double[] actual = Vector.Interval(from, to, stepSize);
-#pragma warning restore CS0618 // Type or member is obsolete
         Assert.IsTrue(Matrix.IsEqual(expected.Reverse().ToArray(), Matrix.Round(actual, 15)));
     }
 
@@ -964,9 +959,7 @@ public partial class MatrixTest
             { 2, 1, 5 }
         };
 
-#pragma warning disable CS0618 // Type or member is obsolete
         double[] vcut = v.Get(0, 2); // { 9, 4 }
-#pragma warning restore CS0618 // Type or member is obsolete
         Assert.IsTrue(new double[] { 9, 4 }.IsEqual(vcut));
 
         double[] mv = Matrix.Dot(new Matrix<double>(m), v);
@@ -1694,8 +1687,8 @@ public partial class MatrixTest
 
         double[] a = Matrix.Dot(new Jagged<double>(Jagged.RowVector(value)), expected.GetColumn(0));
         double[] b = Matrix.Dot(new Jagged<double>(Jagged.RowVector(value)), expected.GetColumn(1));
-        Assert.IsTrue(Matrix.IsEqual(a, new[] { 0 }, 1e-6));
-        Assert.IsTrue(Matrix.IsEqual(b, new[] { 0 }, 1e-6));
+        Assert.IsTrue(Matrix.IsEqual(a, MatrixExpectedI_0, 1e-6));
+        Assert.IsTrue(Matrix.IsEqual(b, MatrixExpectedI_0, 1e-6));
 
         Assert.IsTrue(Matrix.IsEqual(expected, actual, 1e-6));
     }
@@ -2790,7 +2783,7 @@ public partial class MatrixTest
         Assert.AreEqual(3, a.GetLength(1));
         Assert.AreEqual(4, b.GetLength(0));
         Assert.AreEqual(4, b.GetLength(1));
-        Assert.IsTrue(b.GetRow(3).IsEqual(new[] { 0, 0, 0, 100 }));
+        Assert.IsTrue(b.GetRow(3).IsEqual(MatrixExpectedI_0_0_0_100));
 
         double[,] c = a.InsertRow(new double[] { 1, 2, 3, 100 });
 
@@ -2798,15 +2791,15 @@ public partial class MatrixTest
         Assert.AreEqual(3, a.GetLength(1));
         Assert.AreEqual(4, c.GetLength(0));
         Assert.AreEqual(4, c.GetLength(1));
-        Assert.IsTrue(c.GetColumn(3).IsEqual(new[] { 0, 0, 0, 100 }));
+        Assert.IsTrue(c.GetColumn(3).IsEqual(MatrixExpectedI_0_0_0_100));
 
         a = a.InsertColumn(new double[] { 1, 2, 3 })
              .InsertRow(new double[] { 1, 2, 3, 100 });
 
         Assert.AreEqual(4, a.GetLength(0));
         Assert.AreEqual(4, a.GetLength(1));
-        Assert.IsTrue(a.GetRow(3).IsEqual(new[] { 1, 2, 3, 100 }));
-        Assert.IsTrue(a.GetColumn(3).IsEqual(new[] { 1, 2, 3, 100 }));
+        Assert.IsTrue(a.GetRow(3).IsEqual(MatrixExpectedI_1_2_3_100));
+        Assert.IsTrue(a.GetColumn(3).IsEqual(MatrixExpectedI_1_2_3_100));
     }
 
     [TestMethod]
@@ -2835,15 +2828,15 @@ public partial class MatrixTest
         Assert.HasCount(3, a[0]);
         Assert.HasCount(4, b);
         Assert.HasCount(4, b[0]);
-        Assert.IsTrue(c.GetColumn(3).IsEqual(new[] { 0, 0, 0, 100 }));
+        Assert.IsTrue(c.GetColumn(3).IsEqual(MatrixExpectedI_0_0_0_100));
 
         a = a.InsertColumn(new double[] { 1, 2, 3 })
              .InsertRow(new double[] { 1, 2, 3, 100 });
 
         Assert.HasCount(4, a);
         Assert.HasCount(4, a[0]);
-        Assert.IsTrue(a.GetRow(3).IsEqual(new[] { 1, 2, 3, 100 }));
-        Assert.IsTrue(a.GetColumn(3).IsEqual(new[] { 1, 2, 3, 100 }));
+        Assert.IsTrue(a.GetRow(3).IsEqual(MatrixExpectedI_1_2_3_100));
+        Assert.IsTrue(a.GetColumn(3).IsEqual(MatrixExpectedI_1_2_3_100));
     }
 
 
@@ -3079,9 +3072,7 @@ public partial class MatrixTest
             [1.0,  1.0]
         ];
 
-#pragma warning disable CS0618 // Type or member is obsolete
         double[][] actual = Matrix.Mesh(rowRange, colRange, rowSteps, colSteps);
-#pragma warning restore CS0618 // Type or member is obsolete
 
         for (int i = 0; i < actual.GetLength()[0]; i++)
             for (int j = 0; j < actual.GetLength()[1]; j++)
@@ -3540,9 +3531,7 @@ public partial class MatrixTest
 
         {
             int[] idx = values.Top(5);
-#pragma warning disable CS0618 // Type or member is obsolete
             double[] selected = values.Get(idx);
-#pragma warning restore CS0618 // Type or member is obsolete
             Assert.HasCount(5, idx);
             Assert.AreEqual(9, selected[0]);
             Assert.AreEqual(8, selected[1]);
@@ -3553,9 +3542,7 @@ public partial class MatrixTest
 
         {
             int[] idx = values.Bottom(5);
-#pragma warning disable CS0618 // Type or member is obsolete
             double[] selected = values.Get(idx);
-#pragma warning restore CS0618 // Type or member is obsolete
             Assert.HasCount(5, idx);
             Assert.AreEqual(-2, selected[0]);
             Assert.AreEqual(0, selected[1]);
@@ -3575,12 +3562,8 @@ public partial class MatrixTest
 
             for (int k = 1; k < 11; k++)
             {
-#pragma warning disable CS0618 // Type or member is obsolete
                 double[] actualTop = values.Get(values.Top(k));
-#pragma warning restore CS0618 // Type or member is obsolete
-#pragma warning disable CS0618 // Type or member is obsolete
                 double[] actualBottom = values.Get(values.Bottom(k));
-#pragma warning restore CS0618 // Type or member is obsolete
 
                 Array.Sort(values);
 
@@ -3647,7 +3630,7 @@ public partial class MatrixTest
     public void find_test_1()
     {
         int[] a = [5, 1, 10, 5];
-        Assert.AreSequenceEqual(new[] { 0, 3 }, a.Find(x => x == 5));
+        Assert.AreSequenceEqual(MatrixExpectedI_0_3, a.Find(x => x == 5));
         Assert.AreEqual(1, a.Find(x => x == 1)[0]);
         Assert.AreEqual(2, a.Find(x => x == 10)[0]);
         Assert.IsEmpty(a.Find(x => x == 0));

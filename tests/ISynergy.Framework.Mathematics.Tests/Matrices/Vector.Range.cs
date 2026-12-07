@@ -1,4 +1,3 @@
-#pragma warning disable CA1861 // expected values in assertions stay inline
 
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Mathematics.Matrices;
@@ -9,6 +8,12 @@ using System.Diagnostics.CodeAnalysis;
 namespace ISynergy.Framework.Mathematics.Tests;
 public partial class VectorTest
 {
+    private static readonly int[] RangeExpectedI_0_1_2 = new int[] { 0, 1, 2 };
+    private static readonly int[] RangeExpectedI_1 = new int[] { 1 };
+    private static readonly int[] RangeExpectedI_1_2 = new int[] { 1, 2 };
+    private static readonly int[] RangeExpectedI_2_1 = new int[] { 2, 1 };
+    private static readonly int[] RangeExpectedI_3 = new int[] { 3 };
+    private static readonly int[] RangeExpectedI_3_2 = new int[] { 3, 2 };
 
     [TestMethod]
     public void gh898()
@@ -27,12 +32,12 @@ public partial class VectorTest
     public void range_test()
     {
         // Sanity checks
-        Assert.AreSequenceEqual(new int[] { 0, 1, 2 }, Vector.Range(3));
-        Assert.AreSequenceEqual(new int[] { 1, 2 }, Vector.Range(1, 3));
-        Assert.AreSequenceEqual(new int[] { 3, 2 }, Vector.Range(3, 1));
-        Assert.AreSequenceEqual(new int[] { 2, 1 }, Vector.Range(2, 0));
-        Assert.AreSequenceEqual(new int[] { 3, 2 }, Vector.Range(3, 1, 1));
-        Assert.AreSequenceEqual(new int[] { 2, 1 }, Vector.Range(2, 0, 1));
+        Assert.AreSequenceEqual(RangeExpectedI_0_1_2, Vector.Range(3));
+        Assert.AreSequenceEqual(RangeExpectedI_1_2, Vector.Range(1, 3));
+        Assert.AreSequenceEqual(RangeExpectedI_3_2, Vector.Range(3, 1));
+        Assert.AreSequenceEqual(RangeExpectedI_2_1, Vector.Range(2, 0));
+        Assert.AreSequenceEqual(RangeExpectedI_3_2, Vector.Range(3, 1, 1));
+        Assert.AreSequenceEqual(RangeExpectedI_2_1, Vector.Range(2, 0, 1));
 
         // Deep tests
         for (double end = 0; end < 10; end++)
@@ -86,10 +91,10 @@ public partial class VectorTest
     [TestMethod]
     public void numpy_comparison_tests()
     {
-        Assert.AreSequenceEqual(new int[] { 1, 2 }, Vector.Range(1, 3, +1));
-        Assert.AreSequenceEqual(new int[] { 3, 2 }, Vector.Range(3, 1, -1));
-        Assert.AreSequenceEqual(new int[] { 1 }, Vector.Range(1, 3, +5));
-        Assert.AreSequenceEqual(new int[] { 3 }, Vector.Range(3, 1, -5));
+        Assert.AreSequenceEqual(RangeExpectedI_1_2, Vector.Range(1, 3, +1));
+        Assert.AreSequenceEqual(RangeExpectedI_3_2, Vector.Range(3, 1, -1));
+        Assert.AreSequenceEqual(RangeExpectedI_1, Vector.Range(1, 3, +5));
+        Assert.AreSequenceEqual(RangeExpectedI_3, Vector.Range(3, 1, -5));
 
         Assert.IsTrue(new double[] { 0, 0.3, 0.6, 0.9 }.IsEqual(Vector.Range(0, 1, 0.3), 1e-10));
         Assert.IsTrue(new double[] { 1, 0.7, 0.4, 0.1 }.IsEqual(Vector.Range(1, 0, 0.3), 1e-10));
@@ -100,7 +105,7 @@ public partial class VectorTest
         // and the step is positive. In this case, the framework will still
         // iterate over the range backwards because the third parameter is 
         // considered a step <i>size</i>, instead of a step direction.
-        Assert.AreSequenceEqual(new int[] { 3, 2 }, Vector.Range(3, 1, +1));
+        Assert.AreSequenceEqual(RangeExpectedI_3_2, Vector.Range(3, 1, +1));
 
         // However, it is not allowed to specify a negative step size when
         // a < b is not allowed since it would result in an infinite loop:
@@ -112,12 +117,12 @@ public partial class VectorTest
     public void range_step_test()
     {
         // Sanity checks
-        Assert.AreSequenceEqual(new int[] { 1, 2 }, Vector.Range(1, 3, +1));
-        Assert.AreSequenceEqual(new int[] { 3, 2 }, Vector.Range(3, 1, -1));
-        Assert.AreSequenceEqual(new int[] { 3, 2 }, Vector.Range(3, 1, +1));
+        Assert.AreSequenceEqual(RangeExpectedI_1_2, Vector.Range(1, 3, +1));
+        Assert.AreSequenceEqual(RangeExpectedI_3_2, Vector.Range(3, 1, -1));
+        Assert.AreSequenceEqual(RangeExpectedI_3_2, Vector.Range(3, 1, +1));
         Assert.Throws<ArgumentOutOfRangeException>(() => Vector.Range(1, 3, -1));
-        Assert.AreSequenceEqual(new int[] { 1 }, Vector.Range(1, 3, +5));
-        Assert.AreSequenceEqual(new int[] { 3 }, Vector.Range(3, 1, -5));
+        Assert.AreSequenceEqual(RangeExpectedI_1, Vector.Range(1, 3, +5));
+        Assert.AreSequenceEqual(RangeExpectedI_3, Vector.Range(3, 1, -5));
         Assert.IsTrue(new double[] { 0, 0.3, 0.6, 0.9 }.IsEqual(Vector.Range(0, 1, 0.3), 1e-10));
         Assert.IsTrue(new double[] { 1, 0.7, 0.4, 0.1 }.IsEqual(Vector.Range(1, 0, 0.3), 1e-10));
         Assert.IsTrue(new double[] { 0, 0.2, 0.4, 0.6, 0.8 }.IsEqual(Vector.Range(0, 1, 0.2), 1e-10));

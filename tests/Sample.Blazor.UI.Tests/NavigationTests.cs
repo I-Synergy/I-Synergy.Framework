@@ -1,4 +1,3 @@
-#pragma warning disable SYSLIB1045 // test-local regexes do not benefit from source generation
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -102,13 +101,13 @@ public partial class NavigationTests : SamplePageTest
 
         // Weather (streamed rendering: wait for the 5 rows, then assert the nav)
         await ClickNavItemAsync("Weather");
-        await Expect(Page).ToHaveURLAsync(new Regex("/weather$"));
+        await Expect(Page).ToHaveURLAsync(WeatherUrlRegex());
         await Expect(Page.Locator("h1")).ToHaveTextAsync("Weather Sample");
         Assert.AreEqual(1, await CountAsync(SampleDom.NavItemActive), "/weather: exactly one active item.");
 
         // Command demo
         await ClickNavItemAsync("Command Demo");
-        await Expect(Page).ToHaveURLAsync(new Regex("/commanddemoview$"));
+        await Expect(Page).ToHaveURLAsync(CommandDemoViewUrlRegex());
         // Same outline level as every other route: the page heading is an h1 (strict mode also proves
         // there is exactly one such heading on the page).
         await Expect(Page.Locator("h1")).ToHaveTextAsync("Command Binding Demo");
@@ -116,7 +115,7 @@ public partial class NavigationTests : SamplePageTest
 
         // Back home
         await ClickNavItemAsync("Home");
-        await Expect(Page).ToHaveURLAsync(new Regex("/$"));
+        await Expect(Page).ToHaveURLAsync(RootUrlRegex());
         await Expect(Page.Locator("h1")).ToHaveTextAsync("Hello, world!");
         Assert.AreEqual(1, await CountAsync(SampleDom.NavItemActive), "/: exactly one active item.");
 
@@ -133,4 +132,13 @@ public partial class NavigationTests : SamplePageTest
 
     [GeneratedRegex("/counter$")]
     private static partial Regex MyRegex();
+
+    [GeneratedRegex("/weather$")]
+    private static partial Regex WeatherUrlRegex();
+
+    [GeneratedRegex("/commanddemoview$")]
+    private static partial Regex CommandDemoViewUrlRegex();
+
+    [GeneratedRegex("/$")]
+    private static partial Regex RootUrlRegex();
 }

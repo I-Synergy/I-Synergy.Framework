@@ -1,8 +1,6 @@
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Models.Results;
 
-#pragma warning disable CS0618 // These tests intentionally cover the deprecated synchronous accessors.
-
 namespace ISynergy.Framework.Mvvm.Models.Tests;
 
 [TestClass]
@@ -181,4 +179,3 @@ public class FileResultTests
     }
 }
 
-#pragma warning restore CS0618

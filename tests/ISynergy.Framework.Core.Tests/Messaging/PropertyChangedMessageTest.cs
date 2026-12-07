@@ -1,4 +1,3 @@
-#pragma warning disable CA1859 // the field intentionally holds an interface-backed test double
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Base;
 using ISynergy.Framework.Core.Messages;
@@ -12,7 +11,7 @@ namespace ISynergy.Framework.Core.Messaging;
 [TestClass]
 public class PropertyChangedMessageTest
 {
-    private readonly IMessengerService _messenger;
+    private readonly MessengerService _messenger;
     private readonly ILogger<MessengerService> _logger;
 
     public PropertyChangedMessageTest()

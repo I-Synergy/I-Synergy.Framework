@@ -1,5 +1,4 @@
-﻿#pragma warning disable CA1861 // constant arrays must stay inline inside expression trees
-using ISynergy.Framework.Mathematics.Abstractions;
+﻿using ISynergy.Framework.Mathematics.Abstractions;
 using ISynergy.Framework.Mathematics.Matrices;
 using ISynergy.Framework.Mathematics.Optimization.Base;
 using ISynergy.Framework.Mathematics.Optimization.Constrained;
@@ -14,6 +13,8 @@ namespace ISynergy.Framework.Mathematics.Optimization;
 [TestClass]
 public class AugmentedLagrangianTest
 {
+    // Builds a fresh gradient array on every evaluation: the optimizer owns the returned vector.
+    private static double[] Gradient(params double[] values) => values;
 
     [TestMethod]
     public void AugmentedLagrangianSolverConstructorTest1()
@@ -235,7 +236,7 @@ public class AugmentedLagrangianTest
             new NonlinearConstraint(f,
 
                 function: () => x + y,
-                gradient: () => new[] { 1.0, 1.0, 0.0 },
+                gradient: () => Gradient(1.0, 1.0, 0.0),
 
                 shouldBe: ConstraintType.EqualTo, value: 1
             ),
@@ -302,7 +303,7 @@ public class AugmentedLagrangianTest
                 function: () => x,
                 shouldBe: ConstraintType.GreaterThanOrEqualTo,
                 value: 0,
-                gradient: () => new[] { 1.0, 0.0 }
+                gradient: () => Gradient(1.0, 0.0)
             ),
 
             // Add the non-negativity constraint for y
@@ -311,7 +312,7 @@ public class AugmentedLagrangianTest
                 function: () => y,
                 shouldBe: ConstraintType.GreaterThanOrEqualTo,
                 value: 0,
-                gradient: () => new[] { 0.0, 1.0 }
+                gradient: () => Gradient(0.0, 1.0)
             )
         ];
 

@@ -4,8 +4,6 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EntityFramework.Fixtures;
 
-#pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
-
 public class TestDataContext : DbContext
 {
     [RequiresUnreferencedCode("The EF Core DbContext constructor is not trim compatible and requires dynamic code.")]
@@ -15,9 +13,9 @@ public class TestDataContext : DbContext
     {
     }
 
-    public DbSet<TestEntity> TestEntities { get; set; }
-    public DbSet<TestTenantEntity> TestTenantEntities { get; set; }
-    public DbSet<TestTenantEntityWithIgnoreSoftDelete> TestEntitiesWithIgnoreTenant { get; set; }
+    public DbSet<TestEntity> TestEntities { get; set; } = null!;
+    public DbSet<TestTenantEntity> TestTenantEntities { get; set; } = null!;
+    public DbSet<TestTenantEntityWithIgnoreSoftDelete> TestEntitiesWithIgnoreTenant { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

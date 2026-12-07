@@ -15,6 +15,7 @@ public class ViewModelLifecycleSteps
     private readonly MvvmTestContext _context;
     private bool _initializationExecuted;
     private bool _resourcesCleaned;
+    private Task? _runningOperation;
 
     public ViewModelLifecycleSteps(MvvmTestContext context)
     {
@@ -112,10 +113,9 @@ ArgumentNullException.ThrowIfNull(_context.ViewModel);
 ArgumentNullException.ThrowIfNull(_context.ViewModel);
         
      // Execute async command which sets IsBusy
-        // Don't await - we want to check IsBusy while it's running
-#pragma warning disable CS4014
-   _context.ViewModel.AsyncCommand?.ExecuteAsync(null);
-#pragma warning restore CS4014
+        // Don't await here - we want to check IsBusy while it's running; the task is
+        // kept and awaited in the "operation completes" step.
+        _runningOperation = _context.ViewModel.AsyncCommand?.ExecuteAsync(null);
   
         // Give it a moment to start and set IsBusy = true
    Thread.Sleep(20);
@@ -128,7 +128,10 @@ ArgumentNullException.ThrowIfNull(_context.ViewModel);
      ArgumentNullException.ThrowIfNull(_context.ViewModel);
     
         // Wait for any running command to complete
-        await Task.Delay(150); // The AsyncCommand takes 100ms
+        if (_runningOperation is not null)
+        {
+            await _runningOperation;
+        }
     }
 
     [When(@"I set Title to ""(.*)""")]

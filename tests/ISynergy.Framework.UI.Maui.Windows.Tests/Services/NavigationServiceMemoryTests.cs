@@ -156,11 +156,10 @@ public class NavigationServiceMemoryTests
     }
 
 
-#pragma warning disable CS1574 // XML comment has cref attribute that could not be resolved
     /// <summary>
     /// Verifies the back-navigation scope disposal pattern.
     ///
-    /// When <see cref="NavigationService.NavigateAsync{TViewModel}(TViewModel, object?, bool)"/>
+    /// When <see cref="ISynergy.Framework.UI.Services.Base.BaseNavigationService.NavigateAsync{TViewModel}(TViewModel, object, bool)"/>
     /// detects that the target page is already in the navigation stack, it:
     ///   1. Restores the cached NavigationFrame from the backstack (scope 1).
     ///   2. Disposes the newly created scope (scope 2) since it is no longer
@@ -170,7 +169,6 @@ public class NavigationServiceMemoryTests
     /// while the cached (restored) scope is left intact.
     /// </summary>
     [TestMethod]
-#pragma warning restore CS1574 // XML comment has cref attribute that could not be resolved
     public void BackNavigationScopeDisposal_Pattern()
     {
         // Arrange

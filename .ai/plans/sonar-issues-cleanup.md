@@ -15,3 +15,10 @@ Status: APPROVED by the user 2026-12-07 ("I want them all gone"). Standing rules
 
 ## Checks per group
 Build and run the affected projects in Release (`MSBUILDDISABLENODEREUSE=1`, `-nodeReuse:false -maxcpucount:1`), 0 new warnings, tests green, CHANGELOG entries only for behaviour/public API changes.
+
+## Added 2026-12-07 (user: "pak de bestaande pragma's ook aan")
+Existing suppressions in the repo must be fixed too, without replacing them by other suppressions:
+- Group F: `#pragma warning disable`, `[SuppressMessage]`, `NoWarn` in `src/` and `samples/` (S2436 on the public bootstrapper overloads in UI.WinUI/UI.Maui/UI.Blazor/UI.WPF; S3776 in Core BaseCollectionExtensions, ArrayExtensions, DictionaryExtensions, ExceptionExtensions, RedBlackTree; S2436 in Core WeakEventListener; S1133 on obsolete members in Core FileResult and KeyVaultOptions; S1244 in Core Point/NumericRange; S101 in UI.WPF ClipboardService; CS0618 in UI.WinUI WindowsAppSdkHostBuilder; CA1823 in Mathematics MatArrayFlags; S2325 in Sample.Monitor.SignalR; CA1422 in TrimSmokeTests MacCatalyst AppDelegate).
+- Group G: remaining pragmas in `tests/` after groups C, D, E (CS0618 in Mathematics.Tests, SYSLIB1045 in Sample.Blazor.UI.Tests, CA1861, CA1859, CS8600/CS8625, CS8618, CS4014, CS1574, SYSLIB0050, IL2026/IL3050 parity tests, CsWinRT1030).
+- Not touchable: Reqnroll generated `*.feature.cs` files (`#pragma warning disable` is generated). They are excluded from Sonar by the generator marker; verify, do not edit.
+- Decision needed from the user where a fix requires an API redesign (S2436 bootstrappers: 5-6 type arguments).

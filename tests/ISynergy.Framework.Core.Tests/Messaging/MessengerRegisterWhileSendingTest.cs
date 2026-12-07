@@ -1,4 +1,3 @@
-#pragma warning disable CA1859 // the field intentionally holds an interface-backed test double
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Fixtures;
 using ISynergy.Framework.Core.Messages;
@@ -15,7 +14,7 @@ public class MessengerRegisterWhileSendingTest
     private const string TestContentString = "Hello world";
     private const string TestContentStringNested = "Hello earth";
 
-    private readonly IMessengerService _messenger;
+    private readonly MessengerService _messenger;
     private readonly ILogger<MessengerService> _logger;
 
     public MessengerRegisterWhileSendingTest()

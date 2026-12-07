@@ -1,4 +1,3 @@
-#pragma warning disable SYSLIB1045 // test-local regexes do not benefit from source generation
 using Microsoft.Playwright;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Sample.Blazor.UI.Tests.Infrastructure;
@@ -221,7 +220,7 @@ public partial class ResponsiveLayoutTests : SamplePageTest
 
         // Client-side navigation must leave the permanent column in place.
         await Page.Locator(SampleDom.NavItem).Filter(new LocatorFilterOptions { HasTextString = "Weather" }).ClickAsync();
-        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/weather$"));
+        await Expect(Page).ToHaveURLAsync(WeatherUrlRegex());
 
         await Expect(sidebar).ToBeVisibleAsync();
         await Expect(toggle).ToBeHiddenAsync();
@@ -383,4 +382,7 @@ public partial class ResponsiveLayoutTests : SamplePageTest
 
     [System.Text.RegularExpressions.GeneratedRegex("/counter$")]
     private static partial System.Text.RegularExpressions.Regex MyRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex("/weather$")]
+    private static partial System.Text.RegularExpressions.Regex WeatherUrlRegex();
 }
