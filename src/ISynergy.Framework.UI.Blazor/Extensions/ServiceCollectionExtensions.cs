@@ -193,6 +193,13 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IFormFactorService, FormFactorService>();
         services.TryAddSingleton<RequestCancellationService>();
         services.TryAddScoped<IThemeService, ThemeService>();
+
+        // The Blazor Application base class takes its four framework services as one ApplicationServices parameter.
+        services.TryAddScoped(s => new ApplicationServices(
+            s.GetRequiredService<ISettingsService>(),
+            s.GetRequiredService<IDialogService>(),
+            s.GetRequiredService<INavigationService>(),
+            s.GetRequiredService<IApplicationLifecycleService>()));
     }
 
     /// <summary>

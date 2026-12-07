@@ -155,6 +155,30 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod]
+    public void ConfigureServices_ApplicationServices_ResolvesTheFourServicesFromTheScope()
+    {
+        var dialogService = new Mock<IDialogService>().Object;
+        var navigationService = new Mock<INavigationService>().Object;
+        var lifecycleService = new Mock<IApplicationLifecycleService>().Object;
+
+        var services = Configure(Configuration(), action: s =>
+        {
+            s.AddScoped(_ => dialogService);
+            s.AddScoped(_ => navigationService);
+            s.AddScoped(_ => lifecycleService);
+        });
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var applicationServices = scope.ServiceProvider.GetRequiredService<ApplicationServices>();
+
+        Assert.IsInstanceOfType<TestSettingsService>(applicationServices.SettingsService);
+        Assert.AreSame(dialogService, applicationServices.DialogService);
+        Assert.AreSame(navigationService, applicationServices.NavigationService);
+        Assert.AreSame(lifecycleService, applicationServices.LifecycleService);
+    }
+
+    [TestMethod]
     public void ConfigureServices_ClientApplicationSection_BindsClientApplicationOptions()
     {
         var services = Configure(Configuration(new Dictionary<string, string?>

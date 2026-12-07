@@ -1,3 +1,4 @@
+using ISynergy.Framework.Storage.Abstractions.Models;
 using ISynergy.Framework.Storage.Abstractions.Services;
 using ISynergy.Framework.Storage.S3.Extensions;
 using Microsoft.Extensions.Configuration;
@@ -93,21 +94,21 @@ public class S3StorageServiceTests
     public async Task UploadFileAsync_EmptyContainerName_ThrowsArgumentNullException()
     {
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            _service.UploadFileAsync("conn", "", new byte[1], "text/plain", "file.txt", "", cancellationToken: TestContext.CancellationToken));
+            _service.UploadFileAsync(new UploadFileRequest("conn", "", new byte[1], "text/plain", "file.txt", ""), TestContext.CancellationToken));
     }
 
     [TestMethod]
     public async Task UploadFileAsync_EmptyFilename_ThrowsArgumentNullException()
     {
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            _service.UploadFileAsync("conn", "bucket", new byte[1], "text/plain", "", "", cancellationToken: TestContext.CancellationToken));
+            _service.UploadFileAsync(new UploadFileRequest("conn", "bucket", new byte[1], "text/plain", "", ""), TestContext.CancellationToken));
     }
 
     [TestMethod]
     public async Task UploadFileAsync_NullFileBytes_ThrowsArgumentNullException()
     {
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            _service.UploadFileAsync("conn", "bucket", null!, "text/plain", "file.txt", "", cancellationToken: TestContext.CancellationToken));
+            _service.UploadFileAsync(new UploadFileRequest("conn", "bucket", null!, "text/plain", "file.txt", ""), TestContext.CancellationToken));
     }
 
     // ------------------------------------------------------------------ //

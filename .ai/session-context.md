@@ -3,6 +3,11 @@
 **Written By:** Claude Code
 **Next Session May Use:** Any
 
+## Sonar cleanup on PR 183 (2026-12-07, Claude Code)
+- Pushed up to `50869476d`. On `fa125e49b`: 0 open Sonar issues, gate OK (81.9%). On `50869476d`: all CI checks pass, 0 open issues, gate OK (82.0%) (`.ai/completed/sonar-suppression-removal.md`).
+- User decision: S107 is the only accepted rule (repository-wide, `sonar-project.properties` and `ci.yml`); other findings are fixed, never suppressed.
+- Open for the user: GitGuardian skipped on `50869476d`, but the test password is still in an older commit (history rewrite not done), Android/iOS verification on the Mac. This supersedes "Nothing committed or pushed" in older sections.
+
 ## Task Summary
 XAML AOT warnings fixed (progress `.ai/progress/aot-xaml-warnings.md`). This supersedes the "NOT DONE" lines in the next section. Nothing committed or pushed.
 - Sample.WinUI: 150 `WMC1510` fixed with `x:Bind`; 6 Syncfusion warnings remain. Breaking changes in `UI.WinUI` recorded in CHANGELOG.

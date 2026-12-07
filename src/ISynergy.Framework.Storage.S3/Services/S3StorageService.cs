@@ -3,6 +3,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using ISynergy.Framework.Core.Validation;
+using ISynergy.Framework.Storage.Abstractions.Models;
 using ISynergy.Framework.Storage.Abstractions.Services;
 using ISynergy.Framework.Storage.S3.Options;
 using Microsoft.Extensions.Logging;
@@ -62,26 +63,16 @@ internal class S3StorageService : IStorageService, IDisposable
     /// <summary>
     /// Upload file as an asynchronous operation.
     /// </summary>
-    /// <param name="connectionStringName">Not used for S3; credentials are configured via <see cref="S3StorageOptions"/>.</param>
-    /// <param name="containerName">The S3 bucket name.</param>
-    /// <param name="fileBytes">The file content.</param>
-    /// <param name="contentType">The MIME content type.</param>
-    /// <param name="filename">The file name.</param>
-    /// <param name="folder">The folder prefix within the bucket.</param>
-    /// <param name="overwrite">If <c>true</c>, overwrites an existing object; otherwise throws <see cref="IOException"/>.</param>
+    /// <param name="request">The upload parameters, see <see cref="UploadFileRequest"/>. The connection string name is not used for S3; credentials are configured via <see cref="S3StorageOptions"/>.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The URI of the uploaded object.</returns>
-    /// <exception cref="IOException">Thrown when <paramref name="overwrite"/> is <c>false</c> and the object already exists.</exception>
-    public async Task<Uri> UploadFileAsync(
-        string connectionStringName,
-        string containerName,
-        byte[] fileBytes,
-        string contentType,
-        string filename,
-        string folder,
-        bool overwrite = false,
-        CancellationToken cancellationToken = default)
+    /// <exception cref="IOException">Thrown when <see cref="UploadFileRequest.Overwrite"/> is <c>false</c> and the object already exists.</exception>
+    public async Task<Uri> UploadFileAsync(UploadFileRequest request, CancellationToken cancellationToken = default)
     {
+        Argument.IsNotNull(request);
+
+        var (_, containerName, fileBytes, contentType, filename, folder, overwrite) = request;
+
         Argument.IsNotNullOrEmpty(containerName);
         Argument.IsNotNullOrEmpty(filename);
         Argument.IsNotNull(fileBytes);
@@ -91,7 +82,7 @@ internal class S3StorageService : IStorageService, IDisposable
         if (!overwrite && await ObjectExistsAsync(containerName, key, cancellationToken).ConfigureAwait(false))
             throw new IOException($"Object '{key}' already exists in bucket '{containerName}'. Use overwrite=true to replace it.");
 
-        var request = new PutObjectRequest
+        var putRequest = new PutObjectRequest
         {
             BucketName = containerName,
             Key = key,
@@ -100,7 +91,7 @@ internal class S3StorageService : IStorageService, IDisposable
             AutoCloseStream = true
         };
 
-        await _client.PutObjectAsync(request, cancellationToken).ConfigureAwait(false);
+        await _client.PutObjectAsync(putRequest, cancellationToken).ConfigureAwait(false);
 
         _logger.LogInformation("Uploaded object {Key} to bucket {Bucket}", key, containerName);
 

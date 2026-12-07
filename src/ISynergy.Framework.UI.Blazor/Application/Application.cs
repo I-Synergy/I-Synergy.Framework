@@ -46,23 +46,22 @@ public abstract class Application : ComponentBase, IDisposable
     /// </summary>
     protected Application(
         ICommonServices commonServices,
-        ISettingsService settingsService,
-        IDialogService dialogService,
-        INavigationService navigationService,
+        ApplicationServices applicationServices,
         IExceptionHandlerService exceptionHandlerService,
-        IApplicationLifecycleService lifecycleService,
         IMessengerService messengerService,
         IOptions<ApplicationFeatures> features,
         IConfiguration configuration,
         ILogger<Application> logger)
         : base()
     {
+        ArgumentNullException.ThrowIfNull(applicationServices);
+
         _commonServices = commonServices;
-        _settingsService = settingsService;
-        _dialogService = dialogService;
-        _navigationService = navigationService;
+        _settingsService = applicationServices.SettingsService;
+        _dialogService = applicationServices.DialogService;
+        _navigationService = applicationServices.NavigationService;
         _exceptionHandlerService = exceptionHandlerService;
-        _lifecycleService = lifecycleService;
+        _lifecycleService = applicationServices.LifecycleService;
         _messengerService = messengerService;
         _features = features?.Value;
         _configuration = configuration;

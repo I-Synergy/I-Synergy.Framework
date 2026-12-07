@@ -24,11 +24,12 @@ public class ApplicationTests
         public TestApplication(IConfiguration configuration, IExceptionHandlerService? exceptionHandler = null)
             : base(
                 CreateCommonServices(),
-                CreateSettingsService(),
-                Mock.Of<IDialogService>(),
-                Mock.Of<INavigationService>(),
+                new ApplicationServices(
+                    CreateSettingsService(),
+                    Mock.Of<IDialogService>(),
+                    Mock.Of<INavigationService>(),
+                    Mock.Of<IApplicationLifecycleService>()),
                 exceptionHandler ?? Mock.Of<IExceptionHandlerService>(),
-                Mock.Of<IApplicationLifecycleService>(),
                 Mock.Of<IMessengerService>(),
                 Microsoft.Extensions.Options.Options.Create(new ApplicationFeatures()),
                 configuration,

@@ -253,11 +253,15 @@ public class DialogServiceHelperCoverageTests
             .Single(m => m.Name == "WireDialogHandlers")
             .MakeGenericMethod(typeof(string));
 
+        // The window and view model names travel in the private DialogTypeNames record struct.
+        var namesType = typeof(DialogService).GetNestedType("DialogTypeNames", BindingFlags.NonPublic)!;
+        var names = Activator.CreateInstance(namesType, "TestWindow", "TestViewModel");
+
         // The dialog window is null here: these tests exercise the handler routing and scope disposal,
         // not the native window.
         method.Invoke(_service, new object?[]
         {
-            viewModel, scope, null, "TestWindow", "TestViewModel", submitted, cancelled, closed
+            viewModel, scope, null, names, submitted, cancelled, closed
         });
     }
 

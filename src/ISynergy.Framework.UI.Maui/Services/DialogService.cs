@@ -577,7 +577,7 @@ public partial class DialogService : IDialogService, IDisposable
                 initialization?.Invoke((TViewModel)viewmodel);
                 configure?.Invoke(viewmodel);
 
-                WireDialogHandlers(viewmodel, scope, dialog, typeof(TWindow).Name, typeof(TViewModel).Name, submittedEventHandler, cancelledEventHandler, closedEventHandler);
+                WireDialogHandlers(viewmodel, scope, dialog, new DialogTypeNames(typeof(TWindow).Name, typeof(TViewModel).Name), submittedEventHandler, cancelledEventHandler, closedEventHandler);
 
                 await CreateDialogAsync(dialog, viewmodel);
             }
@@ -642,18 +642,24 @@ public partial class DialogService : IDialogService, IDisposable
     }
 
     /// <summary>
+    /// The window and view model type names that identify a dialog in log messages.
+    /// </summary>
+    private readonly record struct DialogTypeNames(string WindowTypeName, string ViewModelTypeName);
+
+    /// <summary>
     /// Subscribes the shared Submitted/Cancelled/Closed handlers (including scope disposal) to a dialog view model.
     /// </summary>
     private void WireDialogHandlers<TEntity>(
         IViewModelDialog<TEntity> viewmodel,
         IServiceScope scope,
         Window? dialog,
-        string windowTypeName,
-        string viewModelTypeName,
+        DialogTypeNames names,
         Func<TEntity, Task> submittedEventHandler,
         Func<Task>? cancelledEventHandler,
         Func<Task>? closedEventHandler)
     {
+        var (windowTypeName, viewModelTypeName) = names;
+
         EventHandler<SubmitEventArgs<TEntity>>? onSubmittedHandler = null;
         onSubmittedHandler = (_, args) =>
         {

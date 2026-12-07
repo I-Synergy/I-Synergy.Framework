@@ -1,3 +1,4 @@
+using ISynergy.Framework.Storage.Abstractions.Models;
 using ISynergy.Framework.Storage.Abstractions.Services;
 
 namespace Sample.Storage.Azure;
@@ -58,7 +59,7 @@ public class Startup(IStorageService storageService)
         // Open the file and upload its data
         byte[] file = await File.ReadAllBytesAsync(path);
 
-        return await storageService.UploadFileAsync(_connectionString, _container, file, "text/plain", fileName, "");
+        return await storageService.UploadFileAsync(new UploadFileRequest(_connectionString, _container, file, "text/plain", fileName, ""));
     }
 
     public Task<byte[]> DownloadAsync(string fileName)

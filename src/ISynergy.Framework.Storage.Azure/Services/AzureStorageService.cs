@@ -4,6 +4,7 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using ISynergy.Framework.Core.Validation;
+using ISynergy.Framework.Storage.Abstractions.Models;
 using ISynergy.Framework.Storage.Abstractions.Services;
 using ISynergy.Framework.Storage.Azure.Options;
 using Microsoft.Extensions.Logging;
@@ -57,19 +58,17 @@ internal class AzureStorageService : IStorageService
     /// <summary>
     /// upload file as an asynchronous operation.
     /// </summary>
-    /// <param name="connectionStringName"></param>
-    /// <param name="containerName"></param>
-    /// <param name="fileBytes">The file stream.</param>
-    /// <param name="contentType">Type of the content.</param>
-    /// <param name="filename">The filename.</param>
-    /// <param name="folder">The folder.</param>
-    /// <param name="overwrite">if set to <c>true</c> [overwrite].</param>
+    /// <param name="request">The upload parameters, see <see cref="UploadFileRequest"/>.</param>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
     /// <returns>Uri.</returns>
     /// <exception cref="IOException">CloudBlob not found.</exception>
     /// <exception cref="IOException">CloudBlob not found.</exception>
-    public async Task<Uri> UploadFileAsync(string connectionStringName, string containerName, byte[] fileBytes, string contentType, string filename, string folder, bool overwrite = false, CancellationToken cancellationToken = default)
+    public async Task<Uri> UploadFileAsync(UploadFileRequest request, CancellationToken cancellationToken = default)
     {
+        Argument.IsNotNull(request);
+
+        var (connectionStringName, containerName, fileBytes, contentType, filename, folder, overwrite) = request;
+
         Argument.IsNotNullOrEmpty(connectionStringName);
         Argument.IsNotNullOrEmpty(containerName);
 
