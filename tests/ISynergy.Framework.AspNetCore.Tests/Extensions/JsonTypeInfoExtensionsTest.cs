@@ -21,6 +21,10 @@ internal sealed record Probe(string Name, int Count);
 [TestClass]
 public class JsonTypeInfoExtensionsTest
 {
+    private static readonly int[] ExpectedItems = [1, 2, 3];
+
+    public TestContext TestContext { get; set; } = null!;
+
     private static HttpResponseMessage Respond(string json) =>
         new(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
@@ -29,7 +33,7 @@ public class JsonTypeInfoExtensionsTest
     {
         var json = JsonSerializer.Serialize(Result<int>.Success(42), TestJsonContext.Default.ResultInt32);
 
-        var result = await Respond(json).ToResult(TestJsonContext.Default.ResultInt32);
+        var result = await Respond(json).ToResult(TestJsonContext.Default.ResultInt32, TestContext.CancellationToken);
 
         // Result<T>.Data is get-only, so System.Text.Json does not populate it (same for the reflection path);
         // only the envelope is asserted here.
@@ -42,7 +46,7 @@ public class JsonTypeInfoExtensionsTest
     {
         var json = JsonSerializer.Serialize(Result.Success(), TestJsonContext.Default.Result);
 
-        var result = await Respond(json).ToResult(TestJsonContext.Default.Result);
+        var result = await Respond(json).ToResult(TestJsonContext.Default.Result, TestContext.CancellationToken);
 
         Assert.IsNotNull(result);
         Assert.IsTrue(result.Succeeded);
@@ -53,10 +57,10 @@ public class JsonTypeInfoExtensionsTest
     {
         var json = JsonSerializer.Serialize(PaginatedResult<int>.Success([1, 2, 3], 3, 1, 10), TestJsonContext.Default.PaginatedResultInt32);
 
-        var result = await Respond(json).ToPaginatedResult(TestJsonContext.Default.PaginatedResultInt32);
+        var result = await Respond(json).ToPaginatedResult(TestJsonContext.Default.PaginatedResultInt32, TestContext.CancellationToken);
 
         Assert.IsNotNull(result);
-        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, result.Data!.ToArray());
+        Assert.AreSequenceEqual(ExpectedItems, result.Data!);
     }
 
     [TestMethod]
@@ -64,7 +68,7 @@ public class JsonTypeInfoExtensionsTest
     {
         using var content = new StringContent("""{"Name":"a","Count":2}""");
 
-        var probe = await content.ReadAsAsync(TestJsonContext.Default.Probe);
+        var probe = await content.ReadAsAsync(TestJsonContext.Default.Probe, TestContext.CancellationToken);
 
         Assert.AreEqual(new Probe("a", 2), probe);
     }

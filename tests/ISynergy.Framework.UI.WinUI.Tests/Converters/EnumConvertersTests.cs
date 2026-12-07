@@ -8,6 +8,8 @@ namespace ISynergy.Framework.UI.WinUI.Converters;
 [OSCondition(OperatingSystems.Windows)]
 public class EnumConvertersTests
 {
+    private static readonly int[] ExpectedKeys = [10, 20];
+
     public enum ConverterRegisteredMode
     {
         ConverterRegisteredAlpha = 1,
@@ -49,9 +51,9 @@ public class EnumConvertersTests
     {
         var converter = new EnumToBooleanConverter { EnumType = UnregisteredName };
 
-        var result = converter.Convert(ConverterUnregisteredMode.ConverterUnregisteredBeta, typeof(bool), "ConverterUnregisteredBeta", string.Empty);
+        var result = (bool)converter.Convert(ConverterUnregisteredMode.ConverterUnregisteredBeta, typeof(bool), "ConverterUnregisteredBeta", string.Empty);
 
-        Assert.AreEqual(true, result);
+        Assert.IsTrue(result);
     }
 
     [TestMethod]
@@ -302,7 +304,7 @@ public class EnumConvertersTests
 
         var result = (List<KeyValuePair<int, string>>)converter.Convert(ConverterUnregisteredMode.ConverterUnregisteredAlpha, typeof(object), null!, string.Empty);
 
-        CollectionAssert.AreEqual(new[] { 10, 20 }, result.Select(item => item.Key).ToArray());
+        Assert.AreSequenceEqual(ExpectedKeys, result.Select(item => item.Key));
     }
 
     [TestMethod]
@@ -312,9 +314,9 @@ public class EnumConvertersTests
 
         var result = (List<KeyValuePair<int, string>>)converter.Convert(ConverterUnregisteredMode.ConverterUnregisteredBeta, typeof(object), null!, string.Empty);
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { EnumToArrayConverter.GetDescription(ConverterUnregisteredMode.ConverterUnregisteredAlpha), EnumToArrayConverter.GetDescription(ConverterUnregisteredMode.ConverterUnregisteredBeta) },
-            result.Select(item => item.Value).ToArray());
+            result.Select(item => item.Value));
     }
 
     [TestMethod]
@@ -324,7 +326,7 @@ public class EnumConvertersTests
 
         var result = (List<KeyValuePair<int, string>>)converter.Convert("text", typeof(object), null!, string.Empty);
 
-        Assert.AreEqual(0, result.Count);
+        Assert.IsEmpty(result);
     }
 
     [TestMethod]

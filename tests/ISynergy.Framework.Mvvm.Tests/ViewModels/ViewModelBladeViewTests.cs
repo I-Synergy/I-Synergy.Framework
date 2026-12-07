@@ -358,7 +358,7 @@ public class ViewModelBladeViewTests
         viewModel.Owner = owner;
 
         Assert.AreSame(owner, viewModel.Owner);
-        CollectionAssert.Contains(raised, nameof(viewModel.Owner));
+        Assert.Contains(nameof(viewModel.Owner), raised);
     }
 
     [TestMethod]
@@ -372,7 +372,7 @@ public class ViewModelBladeViewTests
         viewModel.IsDisabled = true;
 
         Assert.IsTrue(viewModel.IsDisabled);
-        CollectionAssert.Contains(raised, nameof(viewModel.IsDisabled));
+        Assert.Contains(nameof(viewModel.IsDisabled), raised);
     }
 
     [TestMethod]
@@ -385,7 +385,7 @@ public class ViewModelBladeViewTests
         viewModel.IsPaneVisible = true;
 
         Assert.IsTrue(viewModel.IsPaneVisible);
-        CollectionAssert.Contains(raised, nameof(viewModel.IsPaneVisible));
+        Assert.Contains(nameof(viewModel.IsPaneVisible), raised);
     }
 
     [TestMethod]

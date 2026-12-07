@@ -15,13 +15,14 @@ using System.Text.Json.Serialization;
 
 namespace ISynergy.Framework.TrimSmokeTests;
 
+[Flags]
 public enum SmokeStatus { None = 0, Active = 1, Retired = 2 }
 
 public enum SmokeMode : byte { None = 0, On = 1, Off = 2 }
 
 public struct SmokeFlag
 {
-    public bool Flag;
+    public bool Flag { get; set; }
 }
 
 public sealed class SmokePayload

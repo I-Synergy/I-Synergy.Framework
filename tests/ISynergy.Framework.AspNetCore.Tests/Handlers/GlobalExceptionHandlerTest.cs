@@ -11,6 +11,8 @@ namespace ISynergy.Framework.AspNetCore.Tests.Handlers;
 [TestClass]
 public class GlobalExceptionHandlerTest
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private sealed class FakeProblemDetailsFactory : ProblemDetailsFactory
     {
         public override ProblemDetails CreateProblemDetails(HttpContext httpContext, int? statusCode = null, string? title = null, string? type = null, string? detail = null, string? instance = null) =>
@@ -31,13 +33,13 @@ public class GlobalExceptionHandlerTest
 
         Assert.IsTrue(handled);
         Assert.AreEqual(500, context.Response.StatusCode);
-        StringAssert.StartsWith(context.Response.ContentType, "application/problem+json");
+        Assert.StartsWith("application/problem+json", context.Response.ContentType);
 
         context.Response.Body.Position = 0;
-        using var doc = await JsonDocument.ParseAsync(context.Response.Body);
+        using var doc = await JsonDocument.ParseAsync(context.Response.Body, cancellationToken: TestContext.CancellationToken);
         Assert.AreEqual(500, doc.RootElement.GetProperty("status").GetInt32());
         var detail = doc.RootElement.GetProperty("detail").GetString()!;
-        StringAssert.Contains(detail, "trace-1");
-        Assert.IsFalse(detail.Contains("secret"));
+        Assert.Contains("trace-1", detail);
+        Assert.DoesNotContain("secret", detail);
     }
 }

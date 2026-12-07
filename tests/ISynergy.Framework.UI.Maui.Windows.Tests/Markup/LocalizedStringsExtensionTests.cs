@@ -7,6 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ISynergy.Framework.UI.Maui.Markup;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class LocalizedStringsExtensionTests
 {
     [TestMethod]
@@ -47,7 +48,7 @@ public class LocalizedStringsExtensionTests
 
         // LocalizedStrings.Default is process-wide, so other tests may also refresh it: require at least one
         // notification, and only ever for Value.
-        Assert.IsTrue(raised.Count >= 1);
+        Assert.IsNotEmpty(raised);
         Assert.IsTrue(raised.All(name => name == nameof(LocalizedStringEntry.Value)));
     }
 

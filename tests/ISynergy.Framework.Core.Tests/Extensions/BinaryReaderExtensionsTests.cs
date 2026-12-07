@@ -5,6 +5,9 @@ namespace ISynergy.Framework.Core.Extensions;
 [TestClass]
 public class BinaryReaderExtensionsTests
 {
+    private static readonly int[] FirstRow = [1, 2, 3];
+    private static readonly int[] SecondRow = [4, 5, 6];
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Pair
     {
@@ -70,8 +73,8 @@ public class BinaryReaderExtensionsTests
         var matrix = reader.ReadJagged<int>(2, 3);
 
         Assert.HasCount(2, matrix);
-        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, matrix[0]);
-        CollectionAssert.AreEqual(new[] { 4, 5, 6 }, matrix[1]);
+        Assert.AreSequenceEqual(FirstRow, matrix[0]);
+        Assert.AreSequenceEqual(SecondRow, matrix[1]);
     }
 
     [TestMethod]

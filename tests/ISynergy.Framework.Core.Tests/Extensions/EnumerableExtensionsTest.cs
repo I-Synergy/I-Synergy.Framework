@@ -11,6 +11,8 @@ namespace ISynergy.Framework.Core.Extensions;
 [TestClass]
 public class EnumerableExtensionsTest
 {
+    private static readonly int[] ExpectedPage = [4, 5, 6, 7];
+
     /// <summary>
     /// Defines the test method NullEnumerableNonFailableTest.
     /// </summary>
@@ -209,7 +211,7 @@ public class EnumerableExtensionsTest
     {
         var flags = (Rights.Read | Rights.Execute).GetFlags().ToList();
 
-        CollectionAssert.AreEqual(new Enum[] { Rights.Read, Rights.Execute }, flags);
+        Assert.AreSequenceEqual(new Enum[] { Rights.Read, Rights.Execute }, flags);
     }
 
     [TestMethod]
@@ -217,7 +219,7 @@ public class EnumerableExtensionsTest
     {
         var flags = Rights.None.GetFlags().ToList();
 
-        CollectionAssert.AreEqual(new Enum[] { Rights.None }, flags);
+        Assert.AreSequenceEqual(new Enum[] { Rights.None }, flags);
     }
 
     [TestMethod]
@@ -233,7 +235,7 @@ public class EnumerableExtensionsTest
     {
         var flags = (Rights.Write | Rights.Execute).GetIndividualFlags().ToList();
 
-        CollectionAssert.AreEqual(new Enum[] { Rights.Write, Rights.Execute }, flags);
+        Assert.AreSequenceEqual(new Enum[] { Rights.Write, Rights.Execute }, flags);
     }
 
     [TestMethod]
@@ -275,7 +277,7 @@ public class EnumerableExtensionsTest
     {
         var page = Enumerable.Range(0, 10).ToPage(1, 4).ToList();
 
-        CollectionAssert.AreEqual(new[] { 4, 5, 6, 7 }, page);
+        Assert.AreSequenceEqual(ExpectedPage, page);
     }
 
     [TestMethod]

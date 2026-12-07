@@ -22,6 +22,9 @@ namespace ISynergy.Framework.UI.Blazor.Tests.Extensions;
 [TestClass]
 public class ServiceCollectionExtensionsTests
 {
+    private static readonly string[] ExpectedConfiguredCultures = ["en", "nl", "de"];
+    private static readonly string[] ExpectedDefaultCultures = ["en"];
+
     public sealed class StubContext : IContext
     {
         public IProfile? Profile { get; set; }
@@ -236,9 +239,9 @@ public class ServiceCollectionExtensionsTests
     {
         var services = Configure(Configuration());
 
-        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "BladeHostViewModel"));
-        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "NoteViewModel"));
-        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "LoadingViewModel"));
+        Assert.Contains(d => d.ServiceType.Name == "BladeHostViewModel", services);
+        Assert.Contains(d => d.ServiceType.Name == "NoteViewModel", services);
+        Assert.Contains(d => d.ServiceType.Name == "LoadingViewModel", services);
     }
 
     [TestMethod]
@@ -250,8 +253,8 @@ public class ServiceCollectionExtensionsTests
         services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
             Configuration(), new Mock<IInfoService>().Object, _ => { }, assembly, name => name.Name == assembly.GetName().Name);
 
-        Assert.IsTrue(services.Any(d => d.ServiceType == typeof(ScannedViewModel)));
-        Assert.IsTrue(services.Any(d => d.ServiceType.Name == "BladeHostViewModel"));
+        Assert.Contains(d => d.ServiceType == typeof(ScannedViewModel), services);
+        Assert.Contains(d => d.ServiceType.Name == "BladeHostViewModel", services);
     }
 
     [TestMethod]
@@ -276,7 +279,7 @@ public class ServiceCollectionExtensionsTests
         Assert.AreSame(services, returned);
         using var provider = services.BuildServiceProvider();
         var cultures = provider.GetRequiredService<ISupportedCulturesService>().SupportedCultures;
-        CollectionAssert.AreEqual(new[] { "en", "nl", "de" }, cultures.Select(c => c.TwoLetterISOLanguageName).ToArray());
+        Assert.AreSequenceEqual(ExpectedConfiguredCultures, cultures.Select(c => c.TwoLetterISOLanguageName));
     }
 
     [TestMethod]
@@ -286,6 +289,6 @@ public class ServiceCollectionExtensionsTests
 
         using var provider = services.BuildServiceProvider();
         var cultures = provider.GetRequiredService<ISupportedCulturesService>().SupportedCultures;
-        CollectionAssert.AreEqual(new[] { "en" }, cultures.Select(c => c.TwoLetterISOLanguageName).ToArray());
+        Assert.AreSequenceEqual(ExpectedDefaultCultures, cultures.Select(c => c.TwoLetterISOLanguageName));
     }
 }

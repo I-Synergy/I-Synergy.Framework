@@ -55,9 +55,9 @@ public class DictionaryEventTypeResolverTests
             },
             new Dictionary<Type, string> { [typeof(OrderPlaced)] = typeof(OrderPlaced).FullName! });
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { typeof(OrderPlaced).FullName!, nameof(OrderPlaced) },
-            resolver.GetTypeNames(typeof(OrderPlaced)).ToArray());
+            resolver.GetTypeNames(typeof(OrderPlaced)));
     }
 
     [TestMethod]

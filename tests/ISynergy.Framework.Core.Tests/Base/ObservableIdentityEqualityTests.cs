@@ -209,7 +209,7 @@ public class ObservableIdentityEqualityTests
 
         Assert.IsFalse(set.Add(Saved(id, "reloaded")));
         Assert.HasCount(1, set);
-        Assert.IsTrue(set.Contains(Saved(id)));
+        Assert.Contains(Saved(id), set);
     }
 
     [TestMethod]
@@ -250,7 +250,7 @@ public class ObservableIdentityEqualityTests
         holder.Item = second;
 
         Assert.IsTrue(ReferenceEquals(second, holder.Item));
-        CollectionAssert.AreEqual(new[] { nameof(Holder.Item) }, raised);
+        Assert.AreSequenceEqual(new[] { nameof(Holder.Item) }, raised);
     }
 
     [TestMethod]

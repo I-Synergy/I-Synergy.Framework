@@ -14,6 +14,9 @@ namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
 [TestClass]
 public class ResultExtensionsHttpResponseTests
 {
+    private static readonly string[] ExpectedMessages = ["boom"];
+    private static readonly int[] ExpectedItems = [1, 2, 3];
+
     private static HttpResponseMessage Respond(string json) =>
         new(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
@@ -37,7 +40,7 @@ public class ResultExtensionsHttpResponseTests
 
         Assert.IsNotNull(result);
         Assert.IsFalse(result.Succeeded);
-        CollectionAssert.AreEqual(new[] { "boom" }, result.Messages.ToArray());
+        Assert.AreSequenceEqual(ExpectedMessages, result.Messages);
     }
 
     [TestMethod]
@@ -55,7 +58,7 @@ public class ResultExtensionsHttpResponseTests
         var result = await Respond(json).ToPaginatedResult<int>();
 
         Assert.IsNotNull(result);
-        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, result.Data!.ToArray());
+        Assert.AreSequenceEqual(ExpectedItems, result.Data!);
     }
 
     [TestMethod]

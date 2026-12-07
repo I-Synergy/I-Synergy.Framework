@@ -162,7 +162,7 @@ public class ServiceCollectionExtensionsTests
         var exception = Assert.ThrowsExactly<InvalidOperationException>(
             () => provider.GetRequiredService<IKeyVaultService>());
 
-        StringAssert.Contains(exception.Message, "KeyVaultOptions:Uri");
+        Assert.Contains("KeyVaultOptions:Uri", exception.Message);
     }
 
     [TestMethod]

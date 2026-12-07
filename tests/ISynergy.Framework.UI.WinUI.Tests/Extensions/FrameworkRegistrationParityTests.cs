@@ -7,6 +7,7 @@ namespace ISynergy.Framework.UI.WinUI.Tests.Extensions;
 // The trim-safe ConfigureServices overload registers the framework's own types explicitly. It must stay identical to
 // what assembly scanning registers for those assemblies, or built-in dialogs and views stop resolving when trimmed.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class FrameworkRegistrationParityTests
 {
     // Concrete types are compared exactly. For abstractions only the registered service and its lifetime are compared:

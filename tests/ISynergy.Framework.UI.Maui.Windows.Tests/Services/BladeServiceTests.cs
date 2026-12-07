@@ -20,6 +20,8 @@ namespace ISynergy.Framework.UI.Maui.Services;
 [OSCondition(OperatingSystems.Windows)]
 public class BladeServiceTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     public sealed class Entity;
 
     private sealed class BladeProbePage : ContentPage, MvvmIView
@@ -154,7 +156,7 @@ public class BladeServiceTests
         Assert.IsInstanceOfType<BladeProbeView>(_owner.Object.Blades![0]);
         Assert.AreSame(_blade.Object, _owner.Object.Blades[0].ViewModel);
         Assert.IsTrue(_owner.Object.IsPaneVisible);
-        Assert.IsTrue(_logger.Entries.Any(e => e.Level == LogLevel.Warning && e.Message.Contains("not a Page", StringComparison.Ordinal)));
+        Assert.Contains(e => e.Level == LogLevel.Warning && e.Message.Contains("not a Page", StringComparison.Ordinal), _logger.Entries);
     }
 
     [TestMethod]
@@ -223,7 +225,7 @@ public class BladeServiceTests
         Assert.HasCount(1, _owner.Object.Blades!);
         Assert.IsInstanceOfType<BladeProbePage>(_owner.Object.Blades![0]);
         Assert.IsTrue(_owner.Object.IsPaneVisible);
-        Assert.IsTrue(_logger.Entries.Any(e => e.Level == LogLevel.Warning && e.Message.Contains("No root page", StringComparison.Ordinal)));
+        Assert.Contains(e => e.Level == LogLevel.Warning && e.Message.Contains("No root page", StringComparison.Ordinal), _logger.Entries);
     }
 
     [TestMethod]
@@ -241,7 +243,7 @@ public class BladeServiceTests
 
         GC.KeepAlive(host);
         Assert.HasCount(1, _owner.Object.Blades!);
-        Assert.IsFalse(_logger.Entries.Any(e => e.Level >= LogLevel.Warning));
+        Assert.DoesNotContain(e => e.Level >= LogLevel.Warning, _logger.Entries);
     }
 
     [TestMethod]
@@ -298,7 +300,11 @@ public class BladeServiceTests
     {
         var service = CreateService(null);
 
-        await service.Monitor(new BladeProbeView(), 5_000).WaitAsync(TimeSpan.FromSeconds(2));
+        var monitoring = service.Monitor(new BladeProbeView(), 5_000);
+
+        await monitoring.WaitAsync(TimeSpan.FromSeconds(2), TestContext.CancellationToken);
+
+        Assert.IsTrue(monitoring.IsCompletedSuccessfully);
     }
 
     [TestMethod]
@@ -307,7 +313,11 @@ public class BladeServiceTests
         var service = CreateService(null);
         var page = CreatePage();
 
-        await service.Monitor(page, 50).WaitAsync(TimeSpan.FromSeconds(5));
+        var monitoring = service.Monitor(page, 50);
+
+        await monitoring.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
+
+        Assert.IsTrue(monitoring.IsCompletedSuccessfully);
     }
 
     private static TestMauiApplication CreateApplication(out ContentPage root)
@@ -406,7 +416,7 @@ public class BladeServiceTests
 
         Assert.HasCount(1, _owner.Object.Blades!);
         Assert.AreSame(page, _owner.Object.Blades![0]);
-        Assert.IsTrue(_logger.Entries.Any(e => e.Level == LogLevel.Error && e.Message.Contains("Failed to present blade", StringComparison.Ordinal)));
+        Assert.Contains(e => e.Level == LogLevel.Error && e.Message.Contains("Failed to present blade", StringComparison.Ordinal), _logger.Entries);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

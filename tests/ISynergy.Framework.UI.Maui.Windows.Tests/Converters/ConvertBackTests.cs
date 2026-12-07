@@ -7,6 +7,7 @@ using System.Globalization;
 namespace ISynergy.Framework.UI.Maui.Converters;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class ConvertBackTests
 {
     private static object? Back(IValueConverter converter, object? value, object? parameter = null) =>

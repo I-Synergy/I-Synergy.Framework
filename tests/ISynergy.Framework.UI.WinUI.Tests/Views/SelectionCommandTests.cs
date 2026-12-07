@@ -4,6 +4,7 @@ using System.Windows.Input;
 namespace ISynergy.Framework.UI;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class SelectionCommandTests
 {
     private sealed class FakeCommand : ICommand
@@ -69,7 +70,7 @@ public class SelectionCommandTests
 
         command.Execute("parameter");
 
-        CollectionAssert.AreEqual(new object?[] { "parameter" }, target.Executed);
+        Assert.AreSequenceEqual(new object?[] { "parameter" }, target.Executed);
     }
 
     [TestMethod]
@@ -81,7 +82,7 @@ public class SelectionCommandTests
 
         command.Execute("parameter");
 
-        Assert.AreEqual(0, target.Executed.Count);
+        Assert.IsEmpty(target.Executed);
     }
 
     [TestMethod]
@@ -178,7 +179,7 @@ public class SelectionCommandTests
 
         command.Execute("p");
 
-        Assert.AreEqual(0, first.Executed.Count);
-        Assert.AreEqual(1, second.Executed.Count);
+        Assert.IsEmpty(first.Executed);
+        Assert.HasCount(1, second.Executed);
     }
 }

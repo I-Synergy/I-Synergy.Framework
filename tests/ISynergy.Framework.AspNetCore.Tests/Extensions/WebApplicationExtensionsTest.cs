@@ -17,6 +17,8 @@ namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
 [TestClass]
 public class WebApplicationExtensionsTest
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private static async Task<WebApplication> BuildAppAsync(bool registerPolicies, bool useOutputCache, bool useRequestTimeouts)
     {
         var builder = WebApplication.CreateBuilder();
@@ -78,7 +80,7 @@ public class WebApplicationExtensionsTest
         await using var app = await BuildAppAsync(registerPolicies: true, useOutputCache: true, useRequestTimeouts: true);
         using var client = CreateClient(app);
 
-        var response = await client.GetAsync("/health");
+        var response = await client.GetAsync("/health", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
@@ -89,7 +91,7 @@ public class WebApplicationExtensionsTest
         await using var app = await BuildAppAsync(registerPolicies: true, useOutputCache: true, useRequestTimeouts: true);
         using var client = CreateClient(app);
 
-        var response = await client.GetAsync("/alive");
+        var response = await client.GetAsync("/alive", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
@@ -105,7 +107,7 @@ public class WebApplicationExtensionsTest
         InvalidOperationException? exception = null;
         try
         {
-            await client.GetAsync("/health");
+            await client.GetAsync("/health", TestContext.CancellationToken);
         }
         catch (InvalidOperationException ex)
         {
@@ -121,8 +123,8 @@ public class WebApplicationExtensionsTest
         await using var app = await BuildAppAsync(registerPolicies: true, useOutputCache: true, useRequestTimeouts: false);
         using var client = CreateClient(app);
 
-        var first = await client.GetAsync("/health");
-        var second = await client.GetAsync("/health");
+        var first = await client.GetAsync("/health", TestContext.CancellationToken);
+        var second = await client.GetAsync("/health", TestContext.CancellationToken);
 
         Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
         Assert.AreEqual(HttpStatusCode.OK, second.StatusCode);
@@ -148,8 +150,8 @@ public class WebApplicationExtensionsTest
 
             Assert.IsNotNull(success, $"{path} does not declare 200");
             Assert.IsNotNull(unavailable, $"{path} does not declare 503");
-            CollectionAssert.Contains(success.ContentTypes.ToList(), "text/plain");
-            CollectionAssert.Contains(unavailable.ContentTypes.ToList(), "text/plain");
+            Assert.Contains("text/plain", success.ContentTypes);
+            Assert.Contains("text/plain", unavailable.ContentTypes);
         }
     }
 }

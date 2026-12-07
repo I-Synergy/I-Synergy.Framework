@@ -5,6 +5,9 @@ namespace ISynergy.Framework.Core.Base;
 [TestClass]
 public class ObservableValidatedClassTests
 {
+    private static readonly string[] ExpectedNameErrors = ["first", "second"];
+    private static readonly string[] ExpectedAllErrors = ["ab", "c"];
+
     [TestMethod]
     public void Dispose_ShouldMarkObjectAsDisposed()
     {
@@ -272,7 +275,7 @@ public class ObservableValidatedClassTests
 
         var errors = model.GetErrors("Name").Cast<string>().ToList();
 
-        CollectionAssert.AreEqual(new[] { "first", "second" }, errors);
+        Assert.AreSequenceEqual(ExpectedNameErrors, errors);
     }
 
     [TestMethod]
@@ -281,7 +284,7 @@ public class ObservableValidatedClassTests
         using var model = new ValidatingModel(automaticValidationTrigger: false);
         model.AddValidationError("Name", "first");
 
-        Assert.IsFalse(model.GetErrors("Unknown").Cast<string>().Any());
+        Assert.IsEmpty(model.GetErrors("Unknown").Cast<string>());
     }
 
     [TestMethod]
@@ -293,7 +296,7 @@ public class ObservableValidatedClassTests
 
         var all = model.GetErrors(null).Cast<string>().ToList();
 
-        CollectionAssert.AreEquivalent(new[] { "ab", "c" }, all);
+        Assert.AreSequenceEqual(ExpectedAllErrors, all, SequenceOrder.InAnyOrder);
     }
 
     [TestMethod]
@@ -303,8 +306,8 @@ public class ObservableValidatedClassTests
         model.AddValidationError("Name", "first");
         model.Dispose();
 
-        Assert.IsFalse(model.GetErrors("Name").Cast<object>().Any());
-        Assert.IsFalse(model.GetErrors(null).Cast<object>().Any());
+        Assert.IsEmpty(model.GetErrors("Name").Cast<object>());
+        Assert.IsEmpty(model.GetErrors(null).Cast<object>());
         Assert.AreEqual(string.Empty, model["Name"]);
     }
 }

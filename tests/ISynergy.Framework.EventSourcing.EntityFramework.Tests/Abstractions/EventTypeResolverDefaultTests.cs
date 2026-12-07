@@ -7,6 +7,8 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 [TestClass]
 public class EventTypeResolverDefaultTests
 {
+    private static readonly string[] ExpectedWriteName = ["placed"];
+
     /// <summary>Implements only the required members, so <see cref="IEventTypeResolver.GetTypeNames"/> is the interface default.</summary>
     private sealed class SingleNameResolver : IEventTypeResolver
     {
@@ -23,7 +25,7 @@ public class EventTypeResolverDefaultTests
 
         var names = resolver.GetTypeNames(typeof(OrderPlaced));
 
-        CollectionAssert.AreEqual(new[] { "placed" }, names.ToArray());
+        Assert.AreSequenceEqual(ExpectedWriteName, names);
     }
 
     [TestMethod]

@@ -18,6 +18,7 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
 public class ServiceCollectionExtensionsTests
 {
     private static readonly System.Reflection.Assembly TestAssembly = typeof(OrderPlaced).Assembly;
+    private static readonly string[] ExpectedGlobalNamespaceNames = ["GlobalNamespaceScanEvent"];
 
 #pragma warning disable IL2026, IL3050 // The reflection-based registration is exercised on purpose; AOT is not a test concern.
 
@@ -93,7 +94,7 @@ public class ServiceCollectionExtensionsTests
 
         Assert.AreEqual(typeof(OrderPlaced).FullName, name);
         Assert.AreEqual(name, names[0]);
-        CollectionAssert.Contains(names.ToList(), nameof(OrderPlaced));
+        Assert.Contains(nameof(OrderPlaced), names);
     }
 
     [TestMethod]
@@ -128,7 +129,7 @@ public class ServiceCollectionExtensionsTests
         var names = resolver.GetTypeNames(typeof(GlobalNamespaceScanEvent));
 
         Assert.AreEqual(typeof(GlobalNamespaceScanEvent), resolver.Resolve("GlobalNamespaceScanEvent"));
-        CollectionAssert.AreEqual(new[] { "GlobalNamespaceScanEvent" }, names.ToArray());
+        Assert.AreSequenceEqual(ExpectedGlobalNamespaceNames, names);
     }
 
     // ------------------------------------------------------------------ //

@@ -17,6 +17,10 @@ namespace ISynergy.Framework.UI.Maui.Settings;
 [OSCondition(OperatingSystems.Windows)]
 public class PreferencesSettingsServiceTests
 {
+    private static readonly string[] ExpectedUsers = ["ada", "grace"];
+
+    public TestContext TestContext { get; set; } = null!;
+
     private SmokePreferencesStore _store = null!;
     private Mock<IMessengerService> _messenger = null!;
     private CapturingLogger _logger = null!;
@@ -77,14 +81,14 @@ public class PreferencesSettingsServiceTests
         Assert.AreEqual(moment, loaded.Created);
         Assert.AreEqual(offsetMoment, loaded.Stamp);
         Assert.AreEqual(42, loaded.Limit);
-        Assert.AreEqual(false, loaded.Flag);
+        Assert.IsFalse(loaded.Flag);
         Assert.AreEqual(99L, loaded.LongLimit);
         Assert.AreEqual(0.5d, loaded.Weight);
         Assert.AreEqual(3.5f, loaded.Zoom);
         Assert.AreEqual(moment, loaded.LastSeen);
         Assert.AreEqual(offsetMoment, loaded.LastSeenOffset);
         Assert.AreEqual(Themes.Light, loaded.OptionalTheme);
-        CollectionAssert.AreEqual(new[] { "ada", "grace" }, loaded.Users);
+        Assert.AreSequenceEqual(ExpectedUsers, loaded.Users);
         Assert.IsNotNull(loaded.AppInfo);
         Assert.AreEqual("Sample", loaded.AppInfo.Name);
         Assert.AreEqual(3, loaded.AppInfo.Level);
@@ -109,7 +113,7 @@ public class PreferencesSettingsServiceTests
         Assert.AreEqual("nl-NL", loaded.Language);
         Assert.IsTrue(loaded.IsFullscreen);
         Assert.AreEqual(Themes.Dark, loaded.Theme);
-        CollectionAssert.AreEqual(new[] { "ada", "grace" }, loaded.Users);
+        Assert.AreSequenceEqual(ExpectedUsers, loaded.Users);
         Assert.AreEqual(5, loaded.Limit);
         Assert.AreEqual(1.5d, loaded.Weight);
         Assert.AreEqual(moment, loaded.Created);
@@ -151,7 +155,7 @@ public class PreferencesSettingsServiceTests
 
         Assert.IsFalse(service.SaveLocalSettings());
 
-        Assert.IsTrue(_logger.Messages.Any(m => m.Contains("AppInfo", StringComparison.Ordinal)));
+        Assert.Contains(m => m.Contains("AppInfo", StringComparison.Ordinal), _logger.Messages);
         Assert.AreEqual("fr-FR", _store.Get("Language", "en-US"));
         Assert.IsNull(_store.Get<string?>("AppInfo", null));
     }
@@ -166,7 +170,7 @@ public class PreferencesSettingsServiceTests
 
         Assert.AreEqual("fr-FR", loaded.Language);
         Assert.IsNull(loaded.AppInfo);
-        Assert.IsTrue(_logger.Messages.Any(m => m.Contains("AppInfo", StringComparison.Ordinal)));
+        Assert.Contains(m => m.Contains("AppInfo", StringComparison.Ordinal), _logger.Messages);
     }
 
     [TestMethod]
@@ -180,8 +184,8 @@ public class PreferencesSettingsServiceTests
 
         Assert.AreEqual("nl-NL", loaded.Language);
         Assert.AreEqual(Themes.Dark, loaded.Theme);
-        Assert.AreEqual(0, loaded.Users.Count);
-        Assert.IsTrue(_logger.Messages.Any(m => m.Contains("Users", StringComparison.Ordinal)));
+        Assert.IsEmpty(loaded.Users);
+        Assert.Contains(m => m.Contains("Users", StringComparison.Ordinal), _logger.Messages);
     }
 
     [TestMethod]
@@ -202,7 +206,7 @@ public class PreferencesSettingsServiceTests
         var service = CreateService();
         var global = new SmokeGlobalSettings { IsFirstRun = false };
 
-        service.AddOrUpdateGlobalSettingsAsync(global).GetAwaiter().GetResult();
+        service.AddOrUpdateGlobalSettingsAsync(global, TestContext.CancellationToken).GetAwaiter().GetResult();
 
         Assert.IsFalse(_store.Get("IsFirstRun", true));
         Assert.IsFalse(CreateService().GlobalSettings.IsFirstRun);
@@ -296,8 +300,8 @@ public class PreferencesSettingsServiceTests
 
         var loaded = CreateService().LocalSettings;
 
-        Assert.AreEqual(0, loaded.Users.Count);
-        Assert.IsFalse(_logger.Messages.Any(m => m.Contains("Users", StringComparison.Ordinal)));
+        Assert.IsEmpty(loaded.Users);
+        Assert.DoesNotContain(m => m.Contains("Users", StringComparison.Ordinal), _logger.Messages);
     }
 
     [TestMethod]
@@ -308,6 +312,6 @@ public class PreferencesSettingsServiceTests
         var service = new SettingsServiceWithNullContexts(_messenger.Object, _logger, _store);
 
         Assert.IsNull(service.LocalSettings.AppInfo);
-        Assert.IsTrue(_logger.Messages.Any(m => m.Contains("AppInfo", StringComparison.Ordinal)));
+        Assert.Contains(m => m.Contains("AppInfo", StringComparison.Ordinal), _logger.Messages);
     }
 }

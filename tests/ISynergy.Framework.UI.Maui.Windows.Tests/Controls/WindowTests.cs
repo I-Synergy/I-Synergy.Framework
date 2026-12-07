@@ -7,6 +7,7 @@ namespace ISynergy.Framework.UI.Maui.Controls;
 
 // The dialog window is the page that hosts a dialog view model; it follows the view model's title and releases it on close.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class WindowTests
 {
     private static Mock<IViewModel> CreateViewModel(string title = "Dialog")

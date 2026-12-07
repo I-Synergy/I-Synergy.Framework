@@ -178,7 +178,7 @@ public class EventStoreTests
 
         var records = await _store.GetEventsByTypeAsync<OrderPlaced>(cancellationToken: TestContext.CancellationToken);
 
-        Assert.AreEqual(1, records.Count);
+        Assert.HasCount(1, records);
         Assert.AreEqual(nameof(OrderPlaced), records[0].EventType);
     }
 

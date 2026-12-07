@@ -5,8 +5,14 @@ using System.Collections.Specialized;
 namespace ISynergy.Framework.UI.Controls;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class ErrorMessageListTests
 {
+    private static readonly string[] NameAndAgeMessages = ["Name is required", "Age is invalid"];
+    private static readonly string[] AgeMessages = ["Age is invalid"];
+    private static readonly string[] NameMessages = ["Name is required"];
+    private static readonly string[] AgeAndAddedMessages = ["Age is invalid", "Added"];
+
     private static ObservableCollection<KeyValuePair<string, string>> Errors(params (string Key, string Message)[] errors) =>
         new(errors.Select(e => new KeyValuePair<string, string>(e.Key, e.Message)));
 
@@ -17,7 +23,7 @@ public class ErrorMessageListTests
 
         list.Attach(Errors(("Name", "Name is required"), ("Age", "Age is invalid")));
 
-        CollectionAssert.AreEqual(new[] { "Name is required", "Age is invalid" }, list.ToArray());
+        Assert.AreSequenceEqual(NameAndAgeMessages, list.ToArray());
     }
 
     [TestMethod]
@@ -28,7 +34,7 @@ public class ErrorMessageListTests
 
         list.Attach(null);
 
-        Assert.AreEqual(0, list.Count);
+        Assert.IsEmpty(list);
     }
 
     [TestMethod]
@@ -40,7 +46,7 @@ public class ErrorMessageListTests
 
         source.Add(new KeyValuePair<string, string>("Age", "Age is invalid"));
 
-        CollectionAssert.AreEqual(new[] { "Name is required", "Age is invalid" }, list.ToArray());
+        Assert.AreSequenceEqual(NameAndAgeMessages, list.ToArray());
     }
 
     [TestMethod]
@@ -52,7 +58,7 @@ public class ErrorMessageListTests
 
         source.RemoveAt(0);
 
-        CollectionAssert.AreEqual(new[] { "Age is invalid" }, list.ToArray());
+        Assert.AreSequenceEqual(AgeMessages, list.ToArray());
     }
 
     [TestMethod]
@@ -64,7 +70,7 @@ public class ErrorMessageListTests
 
         source.Clear();
 
-        Assert.AreEqual(0, list.Count);
+        Assert.IsEmpty(list);
     }
 
     [TestMethod]
@@ -80,7 +86,7 @@ public class ErrorMessageListTests
         source[0] = new KeyValuePair<string, string>("OtherKey", "Name is required");
 
         Assert.AreEqual(0, raised);
-        CollectionAssert.AreEqual(new[] { "Name is required" }, list.ToArray());
+        Assert.AreSequenceEqual(NameMessages, list.ToArray());
     }
 
     [TestMethod]
@@ -94,7 +100,7 @@ public class ErrorMessageListTests
 
         source.Add(new KeyValuePair<string, string>("Age", "Age is invalid"));
 
-        Assert.IsTrue(raised > 0);
+        Assert.IsGreaterThan(0, raised);
     }
 
     [TestMethod]
@@ -108,7 +114,7 @@ public class ErrorMessageListTests
         list.Attach(second);
         first.Add(new KeyValuePair<string, string>("Other", "Ignored"));
 
-        CollectionAssert.AreEqual(new[] { "Age is invalid" }, list.ToArray());
+        Assert.AreSequenceEqual(AgeMessages, list.ToArray());
     }
 
     [TestMethod]
@@ -122,7 +128,7 @@ public class ErrorMessageListTests
 
         second.Add(new KeyValuePair<string, string>("Other", "Added"));
 
-        CollectionAssert.AreEqual(new[] { "Age is invalid", "Added" }, list.ToArray());
+        Assert.AreSequenceEqual(AgeAndAddedMessages, list.ToArray());
     }
 
     [TestMethod]
@@ -135,6 +141,6 @@ public class ErrorMessageListTests
 
         source.Add(new KeyValuePair<string, string>("Age", "Age is invalid"));
 
-        Assert.AreEqual(0, list.Count);
+        Assert.IsEmpty(list);
     }
 }

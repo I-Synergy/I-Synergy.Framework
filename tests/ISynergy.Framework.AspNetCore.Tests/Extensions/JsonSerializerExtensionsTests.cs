@@ -51,8 +51,8 @@ public class JsonSerializerExtensionsTests
 
         options.ApplyDefaultJsonSerializerOptions();
 
-        Assert.IsFalse(options.Converters.Any(c => c is MarkerConverter));
-        Assert.IsTrue(options.Converters.Any(c => c is JsonStringEnumConverter));
+        Assert.DoesNotContain(c => c is MarkerConverter, options.Converters);
+        Assert.Contains(c => c is JsonStringEnumConverter, options.Converters);
     }
 
     [TestMethod]
@@ -63,8 +63,8 @@ public class JsonSerializerExtensionsTests
 
         var json = JsonSerializer.Serialize(new Payload { DisplayName = "x", Kind = PayloadKinds.Second }, options);
 
-        StringAssert.Contains(json, "\"displayName\": \"x\"");
-        StringAssert.Contains(json, "\"kind\": \"Second\"");
+        Assert.Contains("\"displayName\": \"x\"", json);
+        Assert.Contains("\"kind\": \"Second\"", json);
     }
 
     [TestMethod]
@@ -161,7 +161,7 @@ public class JsonSerializerExtensionsTests
         using var provider = services.BuildServiceProvider();
         var minimal = provider.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value;
         AssertWebDefaults(minimal.SerializerOptions);
-        Assert.IsFalse(services.Any(d => d.ServiceType == typeof(IConfigureOptions<Microsoft.AspNetCore.Mvc.JsonOptions>)));
+        Assert.DoesNotContain(d => d.ServiceType == typeof(IConfigureOptions<Microsoft.AspNetCore.Mvc.JsonOptions>), services);
     }
 
     public enum PayloadKinds

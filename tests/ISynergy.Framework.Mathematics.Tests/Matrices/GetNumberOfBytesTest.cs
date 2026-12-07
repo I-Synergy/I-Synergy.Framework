@@ -48,12 +48,12 @@ public class GetNumberOfBytesTest
 
     private struct GetNumberOfBytesFlag
     {
-        public bool Flag;
+        public bool Flag { get; set; }
     }
 
     private struct GetNumberOfBytesPair
     {
-        public long First;
-        public long Second;
+        public long First { get; set; }
+        public long Second { get; set; }
     }
 }

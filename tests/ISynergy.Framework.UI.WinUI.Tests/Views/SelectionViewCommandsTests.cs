@@ -7,6 +7,7 @@ using System.Windows.Input;
 namespace ISynergy.Framework.UI;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class SelectionViewCommandsTests
 {
     private static Mock<ICommand> Command(bool canExecute)
@@ -43,9 +44,20 @@ public class SelectionViewCommandsTests
     [TestMethod]
     public void Refresh_IgnoresMissingViewModelOrCommand()
     {
-        SelectionViewCommands.Refresh(null, "abc");
-        SelectionViewCommands.Refresh(new object(), "abc");
-        SelectionViewCommands.Refresh(Mock.Of<ISelectionViewModel>(), "abc");
+        Exception? thrown = null;
+
+        try
+        {
+            SelectionViewCommands.Refresh(null, "abc");
+            SelectionViewCommands.Refresh(new object(), "abc");
+            SelectionViewCommands.Refresh(Mock.Of<ISelectionViewModel>(), "abc");
+        }
+        catch (Exception ex)
+        {
+            thrown = ex;
+        }
+
+        Assert.IsNull(thrown);
     }
 
     [TestMethod]
@@ -104,7 +116,18 @@ public class SelectionViewCommandsTests
     [TestMethod]
     public void Select_IgnoresUnknownViewModel()
     {
-        SelectionViewCommands.Select(null);
-        SelectionViewCommands.Select(new object());
+        Exception? thrown = null;
+
+        try
+        {
+            SelectionViewCommands.Select(null);
+            SelectionViewCommands.Select(new object());
+        }
+        catch (Exception ex)
+        {
+            thrown = ex;
+        }
+
+        Assert.IsNull(thrown);
     }
 }

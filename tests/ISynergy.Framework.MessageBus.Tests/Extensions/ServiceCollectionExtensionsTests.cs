@@ -71,7 +71,7 @@ public class ServiceCollectionExtensionsTests
         var services = new ServiceCollection();
         services.AddSubscribingQueueMessageBus<TestMessage, TestSubscriber>();
 
-        Assert.AreEqual(1, services.Count(d => d.ServiceType == typeof(TestSubscriber)));
+        Assert.ContainsSingle(d => d.ServiceType == typeof(TestSubscriber), services);
         Assert.AreEqual(ServiceLifetime.Singleton, services.Single(d => d.ServiceType == typeof(TestSubscriber)).Lifetime);
         Assert.IsNotNull(services.Single(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>)).ImplementationFactory);
     }

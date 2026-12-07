@@ -106,7 +106,7 @@ public class AzureBlobEventArchiveStorageTransportTests
         var path = await storage.UploadEventsAsync(TenantId, "Order", StreamId, 1, 2, Events, TestContext.CancellationToken);
 
         Assert.AreEqual($"Order/{StreamId}/1-2.json", path);
-        CollectionAssert.AreEqual(new[] { ContainerName }, service.CreatedContainers);
+        Assert.AreSequenceEqual(new[] { ContainerName }, service.CreatedContainers);
         Assert.IsTrue(service.Blobs.ContainsKey($"{ContainerName}/{path}"));
     }
 
@@ -142,7 +142,7 @@ public class AzureBlobEventArchiveStorageTransportTests
 
         var downloaded = await storage.DownloadEventsAsync(TenantId, path, TestContext.CancellationToken);
 
-        CollectionAssert.AreEqual(Events.ToList(), downloaded.ToList());
+        Assert.AreSequenceEqual(Events.ToList(), downloaded.ToList());
     }
 
     [TestMethod]

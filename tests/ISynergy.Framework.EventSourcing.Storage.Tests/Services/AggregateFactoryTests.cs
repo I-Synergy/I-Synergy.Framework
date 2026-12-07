@@ -98,7 +98,7 @@ public class AggregateFactoryTests
         // The short name "Widget" is already taken by the first registration.
         Assert.ThrowsExactly<ArgumentException>(() => DictionaryAggregateFactory.Register<Widget>(factories, "Other"));
 
-        Assert.AreEqual(2, factories.Count);
+        Assert.HasCount(2, factories);
         Assert.IsFalse(factories.ContainsKey("Other"));
     }
 

@@ -529,7 +529,7 @@ public class BaseBladeServiceTests
         await opening;
 
         // Assert: a blade closed during its load is neither initialized nor shown, and its scope is released.
-        CollectionAssert.DoesNotContain(_owner.Object.Blades!, _view.Object);
+        Assert.DoesNotContain(_view.Object, _owner.Object.Blades!);
         _blade.Verify(x => x.InitializeAsync(), Times.Never);
         Assert.AreEqual(1, closedCallbacks, "The close must be reported once.");
         _scope.Verify(x => x.Dispose(), Times.Once);
@@ -611,7 +611,7 @@ public class BaseBladeServiceTests
 
         // Assert: the view is shown once, for the reopened blade; the closed blade's close is reported.
         Assert.HasCount(1, _owner.Object.Blades!);
-        CollectionAssert.Contains(_owner.Object.Blades!, _view.Object);
+        Assert.Contains(_view.Object, _owner.Object.Blades!);
         Assert.AreEqual(1, closedCallbacks, "The close of the first open must be reported.");
         _blade.Verify(x => x.InitializeAsync(), Times.Once);
     }
@@ -644,8 +644,8 @@ public class BaseBladeServiceTests
         await secondSetup;
 
         // Assert: both blades are shown; the earlier load is not cancelled by the unrelated one.
-        CollectionAssert.Contains(_owner.Object.Blades!, _view.Object);
-        CollectionAssert.Contains(_owner.Object.Blades!, otherView);
+        Assert.Contains(_view.Object, _owner.Object.Blades!);
+        Assert.Contains(otherView, _owner.Object.Blades!);
         _blade.Verify(x => x.InitializeAsync(), Times.Once);
         otherBlade.Verify(x => x.InitializeAsync(), Times.Once);
     }

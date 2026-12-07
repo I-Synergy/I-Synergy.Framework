@@ -38,7 +38,7 @@ public class EventCompatibilityGoldenTests
         Assert.IsFalse(json.Contains('\n'), "payload must not be indented");
         using var document = JsonDocument.Parse(json);
         var names = document.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
-        CollectionAssert.AreEquivalent(OrderPlacedPropertyNames, names);
+        Assert.AreSequenceEqual(OrderPlacedPropertyNames, names, SequenceOrder.InAnyOrder);
     }
 
     [TestMethod]
@@ -49,7 +49,7 @@ public class EventCompatibilityGoldenTests
 
         using var document = JsonDocument.Parse(json);
         var names = document.RootElement.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
-        CollectionAssert.AreEquivalent(OrderPlacedPropertyNames, names);
+        Assert.AreSequenceEqual(OrderPlacedPropertyNames, names, SequenceOrder.InAnyOrder);
     }
 
     [TestMethod]

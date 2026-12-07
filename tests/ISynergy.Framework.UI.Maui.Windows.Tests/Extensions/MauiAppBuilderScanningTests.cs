@@ -11,6 +11,7 @@ namespace ISynergy.Framework.UI.Maui.Extensions;
 // The overload that scans an assembly is the one applications use when they do not trim; the smoke tests cover the
 // explicit overload, so this covers the scanning one.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class MauiAppBuilderScanningTests
 {
     [TestMethod]

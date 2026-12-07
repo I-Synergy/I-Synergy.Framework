@@ -43,6 +43,6 @@ public class EventArchiveJsonContextTest
         var read = JsonSerializer.Deserialize(legacyJson, EventArchiveJsonContext.Default.ListEventRecord);
 
         Assert.IsNotNull(read);
-        CollectionAssert.AreEqual(Events.ToList(), read);
+        Assert.AreSequenceEqual(Events.ToList(), read);
     }
 }

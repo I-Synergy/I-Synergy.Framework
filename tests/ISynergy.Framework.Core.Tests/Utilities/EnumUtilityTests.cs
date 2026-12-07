@@ -29,8 +29,19 @@ public class EnumUtilityTests
     [TestMethod]
     public void ThrowIfUndefined_DefinedValue_DoesNotThrow()
     {
-        EnumUtility.ThrowIfUndefined(typeof(Level), Level.Low);
-        EnumUtility.ThrowIfUndefined(typeof(Level), 2);
+        UnexpectedEnumValueException? thrown = null;
+
+        try
+        {
+            EnumUtility.ThrowIfUndefined(typeof(Level), Level.Low);
+            EnumUtility.ThrowIfUndefined(typeof(Level), 2);
+        }
+        catch (UnexpectedEnumValueException ex)
+        {
+            thrown = ex;
+        }
+
+        Assert.IsNull(thrown);
     }
 
     [TestMethod]
@@ -62,7 +73,7 @@ public class EnumUtilityTests
     {
         var flags = (Rights.Read | Rights.Execute).GetUniqueFlags().ToList();
 
-        CollectionAssert.AreEqual(new Enum[] { Rights.Read, Rights.Execute }, flags);
+        Assert.AreSequenceEqual(new Enum[] { Rights.Read, Rights.Execute }, flags);
     }
 
     [TestMethod]
@@ -70,7 +81,7 @@ public class EnumUtilityTests
     {
         var flags = Rights.ReadWrite.GetUniqueFlags().ToList();
 
-        CollectionAssert.AreEqual(new Enum[] { Rights.Read, Rights.Write }, flags);
+        Assert.AreSequenceEqual(new Enum[] { Rights.Read, Rights.Write }, flags);
     }
 
     [TestMethod]

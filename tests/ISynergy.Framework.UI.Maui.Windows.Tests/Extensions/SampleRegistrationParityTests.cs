@@ -9,6 +9,7 @@ namespace ISynergy.Framework.UI.Maui.Extensions;
 // when a sample view, window or view model is added without being registered: scanning finds it, the explicit list
 // does not, and the trimmed app would then fail at run time.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class SampleRegistrationParityTests
 {
     [TestMethod]
@@ -40,7 +41,7 @@ public class SampleRegistrationParityTests
         var missing = scanned.Except(registered).Select(t => $"not registered: {t.FullName}");
         var extra = registered.Except(scanned).Select(t => $"registered but not scanned: {t.FullName}");
 
-        Assert.IsTrue(scanned.Count > 0, "Scanning found no sample types; the assemblies are wrong.");
+        Assert.IsNotEmpty(scanned, "Scanning found no sample types; the assemblies are wrong.");
         Assert.AreEqual(string.Empty, string.Join(Environment.NewLine, missing.Concat(extra)));
     }
 }

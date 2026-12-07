@@ -11,6 +11,7 @@ namespace ISynergy.Framework.UI.Extensions;
 // auto-initializer of the sample's module, which needs the packaged runtime and fails here. Scanning only reads
 // metadata and works, so the explicit list is read from the IL of RegisterSampleTypes instead of being executed.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class SampleRegistrationParityTests
 {
     private const string RegistrationClass = "Sample.Extensions.SampleServiceCollectionExtensions";
@@ -50,7 +51,7 @@ public class SampleRegistrationParityTests
         var missing = scanned.Except(registered).Select(t => $"not registered: {t.FullName}");
         var extra = registered.Except(scanned).Select(t => $"registered but not scanned: {t.FullName}");
 
-        Assert.IsTrue(scanned.Count > 0, "Scanning found no sample types; the assembly is wrong.");
+        Assert.IsNotEmpty(scanned, "Scanning found no sample types; the assembly is wrong.");
         Assert.AreEqual(string.Empty, string.Join(Environment.NewLine, missing.Concat(extra)));
     }
 
@@ -59,7 +60,7 @@ public class SampleRegistrationParityTests
     /// tokens are resolved from the method body. The reader accepts only the opcodes that this method uses and fails
     /// on anything else, so a change to the method cannot silently weaken the check.
     /// </summary>
-    private static IReadOnlyList<Type> RegisteredTypes(Assembly sample)
+    private static List<Type> RegisteredTypes(Assembly sample)
     {
         var method = sample.GetType(RegistrationClass, throwOnError: true)!
             .GetMethod(RegistrationMethod, BindingFlags.Public | BindingFlags.Static)

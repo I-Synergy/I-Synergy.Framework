@@ -6,6 +6,7 @@ namespace ISynergy.Framework.UI.Maui.Markup;
 
 // These replace the {OnPlatform} markup extension, which the trimmer removes; the values must stay what the XAML said.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class PlatformValuesTests
 {
     [TestMethod]

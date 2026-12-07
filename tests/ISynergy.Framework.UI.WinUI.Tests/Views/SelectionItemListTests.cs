@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 namespace ISynergy.Framework.UI;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class SelectionItemListTests
 {
     [TestMethod]
@@ -13,7 +14,7 @@ public class SelectionItemListTests
 
         list.Attach(new List<object?> { "a", 2, null });
 
-        CollectionAssert.AreEqual(new object?[] { "a", 2, null }, list.ToArray());
+        Assert.AreSequenceEqual(new object?[] { "a", 2, null }, list.ToArray());
     }
 
     [TestMethod]
@@ -24,7 +25,7 @@ public class SelectionItemListTests
 
         list.Attach(null);
 
-        Assert.AreEqual(0, list.Count);
+        Assert.IsEmpty(list);
     }
 
     [TestMethod]
@@ -36,7 +37,7 @@ public class SelectionItemListTests
 
         source.Add("b");
 
-        CollectionAssert.AreEqual(new object?[] { "a" }, list.ToArray());
+        Assert.AreSequenceEqual(new object?[] { "a" }, list.ToArray());
     }
 
     [TestMethod]
@@ -48,7 +49,7 @@ public class SelectionItemListTests
 
         source.Add("b");
 
-        CollectionAssert.AreEqual(new object?[] { "a", "b" }, list.ToArray());
+        Assert.AreSequenceEqual(new object?[] { "a", "b" }, list.ToArray());
     }
 
     [TestMethod]
@@ -60,7 +61,7 @@ public class SelectionItemListTests
 
         source.Remove("a");
 
-        CollectionAssert.AreEqual(new object?[] { "b" }, list.ToArray());
+        Assert.AreSequenceEqual(new object?[] { "b" }, list.ToArray());
     }
 
     [TestMethod]
@@ -72,7 +73,7 @@ public class SelectionItemListTests
 
         source.Clear();
 
-        Assert.AreEqual(0, list.Count);
+        Assert.IsEmpty(list);
     }
 
     [TestMethod]
@@ -86,7 +87,7 @@ public class SelectionItemListTests
         list.Attach(second);
         first.Add("ignored");
 
-        CollectionAssert.AreEqual(new object?[] { "x", "y" }, list.ToArray());
+        Assert.AreSequenceEqual(new object?[] { "x", "y" }, list.ToArray());
     }
 
     [TestMethod]
@@ -100,7 +101,7 @@ public class SelectionItemListTests
 
         second.Add("y");
 
-        CollectionAssert.AreEqual(new object?[] { "x", "y" }, list.ToArray());
+        Assert.AreSequenceEqual(new object?[] { "x", "y" }, list.ToArray());
     }
 
     [TestMethod]
@@ -113,6 +114,6 @@ public class SelectionItemListTests
         list.Attach(new List<object?> { "z" });
         first.Add("ignored");
 
-        CollectionAssert.AreEqual(new object?[] { "z" }, list.ToArray());
+        Assert.AreSequenceEqual(new object?[] { "z" }, list.ToArray());
     }
 }

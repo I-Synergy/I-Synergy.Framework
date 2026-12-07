@@ -193,7 +193,7 @@ public class EventArchiverTests
         Assert.AreEqual(AggregateType, upload.StreamType);
         Assert.AreEqual(1L, upload.VersionFrom);
         Assert.AreEqual(3L, upload.VersionTo);
-        CollectionAssert.AreEqual(new long[] { 1, 2, 3 }, upload.Events.Select(e => e.AggregateVersion).ToArray());
+        Assert.AreSequenceEqual(new long[] { 1, 2, 3 }, upload.Events.Select(e => e.AggregateVersion));
 
         var remaining = await _context.Events.IgnoreQueryFilters().ToListAsync(TestContext.CancellationToken);
         Assert.AreEqual(4L, remaining.Single().AggregateVersion);
@@ -241,7 +241,7 @@ public class EventArchiverTests
         Assert.AreEqual(2, first.StreamsArchived);
         Assert.AreEqual(1, second.StreamsArchived);
         Assert.AreEqual(0, third.StreamsArchived);
-        Assert.AreEqual(3, _storage.Uploads.Count);
+        Assert.HasCount(3, _storage.Uploads);
     }
 
     // ------------------------------------------------------------------ //

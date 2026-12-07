@@ -6,6 +6,7 @@ using Moq;
 namespace ISynergy.Framework.UI.Maui.Controls;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class TabbedViewTests
 {
     private sealed class TestTabbedView : ISynergy.Framework.UI.Controls.TabbedView

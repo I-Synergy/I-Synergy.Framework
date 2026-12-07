@@ -70,8 +70,8 @@ public class TrimSmokeScenarioTests
                 await controller.ShutdownQueueAsync();
         }
 
-        Assert.AreEqual(0, failures.Count, Environment.NewLine + string.Join(Environment.NewLine, failures));
-        Assert.IsTrue(passed.Count > 0, "No scenario ran on the JIT.");
+        Assert.IsEmpty(failures, Environment.NewLine + string.Join(Environment.NewLine, failures));
+        Assert.IsNotEmpty(passed, "No scenario ran on the JIT.");
 
         if (notRunnable.Count > 0)
         {

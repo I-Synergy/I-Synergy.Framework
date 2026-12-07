@@ -20,6 +20,10 @@ namespace ISynergy.Framework.UI.WinUI.Extensions;
 [OSCondition(OperatingSystems.Windows)]
 public class WindowsAppBuilderExtensionsTests
 {
+    private static readonly string[] EnglishOnly = ["en"];
+    private static readonly string[] EnglishDutchGerman = ["en", "nl", "de"];
+    private static readonly string[] ThemeColors = ["#112233", "#445566"];
+
     private static HostApplicationBuilder CreateBuilder() => Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
 
     private static IHostApplicationBuilder ConfigureWithScanning(HostApplicationBuilder builder, Action<IHostApplicationBuilder> action, Func<System.Reflection.AssemblyName, bool> filter) =>
@@ -58,8 +62,8 @@ public class WindowsAppBuilderExtensionsTests
         Assert.AreEqual(typeof(SmokeCommonServices), builder.Services.First(d => d.ServiceType == typeof(SmokeCommonServices)).ImplementationType);
         Assert.AreEqual(typeof(SmokeExceptionHandlerService), builder.Services.First(d => d.ServiceType == typeof(IExceptionHandlerService)).ImplementationType);
         Assert.AreEqual(typeof(SmokeSettingsService), builder.Services.First(d => d.ServiceType == typeof(ISettingsService)).ImplementationType);
-        Assert.IsTrue(builder.Services.Any(d => d.ServiceType == typeof(IContext)));
-        Assert.IsTrue(builder.Services.Any(d => d.ServiceType == typeof(ICommonServices)));
+        Assert.Contains(d => d.ServiceType == typeof(IContext), builder.Services);
+        Assert.Contains(d => d.ServiceType == typeof(ICommonServices), builder.Services);
     }
 
     [TestMethod]
@@ -83,7 +87,7 @@ public class WindowsAppBuilderExtensionsTests
 
         ConfigureWithScanning(builder, _ => { }, _ => false);
 
-        Assert.IsTrue(builder.Services.Any(d => d.ServiceType == typeof(ISynergy.Framework.UI.ViewModels.SplashScreenViewModel)));
+        Assert.Contains(d => d.ServiceType == typeof(ISynergy.Framework.UI.ViewModels.SplashScreenViewModel), builder.Services);
     }
 
     [TestMethod]
@@ -95,8 +99,8 @@ public class WindowsAppBuilderExtensionsTests
         builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(_ => invoked = true);
 
         Assert.IsTrue(invoked);
-        Assert.IsTrue(builder.Services.Any(d => d.ServiceType == typeof(ISynergy.Framework.UI.SingleSelectionView)));
-        Assert.IsTrue(builder.Services.Any(d => d.ServiceType == typeof(ISynergy.Framework.UI.MultipleSelectionView)));
+        Assert.Contains(d => d.ServiceType == typeof(ISynergy.Framework.UI.SingleSelectionView), builder.Services);
+        Assert.Contains(d => d.ServiceType == typeof(ISynergy.Framework.UI.MultipleSelectionView), builder.Services);
     }
 
     [TestMethod]
@@ -155,7 +159,7 @@ public class WindowsAppBuilderExtensionsTests
         using var provider = builder.Services.BuildServiceProvider();
         var cultures = provider.GetRequiredService<ISupportedCulturesService>().SupportedCultures;
 
-        CollectionAssert.AreEqual(new[] { "en" }, cultures.Select(c => c.Name).ToArray());
+        Assert.AreSequenceEqual(EnglishOnly, cultures.Select(c => c.Name));
     }
 
     [TestMethod]
@@ -169,7 +173,7 @@ public class WindowsAppBuilderExtensionsTests
         using var provider = builder.Services.BuildServiceProvider();
         var supported = provider.GetRequiredService<ISupportedCulturesService>().SupportedCultures;
         Assert.AreSame(builder, result);
-        CollectionAssert.AreEqual(new[] { "en", "nl", "de" }, supported.Select(c => c.Name).ToArray());
+        Assert.AreSequenceEqual(EnglishDutchGerman, supported.Select(c => c.Name));
     }
 
     [TestMethod]
@@ -182,7 +186,7 @@ public class WindowsAppBuilderExtensionsTests
         using var provider = builder.Services.BuildServiceProvider();
         var options = provider.GetRequiredService<IOptions<ThemeColorOptions>>().Value;
         Assert.AreSame(builder, result);
-        CollectionAssert.AreEqual(new[] { "#112233", "#445566" }, options.AvailableColors.ToArray());
+        Assert.AreSequenceEqual(ThemeColors, options.AvailableColors);
     }
 
     [TestMethod]
@@ -193,6 +197,6 @@ public class WindowsAppBuilderExtensionsTests
         builder.UseThemeColors();
 
         using var provider = builder.Services.BuildServiceProvider();
-        Assert.AreEqual(0, provider.GetRequiredService<IOptions<ThemeColorOptions>>().Value.AvailableColors.Count);
+        Assert.IsEmpty(provider.GetRequiredService<IOptions<ThemeColorOptions>>().Value.AvailableColors);
     }
 }

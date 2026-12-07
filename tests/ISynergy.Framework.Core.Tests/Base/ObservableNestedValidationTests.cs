@@ -44,7 +44,7 @@ public class ObservableNestedValidationTests
 
         Assert.IsFalse(result);
         Assert.IsNotNull(parent.Errors);
-        Assert.IsTrue(parent.Errors.Any(e => e.Key == nameof(Child.Name)));
+        Assert.Contains(e => e.Key == nameof(Child.Name), parent.Errors);
     }
 
     [TestMethod]

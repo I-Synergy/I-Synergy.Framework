@@ -6,7 +6,7 @@ Plan: `.ai/plans/sonar-issues-cleanup.md`
 ## Steps
 - [x] Group A: src issues
 - [x] Group B: scripts
-- [ ] Group C: test analyzer findings
+- [x] Group C: test analyzer findings
 - [ ] Group D: IL2026/IL3050 in tests
 - [ ] Group E: CsWinRT findings
 - [ ] Push, re-fetch Sonar issues, fix what is left
@@ -22,3 +22,6 @@ Plan: `.ai/plans/sonar-issues-cleanup.md`
   - No function or parameter renamed; no callers, ci.yml or docs changed. Line endings CRLF kept.
   - Verification: parse 0 errors; -SelfTest and -AssessLog output byte-identical to the untouched script; behaviour harness (.ai/tmp/groupB/harness.ps1) loads both versions' functions via AST with publish, app launch, stale-cache delete and AOT copy mocked: 16 scenarios across Invoke-Head, Invoke-AotHead and Invoke-SmokeSeries plus 468 Get-SmokeVerdict cases, outputs identical (host text, returned objects, object counts = 1 each). AST check: Write-Host only inside Show- functions and at script level.
   - Not verified: PSScriptAnalyzer and the Sonar rerun (module not installed); the real CI trim/AOT run (not executed by design).
+- Group C (tests, 67 files, no production code touched): MSTEST0037/0046/0049/0068/0084, CA1861/CA2263/CA1859/CA1869/CA1836/CA1069, CS0649, S2699, S2701, S1104, S3265 fixed; verified per project in Release with the compiler SARIF (-p:ErrorLog, no config change) so the Info-level analyzer notes are visible: every one of those rules is gone, only MSTEST0001 (project-wide, not in the Sonar list) and group D/E codes remain. All test counts unchanged (Core +1 new test CreateInstance_RuntimeType_ReturnsInstanceOfThatType, which keeps the non-generic TypeActivator overload covered after CA2263 moved the other tests to the generic one).
+  - Choices: CollectionAssert/StringAssert/Assert.IsTrue(Any) moved to Assert.AreSequenceEqual(.., SequenceOrder.InAnyOrder for AreEquivalent)/Contains/DoesNotContain/StartsWith/IsEmpty/HasCount/ContainsSingle; constant arrays hoisted to static readonly fields; TestContext.CancellationToken passed (TestContext property added where missing); MSTEST0084 fixed by adding [OSCondition(OperatingSystems.Windows)] like the sibling classes; CS0649 test structs use auto-properties (same layout); CA1069 alias is now `Alias = First`; SmokeStatus got [Flags]; SmokeFlag.Flag is a property; SettingsScenarios store is the concrete SmokePreferencesStore; S2699 tests now assert an outcome (IsCompletedSuccessfully, no CanExecuteChanged raised, captured-exception null).
+  - Not fixable in tests: S110 on tests/ISynergy.Framework.TrimSmokeTests/SmokeTypes.cs SmokeSummaryViewModel (6 parents: ViewModelSummary, ViewModelCollection, ViewModelSelectable, ViewModel, ObservableValidatedClass, ObservableClass). The depth comes from the production hierarchy; the smoke type must derive from ViewModelSummary to cover it. Needs a production decision (flatten the hierarchy) or a different smoke subject.

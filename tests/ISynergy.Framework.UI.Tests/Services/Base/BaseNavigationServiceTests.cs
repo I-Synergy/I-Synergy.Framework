@@ -29,8 +29,8 @@ public class BaseNavigationServiceTests
 
         await service.GoBackAsync();
 
-        CollectionAssert.Contains(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=False");
-        CollectionAssert.DoesNotContain(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=True");
+        Assert.Contains("SecondNavigationViewModel disposed, bound=False", service.Recorder.Disposals);
+        Assert.DoesNotContain("SecondNavigationViewModel disposed, bound=True", service.Recorder.Disposals);
     }
 
     [TestMethod]
@@ -114,7 +114,7 @@ public class BaseNavigationServiceTests
 
         var restored = Assert.IsInstanceOfType<FakeView>(service.Host.Content);
         Assert.IsInstanceOfType<FirstNavigationViewModel>(restored.ViewModel);
-        CollectionAssert.Contains(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=True");
+        Assert.Contains("SecondNavigationViewModel disposed, bound=True", service.Recorder.Disposals);
     }
 
     [TestMethod]
@@ -128,7 +128,7 @@ public class BaseNavigationServiceTests
 
         await service.GoBackAsync();
 
-        CollectionAssert.Contains(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=True");
+        Assert.Contains("SecondNavigationViewModel disposed, bound=True", service.Recorder.Disposals);
     }
 
     [TestMethod]
@@ -142,7 +142,7 @@ public class BaseNavigationServiceTests
 
         await service.GoBackAsync();
 
-        CollectionAssert.Contains(service.Recorder.Disposals, "SecondNavigationViewModel disposed, bound=True");
+        Assert.Contains("SecondNavigationViewModel disposed, bound=True", service.Recorder.Disposals);
         Assert.IsFalse(service.CanGoBack);
     }
 

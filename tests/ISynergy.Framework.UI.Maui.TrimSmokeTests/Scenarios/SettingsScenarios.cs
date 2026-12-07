@@ -1,7 +1,6 @@
 using ISynergy.Framework.Core.Enumerations;
 using ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Maui.Storage;
 
 namespace ISynergy.Framework.UI.Maui.TrimSmokeTests;
 
@@ -22,7 +21,7 @@ public static class SettingsScenarios
     private static Task<string> RoundTripAsync()
     {
         // One in-memory store is shared by both services, so the second service reads what the first one saved.
-        IPreferences store = new SmokePreferencesStore();
+        var store = new SmokePreferencesStore();
         var saved = new SmokeRoundTripSettingsService(new SmokeMessengerService(), NullLogger.Instance, store);
 
         var moment = new DateTime(2026, 12, 4, 9, 30, 0, DateTimeKind.Unspecified);

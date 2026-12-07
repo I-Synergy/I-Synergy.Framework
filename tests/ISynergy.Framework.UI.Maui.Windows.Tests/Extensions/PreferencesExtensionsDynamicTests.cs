@@ -8,6 +8,7 @@ namespace ISynergy.Framework.UI.Maui.Extensions;
 
 // The reflection-based overloads are for applications that do not trim; the smoke tests cover the JsonTypeInfo overloads.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class PreferencesExtensionsDynamicTests
 {
     [TestMethod]

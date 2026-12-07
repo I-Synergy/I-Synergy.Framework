@@ -8,6 +8,7 @@ using System.Globalization;
 namespace ISynergy.Framework.UI.Maui.Utilities;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class ResourceUtilityConversionTests
 {
     private enum Mode { Off, Fast }
@@ -22,7 +23,7 @@ public class ResourceUtilityConversionTests
     public void Primitives_AreConverted()
     {
         Assert.AreEqual(42, Find<int>(" 42 "));
-        Assert.AreEqual(true, Find<bool>("true"));
+        Assert.IsTrue(Find<bool>("true"));
         Assert.AreEqual(1.5, Find<double>(1.5.ToString(CultureInfo.CurrentCulture)));
         Assert.AreEqual((int?)7, Find<int?>("7"));
         Assert.AreEqual("text", Find<string>("text"));

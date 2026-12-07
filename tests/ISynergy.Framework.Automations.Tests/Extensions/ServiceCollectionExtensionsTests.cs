@@ -112,8 +112,8 @@ public class ServiceCollectionExtensionsTests
 
         var hosted = services.Where(d => d.ServiceType == typeof(IHostedService)).ToList();
         Assert.HasCount(2, hosted);
-        Assert.IsTrue(hosted.Any(d => d.ImplementationType == typeof(ActionQueuingBackgroundService)));
-        Assert.IsTrue(hosted.Any(d => d.ImplementationType == typeof(AutomationBackgroundService)));
+        Assert.Contains(d => d.ImplementationType == typeof(ActionQueuingBackgroundService), hosted);
+        Assert.Contains(d => d.ImplementationType == typeof(AutomationBackgroundService), hosted);
     }
 
     [TestMethod]

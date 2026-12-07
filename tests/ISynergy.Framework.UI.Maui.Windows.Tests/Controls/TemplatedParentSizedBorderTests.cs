@@ -6,6 +6,7 @@ namespace ISynergy.Framework.UI.Maui.Controls;
 
 // The border replaces {TemplateBinding} on the six size properties of the dialog templates.
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class TemplatedParentSizedBorderTests
 {
     private static (ContentView Parent, TemplatedParentSizedBorder Border) Apply(ContentView parent)

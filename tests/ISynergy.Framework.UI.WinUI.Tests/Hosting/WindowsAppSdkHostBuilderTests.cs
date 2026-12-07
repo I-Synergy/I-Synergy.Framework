@@ -15,6 +15,8 @@ namespace ISynergy.Framework.UI.WinUI.Hosting;
 [OSCondition(OperatingSystems.Windows)]
 public class WindowsAppSdkHostBuilderTests
 {
+    private static readonly string[] ExpectedBuildEvents = ["HostBuilding", "HostBuilt"];
+
     private sealed class Listener : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
     {
         private readonly List<IDisposable> _subscriptions = [];
@@ -95,7 +97,7 @@ public class WindowsAppSdkHostBuilderTests
     public void Properties_StartsEmptyAndKeepsAddedValues()
     {
         var builder = new WindowsAppSdkHostBuilder<SmokeHostApplication>();
-        Assert.AreEqual(0, builder.Properties.Count);
+        Assert.IsEmpty(builder.Properties);
 
         builder.Properties["key"] = "value";
 
@@ -149,7 +151,7 @@ public class WindowsAppSdkHostBuilderTests
 
         var host = builder.Build();
 
-        CollectionAssert.AreEqual(new[] { "HostBuilding", "HostBuilt" }, listener.Events);
+        Assert.AreSequenceEqual(ExpectedBuildEvents, listener.Events);
         Assert.AreSame(builder, listener.Payloads[0]);
         Assert.AreSame(host, listener.Payloads[1]);
     }
@@ -163,7 +165,7 @@ public class WindowsAppSdkHostBuilderTests
 
         var host = builder.BuildWithoutDiagnostics();
 
-        Assert.AreEqual(0, listener.Events.Count);
+        Assert.IsEmpty(listener.Events);
     }
 
     [TestMethod]

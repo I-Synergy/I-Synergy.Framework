@@ -10,6 +10,7 @@ using System.Windows.Input;
 namespace ISynergy.Framework.UI.ViewModels;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class SplashScreenViewModelTests
 {
     private sealed class ExtendedSplashScreenViewModel : SplashScreenViewModel
@@ -55,7 +56,7 @@ public class SplashScreenViewModelTests
 
         var commands = viewModel.GetCommands().ToList();
 
-        CollectionAssert.AreEqual(new ICommand[] { viewModel.CloseCommand, viewModel.CancelCommand }, commands);
+        Assert.AreSequenceEqual(new ICommand[] { viewModel.CloseCommand, viewModel.CancelCommand }, commands);
     }
 
     [TestMethod]
@@ -74,7 +75,7 @@ public class SplashScreenViewModelTests
 
         viewModel.OnNavigatedTo();
 
-        CollectionAssert.AreEquivalent(new object[] { viewModel.CloseCommand, viewModel.CancelCommand }, raised);
+        Assert.AreSequenceEqual(new object[] { viewModel.CloseCommand, viewModel.CancelCommand }, raised, SequenceOrder.InAnyOrder);
     }
 
     [TestMethod]
@@ -92,7 +93,14 @@ public class SplashScreenViewModelTests
     [TestMethod]
     public void OnNavigatedFrom_WithoutCancellableCommands_DoesNotThrow()
     {
-        Create().OnNavigatedFrom();
+        var viewModel = Create();
+        var raised = new List<object?>();
+        viewModel.CloseCommand.CanExecuteChanged += (s, _) => raised.Add(s);
+        viewModel.CancelCommand.CanExecuteChanged += (s, _) => raised.Add(s);
+
+        viewModel.OnNavigatedFrom();
+
+        Assert.IsEmpty(raised);
     }
 
     [TestMethod]

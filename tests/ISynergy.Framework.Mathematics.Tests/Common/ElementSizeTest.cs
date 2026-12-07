@@ -101,13 +101,13 @@ public class ElementSizeTest
 
     private struct TwoIntegers
     {
-        public int First;
-        public int Second;
+        public int First { get; set; }
+        public int Second { get; set; }
     }
 
     private struct OneBoolean
     {
-        public bool Flag;
+        public bool Flag { get; set; }
     }
 }
 

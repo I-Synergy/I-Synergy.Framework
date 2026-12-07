@@ -300,8 +300,8 @@ public class ServiceCollectionExtensionsOptionsTests
         services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(configuration, TestJsonContext.Default.TestMessage);
         services.AddRabbitMQMessageBusSubscribeIntegration<TestMessage, TestSubscriberServiceBusAot>(configuration, TestJsonContext.Default.TestMessage);
 
-        Assert.AreEqual(1, services.Count(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>)));
-        Assert.AreEqual(1, services.Count(d => d.ServiceType == typeof(JsonTypeInfo<TestMessage>)));
+        Assert.ContainsSingle(d => d.ServiceType == typeof(ISubscriberServiceBus<TestMessage>), services);
+        Assert.ContainsSingle(d => d.ServiceType == typeof(JsonTypeInfo<TestMessage>), services);
     }
 
     [TestMethod]

@@ -141,7 +141,7 @@ public class S3EventArchiveStorageTransportTests
         var key = await storage.UploadEventsAsync(TenantId, "Order", StreamId, 1, 2, Events, TestContext.CancellationToken);
 
         Assert.AreEqual($"Order/{StreamId}/1-2.json", key);
-        CollectionAssert.AreEqual(new[] { BucketName }, service.CreatedBuckets);
+        Assert.AreSequenceEqual(new[] { BucketName }, service.CreatedBuckets);
         Assert.IsTrue(service.Objects.ContainsKey($"{BucketName}/{key}"));
     }
 
@@ -180,7 +180,7 @@ public class S3EventArchiveStorageTransportTests
 
         var downloaded = await storage.DownloadEventsAsync(TenantId, key, TestContext.CancellationToken);
 
-        CollectionAssert.AreEqual(Events.ToList(), downloaded.ToList());
+        Assert.AreSequenceEqual(Events.ToList(), downloaded.ToList());
     }
 
     [TestMethod]

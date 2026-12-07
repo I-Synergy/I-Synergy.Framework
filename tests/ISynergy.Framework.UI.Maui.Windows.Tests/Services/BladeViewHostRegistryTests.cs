@@ -4,6 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ISynergy.Framework.UI.Maui.Services;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class BladeViewHostRegistryTests
 {
     [TestMethod]

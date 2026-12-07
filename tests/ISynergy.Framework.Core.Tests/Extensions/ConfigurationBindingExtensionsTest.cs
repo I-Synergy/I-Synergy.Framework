@@ -9,6 +9,9 @@ namespace ISynergy.Framework.Core.Tests.Extensions;
 [TestClass]
 public class ConfigurationBindingExtensionsTest
 {
+    private static readonly string[] DefaultScopes = ["default"];
+    private static readonly string[] ConfiguredScopes = ["s1", "s2"];
+
     private enum Mode { None, Fast, Slow }
 
     [Flags]
@@ -67,7 +70,7 @@ public class ConfigurationBindingExtensionsTest
         Assert.IsNull(o.Sample1);
         Assert.AreEqual(TimeSpan.FromSeconds(5), o.Timeout);
         Assert.AreEqual(Mode.Fast, o.Mode);
-        CollectionAssert.AreEqual(new[] { "default" }, o.Scopes);
+        Assert.AreSequenceEqual(DefaultScopes, o.Scopes);
     }
 
     [TestMethod]
@@ -87,7 +90,7 @@ public class ConfigurationBindingExtensionsTest
         Assert.AreEqual(TimeSpan.FromSeconds(90), o.Timeout);
         Assert.AreEqual(Mode.Slow, o.Mode);
         Assert.AreEqual(Features.A | Features.B, o.Features);
-        CollectionAssert.AreEqual(new[] { "s1", "s2" }, o.Scopes);
+        Assert.AreSequenceEqual(ConfiguredScopes, o.Scopes);
     }
 
     [TestMethod]
@@ -104,7 +107,7 @@ public class ConfigurationBindingExtensionsTest
     {
         var ex = Assert.ThrowsExactly<InvalidOperationException>(() => Resolve(Section(("Count", "abc"))));
 
-        StringAssert.Contains(ex.Message, "Sample:Count");
+        Assert.Contains("Sample:Count", ex.Message);
     }
 
     [TestMethod]
@@ -119,7 +122,7 @@ public class ConfigurationBindingExtensionsTest
         var without = new ServiceCollection().ConfigureFromSection<Sample>(Section(), Bind);
         var with = new ServiceCollection().ConfigureFromSection<Sample>(Section(), Bind, watchChanges: true);
 
-        Assert.IsFalse(without.Any(d => d.ServiceType == typeof(IOptionsChangeTokenSource<Sample>)));
-        Assert.IsTrue(with.Any(d => d.ServiceType == typeof(IOptionsChangeTokenSource<Sample>)));
+        Assert.DoesNotContain(d => d.ServiceType == typeof(IOptionsChangeTokenSource<Sample>), without);
+        Assert.Contains(d => d.ServiceType == typeof(IOptionsChangeTokenSource<Sample>), with);
     }
 }

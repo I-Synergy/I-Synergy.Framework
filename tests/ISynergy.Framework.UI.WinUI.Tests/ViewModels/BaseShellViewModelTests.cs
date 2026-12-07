@@ -9,8 +9,11 @@ using Moq;
 namespace ISynergy.Framework.UI.ViewModels;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class BaseShellViewModelTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private static ICommonServices CreateCommonServices()
     {
         var commonServices = new Mock<ICommonServices>();
@@ -53,8 +56,8 @@ public class BaseShellViewModelTests
 
         Assert.IsNotNull(viewModel.PrimaryItems);
         Assert.IsNotNull(viewModel.SecondaryItems);
-        Assert.AreEqual(0, viewModel.PrimaryItems.Count);
-        Assert.AreEqual(0, viewModel.SecondaryItems.Count);
+        Assert.IsEmpty(viewModel.PrimaryItems);
+        Assert.IsEmpty(viewModel.SecondaryItems);
     }
 
     [TestMethod]
@@ -65,7 +68,7 @@ public class BaseShellViewModelTests
 
         viewModel.EditCommand.Execute(item);
 
-        var edited = await viewModel.Edited.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var edited = await viewModel.Edited.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
         Assert.AreSame(item, edited);
     }
 }

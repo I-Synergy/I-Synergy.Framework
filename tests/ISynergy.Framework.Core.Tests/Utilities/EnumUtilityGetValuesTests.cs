@@ -15,12 +15,12 @@ public class EnumUtilityGetValuesTests
     [Flags]
     private enum Permissions { None = 0, Read = 1, Write = 2, ReadWrite = Read | Write }
 
-    private enum Aliased { First = 1, Alias = 1, Second = 2 }
+    private enum Aliased { First = 1, Alias = First, Second = 2 }
 
     [TestMethod]
     public void GetValues_MatchesEnumGetValues_IncludingOrder()
     {
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             Enum.GetValues<Color>().Cast<Enum>().ToArray(),
             EnumUtility.GetValues(typeof(Color)).ToArray());
     }
@@ -34,10 +34,10 @@ public class EnumUtilityGetValuesTests
     [TestMethod]
     public void GetValues_SignedAndUnsignedUnderlyingTypes_MatchEnumGetValues()
     {
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             Enum.GetValues<Signed>().Cast<Enum>().ToArray(),
             EnumUtility.GetValues(typeof(Signed)).ToArray());
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             Enum.GetValues<Big>().Cast<Enum>().ToArray(),
             EnumUtility.GetValues(typeof(Big)).ToArray());
     }
@@ -45,10 +45,10 @@ public class EnumUtilityGetValuesTests
     [TestMethod]
     public void GetValues_FlagsAndAliases_MatchEnumGetValues()
     {
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             Enum.GetValues<Permissions>().Cast<Enum>().ToArray(),
             EnumUtility.GetValues(typeof(Permissions)).ToArray());
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             Enum.GetValues<Aliased>().Cast<Enum>().ToArray(),
             EnumUtility.GetValues(typeof(Aliased)).ToArray());
     }

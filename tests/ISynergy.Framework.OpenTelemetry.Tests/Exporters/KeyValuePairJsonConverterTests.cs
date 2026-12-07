@@ -9,6 +9,15 @@ public class KeyValuePairJsonConverterTests
 {
     private sealed record Payload(string Name, int Count);
 
+    private static readonly JsonSerializerOptions StringIntOptions = CreateStringIntOptions();
+
+    private static JsonSerializerOptions CreateStringIntOptions()
+    {
+        var options = new JsonSerializerOptions();
+        options.Converters.Add(new KeyValuePairJsonConverter<string, int>());
+        return options;
+    }
+
     private static JsonSerializerOptions Options()
     {
         var options = new JsonSerializerOptions();
@@ -134,11 +143,7 @@ public class KeyValuePairJsonConverterTests
     [TestMethod]
     public void Read_ValueTypeWithoutDirectSupport_UsesTheOptionsTypeInfo()
     {
-        var options = new JsonSerializerOptions();
-        var converter = new KeyValuePairJsonConverter<string, int>();
-        options.Converters.Add(converter);
-
-        var read = JsonSerializer.Deserialize<KeyValuePair<string, int>>("""{"Key":"count","Value":7}""", options);
+        var read = JsonSerializer.Deserialize<KeyValuePair<string, int>>("""{"Key":"count","Value":7}""", StringIntOptions);
 
         Assert.AreEqual(new KeyValuePair<string, int>("count", 7), read);
     }

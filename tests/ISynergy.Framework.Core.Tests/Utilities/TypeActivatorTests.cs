@@ -25,24 +25,34 @@ public class TypeActivatorTests
     [TestMethod]
     public void CreateInstance_TypeWithDefaultConstructor_ReturnsNewInstance()
     {
-        var first = TypeActivator.CreateInstance(typeof(WithDefaultConstructor));
-        var second = TypeActivator.CreateInstance(typeof(WithDefaultConstructor));
+        var first = TypeActivator.CreateInstance<WithDefaultConstructor>();
+        var second = TypeActivator.CreateInstance<WithDefaultConstructor>();
 
-        Assert.IsInstanceOfType<WithDefaultConstructor>(first);
-        Assert.AreEqual("created", ((WithDefaultConstructor)first).Value);
+        Assert.AreEqual("created", first.Value);
         Assert.AreNotSame(first, second);
     }
 
     [TestMethod]
     public void CreateInstance_String_ReturnsEmptyString()
     {
-        Assert.AreEqual(string.Empty, TypeActivator.CreateInstance(typeof(string)));
+        Assert.AreEqual(string.Empty, TypeActivator.CreateInstance<string>());
+    }
+
+    [TestMethod]
+    public void CreateInstance_RuntimeType_ReturnsInstanceOfThatType()
+    {
+        var runtimeType = new WithDefaultConstructor().GetType();
+
+        var result = TypeActivator.CreateInstance(runtimeType);
+
+        Assert.IsInstanceOfType<WithDefaultConstructor>(result);
+        Assert.AreEqual("created", ((WithDefaultConstructor)result).Value);
     }
 
     [TestMethod]
     public void CreateInstance_Struct_ReturnsDefaultValue()
     {
-        var result = TypeActivator.CreateInstance(typeof(CounterStruct));
+        var result = TypeActivator.CreateInstance<CounterStruct>();
 
         Assert.AreEqual(default(CounterStruct), result);
     }
@@ -50,15 +60,15 @@ public class TypeActivatorTests
     [TestMethod]
     public void CreateInstance_NullableValueType_ThrowsArgumentException()
     {
-        var exception = Assert.ThrowsExactly<ArgumentException>(() => TypeActivator.CreateInstance(typeof(int?)));
+        var exception = Assert.ThrowsExactly<ArgumentException>(() => TypeActivator.CreateInstance<int?>());
 
-        StringAssert.Contains(exception.Message, "Unable to instantiate type");
+        Assert.Contains("Unable to instantiate type", exception.Message);
     }
 
     [TestMethod]
     public void CreateInstance_TypeWithoutDefaultConstructor_ThrowsMissingMethodException()
     {
-        Assert.ThrowsExactly<MissingMethodException>(() => TypeActivator.CreateInstance(typeof(WithoutDefaultConstructor)));
+        Assert.ThrowsExactly<MissingMethodException>(() => TypeActivator.CreateInstance<WithoutDefaultConstructor>());
     }
 
     [TestMethod]
@@ -84,6 +94,6 @@ public class TypeActivatorTests
     {
         var exception = Assert.ThrowsExactly<ArgumentException>(() => TypeActivator.CreateInstance("No.Such.Type, NoSuchAssembly"));
 
-        StringAssert.Contains(exception.Message, "No.Such.Type");
+        Assert.Contains("No.Such.Type", exception.Message);
     }
 }
