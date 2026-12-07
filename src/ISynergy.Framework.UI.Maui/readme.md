@@ -57,7 +57,12 @@ public static class MauiProgram
                 logging.SetMinimumLevel(LogLevel.Trace);
 #endif
             })
-            .ConfigureServices<App, AppContext, CommonServices, ExceptionHandlerService, SettingsService, Resources>(
+            .ConfigureServices<App, Resources>()
+            .UseContext<AppContext>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes(
                 appBuilder =>
                 {
                     // Register additional services here

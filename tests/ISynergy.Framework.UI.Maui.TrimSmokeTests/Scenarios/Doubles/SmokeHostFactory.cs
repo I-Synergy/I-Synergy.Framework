@@ -21,7 +21,12 @@ public static class SmokeHostFactory
     {
         var builder = MauiApp.CreateBuilder();
         builder.Services.AddLogging();
-        builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(_ => { });
+        builder.ConfigureServices<SmokeHostApplication, SmokeResources>()
+            .UseContext<SmokeContext>()
+            .UseCommonServices<SmokeCommonServices>()
+            .UseExceptionHandler<SmokeExceptionHandlerService>()
+            .UseSettings<SmokeSettingsService>()
+            .RegisterTypes(_ => { });
         return builder.Services.BuildServiceProvider();
     }
 }

@@ -17,7 +17,12 @@ public static class SmokeHostFactory
     public static IHost Build()
     {
         var builder = new WindowsAppSdkHostBuilder<SmokeHostApplication>();
-        builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(_ => { });
+        builder.ConfigureServices<SmokeHostApplication, SmokeResources>()
+            .UseContext<SmokeContext>()
+            .UseCommonServices<SmokeCommonServices>()
+            .UseExceptionHandler<SmokeExceptionHandlerService>()
+            .UseSettings<SmokeSettingsService>()
+            .RegisterTypes(_ => { });
         return builder.BuildWithoutDiagnostics();
     }
 }

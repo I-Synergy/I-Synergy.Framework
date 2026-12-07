@@ -102,7 +102,12 @@ assembly arguments and register each `IView`, `IWindow` and `IViewModel` explici
 var builder = new WindowsAppSdkHostBuilder<App>();
 
 builder
-    .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, Resources>(appBuilder =>
+    .ConfigureServices<App, Resources>()
+    .UseContext<Context>()
+    .UseCommonServices<CommonServices>()
+    .UseExceptionHandler<ExceptionHandlerService>()
+    .UseSettings<SettingsService>()
+    .RegisterTypes(appBuilder =>
     {
         // Register additional services here
         appBuilder.Services.AddScoped<IProductService, ProductService>();
@@ -114,7 +119,7 @@ builder
     });
 ```
 
-`ConfigureServices` registers the framework's own views, windows and view models (dialogs, selection views, splash
+`RegisterTypes` registers the framework's own views, windows and view models (dialogs, selection views, splash
 screen). Your application registers its own. `samples/Sample.WinUI/Extensions/SampleServiceCollectionExtensions.cs`
 lists a complete application, and `SampleRegistrationParityTests` shows how to check that the list matches what
 scanning would find.

@@ -27,40 +27,94 @@ namespace ISynergy.Framework.UI.Extensions;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all services without scanning
-    /// assemblies. Views and view models must be registered explicitly in <paramref name="action"/>.
-    /// Trim- and AOT-safe.
+    /// Registers the framework services shared by every application. Follow it with
+    /// <see cref="UseContext{TContext}"/>, <see cref="UseCommonServices{TCommonServices}"/>,
+    /// <see cref="UseExceptionHandler{TExceptionHandlerService}"/> and <see cref="UseSettings{TSettingsService}"/>,
+    /// and finish with <see cref="RegisterTypes(IServiceCollection, Action{IServiceCollection})"/>.
     /// </summary>
-    /// <typeparam name="TContext">The application context type.</typeparam>
-    /// <typeparam name="TCommonServices">The common services type.</typeparam>
-    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
-    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
     /// <typeparam name="TResource">The resource type for localization.</typeparam>
     /// <param name="services">The service collection.</param>
     /// <param name="configuration">The application configuration.</param>
     /// <param name="infoService">The application info service.</param>
-    /// <param name="action">Additional service configuration action.</param>
     /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
-#pragma warning disable S2436 // Public DI extension method: the generic arity is fixed by the public API surface it configures.
-    public static IServiceCollection ConfigureServices<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
-        TResource>(
+    public static IServiceCollection ConfigureServices<TResource>(
         this IServiceCollection services,
         IConfiguration configuration,
-        IInfoService infoService,
-        Action<IServiceCollection> action)
-        where TContext : class, IContext
-        where TCommonServices : class, ICommonServices
-        where TExceptionHandlerService : class, IExceptionHandlerService
-        where TSettingsService : class, ISettingsService
+        IInfoService infoService)
         where TResource : class
-#pragma warning restore S2436
     {
-        AddFrameworkServices<TContext, TCommonServices, TSettingsService>(services, configuration, infoService, LoadLanguageResources<TResource>());
+        AddFrameworkServices(services, configuration, infoService, LoadLanguageResources<TResource>());
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the application context (scoped) as <typeparamref name="TContext"/> and <see cref="IContext"/>.
+    /// </summary>
+    /// <typeparam name="TContext">The application context type.</typeparam>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
+    public static IServiceCollection UseContext<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext>(this IServiceCollection services)
+        where TContext : class, IContext
+    {
+        services.TryAddScoped<TContext>();
+        services.TryAddScoped<IContext>(s => s.GetRequiredService<TContext>());
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the common services as <typeparamref name="TCommonServices"/> and <see cref="ICommonServices"/>.
+    /// </summary>
+    /// <typeparam name="TCommonServices">The common services type.</typeparam>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
+    public static IServiceCollection UseCommonServices<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices>(this IServiceCollection services)
+        where TCommonServices : class, ICommonServices
+    {
+        services.TryAddSingleton<TCommonServices>();
+        services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the exception handler service.
+    /// </summary>
+    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
+    public static IServiceCollection UseExceptionHandler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService>(this IServiceCollection services)
+        where TExceptionHandlerService : class, IExceptionHandlerService
+    {
         services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the settings service (scoped) together with its local, roaming and global settings.
+    /// </summary>
+    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
+    public static IServiceCollection UseSettings<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService>(this IServiceCollection services)
+        where TSettingsService : class, ISettingsService
+    {
+        services.TryAddScoped<ISettingsService, TSettingsService>();
+        services.TryAddScoped<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
+        services.TryAddScoped<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
+        services.TryAddScoped<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the framework view models and invokes <paramref name="action"/> without scanning assemblies.
+    /// Views and view models must be registered explicitly in <paramref name="action"/>. Trim- and AOT-safe.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="action">Additional service configuration action.</param>
+    /// <returns>The configured <see cref="IServiceCollection"/>.</returns>
+    public static IServiceCollection RegisterTypes(
+        this IServiceCollection services,
+        Action<IServiceCollection> action)
+    {
         services.RegisterFrameworkViewModels();
 
         action.Invoke(services);
@@ -69,17 +123,9 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all services, scanning
-    /// <paramref name="assembly"/> for ViewModels and Views.
+    /// Scans <paramref name="assembly"/> for ViewModels and Views, then invokes <paramref name="action"/>.
     /// </summary>
-    /// <typeparam name="TContext">The application context type.</typeparam>
-    /// <typeparam name="TCommonServices">The common services type.</typeparam>
-    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
-    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
-    /// <typeparam name="TResource">The resource type for localization.</typeparam>
     /// <param name="services">The service collection.</param>
-    /// <param name="configuration">The application configuration.</param>
-    /// <param name="infoService">The application info service.</param>
     /// <param name="action">Additional service configuration action.</param>
     /// <param name="assembly">The assembly to scan for ViewModels and Views.</param>
     /// <param name="assemblyFilter">A filter function for assembly names.</param>
@@ -89,29 +135,12 @@ public static class ServiceCollectionExtensions
     /// <c>assemblyFilter</c> and register views and view models explicitly when trimming.
     /// </remarks>
     [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors; not trim-compatible. Use the overload without assembly scanning when trimming.")]
-#pragma warning disable S2436 // Public DI extension method: the generic arity is fixed by the public API surface it configures.
-    public static IServiceCollection ConfigureServices<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
-        TResource>(
+    public static IServiceCollection RegisterTypes(
         this IServiceCollection services,
-        IConfiguration configuration,
-        IInfoService infoService,
         Action<IServiceCollection> action,
         Assembly assembly,
         Func<AssemblyName, bool> assemblyFilter)
-        where TContext : class, IContext
-        where TCommonServices : class, ICommonServices
-        where TExceptionHandlerService : class, IExceptionHandlerService
-        where TSettingsService : class, ISettingsService
-        where TResource : class
-#pragma warning restore S2436
     {
-        AddFrameworkServices<TContext, TCommonServices, TSettingsService>(services, configuration, infoService, LoadLanguageResources<TResource>());
-        services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
-
         services.RegisterAssemblies(assembly, assemblyFilter);
 
         action.Invoke(services);
@@ -119,17 +148,11 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    private static void AddFrameworkServices<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService>(
+    private static void AddFrameworkServices(
         IServiceCollection services,
         IConfiguration configuration,
         IInfoService infoService,
         ILanguageService languageService)
-        where TContext : class, IContext
-        where TCommonServices : class, ICommonServices
-        where TSettingsService : class, ISettingsService
     {
         services.AddOptions();
 
@@ -158,17 +181,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IMessengerService, MessengerService>();
         services.TryAddSingleton<IBusyService, BusyService>();
 
-        services.TryAddScoped<TContext>();
-        services.TryAddScoped<IContext>(s => s.GetRequiredService<TContext>());
-
-        services.TryAddScoped<ISettingsService, TSettingsService>();
-        services.TryAddScoped<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
-        services.TryAddScoped<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
-        services.TryAddScoped<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
         services.TryAddScoped<IAuthenticationProvider, AuthenticationProvider>();
-
-        services.TryAddSingleton<TCommonServices>();
-        services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
 
         services.AddAuthorizationCore();
         services.AddCascadingAuthenticationState();

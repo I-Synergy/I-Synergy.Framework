@@ -96,7 +96,12 @@ public static class MauiProgram
                 fonts.AddFont("Figtree-SemiBold.ttf", "FigtreeSemiBold");
                 fonts.AddFont("Figtree-Bold.ttf", "FigtreeBold");
             })
-            .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(appBuilder =>
+            .ConfigureServices<App, Properties.Resources>()
+            .UseContext<Context>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes(appBuilder =>
             {
                 appBuilder.Services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
                 appBuilder.Services.TryAddSingleton<ICameraService, CameraService>();

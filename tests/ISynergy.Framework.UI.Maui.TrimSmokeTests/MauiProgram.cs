@@ -17,7 +17,12 @@ public static class MauiProgram
 
         builder
             .UseMauiAppForCurrentHead<TrimSmokeApp>()
-            .ConfigureServices<TrimSmokeApp, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(_ => { });
+            .ConfigureServices<TrimSmokeApp, SmokeResources>()
+                .UseContext<SmokeContext>()
+                .UseCommonServices<SmokeCommonServices>()
+                .UseExceptionHandler<SmokeExceptionHandlerService>()
+                .UseSettings<SmokeSettingsService>()
+                .RegisterTypes(_ => { });
 
         return builder.Build();
     }

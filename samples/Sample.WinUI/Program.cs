@@ -60,7 +60,12 @@ public static class Program
             .AddOtlpExporter();
 
         builder
-            .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(appBuilder =>
+            .ConfigureServices<App, Properties.Resources>()
+            .UseContext<Context>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes(appBuilder =>
             {
                 appBuilder.Services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
                 appBuilder.Services.TryAddSingleton<ICameraService, CameraService>();

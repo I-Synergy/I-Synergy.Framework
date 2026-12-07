@@ -28,38 +28,19 @@ namespace ISynergy.Framework.UI.Extensions;
 public static class WpfAppBuilderExtensions
 {
     /// <summary>
-    /// Returns an instance of the <see cref="IHostBuilder"/> and configures all services.
+    /// Registers the framework services shared by every application. Follow it with
+    /// <see cref="UseContext{TContext}"/>, <see cref="UseCommonServices{TCommonServices}"/>,
+    /// <see cref="UseExceptionHandler{TExceptionHandlerService}"/> and <see cref="UseSettings{TSettingsService}"/>,
+    /// and finish with <see cref="RegisterTypes"/>.
     /// </summary>
-    /// <typeparam name="TContext"></typeparam>
-    /// <typeparam name="TCommonServices"></typeparam>
-    /// <typeparam name="TExceptionHandlerService"></typeparam>
-    /// <typeparam name="TSettingsService"></typeparam>
-    /// <typeparam name="TResource"></typeparam>
-    /// <param name="wpfAppBuilder"></param>
-    /// <param name="infoService"></param>
-    /// <param name="action"></param>
-    /// <param name="assembly"></param>
-    /// <param name="assemblyFilter"></param>
-    /// <returns></returns>
-    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors through RegisterAssemblies; not trim-compatible. Types are only found if the application still references them.")]
-#pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
-    public static IHostBuilder ConfigureServices<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
-        TResource>(
+    /// <typeparam name="TResource">The resource type for localization.</typeparam>
+    /// <param name="wpfAppBuilder">The host builder.</param>
+    /// <param name="infoService">The application info service.</param>
+    /// <returns>The configured <see cref="IHostBuilder"/>.</returns>
+    public static IHostBuilder ConfigureServices<TResource>(
         this IHostBuilder wpfAppBuilder,
-        IInfoService infoService,
-        Action<IConfiguration, IHostEnvironment, IServiceCollection> action,
-        Assembly assembly,
-        Func<AssemblyName, bool> assemblyFilter)
-        where TContext : class, IContext
-        where TCommonServices : class, ICommonServices
-        where TExceptionHandlerService : class, IExceptionHandlerService
-        where TSettingsService : class, ISettingsService
+        IInfoService infoService)
         where TResource : class
-#pragma warning restore S2436
     {
         wpfAppBuilder.ConfigureServices((context, services) =>
         {
@@ -88,18 +69,6 @@ public static class WpfAppBuilderExtensions
 
             services.TryAddSingleton<IMessengerService, MessengerService>();
 
-            services.TryAddSingleton<TContext>();
-            services.TryAddSingleton<IContext>(s => s.GetRequiredService<TContext>());
-
-            services.TryAddSingleton<TCommonServices>();
-            services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
-
-            services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
-
-            services.TryAddSingleton<ISettingsService, TSettingsService>();
-            services.TryAddSingleton<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
-            services.TryAddSingleton<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
-            services.TryAddSingleton<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
             services.TryAddSingleton<IAuthenticationProvider, AuthenticationProvider>();
 
             services.TryAddSingleton<IBusyService, BusyService>();
@@ -114,7 +83,99 @@ public static class WpfAppBuilderExtensions
             services.TryAddSingleton<ITokenStorageService, TokenStorageService>();
             services.TryAddSingleton<IMigrationService, MigrationService>();
             services.TryAddSingleton<IThemeService, ThemeService>();
+        });
 
+        return wpfAppBuilder;
+    }
+
+    /// <summary>
+    /// Registers the application context as <typeparamref name="TContext"/> and <see cref="IContext"/>.
+    /// </summary>
+    /// <typeparam name="TContext">The application context type.</typeparam>
+    /// <param name="wpfAppBuilder">The host builder.</param>
+    /// <returns>The configured <see cref="IHostBuilder"/>.</returns>
+    public static IHostBuilder UseContext<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext>(this IHostBuilder wpfAppBuilder)
+        where TContext : class, IContext
+    {
+        wpfAppBuilder.ConfigureServices((_, services) =>
+        {
+            services.TryAddSingleton<TContext>();
+            services.TryAddSingleton<IContext>(s => s.GetRequiredService<TContext>());
+        });
+
+        return wpfAppBuilder;
+    }
+
+    /// <summary>
+    /// Registers the common services as <typeparamref name="TCommonServices"/> and <see cref="ICommonServices"/>.
+    /// </summary>
+    /// <typeparam name="TCommonServices">The common services type.</typeparam>
+    /// <param name="wpfAppBuilder">The host builder.</param>
+    /// <returns>The configured <see cref="IHostBuilder"/>.</returns>
+    public static IHostBuilder UseCommonServices<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices>(this IHostBuilder wpfAppBuilder)
+        where TCommonServices : class, ICommonServices
+    {
+        wpfAppBuilder.ConfigureServices((_, services) =>
+        {
+            services.TryAddSingleton<TCommonServices>();
+            services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
+        });
+
+        return wpfAppBuilder;
+    }
+
+    /// <summary>
+    /// Registers the exception handler service.
+    /// </summary>
+    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
+    /// <param name="wpfAppBuilder">The host builder.</param>
+    /// <returns>The configured <see cref="IHostBuilder"/>.</returns>
+    public static IHostBuilder UseExceptionHandler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService>(this IHostBuilder wpfAppBuilder)
+        where TExceptionHandlerService : class, IExceptionHandlerService
+    {
+        wpfAppBuilder.ConfigureServices((_, services) =>
+            services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>());
+
+        return wpfAppBuilder;
+    }
+
+    /// <summary>
+    /// Registers the settings service together with its local, roaming and global settings.
+    /// </summary>
+    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
+    /// <param name="wpfAppBuilder">The host builder.</param>
+    /// <returns>The configured <see cref="IHostBuilder"/>.</returns>
+    public static IHostBuilder UseSettings<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService>(this IHostBuilder wpfAppBuilder)
+        where TSettingsService : class, ISettingsService
+    {
+        wpfAppBuilder.ConfigureServices((_, services) =>
+        {
+            services.TryAddSingleton<ISettingsService, TSettingsService>();
+            services.TryAddSingleton<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
+            services.TryAddSingleton<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
+            services.TryAddSingleton<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
+        });
+
+        return wpfAppBuilder;
+    }
+
+    /// <summary>
+    /// Scans <paramref name="assembly"/> for views, windows and view models, then invokes <paramref name="action"/>.
+    /// </summary>
+    /// <param name="wpfAppBuilder">The host builder.</param>
+    /// <param name="action">Additional service configuration action.</param>
+    /// <param name="assembly">The assembly to scan.</param>
+    /// <param name="assemblyFilter">A filter function for assembly names.</param>
+    /// <returns>The configured <see cref="IHostBuilder"/>.</returns>
+    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors through RegisterAssemblies; not trim-compatible. Types are only found if the application still references them.")]
+    public static IHostBuilder RegisterTypes(
+        this IHostBuilder wpfAppBuilder,
+        Action<IConfiguration, IHostEnvironment, IServiceCollection> action,
+        Assembly assembly,
+        Func<AssemblyName, bool> assemblyFilter)
+    {
+        wpfAppBuilder.ConfigureServices((context, services) =>
+        {
             services.RegisterAssemblies(assembly, assemblyFilter);
 
             action.Invoke(context.Configuration, context.HostingEnvironment, services);

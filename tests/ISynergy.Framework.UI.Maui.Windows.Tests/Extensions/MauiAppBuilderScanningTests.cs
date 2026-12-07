@@ -21,7 +21,12 @@ public class MauiAppBuilderScanningTests
         var builder = MauiApp.CreateBuilder();
         MauiAppBuilder? received = null;
 
-        var result = builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(
+        var result = builder.ConfigureServices<SmokeHostApplication, SmokeResources>()
+            .UseContext<SmokeContext>()
+            .UseCommonServices<SmokeCommonServices>()
+            .UseExceptionHandler<SmokeExceptionHandlerService>()
+            .UseSettings<SmokeSettingsService>()
+            .RegisterTypes(
             b => received = b,
             typeof(SmokeHostApplication).Assembly,
             _ => false);
@@ -37,7 +42,12 @@ public class MauiAppBuilderScanningTests
         var builder = MauiApp.CreateBuilder();
         builder.Services.AddLogging();
 
-        builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(
+        builder.ConfigureServices<SmokeHostApplication, SmokeResources>()
+            .UseContext<SmokeContext>()
+            .UseCommonServices<SmokeCommonServices>()
+            .UseExceptionHandler<SmokeExceptionHandlerService>()
+            .UseSettings<SmokeSettingsService>()
+            .RegisterTypes(
             _ => { },
             typeof(SmokeHostApplication).Assembly,
             _ => false);
@@ -53,7 +63,12 @@ public class MauiAppBuilderScanningTests
         var builder = MauiApp.CreateBuilder();
         builder.Services.AddLogging();
 
-        builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(
+        builder.ConfigureServices<SmokeHostApplication, SmokeResources>()
+            .UseContext<SmokeContext>()
+            .UseCommonServices<SmokeCommonServices>()
+            .UseExceptionHandler<SmokeExceptionHandlerService>()
+            .UseSettings<SmokeSettingsService>()
+            .RegisterTypes(
             b => b.Services.AddSingleton<MauiAppBuilderScanningTests>(),
             typeof(SmokeHostApplication).Assembly,
             _ => false);

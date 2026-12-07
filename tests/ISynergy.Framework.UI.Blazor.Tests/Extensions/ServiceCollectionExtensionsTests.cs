@@ -106,10 +106,9 @@ public class ServiceCollectionExtensionsTests
     {
         var services = new ServiceCollection();
 
-        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
-            configuration,
-            infoService ?? new Mock<IInfoService>().Object,
-            action ?? (_ => { }));
+        services.ConfigureServices<TestResource>(configuration, infoService ?? new Mock<IInfoService>().Object)
+            .UseContext<StubContext>().UseCommonServices<TestCommonServices>().UseExceptionHandler<TestExceptionHandlerService>().UseSettings<TestSettingsService>()
+            .RegisterTypes(action ?? (_ => { }));
 
         return services;
     }
@@ -122,8 +121,9 @@ public class ServiceCollectionExtensionsTests
     {
         var services = new ServiceCollection();
 
-        var returned = services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
-            Configuration(), new Mock<IInfoService>().Object, _ => { });
+        var returned = services.ConfigureServices<TestResource>(Configuration(), new Mock<IInfoService>().Object)
+            .UseContext<StubContext>().UseCommonServices<TestCommonServices>().UseExceptionHandler<TestExceptionHandlerService>().UseSettings<TestSettingsService>()
+            .RegisterTypes(_ => { });
 
         Assert.AreSame(services, returned);
     }
@@ -146,8 +146,9 @@ public class ServiceCollectionExtensionsTests
         var services = new ServiceCollection();
         services.AddSingleton(custom);
 
-        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
-            Configuration(), new Mock<IInfoService>().Object, _ => { });
+        services.ConfigureServices<TestResource>(Configuration(), new Mock<IInfoService>().Object)
+            .UseContext<StubContext>().UseCommonServices<TestCommonServices>().UseExceptionHandler<TestExceptionHandlerService>().UseSettings<TestSettingsService>()
+            .RegisterTypes(_ => { });
 
         using var provider = services.BuildServiceProvider();
         Assert.AreSame(custom, provider.GetRequiredService<IBusyService>());
@@ -252,8 +253,9 @@ public class ServiceCollectionExtensionsTests
         var services = new ServiceCollection();
         var assembly = typeof(ServiceCollectionExtensionsTests).Assembly;
 
-        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
-            Configuration(), new Mock<IInfoService>().Object, _ => { }, assembly, name => name.Name == assembly.GetName().Name);
+        services.ConfigureServices<TestResource>(Configuration(), new Mock<IInfoService>().Object)
+            .UseContext<StubContext>().UseCommonServices<TestCommonServices>().UseExceptionHandler<TestExceptionHandlerService>().UseSettings<TestSettingsService>()
+            .RegisterTypes(_ => { }, assembly, name => name.Name == assembly.GetName().Name);
 
         Assert.Contains(d => d.ServiceType == typeof(ScannedViewModel), services);
         Assert.Contains(d => d.ServiceType.Name == "BladeHostViewModel", services);
@@ -266,8 +268,9 @@ public class ServiceCollectionExtensionsTests
         var services = new ServiceCollection();
         var invoked = false;
 
-        services.ConfigureServices<StubContext, TestCommonServices, TestExceptionHandlerService, TestSettingsService, TestResource>(
-            Configuration(), new Mock<IInfoService>().Object, _ => invoked = true, typeof(ServiceCollectionExtensionsTests).Assembly, _ => false);
+        services.ConfigureServices<TestResource>(Configuration(), new Mock<IInfoService>().Object)
+            .UseContext<StubContext>().UseCommonServices<TestCommonServices>().UseExceptionHandler<TestExceptionHandlerService>().UseSettings<TestSettingsService>()
+            .RegisterTypes(_ => invoked = true, typeof(ServiceCollectionExtensionsTests).Assembly, _ => false);
 
         Assert.IsTrue(invoked);
     }

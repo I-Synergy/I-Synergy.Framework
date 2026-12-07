@@ -29,7 +29,12 @@ public class WindowsAppBuilderExtensionsTests
     private static HostApplicationBuilder CreateBuilder() => Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
 
     private static IHostApplicationBuilder ConfigureWithScanning(HostApplicationBuilder builder, Action<IHostApplicationBuilder> action, Func<System.Reflection.AssemblyName, bool> filter) =>
-        builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(
+        builder.ConfigureServices<SmokeHostApplication, SmokeResources>()
+            .UseContext<SmokeContext>()
+            .UseCommonServices<SmokeCommonServices>()
+            .UseExceptionHandler<SmokeExceptionHandlerService>()
+            .UseSettings<SmokeSettingsService>()
+            .RegisterTypes(
             action, typeof(WindowsAppBuilderExtensionsTests).Assembly, filter);
 
     [TestMethod]
@@ -98,7 +103,12 @@ public class WindowsAppBuilderExtensionsTests
         var builder = CreateBuilder();
         var invoked = false;
 
-        builder.ConfigureServices<SmokeHostApplication, SmokeContext, SmokeCommonServices, SmokeExceptionHandlerService, SmokeSettingsService, SmokeResources>(_ => invoked = true);
+        builder.ConfigureServices<SmokeHostApplication, SmokeResources>()
+            .UseContext<SmokeContext>()
+            .UseCommonServices<SmokeCommonServices>()
+            .UseExceptionHandler<SmokeExceptionHandlerService>()
+            .UseSettings<SmokeSettingsService>()
+            .RegisterTypes(_ => invoked = true);
 
         Assert.IsTrue(invoked);
         Assert.Contains(d => d.ServiceType == typeof(ISynergy.Framework.UI.SingleSelectionView), builder.Services);
