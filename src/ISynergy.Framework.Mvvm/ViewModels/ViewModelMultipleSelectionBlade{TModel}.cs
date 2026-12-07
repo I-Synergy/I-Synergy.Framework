@@ -14,9 +14,9 @@ namespace ISynergy.Framework.Mvvm.ViewModels;
 /// </summary>
 /// <typeparam name="TModel">The model type.</typeparam>
 /// <remarks>
-/// The inheritance tree is six levels deep on purpose: <c>BaseSelectionViewModel</c> carries the
-/// shared item/filter/command logic, and inlining it back into the single/multiple bases would
-/// re-introduce the duplicated code that SonarCloud reports separately (copy-paste detection).
+/// The shared item/filter/command logic lives in <c>BaseSelectionViewModel</c>. Inlining it back into the
+/// single/multiple bases would re-introduce the duplicated code that SonarCloud reports (copy-paste detection).
+/// The chain ends at <c>ObservableClass</c>, five levels up, so the type stays within the depth limit.
 /// </remarks>
 public class ViewModelMultipleSelectionBlade<TModel> : BaseMultipleSelectionViewModel<TModel>, IViewModelBlade<List<TModel>>
 {

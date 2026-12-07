@@ -9,9 +9,7 @@ namespace ISynergy.Framework.Geography.Projection;
 /// Base class for Mercator projections tranlating longitude/longitude values on the globe
 /// into X/Y coordinates on a flat map.
 /// </summary>
-// S4035: abstract base type - it cannot be sealed, projections are extended by design
-// (GlobalMercatorProjection and UtmProjection derive from it).
-public abstract class MercatorProjection : IEquatable<MercatorProjection>
+public abstract class MercatorProjection
 {
     /// <summary>
     /// The typical reference Meridian

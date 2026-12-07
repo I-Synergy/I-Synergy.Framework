@@ -168,7 +168,7 @@ public class ObservableValidatedClassTests
         Assert.IsEmpty(observable.Properties);
     }
 
-    private sealed class ValidatingModel : ObservableValidatedClass
+    private sealed class ValidatingModel : ObservableClass
     {
         public int ValidatorCalls { get; private set; }
 

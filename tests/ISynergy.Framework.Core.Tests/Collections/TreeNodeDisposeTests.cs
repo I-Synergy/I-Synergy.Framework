@@ -119,9 +119,9 @@ public class TreeNodeDisposeTests
 
         root.Dispose();
 
-        // Children remain (never disposed) because Data is not IDisposable.
-        Assert.HasCount(1, root.Children);
-        Assert.AreSame(child, root.Children[0]);
+        // Data is not IDisposable, so the child is not traversed and is not disposed.
+        Assert.IsFalse(child.IsDisposed);
+        Assert.IsTrue(root.IsDisposed);
     }
 
 }

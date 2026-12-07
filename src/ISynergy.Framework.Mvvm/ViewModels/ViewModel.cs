@@ -14,13 +14,13 @@ namespace ISynergy.Framework.Mvvm.ViewModels;
 
 /// <summary>
 /// Class ViewModel.
-/// Implements the <see cref="ObservableValidatedClass" />
+/// Implements the <see cref="ObservableClass" />
 /// Implements the <see cref="IViewModel" />
 /// </summary>
-/// <seealso cref="ObservableValidatedClass" />
+/// <seealso cref="ObservableClass" />
 /// <seealso cref="IViewModel" />
 [Bindable(true)]
-public abstract class ViewModel : ObservableValidatedClass, IViewModel
+public abstract class ViewModel : ObservableClass, IViewModel
 {
     protected readonly ICommonServices _commonServices;
     protected readonly ILogger _logger;

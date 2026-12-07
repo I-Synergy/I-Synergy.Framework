@@ -3,7 +3,7 @@ using ISynergy.Framework.Core.Base;
 
 namespace ISynergy.Framework.Core.Data.TestClasses;
 
-public class TestViewModel : ObservableValidatedClass
+public class TestViewModel : ObservableClass
 {
 
     /// <summary>

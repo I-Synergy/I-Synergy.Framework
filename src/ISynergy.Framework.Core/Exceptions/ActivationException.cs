@@ -4,7 +4,6 @@ namespace ISynergy.Framework.Core.Exceptions;
 /// <summary>
 /// The standard exception thrown when DI has an error in resolving an object.
 /// </summary>
-[Serializable]
 public class ActivationException : Exception
 {
     /// <summary>

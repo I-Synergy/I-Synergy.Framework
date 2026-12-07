@@ -6,7 +6,7 @@
     xmlns:base="clr-namespace:ISynergy.Framework.Core.Base;assembly=ISynergy.Framework.Core"
     xmlns:converters="clr-namespace:ISynergy.Framework.UI.Converters"
     xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Runtime"
-    x:DataType="base:ObservableValidatedClass"
+    x:DataType="base:ObservableClass"
     Margin="0,5"
     IsVisible="{Binding HasErrors}"
     Opacity="0.85">

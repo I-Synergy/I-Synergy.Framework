@@ -100,7 +100,7 @@ public class ServiceCollectionExtensionsTests
                     {
                         app.UseRouting();
                         app.UseMultiTenancyMiddleware();
-                        app.UseEndpoints(e => e.MapGet("/ping", (RequestDelegate)(context => context.Response.WriteAsync("pong"))));
+                        app.UseEndpoints(e => e.MapGet("/ping", (RequestDelegate)(context => context.Response.WriteAsync("pong", TestContext.CancellationToken))));
                     });
             })
             .StartAsync(TestContext.CancellationToken);

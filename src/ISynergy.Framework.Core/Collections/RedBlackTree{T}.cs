@@ -176,42 +176,12 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
         }
 
         // insert (red) node into tree
-        while (true)
-        {
-            int cmp = _compare.Compare(k, p.Value);
+        var parent = AttachLeaf(item, k, p);
 
-            if (!_duplicates && cmp == 0)
-            {
-                p.Value = item.Value;
-                return;
-            }
+        if (parent is null)
+            return;
 
-            if (cmp <= 0)
-            {
-                // k <= p.k
-                if (p.Left is not null)
-                    p = p.Left;
-                else
-                {
-                    p.Left = item;
-                    item.Parent = p;
-                    break;
-                }
-            }
-            else
-            {
-                if (p.Right is not null)
-                    p = p.Right;
-                else
-                {
-                    p.Right = item;
-                    item.Parent = p;
-                    break;
-                }
-            }
-        }
-
-        Balancing.FixAfterInsert(this, item, p);
+        Balancing.FixAfterInsert(this, item, parent);
 
         this._count++;
     }
@@ -290,20 +260,81 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
     {
         var k = node.Value;
 
-        RedBlackTreeNode<T>? m, mp;
-
+        // A node with two children gives its value to its predecessor, which is the node that is removed.
         if (node.Left is not null && node.Right is not null)
+            node = MoveToPredecessor(node, node.Left);
+
+        var m = Unlink(node);
+        var mp = node.Parent;
+
+        if (m is not null)
+            m.Parent = mp;
+
+        if (node.Color == RedBlackTreeNodeTypes.Black)
+            RebalanceAfterRemove(m, mp);
+
+        this._count--;
+        node.Value = k; // n may have changed during remove
+        return node; // the node that was deleted may be different from initial n
+    }
+
+    /// <summary>
+    /// Walks down from <paramref name="p"/> and attaches <paramref name="item"/> as a leaf.
+    /// </summary>
+    /// <returns>The parent the item was attached to, or <c>null</c> when duplicates are not allowed and an equal value was replaced.</returns>
+    private RedBlackTreeNode<T>? AttachLeaf(RedBlackTreeNode<T> item, T? k, RedBlackTreeNode<T> p)
+    {
+        while (true)
         {
-            var lmax = node.Left;
+            int cmp = _compare.Compare(k, p.Value);
 
-            while (lmax.Right is not null)
-                lmax = lmax.Right;
+            if (!_duplicates && cmp == 0)
+            {
+                p.Value = item.Value;
+                return null;
+            }
 
-            node.Value = lmax.Value;
-            node = lmax;
+            // k <= p.k goes left, otherwise right
+            var child = cmp <= 0 ? p.Left : p.Right;
+
+            if (child is not null)
+            {
+                p = child;
+                continue;
+            }
+
+            if (cmp <= 0)
+                p.Left = item;
+            else
+                p.Right = item;
+
+            item.Parent = p;
+            return p;
         }
+    }
 
-        m = node.Left is not null ? node.Left : node.Right;
+    /// <summary>
+    /// Copies the value of the in-order predecessor (the rightmost node of <paramref name="start"/>) into <paramref name="node"/>.
+    /// </summary>
+    /// <returns>The predecessor node, which is the node to remove.</returns>
+    private static RedBlackTreeNode<T> MoveToPredecessor(RedBlackTreeNode<T> node, RedBlackTreeNode<T> start)
+    {
+        var lmax = start;
+
+        while (lmax.Right is not null)
+            lmax = lmax.Right;
+
+        node.Value = lmax.Value;
+        return lmax;
+    }
+
+    /// <summary>
+    /// Splices <paramref name="node"/> out of the tree by linking its only child (or none) to its parent.
+    /// </summary>
+    /// <returns>The child that replaces the node, or <c>null</c>.</returns>
+    private RedBlackTreeNode<T>? Unlink(RedBlackTreeNode<T> node)
+    {
+        var m = node.Left is not null ? node.Left : node.Right;
 
         if (node.Parent is not null)
         {
@@ -316,26 +347,22 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
             _root = m;
         }
 
-        mp = node.Parent;
+        return m;
+    }
 
-        if (m is not null)
-            m.Parent = mp;
-
-        if (node.Color == RedBlackTreeNodeTypes.Black)
+    /// <summary>
+    /// Restores the red-black invariants after a black node was removed.
+    /// </summary>
+    private void RebalanceAfterRemove(RedBlackTreeNode<T>? m, RedBlackTreeNode<T>? mp)
+    {
+        if (m is not null && m.Color == RedBlackTreeNodeTypes.Red)
         {
-            if (m is not null && m.Color == RedBlackTreeNodeTypes.Red)
-            {
-                m.Color = RedBlackTreeNodeTypes.Black;
-            }
-            else
-            {
-                Balancing.FixAfterRemove(this, m, mp);
-            }
+            m.Color = RedBlackTreeNodeTypes.Black;
         }
-
-        this._count--;
-        node.Value = k; // n may have changed during remove
-        return node; // the node that was deleted may be different from initial n
+        else
+        {
+            Balancing.FixAfterRemove(this, m, mp);
+        }
     }
 
     /// <summary>

@@ -4,12 +4,12 @@ using ISynergy.Framework.Core.Attributes;
 namespace ISynergy.Framework.Core.Base;
 
 /// <summary>
-/// Nested validation through <see cref="ObservableValidatedClass.Validate(bool)"/>.
+/// Nested validation through <see cref="ObservableClass.Validate(bool)"/>.
 /// </summary>
 [TestClass]
 public class ObservableNestedValidationTests
 {
-    private class Child : ObservableValidatedClass
+    private class Child : ObservableClass
     {
         public Child()
         {
@@ -27,7 +27,7 @@ public class ObservableNestedValidationTests
         }
     }
 
-    private class Parent : ObservableValidatedClass
+    private class Parent : ObservableClass
     {
         public Child? Required { get; set; }
 

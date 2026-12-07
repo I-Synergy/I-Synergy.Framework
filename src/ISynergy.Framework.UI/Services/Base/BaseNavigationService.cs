@@ -62,7 +62,11 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
         public Type ViewModelType { get; init; } = null!;
         public object? Parameter { get; set; }
 
-        public void Dispose() => Dispose(true);
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
 
         protected virtual void Dispose(bool disposing)
         {
@@ -666,12 +670,25 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
     /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
     /// </summary>
-    public virtual void Dispose()
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Releases the current frame, the back-stack and the modal scope owned by this service.
+    /// </summary>
+    /// <param name="disposing"><c>true</c> to release managed resources.</param>
+    protected virtual void Dispose(bool disposing)
     {
         if (_isDisposed)
             return;
 
         _isDisposed = true;
+
+        if (!disposing)
+            return;
 
         // Dispose the current frame (scope + ViewModel + scoped dependencies)
         try { _currentFrame?.Dispose(); }

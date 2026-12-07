@@ -9,15 +9,14 @@ namespace ISynergy.Framework.Core.Collections;
 
 /// <summary>
 /// Class TreeNode.
-/// Implements the <see cref="ObservableValidatedClass" />
+/// Implements the <see cref="ObservableClass" />
 /// Implements the <see cref="IDisposable" />
 /// </summary>
 /// <typeparam name="TKey">The type of the t identifier.</typeparam>
 /// <typeparam name="TModel">The type of the t model.</typeparam>
-/// <seealso cref="ObservableValidatedClass" />
+/// <seealso cref="ObservableClass" />
 /// <seealso cref="IDisposable" />
-// S3881: the base type is finalizer-free and deliberately omits GC.SuppressFinalize() (Sonar S3971 forbids it).
-public class TreeNode<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TModel> : ObservableValidatedClass
+public class TreeNode<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] TModel> : ObservableClass
     where TKey : struct
     where TModel : class
 {
@@ -239,6 +238,9 @@ public class TreeNode<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMembe
     /// The bulk of the clean-up code is implemented in Dispose(bool)
     protected override void Dispose(bool disposing)
     {
+        if (_disposed)
+            return;
+
         if (disposing)
         {
             if (Data is IDisposable disposable)
@@ -255,7 +257,7 @@ public class TreeNode<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMembe
             PropertyChanged -= TreeNode_PropertyChanged;
         }
 
-        // free native resources if there are any.
+        base.Dispose(disposing);
     }
 
     /// <summary>

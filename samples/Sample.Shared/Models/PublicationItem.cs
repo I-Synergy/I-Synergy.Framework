@@ -7,7 +7,7 @@ namespace Sample.Models;
 /// <summary>
 /// Class PublicationItem.
 /// </summary>
-public class PublicationItem : ObservableValidatedClass
+public class PublicationItem : ObservableClass
 {
     /// <summary>
     /// Gets or sets the ItemId property value.

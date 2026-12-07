@@ -18,7 +18,7 @@ using System.Windows.Input;
 namespace ISynergy.Framework.UI.ViewModels;
 
 [Lifetime(Lifetimes.Singleton)]
-public partial class SplashScreenViewModel : ObservableValidatedClass, IViewModel, ICommandProvider
+public partial class SplashScreenViewModel : ObservableClass, IViewModel, ICommandProvider
 {
     private readonly ICommonServices _commonServices;
     private readonly ILogger _logger;

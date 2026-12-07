@@ -68,7 +68,7 @@ Add validation support to your models:
 using ISynergy.Framework.Core.Base;
 using System.ComponentModel.DataAnnotations;
 
-public class Customer : ObservableValidatedClass
+public class Customer : ObservableClass
 {
     [Required(ErrorMessage = "Email is required")]
     [EmailAddress(ErrorMessage = "Invalid email format")]
@@ -265,8 +265,7 @@ public class OrderService
 
 ```
 ISynergy.Framework.Core.Base/
-├── ObservableClass              # INotifyPropertyChanged implementation with dirty tracking
-├── ObservableValidatedClass     # ObservableClass + DataAnnotations validation
+├── ObservableClass              # INotifyPropertyChanged with dirty tracking, identity equality and DataAnnotations validation
 ├── ModelClass                   # Base for domain models with identity
 └── Property<T>                  # Property wrapper with change tracking
 ```
@@ -477,7 +476,7 @@ public class SingletonService : ISingletonService
 using ISynergy.Framework.Core.Base;
 using ISynergy.Framework.Core.Validation;
 
-public class Order : ObservableValidatedClass
+public class Order : ObservableClass
 {
     public decimal Amount { get; set; }
     public string CustomerEmail { get; set; }

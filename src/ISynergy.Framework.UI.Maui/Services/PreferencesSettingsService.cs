@@ -53,6 +53,7 @@ public abstract class PreferencesSettingsService<
 
     private readonly TLocalSettings _localSettings;
     private IRoamingSettings? _roamingSettings;
+    private bool _roamingSettingsCreated;
     private TGlobalSettings? _globalSettings;
 
     /// <summary>
@@ -76,7 +77,6 @@ public abstract class PreferencesSettingsService<
         _additionalContexts = additionalContexts ?? [];
 
         _localSettings = new TLocalSettings();
-        _roamingSettings = CreateRoamingSettings();
         _globalSettings = new TGlobalSettings();
 
         _logger.LogTrace("{ServiceType} instance created", GetType().Name);
@@ -90,8 +90,23 @@ public abstract class PreferencesSettingsService<
     /// <summary>Gets the local settings.</summary>
     public TLocalSettings LocalSettings => _localSettings;
 
-    /// <summary>Gets the roaming settings, or <c>null</c> after <see cref="ClearSettings"/>.</summary>
-    public IRoamingSettings RoamingSettings => _roamingSettings!;
+    /// <summary>
+    /// Gets the roaming settings, or <c>null</c> after <see cref="ClearSettings"/>. Created on first access, so
+    /// <see cref="CreateRoamingSettings"/> is not called from the constructor.
+    /// </summary>
+    public IRoamingSettings RoamingSettings
+    {
+        get
+        {
+            if (!_roamingSettingsCreated)
+            {
+                _roamingSettings = CreateRoamingSettings();
+                _roamingSettingsCreated = true;
+            }
+
+            return _roamingSettings!;
+        }
+    }
 
     /// <summary>Gets the global settings, or <c>null</c> after <see cref="ClearSettings"/>.</summary>
     public TGlobalSettings GlobalSettings => _globalSettings!;
@@ -227,6 +242,7 @@ public abstract class PreferencesSettingsService<
     {
         _globalSettings = null;
         _roamingSettings = null;
+        _roamingSettingsCreated = true;
     }
 
     /// <summary>

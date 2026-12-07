@@ -3,7 +3,7 @@ using ISynergy.Framework.Core.Base;
 
 namespace Sample.Models;
 
-public class RoamingSettings : ObservableValidatedClass, IRoamingSettings
+public class RoamingSettings : ObservableClass, IRoamingSettings
 {
     public RoamingSettings()
     {

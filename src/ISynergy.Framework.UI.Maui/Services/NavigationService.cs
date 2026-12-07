@@ -384,20 +384,23 @@ public partial class NavigationService : BaseNavigationService
     // -----------------------------------------------------------------------
     // Override: Dispose
     // -----------------------------------------------------------------------
-    public override void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        while (_modals.Count > 0)
+        if (disposing)
         {
-            var modal = _modals.Pop();
+            while (_modals.Count > 0)
+            {
+                var modal = _modals.Pop();
 
-            // Detach before disposing the scope, same ordering as GoBackAsync.
-            CleanupPageResources(modal.Page);
+                // Detach before disposing the scope, same ordering as GoBackAsync.
+                CleanupPageResources(modal.Page);
 
-            try { modal.Scope.Dispose(); }
-            catch (Exception ex) { _logger.LogError(ex, "Error disposing a modal scope during shutdown"); }
+                try { modal.Scope.Dispose(); }
+                catch (Exception ex) { _logger.LogError(ex, "Error disposing a modal scope during shutdown"); }
+            }
         }
 
-        base.Dispose();
+        base.Dispose(disposing);
     }
 
     // -----------------------------------------------------------------------

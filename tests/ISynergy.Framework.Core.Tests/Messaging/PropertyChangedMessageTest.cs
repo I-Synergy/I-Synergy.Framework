@@ -334,7 +334,7 @@ public class PropertyChangedMessageTest
         Assert.AreEqual(TestNewContent2, receivedNewContent2);
     }
 
-    public class TestViewModel : ObservableValidatedClass
+    public class TestViewModel : ObservableClass
     {
         private readonly IMessengerService _messenger;
         private readonly ILogger<TestViewModel> _logger;

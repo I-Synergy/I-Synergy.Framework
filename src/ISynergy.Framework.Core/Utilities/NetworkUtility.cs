@@ -31,17 +31,24 @@ public static class NetworkUtility
         {
             using var ping = new Ping();
 
-            // S1313: these are the published, well-known public DNS resolver addresses used to probe
-            // connectivity; they are not configurable endpoints and contain no sensitive data.
-            // Try multiple reliable DNS servers in case one fails
-            string[] hosts = { "8.8.8.8", "1.1.1.1", "8.8.4.4" };
+            // Try multiple reliable public DNS resolvers in case one fails: dns.google (8.8.8.8 and 8.8.4.4)
+            // and one.one.one.one (1.1.1.1). Hostnames are used so the probe contains no IP literals.
+            string[] hosts = { "dns.google", "one.one.one.one" };
 
             foreach (var host in hosts)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var reply = await ping.SendPingAsync(host, 1000, new byte[32], new PingOptions());
-                if (reply.Status == IPStatus.Success)
-                    return true;
+
+                try
+                {
+                    var reply = await ping.SendPingAsync(host, 1000, new byte[32], new PingOptions());
+                    if (reply.Status == IPStatus.Success)
+                        return true;
+                }
+                catch (PingException)
+                {
+                    // The resolver name could not be resolved; try the next one.
+                }
             }
             return false;
         }

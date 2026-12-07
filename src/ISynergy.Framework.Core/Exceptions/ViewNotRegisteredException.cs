@@ -6,7 +6,6 @@ namespace ISynergy.Framework.Core.Exceptions;
 /// Implements the <see cref="Exception" />
 /// </summary>
 /// <seealso cref="Exception" />
-[Serializable]
 public class ViewNotRegisteredException : Exception
 {
     /// <summary>

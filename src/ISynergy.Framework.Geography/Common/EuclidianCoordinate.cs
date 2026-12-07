@@ -7,9 +7,7 @@ namespace ISynergy.Framework.Geography.Common;
 /// <summary>
 /// This class specifically models two-dimensional points in a flat plane
 /// </summary>
-// S4035: this is a public base type (UtmCoordinate derives from it); sealing it would break
-// consumers that extend these coordinate types.
-public class EuclidianCoordinate : IEquatable<EuclidianCoordinate>
+public class EuclidianCoordinate
 {
     /// <summary>
     /// The default precision
@@ -132,7 +130,7 @@ public class EuclidianCoordinate : IEquatable<EuclidianCoordinate>
     {
         if (obj is EuclidianCoordinate coordinate)
         {
-            return ((IEquatable<EuclidianCoordinate>)this).Equals(coordinate);
+            return Equals(coordinate);
         }
 
         return false;

@@ -250,9 +250,9 @@ public struct NumericRange : IEquatable<NumericRange>, IEnumerable<double>
     /// <summary>
     /// Exact limit identity: equal only when both values are not NaN and compare equal.
     /// This keeps the semantics of the <c>==</c> operator (NaN is never equal to anything),
-    /// written with <see cref="double.Equals(double)"/> so that no floating-point <c>==</c> is used.
+    /// checked with <see cref="double.CompareTo(double)"/>, which reports equality for non-NaN values exactly as <c>==</c> does; no floating-point <c>==</c> is used.
     /// </summary>
-    private static bool IsSameLimit(double left, double right) => !double.IsNaN(left) && left.Equals(right);
+    private static bool IsSameLimit(double left, double right) => !double.IsNaN(left) && !double.IsNaN(right) && left.CompareTo(right) == 0;
 
     /// <summary>
     ///   Indicates whether the current object is equal to another object of the same type.

@@ -6,7 +6,7 @@ namespace ISynergy.Framework.Automations.States;
 /// <summary>
 /// Time state.
 /// </summary>
-public class TimeState : ObservableValidatedClass
+public class TimeState : ObservableClass
 {
     /// <summary>
     /// Gets or sets the After property value.

@@ -2,6 +2,8 @@ using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Attributes;
 using ISynergy.Framework.Core.Extensions;
 using System.Collections.Concurrent;
+using System.Collections;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
@@ -12,12 +14,15 @@ using System.Xml.Serialization;
 
 namespace ISynergy.Framework.Core.Base;
 
-// S3881: this type has no finalizer, so GC.SuppressFinalize() is deliberately omitted (Sonar S3971 forbids
-// calling it without a finalizer). Adding it would break the repository-wide dispose convention.
+/// <summary>
+/// Base class for observable objects: property change notification, dirty tracking, identity-based
+/// equality and data validation (<see cref="IObservableValidatedClass"/>).
+/// </summary>
 [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
-public abstract class ObservableClass : IObservableClass
+public abstract class ObservableClass : IObservableClass, IObservableValidatedClass
 {
     protected PropertyChangedEventHandler? _propertyChanged;
+    protected EventHandler<DataErrorsChangedEventArgs>? _errorsChanged;
     protected bool _disposed;
 
     /// <summary>
@@ -192,6 +197,9 @@ public abstract class ObservableClass : IObservableClass
     {
         foreach (var property in Properties.EnsureNotNull())
             property.Value.ResetChanges();
+
+        if (AutomaticValidationTrigger)
+            ValidateNested();
     }
 
     /// <summary>
@@ -201,6 +209,9 @@ public abstract class ObservableClass : IObservableClass
     {
         foreach (var property in Properties.EnsureNotNull())
             property.Value.MarkAsClean();
+
+        if (AutomaticValidationTrigger)
+            ValidateNested();
     }
 
     #region INotifyPropertyChanged
@@ -254,6 +265,218 @@ public abstract class ObservableClass : IObservableClass
     }
     #endregion
 
+    /// <summary>
+    /// Automatic validation trigger.
+    /// </summary>
+    [JsonIgnore]
+    [DataTableIgnore]
+    [XmlIgnore]
+    [Display(AutoGenerateField = false)]
+    public bool AutomaticValidationTrigger
+    {
+        // Read without creating an entry: GetValue would add a dirty Property to Properties.
+        get => Properties.TryGetValue(nameof(AutomaticValidationTrigger), out var property) && (property as IProperty<bool>)?.Value == true;
+        set => SetValue(value);
+    }
+
+    /// <summary>
+    /// Gets or sets the validator.
+    /// </summary>
+    /// <value>The validator.</value>
+    [JsonIgnore]
+    [DataTableIgnore]
+    [XmlIgnore]
+    [Display(AutoGenerateField = false)]
+    public Action<IObservableValidatedClass>? Validator { set; get; }
+
+    /// <summary>
+    /// Returns true if ... is valid.
+    /// </summary>
+    /// <value><c>true</c> if this instance is valid; otherwise, <c>false</c>.</value>
+    [JsonIgnore]
+    [DataTableIgnore]
+    [XmlIgnore]
+    [Display(AutoGenerateField = false)]
+    public bool IsValid => !HasErrors;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ObservableClass" /> class.
+    /// </summary>
+    /// <param name="automaticValidationTrigger">The validation.</param>
+    protected ObservableClass(bool automaticValidationTrigger = false)
+    {
+        // Stored only when enabled: a class that does not validate keeps no entry in Properties.
+        if (automaticValidationTrigger)
+            AutomaticValidationTrigger = true;
+
+        ErrorsChanged += ObservableClass_ErrorsChanged;
+    }
+
+    private void ObservableClass_ErrorsChanged(object? sender, DataErrorsChangedEventArgs e)
+    {
+        RaisePropertyChanged(nameof(HasErrors));
+        RaisePropertyChanged(nameof(Errors));
+    }
+
+    /// <summary>
+    /// Clears all validation errors.
+    /// </summary>
+    /// <returns><c>true</c> if the instance is valid after clearing errors; otherwise, <c>false</c>.</returns>
+    public bool ClearErrors()
+    {
+        Errors?.Clear();
+
+        RaisePropertyChanged(nameof(IsValid));
+        OnErrorsChanged(nameof(Errors));
+
+        return IsValid;
+    }
+
+    /// <summary>
+    /// Validates this instance and optionally validates underlying properties.
+    /// </summary>
+    /// <param name="validateUnderlayingProperties">if set to <c>true</c>, validates underlying properties that implement <see cref="IObservableValidatedClass"/>.</param>
+    /// <returns><c>true</c> if validation passed; otherwise, <c>false</c>.</returns>
+    public bool Validate(bool validateUnderlayingProperties = true)
+    {
+        ClearErrors();
+
+        if (validateUnderlayingProperties)
+        {
+            foreach (var property in GetNestedValidatedProperties(this))
+            {
+                if (property.GetValue(this, null) is ObservableClass observable &&
+                    !observable.Validate(validateUnderlayingProperties) &&
+                    observable.Errors is not null &&
+                    Errors is not null)
+                {
+                    Errors.AddRange(observable.Errors);
+                    observable.Errors.Clear();
+                }
+            }
+        }
+
+        Validator?.Invoke(this);
+
+        RaisePropertyChanged(nameof(IsValid));
+        OnErrorsChanged(nameof(Errors));
+
+        return IsValid;
+    }
+
+    private void ValidateNested() => Validate();
+
+    /// <summary>
+    /// Gets the public properties whose values are validated together with this instance.
+    /// </summary>
+    /// <param name="owner">The instance whose properties are enumerated.</param>
+    /// <returns>Properties typed as <see cref="IObservableValidatedClass"/> and not marked <see cref="IgnoreValidationAttribute"/>.</returns>
+    /// <remarks>
+    /// The parameter is typed <see cref="IObservableClass"/>, which carries <c>DynamicallyAccessedMembers(PublicProperties)</c>,
+    /// so the runtime type's public properties are preserved without a trim suppression.
+    /// </remarks>
+    private static IEnumerable<PropertyInfo> GetNestedValidatedProperties(IObservableClass owner) =>
+        owner.GetType()
+            .GetProperties()
+            .Where(property => typeof(IObservableValidatedClass).IsAssignableFrom(property.PropertyType) &&
+                               !property.IsDefined(typeof(IgnoreValidationAttribute)));
+
+    #region IDataErrorInfo
+    public void AddValidationError(string propertyName, string errorMessage)
+    {
+        Errors?.Add(new KeyValuePair<string, string>(propertyName, errorMessage));
+
+        OnErrorsChanged(nameof(Errors));
+        RaisePropertyChanged(nameof(IsValid));
+    }
+
+
+    [JsonIgnore]
+    [DataTableIgnore]
+    [XmlIgnore]
+    [Display(AutoGenerateField = false)]
+    public ObservableCollection<KeyValuePair<string, string>>? Errors { get; private set; } = [];
+
+    [JsonIgnore]
+    [DataTableIgnore]
+    [XmlIgnore]
+    [Display(AutoGenerateField = false)]
+    public string Error
+    {
+        get
+        {
+            return string.Empty;
+        }
+    }
+
+    [JsonIgnore]
+    [DataTableIgnore]
+    [XmlIgnore]
+    [Display(AutoGenerateField = false)]
+    public string this[string propertyName]
+    {
+        get
+        {
+            if (!string.IsNullOrEmpty(propertyName) && Errors is not null && Errors.Any(a => a.Key.Equals(propertyName)))
+                return Errors
+                    .FirstOrDefault(q => q.Key.Equals(propertyName))
+                    .Value ?? propertyName;
+            return string.Empty;
+        }
+    }
+    #endregion
+
+    #region INotifyDataErrorInfo Members
+
+    public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged
+    {
+        add
+        {
+            ThrowIfDisposed();
+            _errorsChanged += value;
+        }
+        remove
+        {
+            _errorsChanged -= value;
+        }
+    }
+
+    protected virtual void OnErrorsChanged([CallerMemberName] string? propertyName = "")
+    {
+        ThrowIfDisposed();
+        _errorsChanged?.Invoke(this, new DataErrorsChangedEventArgs(propertyName));
+    }
+
+    public IEnumerable GetErrors(string? propertyName)
+    {
+        if (!string.IsNullOrEmpty(propertyName))
+        {
+            if (Errors is not null && Errors.Any(a => a.Key.Equals(propertyName)))
+            {
+                return Errors
+                    .Where(q => q.Key.Equals(propertyName))
+                    .Select(s => s.Value)
+                    .ToList();
+            }
+
+            return Enumerable.Empty<string>();
+        }
+
+        return Errors is not null ? Errors.Select(m => m.Value).ToList() : Enumerable.Empty<string>();
+    }
+
+    [JsonIgnore]
+    [DataTableIgnore]
+    [XmlIgnore]
+    [Display(AutoGenerateField = false)]
+    public bool HasErrors
+    {
+        get => Errors is not null && Errors.Any(a => a.Value.Length != 0);
+    }
+
+    public bool HasError(string property) => Errors is not null && Errors.Any(a => a.Key.Equals(property));
+    #endregion
+
     #region IDisposable & IAsyncDisposable
     // Dispose() calls Dispose(true)
     /// <summary>
@@ -262,6 +485,7 @@ public abstract class ObservableClass : IObservableClass
     public void Dispose()
     {
         Dispose(true);
+        GC.SuppressFinalize(this);
     }
 
     // The bulk of the clean-up code is implemented in Dispose(bool)
@@ -291,6 +515,11 @@ public abstract class ObservableClass : IObservableClass
             // Clear event handlers to prevent memory leaks
             // Since _propertyChanged is a field-backed event, we can simply set it to null
             _propertyChanged = null;
+
+            // Release validation state
+            Validator = null;
+            Errors = null;
+            _errorsChanged = null;
         }
 
         // free native resources if there are any.
@@ -309,6 +538,8 @@ public abstract class ObservableClass : IObservableClass
         if (_disposed)
             return;
 
+        _errorsChanged = null;
+
         //Async dispose of managed resources
         if (Properties is not null)
         {
@@ -325,6 +556,9 @@ public abstract class ObservableClass : IObservableClass
         // Clear event handlers to prevent memory leaks
         // Since _propertyChanged is a field-backed event, we can simply set it to null
         _propertyChanged = null;
+
+        Validator = null;
+        Errors?.Clear();
 
         _disposed = true;
     }

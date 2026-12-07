@@ -56,7 +56,9 @@ void Expect(string name, string expected, Func<string?> test)
 
 Console.WriteLine("Core: type activation");
 Expect("CreateInstance<T>", "0", () => TypeActivator.CreateInstance<System.Text.StringBuilder>().Length.ToString());
-Check("CreateInstance by Type", () => TypeActivator.CreateInstance(typeof(System.Text.StringBuilder)).GetType().Name);
+// The Type is only known at runtime here: CA2263 applies to compile-time types, and this scenario exists to exercise the non-generic overload.
+Type runtimeType = new System.Text.StringBuilder().GetType();
+Check("CreateInstance by runtime Type", () => TypeActivator.CreateInstance(runtimeType).GetType().Name);
 
 Console.WriteLine("Core: enum helpers");
 Expect("GetUniqueFlags", "Active", () => string.Join(",", SmokeStatus.Active.GetUniqueFlags()));

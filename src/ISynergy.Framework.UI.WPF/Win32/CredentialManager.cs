@@ -6,7 +6,7 @@ using System.Text;
 
 namespace ISynergy.Framework.UI.Win32;
 
-public static class CredentialManager
+public static partial class CredentialManager
 {
     public static Credential? ReadCredential(string resource)
     {
@@ -111,26 +111,32 @@ public static class CredentialManager
         return result;
     }
 
-    [DllImport("Advapi32.dll", EntryPoint = "CredReadW", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool CredRead(string target, CredentialTypes type, int reservedFlag, out IntPtr credentialPtr);
+    [LibraryImport("Advapi32.dll", EntryPoint = "CredReadW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredRead(string target, CredentialTypes type, int reservedFlag, out IntPtr credentialPtr);
 
-    [DllImport("Advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool CredWrite([In] ref NativeCredential userCredential, [In] UInt32 flags);
+    [LibraryImport("Advapi32.dll", EntryPoint = "CredWriteW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredWrite(ref NativeCredential userCredential, UInt32 flags);
 
-    [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern bool CredEnumerate(string? filter, int flag, out int count, out IntPtr pCredentials);
+    [LibraryImport("advapi32", EntryPoint = "CredEnumerateW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredEnumerate(string? filter, int flag, out int count, out IntPtr pCredentials);
 
-    [DllImport("Advapi32.dll", EntryPoint = "CredDeleteW", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool CredDelete(string target, CredentialTypes type, int reservedFlag);
+    [LibraryImport("Advapi32.dll", EntryPoint = "CredDeleteW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredDelete(string target, CredentialTypes type, int reservedFlag);
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    [StructLayout(LayoutKind.Sequential)]
     private struct NativeCredential
     {
         public UInt32 Flags;
         public CredentialTypes Type;
         public IntPtr TargetName;
         public IntPtr Comment;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+        // FILETIME (two DWORDs), flattened so the struct contains only unmanaged fields.
+        public UInt32 LastWrittenLow;
+        public UInt32 LastWrittenHigh;
         public UInt32 CredentialBlobSize;
         public IntPtr CredentialBlob;
         public UInt32 Persist;
@@ -140,10 +146,11 @@ public static class CredentialManager
         public IntPtr UserName;
     }
 
-    sealed class CriticalCredentialHandle : CriticalHandleZeroOrMinusOneIsInvalid
+    sealed partial class CriticalCredentialHandle : CriticalHandleZeroOrMinusOneIsInvalid
     {
-        [DllImport("Advapi32.dll", EntryPoint = "CredFree", SetLastError = true)]
-        static extern bool CredFree([In] IntPtr cred);
+        [LibraryImport("Advapi32.dll", EntryPoint = "CredFree", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CredFree(IntPtr cred);
 
         public CriticalCredentialHandle(IntPtr preexistingHandle)
         {

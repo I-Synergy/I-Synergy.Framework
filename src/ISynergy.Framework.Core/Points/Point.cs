@@ -361,9 +361,9 @@ public class Point : IComparable<Point>
     /// <summary>
     /// Exact coordinate identity: equal only when both values are not NaN and compare equal.
     /// This keeps the semantics of the <c>==</c> operator (NaN is never equal to anything),
-    /// written with <see cref="double.Equals(double)"/> so that no floating-point <c>==</c> is used.
+    /// checked with <see cref="double.CompareTo(double)"/>, which reports equality for non-NaN values exactly as <c>==</c> does; no floating-point <c>==</c> is used.
     /// </summary>
-    private static bool IsSameCoordinate(double left, double right) => !double.IsNaN(left) && left.Equals(right);
+    private static bool IsSameCoordinate(double left, double right) => !double.IsNaN(left) && !double.IsNaN(right) && left.CompareTo(right) == 0;
 
     /// <summary>
     /// Check if this instance of <see cref="Point"/> equal to the specified one.

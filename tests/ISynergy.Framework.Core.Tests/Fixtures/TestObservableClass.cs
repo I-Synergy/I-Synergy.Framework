@@ -1,7 +1,7 @@
 using ISynergy.Framework.Core.Base;
 
 namespace ISynergy.Framework.Core.Fixtures;
-internal class TestObservableClass : ObservableValidatedClass
+internal class TestObservableClass : ObservableClass
 {
     public bool IsAsyncDisposed { get; private set; }
 

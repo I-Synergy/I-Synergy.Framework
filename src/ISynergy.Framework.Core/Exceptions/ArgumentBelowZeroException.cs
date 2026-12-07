@@ -6,7 +6,6 @@ namespace ISynergy.Framework.Core.Exceptions;
 /// Implements the <see cref="ArgumentOutOfRangeException" />
 /// </summary>
 /// <seealso cref="ArgumentOutOfRangeException" />
-[Serializable]
 public class ArgumentBelowZeroException : ArgumentOutOfRangeException
 {
     /// <summary>

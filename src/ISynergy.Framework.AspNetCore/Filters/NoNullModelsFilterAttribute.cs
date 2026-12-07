@@ -31,10 +31,10 @@ public sealed class NoNullModelsFilterAttribute : ActionFilterAttribute
 
         if (context.ActionArguments.Any(arg => arg.Value is null && !optionalParameters.Contains(arg.Key)))
         {
-            var args = context.ActionArguments.Where(arg => arg.Value is null).ToList();
-            foreach (var arg in args.EnsureNotNull())
+            var names = context.ActionArguments.Where(arg => arg.Value is null).Select(arg => arg.Key).ToList();
+            foreach (var name in names.EnsureNotNull())
             {
-                context.ModelState.TryAddModelError(arg.Key, $"The {arg.Key} field is required.");
+                context.ModelState.TryAddModelError(name, $"The {name} field is required.");
             }
         }
     }
