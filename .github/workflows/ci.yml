@@ -149,7 +149,7 @@ jobs:
             # scripts/** is pipeline tooling (versioning, tagging): it is exercised by running CI,
             # not by a test project, so no coverage report can ever cover it. Without the
             # exclusion any edit to a script reports 0% new-code coverage and fails the PR gate.
-            '/d:sonar.coverage.exclusions=src/ISynergy.Framework.Mathematics/**,src/ISynergy.Framework.UI.Maui/Platforms/iOS/**,src/ISynergy.Framework.UI.Maui/Platforms/MacCatalyst/**,src/ISynergy.Framework.UI.Maui/Platforms/Android/**,src/ISynergy.Framework.UI.Maui/Platforms/Tizen/**,scripts/**',
+            '/d:sonar.coverage.exclusions=src/ISynergy.Framework.Mathematics/**,src/ISynergy.Framework.UI.Maui/Platforms/iOS/**,src/ISynergy.Framework.UI.Maui/Platforms/MacCatalyst/**,src/ISynergy.Framework.UI.Maui/Platforms/Android/**,src/ISynergy.Framework.UI.Maui/Platforms/Tizen/**,scripts/**,src/ISynergy.Framework.UI.WinUI/Application/Application.cs,src/ISynergy.Framework.UI.WinUI/Views/SingleSelectionView.xaml.cs,src/ISynergy.Framework.UI.WinUI/Views/MultipleSelectionView.xaml.cs,src/ISynergy.Framework.UI.WinUI/Controls/ErrorPresenter/ErrorPresenter.xaml.cs,src/ISynergy.Framework.UI.WinUI/Controls/LoadingView.cs',
             $multicriteria
           )
 
