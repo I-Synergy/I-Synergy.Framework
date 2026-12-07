@@ -323,16 +323,19 @@ The theme service supports:
 
 ### 5a. Settings Storage
 
-`PreferencesSettingsService<TLocalSettings, TGlobalSettings, TRoamingSettings>` stores the settings in MAUI `IPreferences`.
+`PreferencesSettingsService<TLocalSettings, TGlobalSettings>` stores the settings in MAUI `IPreferences`.
 Derive from it and keep only the parts that are specific to your application:
 
 ```csharp
-public class SettingsService : PreferencesSettingsService<LocalSettings, GlobalSettings, RoamingSettings>
+public class SettingsService : PreferencesSettingsService<LocalSettings, GlobalSettings>
 {
     public SettingsService(IMessengerService messengerService, ILogger<SettingsService> logger, IPreferences preferences)
         : base(messengerService, logger, preferences)
     {
     }
+
+    // Optional: return the application's own roaming settings. The default is an empty object.
+    protected override IRoamingSettings CreateRoamingSettings() => new RoamingSettings();
 }
 ```
 

@@ -44,6 +44,7 @@ internal class DocumentService : IDocumentService
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
     /// <returns>Task.</returns>
     /// <exception cref="Exception"></exception>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
     public Task<Stream> GenerateExcelSheetAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(SpreadsheetRequest<T> spreadsheetRequest, CancellationToken cancellationToken = default)
     {
         Argument.IsNotNull(spreadsheetRequest);

@@ -96,19 +96,7 @@ public abstract class BaseBladeService : IBladeService
                 bladeVm.SetSelectedItem(entity);
 
             // Wire up callbacks
-            if (submittedEventHandler is not null)
-            {
-                var submittedVmTypeName = typeof(TBladeViewModel).Name;
-                bladeVm.Submitted += (_, args) =>
-                    HandleBladeSubmittedAsync(args.Result, submittedEventHandler, submittedVmTypeName).SafeFireAndForget();
-            }
-
-            if (cancelledEventHandler is not null)
-            {
-                var cancelledVmTypeName = typeof(TBladeViewModel).Name;
-                bladeVm.Cancelled += (_, _) =>
-                    _ = HandleBladeCancelledAsync(cancelledEventHandler, cancelledVmTypeName).SafeFireAndForget();
-            }
+            WireBladeCallbacks(bladeVm, typeof(TBladeViewModel).Name, submittedEventHandler, cancelledEventHandler);
 
             // Platform-specific view resolution and blade setup.
             // The scope's ServiceProvider is passed so the view can be resolved
@@ -130,52 +118,83 @@ public abstract class BaseBladeService : IBladeService
                 if (open.Closed && closedEventHandler is not null)
                     _ = HandleBladeClosedAsync(closedEventHandler, typeof(TBladeViewModel).Name).SafeFireAndForget();
 
-                try
-                {
-                    scope.Dispose();
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Blade scope disposal failed for {ViewModelType}", typeof(TBladeViewModel).Name);
-                }
-
+                DisposeBladeScope(scope, typeof(TBladeViewModel).Name);
                 return;
             }
 
             // Scope cleanup when the blade closes. Registered AFTER the owner has wired its own
             // Closed handler (PrepareOwnerForBlade), so the blade is removed from the owner's
             // collection before its scope — and therefore its view model — is disposed.
-            bladeVm.Closed += (_, _) =>
-            {
-                try
-                {
-                    if (closedEventHandler is not null)
-                    {
-                        var closedVmTypeName = typeof(TBladeViewModel).Name;
-                        _ = HandleBladeClosedAsync(closedEventHandler, closedVmTypeName).SafeFireAndForget();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Blade close callback failed for {ViewModelType}", typeof(TBladeViewModel).Name);
-                }
-                finally
-                {
-                    try
-                    {
-                        scope.Dispose();
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Blade scope disposal failed for {ViewModelType}", typeof(TBladeViewModel).Name);
-                    }
-                }
-            };
+            RegisterScopeCleanup(bladeVm, scope, typeof(TBladeViewModel).Name, closedEventHandler);
         }
         catch
         {
             scope.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Wires the caller's Submitted and Cancelled callbacks to the blade view model. Each callback runs on its event and logs its failures.
+    /// </summary>
+    private void WireBladeCallbacks<TEntity>(
+        IViewModelBlade<TEntity> bladeVm,
+        string viewModelTypeName,
+        Func<TEntity, Task>? submittedEventHandler,
+        Func<Task>? cancelledEventHandler)
+    {
+        if (submittedEventHandler is not null)
+        {
+            bladeVm.Submitted += (_, args) =>
+                HandleBladeSubmittedAsync(args.Result, submittedEventHandler, viewModelTypeName).SafeFireAndForget();
+        }
+
+        if (cancelledEventHandler is not null)
+        {
+            bladeVm.Cancelled += (_, _) =>
+                _ = HandleBladeCancelledAsync(cancelledEventHandler, viewModelTypeName).SafeFireAndForget();
+        }
+    }
+
+    /// <summary>
+    /// Disposes the blade's scope when the blade closes: first the caller's Closed callback is reported, then the scope is released.
+    /// </summary>
+    private void RegisterScopeCleanup(
+        IViewModelBlade bladeVm,
+        IServiceScope scope,
+        string viewModelTypeName,
+        Func<Task>? closedEventHandler)
+    {
+        bladeVm.Closed += (_, _) =>
+        {
+            try
+            {
+                if (closedEventHandler is not null)
+                    _ = HandleBladeClosedAsync(closedEventHandler, viewModelTypeName).SafeFireAndForget();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Blade close callback failed for {ViewModelType}", viewModelTypeName);
+            }
+            finally
+            {
+                DisposeBladeScope(scope, viewModelTypeName);
+            }
+        };
+    }
+
+    /// <summary>
+    /// Disposes a blade scope. A failure is logged and does not propagate.
+    /// </summary>
+    private void DisposeBladeScope(IServiceScope scope, string viewModelTypeName)
+    {
+        try
+        {
+            scope.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Blade scope disposal failed for {ViewModelType}", viewModelTypeName);
         }
     }
 

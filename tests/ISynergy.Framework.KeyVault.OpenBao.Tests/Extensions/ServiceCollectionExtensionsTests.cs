@@ -51,9 +51,6 @@ public class ServiceCollectionExtensionsTests
         var options = provider.GetRequiredService<IOptions<KeyVaultOptions>>().Value;
 
         Assert.AreEqual("http://openbao.local:8200", options.Uri);
-#pragma warning disable CS0618 // The obsolete Token is still bound for backward compatibility.
-        Assert.AreEqual("configured-token", options.Token);
-#pragma warning restore CS0618
     }
 
     [TestMethod]

@@ -34,21 +34,6 @@ public static class EnumExtensions
     }
 
     /// <summary>
-    /// Gets the localized description of an enum value from the <see cref="LocalizedDescriptionAttribute"/> of its member.
-    /// </summary>
-    /// <typeparam name="TEnum">The enum type, known at compile time. No registration is required.</typeparam>
-    /// <param name="enumerationValue">The enumeration value.</param>
-    /// <returns>The localized attribute text, or the member name when the member has no <see cref="LocalizedDescriptionAttribute"/>.</returns>
-    public static string GetLocalizedDescription<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] TEnum>(this TEnum enumerationValue)
-        where TEnum : struct, Enum
-    {
-        var name = enumerationValue.ToString();
-        var field = typeof(TEnum).GetField(name, BindingFlags.Public | BindingFlags.Static);
-
-        return GetText<LocalizedDescriptionAttribute>(field, name, attribute => attribute.Description);
-    }
-
-    /// <summary>
     /// Gets the description of an enum value whose type is only known as <see cref="Enum"/>.
     /// </summary>
     /// <param name="enumerationValue">The enumeration value.</param>
@@ -61,6 +46,21 @@ public static class EnumExtensions
     {
         TryGetDescription(enumerationValue, out var description);
         return description;
+    }
+
+    /// <summary>
+    /// Gets the localized description of an enum value from the <see cref="LocalizedDescriptionAttribute"/> of its member.
+    /// </summary>
+    /// <typeparam name="TEnum">The enum type, known at compile time. No registration is required.</typeparam>
+    /// <param name="enumerationValue">The enumeration value.</param>
+    /// <returns>The localized attribute text, or the member name when the member has no <see cref="LocalizedDescriptionAttribute"/>.</returns>
+    public static string GetLocalizedDescription<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] TEnum>(this TEnum enumerationValue)
+        where TEnum : struct, Enum
+    {
+        var name = enumerationValue.ToString();
+        var field = typeof(TEnum).GetField(name, BindingFlags.Public | BindingFlags.Static);
+
+        return GetText<LocalizedDescriptionAttribute>(field, name, attribute => attribute.Description);
     }
 
     /// <summary>

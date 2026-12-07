@@ -42,21 +42,6 @@ public static class ResultExtensions
     }
 
     /// <summary>
-    /// Deserializes the response content as a <see cref="PaginatedResult{T}"/>.
-    /// </summary>
-    /// <typeparam name="T">The result item type.</typeparam>
-    /// <param name="response">The HTTP response message.</param>
-    /// <returns>A <see cref="PaginatedResult{T}"/> deserialized from the response body, or <c>null</c> if deserialization fails.</returns>
-    [RequiresUnreferencedCode("Uses the reflection-based JSON resolver; use the JsonTypeInfo overload when trimming.")]
-    [RequiresDynamicCode("Uses the reflection-based JSON resolver; use the JsonTypeInfo overload when publishing with Native AOT.")]
-    public static async Task<PaginatedResult<T>?> ToPaginatedResult<T>(this HttpResponseMessage response)
-    {
-        var responseAsString = await response.Content.ReadAsStringAsync();
-        var responseObject = JsonSerializer.Deserialize<PaginatedResult<T>>(responseAsString, DefaultJsonSerializers.CreateWeb());
-        return responseObject;
-    }
-
-    /// <summary>
     /// Deserializes the response content as a <see cref="Result{T}"/> using source-generated metadata. Trim- and AOT-safe.
     /// </summary>
     /// <typeparam name="T">The result value type.</typeparam>
@@ -81,6 +66,21 @@ public static class ResultExtensions
     {
         var responseAsString = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         return JsonSerializer.Deserialize(responseAsString, jsonTypeInfo);
+    }
+
+    /// <summary>
+    /// Deserializes the response content as a <see cref="PaginatedResult{T}"/>.
+    /// </summary>
+    /// <typeparam name="T">The result item type.</typeparam>
+    /// <param name="response">The HTTP response message.</param>
+    /// <returns>A <see cref="PaginatedResult{T}"/> deserialized from the response body, or <c>null</c> if deserialization fails.</returns>
+    [RequiresUnreferencedCode("Uses the reflection-based JSON resolver; use the JsonTypeInfo overload when trimming.")]
+    [RequiresDynamicCode("Uses the reflection-based JSON resolver; use the JsonTypeInfo overload when publishing with Native AOT.")]
+    public static async Task<PaginatedResult<T>?> ToPaginatedResult<T>(this HttpResponseMessage response)
+    {
+        var responseAsString = await response.Content.ReadAsStringAsync();
+        var responseObject = JsonSerializer.Deserialize<PaginatedResult<T>>(responseAsString, DefaultJsonSerializers.CreateWeb());
+        return responseObject;
     }
 
     /// <summary>

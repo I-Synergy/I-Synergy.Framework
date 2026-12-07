@@ -8,7 +8,7 @@ namespace ISynergy.Framework.UI.Controls;
 /// <c>RelativeSource TemplatedParent</c>, are emitted as string-path bindings, which the trimmer cannot analyse. The
 /// typed bindings declared here are compiled.
 /// </remarks>
-internal sealed class TemplatedParentSizedBorder : Border
+internal sealed partial class TemplatedParentSizedBorder : Border
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="TemplatedParentSizedBorder"/> class.

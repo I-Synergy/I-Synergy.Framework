@@ -59,7 +59,8 @@ public static class ServiceCollectionExtensions
         where TResource : class
 #pragma warning restore S2436
     {
-        AddFrameworkServices<TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(services, configuration, infoService);
+        AddFrameworkServices<TContext, TCommonServices, TSettingsService>(services, configuration, infoService, LoadLanguageResources<TResource>());
+        services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
         services.RegisterFrameworkViewModels();
 
         action.Invoke(services);
@@ -108,7 +109,8 @@ public static class ServiceCollectionExtensions
         where TResource : class
 #pragma warning restore S2436
     {
-        AddFrameworkServices<TContext, TCommonServices, TExceptionHandlerService, TSettingsService, TResource>(services, configuration, infoService);
+        AddFrameworkServices<TContext, TCommonServices, TSettingsService>(services, configuration, infoService, LoadLanguageResources<TResource>());
+        services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
 
         services.RegisterAssemblies(assembly, assemblyFilter);
 
@@ -120,17 +122,14 @@ public static class ServiceCollectionExtensions
     private static void AddFrameworkServices<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
-        TResource>(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService>(
         IServiceCollection services,
         IConfiguration configuration,
-        IInfoService infoService)
+        IInfoService infoService,
+        ILanguageService languageService)
         where TContext : class, IContext
         where TCommonServices : class, ICommonServices
-        where TExceptionHandlerService : class, IExceptionHandlerService
         where TSettingsService : class, ISettingsService
-        where TResource : class
     {
         services.AddOptions();
 
@@ -152,9 +151,6 @@ public static class ServiceCollectionExtensions
             options.MicrosoftClarityProjectId = analyticSection[nameof(AnalyticOptions.MicrosoftClarityProjectId)];
         });
 
-        var languageService = LanguageService.Default;
-        languageService.AddResourceManager(typeof(TResource));
-
         services.TryAddSingleton<IInfoService>(s => infoService);
         services.TryAddSingleton<ILanguageService>(s => languageService);
         services.TryAddSingleton<ISupportedCulturesService>(s =>
@@ -164,8 +160,6 @@ public static class ServiceCollectionExtensions
 
         services.TryAddScoped<TContext>();
         services.TryAddScoped<IContext>(s => s.GetRequiredService<TContext>());
-
-        services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
 
         services.TryAddScoped<ISettingsService, TSettingsService>();
         services.TryAddScoped<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
@@ -186,6 +180,17 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IFormFactorService, FormFactorService>();
         services.TryAddSingleton<RequestCancellationService>();
         services.TryAddScoped<IThemeService, ThemeService>();
+    }
+
+    /// <summary>
+    /// Adds the application's resource manager to the shared language service.
+    /// </summary>
+    private static ILanguageService LoadLanguageResources<TResource>()
+        where TResource : class
+    {
+        var languageService = LanguageService.Default;
+        languageService.AddResourceManager(typeof(TResource));
+        return languageService;
     }
 
     /// <summary>

@@ -14,6 +14,11 @@ public interface IDocumentService
     /// <param name="spreadsheetRequest"></param>
     /// <param name="cancellationToken"></param>
     /// <returns></returns>
+    /// <remarks>
+    /// The sheet's columns come from the public properties of <typeparamref name="T"/>, and the column types are not
+    /// annotated, so the implementation is not trim-compatible.
+    /// </remarks>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
     Task<Stream> GenerateExcelSheetAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(SpreadsheetRequest<T> spreadsheetRequest, CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -37,7 +37,7 @@ public partial class EnumCollection : MarkupExtension
     protected override object ProvideValue(IXamlServiceProvider serviceProvider)
     {
         if (EnumType is not { IsEnum: true })
-            throw new ArgumentException("EnumType must be set to an enum type.", nameof(EnumType));
+            throw new InvalidOperationException("EnumType must be set to an enum type.");
 
         return EnumUtility.GetValues(EnumType).ToList();
     }

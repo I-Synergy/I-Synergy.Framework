@@ -12,4 +12,9 @@
     <ProjectReference Include="..\ISynergy.Framework.Core\ISynergy.Framework.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The OpenBao provider reads the internal backing store of the legacy KeyVaultOptions.Token. -->
+    <InternalsVisibleTo Include="ISynergy.Framework.KeyVault.OpenBao" />
+  </ItemGroup>
+
 </Project>

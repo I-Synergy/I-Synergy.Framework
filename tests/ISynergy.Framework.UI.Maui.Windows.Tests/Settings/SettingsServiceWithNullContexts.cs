@@ -10,7 +10,7 @@ namespace ISynergy.Framework.UI.Maui.Settings;
 /// <summary>
 /// The round-trip settings service constructed with a <c>null</c> context array, as a caller that passes none can do.
 /// </summary>
-internal sealed class SettingsServiceWithNullContexts : PreferencesSettingsService<SmokeRoundTripSettings, SmokeGlobalSettings, SmokeRoamingSettings>
+internal sealed class SettingsServiceWithNullContexts : PreferencesSettingsService<SmokeRoundTripSettings, SmokeGlobalSettings>
 {
     public SettingsServiceWithNullContexts(IMessengerService messengerService, ILogger logger, IPreferences preferences)
         : base(messengerService, logger, preferences, (JsonSerializerContext[])null!)

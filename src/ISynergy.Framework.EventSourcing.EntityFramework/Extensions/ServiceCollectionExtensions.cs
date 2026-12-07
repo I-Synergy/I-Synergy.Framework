@@ -161,20 +161,7 @@ public static class ServiceCollectionExtensions
     [RequiresUnreferencedCode("Enumerates the types of the given assemblies by reflection.")]
     private static (Dictionary<string, Type> ReadNames, Dictionary<Type, string> WriteNames) ScanEventTypes(Assembly[] assemblies)
     {
-        var candidates = new List<Type>();
-        foreach (var assembly in assemblies)
-        {
-            foreach (var type in assembly.GetTypes())
-            {
-                if (type is { IsClass: true, IsAbstract: false, IsGenericType: false } && typeof(IDomainEvent).IsAssignableFrom(type))
-                    candidates.Add(type);
-            }
-        }
-
-        var types = candidates
-            .Distinct()
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
-            .ToList();
+        var types = CollectEventTypes(assemblies);
 
         var readNames = new Dictionary<string, Type>(StringComparer.Ordinal);
         var writeNames = new Dictionary<Type, string>();
@@ -186,6 +173,29 @@ public static class ServiceCollectionExtensions
             writeNames.Add(type, type.FullName!);
         }
 
+        AddShortNames(types, readNames);
+
+        return (readNames, writeNames);
+    }
+
+    /// <summary>
+    /// Returns the concrete, non-generic event types of <paramref name="assemblies"/>, distinct and ordered by full name.
+    /// </summary>
+    [RequiresUnreferencedCode("Enumerates the types of the given assemblies by reflection.")]
+    private static List<Type> CollectEventTypes(Assembly[] assemblies) =>
+        assemblies
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => type is { IsClass: true, IsAbstract: false, IsGenericType: false } && typeof(IDomainEvent).IsAssignableFrom(type))
+            .Distinct()
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
+    /// Adds the short name of each type that has one, unless the short name is shared by two types.
+    /// </summary>
+    /// <exception cref="ArgumentException">A short name is the full name of a different type.</exception>
+    private static void AddShortNames(List<Type> types, Dictionary<string, Type> readNames)
+    {
         foreach (var group in types.GroupBy(type => type.Name, StringComparer.Ordinal))
         {
             // An ambiguous short name is omitted: it would not identify one type.
@@ -205,7 +215,5 @@ public static class ServiceCollectionExtensions
 
             readNames.Add(group.Key, type);
         }
-
-        return (readNames, writeNames);
     }
 }

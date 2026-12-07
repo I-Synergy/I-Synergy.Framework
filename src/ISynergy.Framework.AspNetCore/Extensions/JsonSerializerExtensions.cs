@@ -42,27 +42,6 @@ public static class JsonSerializerExtensions
         options.TypeInfoResolver = context;
     }
 
-    private static void CopySettings(JsonSerializerOptions options, JsonSerializerOptions defaultOptions)
-    {
-        // Copy all properties and settings from the default options
-        options.PropertyNamingPolicy = defaultOptions.PropertyNamingPolicy;
-        options.DefaultIgnoreCondition = defaultOptions.DefaultIgnoreCondition;
-        options.PropertyNameCaseInsensitive = defaultOptions.PropertyNameCaseInsensitive;
-        options.NumberHandling = defaultOptions.NumberHandling;
-        options.DictionaryKeyPolicy = defaultOptions.DictionaryKeyPolicy;
-        options.WriteIndented = defaultOptions.WriteIndented;
-        options.ReadCommentHandling = defaultOptions.ReadCommentHandling;
-        options.ReferenceHandler = defaultOptions.ReferenceHandler;
-
-        // Clear existing converters and add all converters from the default options
-        options.Converters.Clear();
-
-        foreach (var converter in defaultOptions.Converters.EnsureNotNull())
-        {
-            options.Converters.Add(converter);
-        }
-    }
-
     /// <summary>
     /// Applies the default JSON serializer options to MVC JsonOptions
     /// </summary>
@@ -111,6 +90,27 @@ public static class JsonSerializerExtensions
     public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Http.Json.JsonOptions options, JsonSerializerContext context)
     {
         options.SerializerOptions.ApplyDefaultJsonSerializerOptions(context);
+    }
+
+    private static void CopySettings(JsonSerializerOptions options, JsonSerializerOptions defaultOptions)
+    {
+        // Copy all properties and settings from the default options
+        options.PropertyNamingPolicy = defaultOptions.PropertyNamingPolicy;
+        options.DefaultIgnoreCondition = defaultOptions.DefaultIgnoreCondition;
+        options.PropertyNameCaseInsensitive = defaultOptions.PropertyNameCaseInsensitive;
+        options.NumberHandling = defaultOptions.NumberHandling;
+        options.DictionaryKeyPolicy = defaultOptions.DictionaryKeyPolicy;
+        options.WriteIndented = defaultOptions.WriteIndented;
+        options.ReadCommentHandling = defaultOptions.ReadCommentHandling;
+        options.ReferenceHandler = defaultOptions.ReferenceHandler;
+
+        // Clear existing converters and add all converters from the default options
+        options.Converters.Clear();
+
+        foreach (var converter in defaultOptions.Converters.EnsureNotNull())
+        {
+            options.Converters.Add(converter);
+        }
     }
 
     /// <summary>

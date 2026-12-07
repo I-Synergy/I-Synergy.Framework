@@ -11,7 +11,7 @@ namespace ISynergy.Framework.UI.Markup;
 /// There is exactly one entry per key. Each subscribes once to <see cref="LocalizedStrings.Default"/>, so the number of
 /// subscriptions is bounded by the number of distinct keys and not by the number of bound elements.
 /// </remarks>
-internal sealed class LocalizedStringEntry : INotifyPropertyChanged
+internal sealed partial class LocalizedStringEntry : INotifyPropertyChanged
 {
     private static readonly ConcurrentDictionary<string, Lazy<LocalizedStringEntry>> _entries = new(StringComparer.Ordinal);
 

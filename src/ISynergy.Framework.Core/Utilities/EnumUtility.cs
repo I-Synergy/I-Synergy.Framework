@@ -43,8 +43,13 @@ public static class EnumUtility
         if (!enumType.IsEnum)
             throw new ArgumentException($"Type '{enumType}' is not an enum type.", nameof(enumType));
 
+        return GetEnumValues(enumType);
+    }
+
+    private static IEnumerable<Enum> GetEnumValues(Type enumType)
+    {
         foreach (var underlying in Enum.GetValuesAsUnderlyingType(enumType))
-            yield return (Enum)Enum.ToObject(enumType, underlying!);
+            yield return (Enum)Enum.ToObject(enumType, underlying);
     }
 
     /// <summary>

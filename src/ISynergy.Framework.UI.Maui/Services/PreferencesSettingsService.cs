@@ -19,7 +19,6 @@ namespace ISynergy.Framework.UI.Services;
 /// </summary>
 /// <typeparam name="TLocalSettings">The local settings type. Its public read-write properties are the stored settings.</typeparam>
 /// <typeparam name="TGlobalSettings">The global settings type. Only <see cref="IGlobalSettings.IsFirstRun"/> is stored.</typeparam>
-/// <typeparam name="TRoamingSettings">The roaming settings type. Roaming settings are not stored by this service.</typeparam>
 /// <remarks>
 /// <para>
 /// <b>Storage.</b> Each setting is stored under its property name. <see cref="bool"/>, <see cref="int"/>,
@@ -41,12 +40,10 @@ namespace ISynergy.Framework.UI.Services;
 /// </remarks>
 public abstract class PreferencesSettingsService<
     [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TLocalSettings,
-    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TGlobalSettings,
-    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TRoamingSettings>
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] TGlobalSettings>
     : ISettingsService, IReloadable
     where TLocalSettings : class, ILocalSettings, new()
     where TGlobalSettings : class, IGlobalSettings, new()
-    where TRoamingSettings : class, IRoamingSettings, new()
 {
     private const string IsFirstRunKey = nameof(IGlobalSettings.IsFirstRun);
 
@@ -55,11 +52,11 @@ public abstract class PreferencesSettingsService<
     private readonly JsonSerializerContext[] _additionalContexts;
 
     private readonly TLocalSettings _localSettings;
-    private TRoamingSettings? _roamingSettings;
+    private IRoamingSettings? _roamingSettings;
     private TGlobalSettings? _globalSettings;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="PreferencesSettingsService{TLocalSettings, TGlobalSettings, TRoamingSettings}"/> class.
+    /// Initializes a new instance of the <see cref="PreferencesSettingsService{TLocalSettings, TGlobalSettings}"/> class.
     /// </summary>
     /// <param name="messengerService">The messenger. The settings reload when a user signs in.</param>
     /// <param name="logger">The logger. Failures are logged with the name of the setting.</param>
@@ -79,7 +76,7 @@ public abstract class PreferencesSettingsService<
         _additionalContexts = additionalContexts ?? [];
 
         _localSettings = new TLocalSettings();
-        _roamingSettings = new TRoamingSettings();
+        _roamingSettings = CreateRoamingSettings();
         _globalSettings = new TGlobalSettings();
 
         _logger.LogTrace("{ServiceType} instance created", GetType().Name);
@@ -94,16 +91,21 @@ public abstract class PreferencesSettingsService<
     public TLocalSettings LocalSettings => _localSettings;
 
     /// <summary>Gets the roaming settings, or <c>null</c> after <see cref="ClearSettings"/>.</summary>
-    public TRoamingSettings RoamingSettings => _roamingSettings!;
+    public IRoamingSettings RoamingSettings => _roamingSettings!;
 
     /// <summary>Gets the global settings, or <c>null</c> after <see cref="ClearSettings"/>.</summary>
     public TGlobalSettings GlobalSettings => _globalSettings!;
 
     ILocalSettings ISettingsService.LocalSettings => _localSettings;
 
-    IRoamingSettings ISettingsService.RoamingSettings => _roamingSettings!;
-
     IGlobalSettings ISettingsService.GlobalSettings => _globalSettings!;
+
+    /// <summary>
+    /// Creates the roaming settings object that <see cref="RoamingSettings"/> returns. The base class stores no roaming
+    /// setting, so the default is an empty object. Override to return the application's own roaming settings type.
+    /// </summary>
+    /// <returns>The roaming settings object.</returns>
+    protected virtual IRoamingSettings CreateRoamingSettings() => new NotStoredRoamingSettings();
 
     /// <summary>
     /// Resolves the JSON metadata for a type that is stored as JSON. The framework's own types are resolved first, then the

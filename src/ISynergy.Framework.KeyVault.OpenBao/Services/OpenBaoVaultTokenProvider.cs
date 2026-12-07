@@ -57,11 +57,9 @@ public sealed class OpenBaoVaultTokenProvider(
     /// </exception>
     public string GetToken()
     {
-        // 1. Explicit token in options (Obsolete but supported for backward compatibility).
-        //    Suppress the obsolete warning here because this class is explicitly the consumer of that property.
-#pragma warning disable CS0618
-        var token = keyVaultOptions.Value.Token;
-#pragma warning restore CS0618
+        // 1. Explicit token in options, kept for backward compatibility. It is read from the internal backing
+        //    store, because the public Token property is obsolete and the library must not use it.
+        var token = keyVaultOptions.Value.LegacyToken;
 
         if (!string.IsNullOrWhiteSpace(token))
             return token;

@@ -89,6 +89,14 @@ public static class ResourceUtility
         if (target.IsEnum)
             return Enum.TryParse(target, value, ignoreCase: true, out var member) ? member : null;
 
+        // The three groups are disjoint, and a type of one group yields null from the others.
+        return TryConvertMauiType(value, target)
+            ?? TryConvertSystemType(value, target)
+            ?? ConvertPrimitive(value, target);
+    }
+
+    private static object? TryConvertMauiType(string value, Type target)
+    {
         if (target == typeof(Color))
             return new ColorTypeConverter().ConvertFromString(null, CultureInfo.InvariantCulture, value);
 
@@ -98,6 +106,11 @@ public static class ResourceUtility
         if (target == typeof(CornerRadius))
             return new CornerRadiusTypeConverter().ConvertFromString(null, CultureInfo.InvariantCulture, value);
 
+        return null;
+    }
+
+    private static object? TryConvertSystemType(string value, Type target)
+    {
         if (target == typeof(Guid))
             return Guid.TryParse(value, out var guid) ? guid : null;
 
@@ -107,11 +120,14 @@ public static class ResourceUtility
         if (target == typeof(Uri))
             return Uri.TryCreate(value, UriKind.RelativeOrAbsolute, out var uri) ? uri : null;
 
-        // Numbers, booleans, characters and dates. The current culture is what the type converters used.
-        return typeof(IConvertible).IsAssignableFrom(target)
+        return null;
+    }
+
+    // Numbers, booleans, characters and dates. The current culture is what the type converters used.
+    private static object? ConvertPrimitive(string value, Type target) =>
+        typeof(IConvertible).IsAssignableFrom(target)
             ? System.Convert.ChangeType(value.Trim(), target, CultureInfo.CurrentCulture)
             : null;
-    }
 
     public static T? FindResource<T>(this ResourceDictionary resources, string resourceKey)
     {

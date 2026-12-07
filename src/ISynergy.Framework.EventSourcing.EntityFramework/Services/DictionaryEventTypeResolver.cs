@@ -29,7 +29,7 @@ public sealed class DictionaryEventTypeResolver : IEventTypeResolver
 {
     private readonly IReadOnlyDictionary<string, Type> _readNames;
     private readonly IReadOnlyDictionary<Type, string> _writeNames;
-    private readonly IReadOnlyDictionary<Type, string[]> _namesByType;
+    private readonly Dictionary<Type, string[]> _namesByType;
 
     /// <summary>
     /// Initializes a new instance of <see cref="DictionaryEventTypeResolver"/>. Every key is a read name and the write
@@ -92,7 +92,7 @@ public sealed class DictionaryEventTypeResolver : IEventTypeResolver
         return [writeName, .. _namesByType[eventType].Where(name => !string.Equals(name, writeName, StringComparison.Ordinal))];
     }
 
-    private static IReadOnlyDictionary<Type, string> WriteNamesFromKeys(IReadOnlyDictionary<string, Type> typeMap)
+    private static Dictionary<Type, string> WriteNamesFromKeys(IReadOnlyDictionary<string, Type> typeMap)
     {
         ArgumentNullException.ThrowIfNull(typeMap);
 

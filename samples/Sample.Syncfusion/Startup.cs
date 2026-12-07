@@ -1,5 +1,6 @@
 using ISynergy.Framework.Documents.Abstractions.Services;
 using ISynergy.Framework.Documents.Models;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Sample.Syncfusion;
 
@@ -11,6 +12,7 @@ public class Startup(IDocumentService documentService)
     /// <summary>
     /// run as an asynchronous operation.
     /// </summary>
+    [RequiresUnreferencedCode("The sample writes an Excel sheet, whose columns come from the item type's public properties.")]
     public async Task RunAsync()
     {
         Console.WriteLine("Syncfusion implementation started...");

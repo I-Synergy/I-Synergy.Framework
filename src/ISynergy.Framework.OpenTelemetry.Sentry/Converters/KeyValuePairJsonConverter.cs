@@ -145,7 +145,12 @@ public sealed class KeyValuePairJsonConverter<TKey, TValue> : JsonConverter<KeyV
             return (T)(object)document.RootElement.Clone();
         }
 
+#if NET11_0_OR_GREATER
+        return JsonSerializer.Deserialize(ref reader, options.GetTypeInfo<T>());
+#else
+        // The generic GetTypeInfo<T>() is not available before .NET 11.
         return JsonSerializer.Deserialize(ref reader, (JsonTypeInfo<T>)options.GetTypeInfo(typeof(T)));
+#endif
     }
 
     private static void WriteValue<T>(Utf8JsonWriter writer, T value, JsonSerializerOptions options)

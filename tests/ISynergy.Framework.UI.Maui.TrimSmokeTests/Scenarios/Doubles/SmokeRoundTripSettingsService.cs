@@ -9,7 +9,7 @@ namespace ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles;
 /// The derived settings service the round-trip scenarios use. It supplies the application's own context for
 /// <see cref="SmokeAppInfo"/>; every other type is covered by the framework.
 /// </summary>
-public sealed class SmokeRoundTripSettingsService : PreferencesSettingsService<SmokeRoundTripSettings, SmokeGlobalSettings, SmokeRoamingSettings>
+public sealed class SmokeRoundTripSettingsService : PreferencesSettingsService<SmokeRoundTripSettings, SmokeGlobalSettings>
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="SmokeRoundTripSettingsService"/> class.

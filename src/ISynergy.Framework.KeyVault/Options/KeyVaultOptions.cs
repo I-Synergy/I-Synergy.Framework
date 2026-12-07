@@ -25,6 +25,16 @@ public class KeyVaultOptions
     // S1133: kept for backward compatibility; applications still bind existing configuration files.
     #pragma warning disable S1133 // obsolete public API kept for backward compatibility
     [Obsolete("Source the Vault token from the VAULT_TOKEN environment variable or an IVaultTokenProvider. Storing tokens in configuration is a security risk.")]
-    public string Token { get; set; } = string.Empty;
+    public string Token
+    {
+        get => LegacyToken;
+        set => LegacyToken = value;
+    }
+
+    /// <summary>
+    /// Backing store of the obsolete <see cref="Token"/>. Internal: only the OpenBao provider reads and binds it, so the
+    /// legacy configuration keeps working without the library itself using an obsolete member.
+    /// </summary>
+    internal string LegacyToken { get; set; } = string.Empty;
     #pragma warning restore S1133
 }
