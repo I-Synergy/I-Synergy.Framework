@@ -1,0 +1,198 @@
+---
+name: isynergy-framework-aspnetcore
+description: "I-Synergy Framework: Use when a project hosts an ASP.NET Core app with ISynergy.Framework.AspNetCore and its add-ons - ISynergy.Framework.AspNetCore.Authentication, .Globalization, .Monitoring or .MultiTenancy. Typical requests - register the default health endpoints and JSON options, add the global exception handler, resolve the current tenant from JWT claims, configure request cultures, configure JWT or password validation options, or explain why a framework filter or endpoint behaves as it does. Key type names - AddDefaultHealthPolicies, MapDefaultHealthEndpoints, ConfigureDefaultJsonSerialization, GlobalExceptionHandler, AddMultiTenancyIntegration, UseMultiTenancyMiddleware, TenantContext, ITenantService, AddGlobalization, UseGlobalization, JwtOptions, IdentityPasswordValidator."
+---
+
+# ASP.NET Core
+
+## Packages
+
+- `ISynergy.Framework.AspNetCore`: default health endpoints, JSON options for minimal APIs, the global exception handler, a request-to-HTTP proxy helper, MVC filters, a model binder, and options classes. It has no single `Add...` call for the whole stack; each feature is registered separately.
+- `ISynergy.Framework.AspNetCore.Authentication`: `JwtOptions` with `JwtOptionsValidator`, `IdentityPasswordOptions` with `IdentityPasswordValidator<TUser>`, and `ClaimNotFoundExceptionFilterAttribute`. It registers nothing; the application registers each type.
+- `ISynergy.Framework.AspNetCore.Globalization`: request culture from the route, query string, cookie or `Accept-Language`.
+- `ISynergy.Framework.AspNetCore.Monitoring`: a SignalR hub at `/monitor`. The `isynergy-framework-observability` skill covers publishing and the client.
+- `ISynergy.Framework.AspNetCore.MultiTenancy`: resolves the tenant and user name from the authenticated principal into `TenantContext` and `ITenantService`.
+
+Targets net10.0 and net11.0. `AspNetCore`, `.Authentication`, `.Globalization` and `.MultiTenancy` are Native AOT compatible. `.Monitoring` does not declare Native AOT compatibility. The reflection-based JSON overloads are not trim-safe; pass a `JsonSerializerContext`. The JWT example binds its section with `Bind`, which is reflection-based; for Native AOT, read the section by hand.
+
+## Version
+
+No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`). Check the installed package's CHANGELOG entry before relying on a detail below.
+
+Breaking changes in the `Unreleased` section of CHANGELOG.md that affect these libraries:
+
+- `CORSOptions` is renamed `CorsOptions` (same members).
+- `AddControllerWithDefaultJsonSerialization` (both overloads) is removed. For MVC use `services.AddControllers().AddJsonOptions(o => o.ApplyDefaultJsonSerializerOptions(MyContext.Default))`.
+- `ConfigureDefaultJsonSerialization(services, bool)` is removed. Call the one-argument or context overload.
+- `AzureOptions` and `KeyVaultOptions` are removed.
+- `AddDefaultHealthPolicies()` is new. Without it, an app that calls `UseRequestTimeouts()` gets `InvalidOperationException` ("The requested timeout policy 'HealthChecks' is not available.") for `/health` and `/alive`.
+
+## Default endpoints and JSON
+
+Usings for the snippets below:
+
+<!-- example: aspnetcore.usings -->
+```csharp
+using System.Diagnostics.CodeAnalysis;
+using ISynergy.Framework.AspNetCore.Authentication.Options;
+using ISynergy.Framework.AspNetCore.Authentication.Validators;
+using ISynergy.Framework.AspNetCore.Extensions;
+using ISynergy.Framework.AspNetCore.Globalization.Extensions;
+using ISynergy.Framework.AspNetCore.Handlers;
+using ISynergy.Framework.AspNetCore.MultiTenancy;
+using ISynergy.Framework.AspNetCore.MultiTenancy.Extensions;
+using ISynergy.Framework.Core.Abstractions.Services;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+```
+
+<!-- example: aspnetcore.defaults -->
+```csharp
+builder.Services.ConfigureDefaultJsonSerialization(ExampleJsonContext.Default);
+builder.Services.AddDefaultHealthPolicies();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+```
+
+<!-- example: aspnetcore.pipeline -->
+```csharp
+app.UseExceptionHandler();
+app.UseRequestTimeouts();
+app.MapDefaultHealthEndpoints();
+```
+
+The source-generated context type used above:
+
+<!-- example: aspnetcore.json-context -->
+```csharp
+[JsonSerializable(typeof(ItemResponse))]
+internal sealed partial class ExampleJsonContext : JsonSerializerContext
+{
+}
+
+public sealed record ItemResponse(Guid Id, string Name);
+```
+
+- `MapDefaultHealthEndpoints()` maps `/health` (all checks must pass) and `/alive` (only checks tagged `live`). Both answer 200 or 503 with `text/plain`. It uses the output cache and request timeout policy named `HealthChecks`, so call `AddDefaultHealthPolicies()` before `Build()` when the timeout middleware is used.
+- `ConfigureDefaultJsonSerialization(services)` configures only minimal API JSON, and it is reflection-based. Prefer the `JsonSerializerContext` overload; every serialized type must appear on the context.
+- `GlobalExceptionHandler` returns a 500 `ProblemDetails` for any unhandled exception, with the trace identifier and no exception message. A cancelled request (client gone) writes nothing and is logged at Debug.
+- `MapTelemetryHealthChecks(path)` (on `IApplicationBuilder`) writes each check's description and `Data` as JSON. Do not map it on an anonymous route if a check puts internal details in `Data`.
+
+## Multi-tenancy
+
+<!-- example: aspnetcore.tenancy.registration -->
+```csharp
+builder.AddMultiTenancyIntegration(options =>
+{
+    options.TenantIdClaimType = "tenant";
+    options.UsernameClaimType = "username";
+    options.RequireTenant = true;
+});
+```
+
+<!-- example: aspnetcore.tenancy.pipeline -->
+```csharp
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMultiTenancyMiddleware();
+```
+
+<!-- example: aspnetcore.tenancy.read -->
+```csharp
+Guid tenantId = tenants.TenantId;
+if (tenantId == Guid.Empty)
+    throw new InvalidOperationException("No tenant is resolved for this request.");
+
+return tenantId;
+```
+
+<!-- example: aspnetcore.tenancy.impersonate -->
+```csharp
+using IDisposable scope = TenantContext.Use(tenantId, "background-worker");
+await work(cancellationToken);
+```
+
+- The middleware reads only authenticated principals. It must run after `UseAuthentication()` and `UseAuthorization()`.
+- With `RequireTenant` true (the default), an authenticated principal without a valid tenant claim throws `InvalidOperationException`, which the exception handler turns into a 500. This check runs only when the middleware sees an authenticated user. If the middleware is registered before authentication, nothing is resolved and nothing is reported, so check the order.
+- The tenant claim must be a GUID. A value that does not parse is treated as missing, and `TenantIdFallbackClaimType` is then consulted. Configure a fallback only if it carries the tenant identifier.
+- `TenantContext` is an `AsyncLocal` store. The middleware sets it and does not reset it, so read it only in code that runs after the middleware has resolved the request.
+- `TenantContext.Use(tenantId)` sets the tenant for a background scope and restores the previous values on dispose. Its default user name is `System`.
+- The claim names in the middleware are configurable, but `ISynergy.Framework.Core` helpers (`GetTenantId()`, `GetUserId()`) and the monitor hub read the fixed claim `tenant`. Use `tenant` as the tenant claim type, or those helpers fail for the same principal.
+- `GetTenantId()` and `GetSingleClaim` reject a principal with two tenant claims. The middleware takes the first one.
+
+## Globalization
+
+<!-- example: aspnetcore.globalization.registration -->
+```csharp
+builder.AddGlobalization();
+```
+
+<!-- example: aspnetcore.globalization.pipeline -->
+```csharp
+app.UseGlobalization();
+```
+
+```json
+{
+  "GlobalizationOptions": {
+    "DefaultCulture": "en-US",
+    "SupportedCultures": [ "en-US", "nl-NL" ],
+    "ProviderType": "Cookie"
+  }
+}
+```
+
+- `ProviderType` (`Route`, `QueryString`, `Cookie`, `AcceptLanguageHeader`) sets the order of the request culture providers. Route is the default.
+- The route provider answers for every request: when the first path segment is not a supported culture, it returns `DefaultCulture`. Because the framework stops at the first provider that returns a result, providers placed after the route provider never run. With the default `Route` the query string, cookie and `Accept-Language` are ignored. With `Cookie`, `QueryString` and `AcceptLanguageHeader` the route provider is second, so the providers after it are ignored. Verify the culture a request gets before relying on a fallback.
+- Options are read once when the pipeline is built. Restart after a change.
+- `CultureRouteConstraint` is registered in DI but is not added to the route constraint map. Add it yourself if you use culture route segments.
+
+## Authentication options
+
+<!-- example: aspnetcore.authentication.password -->
+```csharp
+services.Configure<IdentityOptions>(options => options.Password.RequiredLength = 12);
+services.Configure<IdentityPasswordOptions>(options =>
+    options.RequiredRegexMatch = new Regex("[^a-zA-Z0-9]", RegexOptions.None, TimeSpan.FromMilliseconds(100)));
+services.AddScoped<IPasswordValidator<IdentityUser>, IdentityPasswordValidator<IdentityUser>>();
+```
+
+<!-- example: aspnetcore.authentication.jwt -->
+```csharp
+services.AddOptions<JwtOptions>()
+    .Bind(configuration.GetSection("Jwt"))
+    .ValidateOnStart();
+services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
+```
+
+- `JwtOptions` has `SymmetricKeySecret` (at least 32 characters, checked for length only), `Issuer` and `Audience` (checked for non-empty). Source the secret from a secret store, never from `appsettings.json`. The library does not create or validate tokens: `IJwtTokenService` is an interface with no implementation in the package, and `JwtOptionsValidator` is not registered by any extension method.
+- `IdentityPasswordValidator<TUser>` adds one check: the password must match `IdentityPasswordOptions.RequiredRegexMatch`. Its inherited `PasswordOptions` members (length, digits, and so on) are not what the base validator enforces; set those on `IdentityOptions.Password`. The validator is added next to the framework's default validator, and both run.
+- `ClaimNotFoundExceptionFilterAttribute` turns a `ClaimAuthorizationException` into a challenge. Apply it to MVC controllers or actions only.
+
+## Filters and helpers
+
+- `ValidateModelFilterAttribute` returns 400 when `ModelState` is invalid. `NoNullModelsFilterAttribute` adds a model error for each null argument, including optional ones that were allowed to be null.
+- `NullResultFilterAttribute` turns a 200 `ObjectResult` with a null value into 404.
+- `NoCacheFilterAttribute` sets `Cache-Control: no-cache`.
+- `RequestShouldBeLocalFilterAttribute` is for diagnostics. Do not use it as access control. It returns `ForbidResult` with no scheme, which needs an authentication scheme configured.
+- `CorsOptions`, `MaxConcurrentRequestsOptions`, `EnviromentalOptions`, `AuthenticationEndpointOptions` and `IntrospectionOptions` are plain classes. The framework does not read them. Configure CORS with `AddCors` and the other features directly.
+- `HttpRequestExtensions.CreateProxyHttpRequest` and `HttpContextExtensions.SendProxiedHttpRequestAsync` forward the request's headers. Review the headers before you send the request to a target you do not control.
+- `ReadAsAsync`, `ToResult` and `ToPaginatedResult` read the body without a cancellation token, except the overloads that take a `JsonTypeInfo`.
+
+## Behavior that surprises
+
+- The default health routes are anonymous and cached for 5 seconds by the output cache.
+- `AddTelemetry` (on `ILoggingBuilder`) registers OpenTelemetry for the host and console exporters in Development only. Add the exporters with the `isynergy-framework-observability` skill.
+- `IHttpContextAccessor` is registered by the globalization and monitor registrations with `TryAdd`. Register it yourself if you depend on its lifetime.
+- `IsLocal()` treats a request with no addresses as local. Use it only for diagnostics.
+- `IsInitialized` on `BaseViewModel` is never set by the base class; the derived view model must set it.
+
+## Not exhaustive
+
+This skill covers the entry points of the five packages. The Razor view helpers (`InlineImageAsync`, `HtmlHelperExtensions`), the MVC model binder and provider, and the monitor hub are not documented in full. Inline image helpers need a dot-prefixed extension (`.png`). Pass only fixed attribute names.

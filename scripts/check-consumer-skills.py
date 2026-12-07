@@ -29,6 +29,12 @@ SRC_DIR = ROOT / "src"
 SOLUTION = ROOT / "I-Synergy.Framework.slnx"
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 SCRIPT_NAME = "check-consumer-skills.py"
+SKILLS_TESTS_DIR = ROOT / "tests" / "skills"
+# Every consumer skill folder carries this prefix so its name cannot collide with a template skill under .ai/skills/.
+SKILL_PREFIX = "isynergy-framework-"
+AI_SKILLS_DIR = ROOT / ".ai" / "skills"
+# The CI test loop skips every project under tests/skills/ with one path pattern (PowerShell regex).
+CI_SKILLS_EXCLUSION = "tests[\\\\/]skills"
 
 MARKER = re.compile(r"^<!--\s*example:\s*(\S+?)\s*-->$")
 REGION_START = re.compile(r"^\s*#region\s+(\S+)\s*$")
@@ -57,14 +63,30 @@ def normalize(lines: list[str]) -> str:
 
 
 def examples_dir(skill: str) -> Path:
-    return ROOT / "tests" / "skills" / f"ISynergy.Framework.Skills.{skill.capitalize()}.Examples"
+    """The skill's main examples project, named after the family without the prefix.
+    Head-specific projects are listed by examples_dirs()."""
+    family = skill.removeprefix(SKILL_PREFIX)
+    pascal = "".join(part.capitalize() for part in family.split("-"))
+    return ROOT / "tests" / "skills" / f"ISynergy.Framework.Skills.{pascal}.Examples"
+
+
+def examples_dirs(skill: str) -> list[Path]:
+    """The main examples project plus any head-specific ones, named ISynergy.Framework.Skills.<Pascal>.<Head>.Examples
+    (for example the Windows-only heads of the ui skill). Every project is compiled and its regions are checked."""
+    main = examples_dir(skill)
+    prefix = f"{main.name.rsplit('.Examples', 1)[0]}."
+    found = [main] if main.exists() else []
+    for path in sorted(SKILLS_TESTS_DIR.iterdir()):
+        if path.is_dir() and path != main and path.name.startswith(prefix) and path.name.endswith(".Examples"):
+            found.append(path)
+    return found
 
 
 def load_regions(skill: str) -> dict[str, str]:
     """Returns region name -> normalized content for the skill's examples project."""
     regions: dict[str, str] = {}
-    base = examples_dir(skill)
-    for path in sorted(base.rglob("*.cs")):
+    for path in [f for base in examples_dirs(skill) for f in sorted(base.rglob("*.cs"))]:
+        base = next(b for b in examples_dirs(skill) if b in path.parents)
         if any(part in ("bin", "obj") for part in path.relative_to(base).parts):
             continue
         name, body = None, []
@@ -100,11 +122,18 @@ def check_skill(skill: str, regions: dict[str, str], used: set[str]) -> int:
         for line in lines[1:end]:
             if ":" in line and not line.startswith(" "):
                 key, _, value = line.partition(":")
-                front[key.strip()] = value.strip()
+                value = value.strip()
+                if value.startswith('"') and value.endswith('"') and len(value) > 1:
+                    value = value[1:-1]
+                elif ": " in value:
+                    error(path, f"frontmatter '{key.strip()}' contains ': ' and must be in double quotes (invalid YAML)")
+                front[key.strip()] = value
         if front.get("name") != skill:
             error(path, f"frontmatter name must be '{skill}', found '{front.get('name', '')}'")
         if not front.get("description"):
             error(path, "frontmatter description is empty")
+        elif not front["description"].startswith("I-Synergy Framework:"):
+            error(path, "frontmatter description must start with 'I-Synergy Framework:'")
 
     blocks = 0
     in_fence = False
@@ -135,7 +164,7 @@ def check_skill(skill: str, regions: dict[str, str], used: set[str]) -> int:
                         if name in regions:
                             compare_with = name
                         else:
-                            error(path, f"line {number}: no region named '{name}' in {examples_dir(skill).name}")
+                            error(path, f"line {number}: no region named '{name}' in the examples projects of skill '{skill}'")
             elif stripped:
                 previous = stripped
         else:
@@ -152,10 +181,16 @@ def check_skill(skill: str, regions: dict[str, str], used: set[str]) -> int:
 
 
 def check_examples(skill: str) -> None:
-    base = examples_dir(skill)
+    if not examples_dir(skill).exists():
+        error(examples_dir(skill), "examples project is missing")
+    for base in examples_dirs(skill):
+        check_examples_project(base)
+
+
+def check_examples_project(base: Path) -> None:
     csproj = base / f"{base.name}.csproj"
     if not csproj.exists():
-        error(base, "examples project is missing")
+        error(base, "examples project is missing its csproj")
         return
     text = read_text(csproj)
     if "<IsPackable>false</IsPackable>" not in text:
@@ -166,8 +201,11 @@ def check_examples(skill: str) -> None:
     if rel not in read_text(SOLUTION):
         error(SOLUTION, f"examples project '{rel}' is not in the solution, so CI does not build it")
     ci = read_text(CI_WORKFLOW)
-    if csproj.name not in ci:
-        error(CI_WORKFLOW, f"'{csproj.name}' is not excluded from the CI test loop")
+    if base.parent != SKILLS_TESTS_DIR:
+        error(base, "examples project must live directly under tests/skills/")
+    if CI_SKILLS_EXCLUSION not in ci:
+        error(CI_WORKFLOW, "the CI test loop does not exclude tests/skills/ (expected the pattern "
+                           f"'{CI_SKILLS_EXCLUSION}')")
     if SCRIPT_NAME not in ci:
         error(CI_WORKFLOW, f"CI does not run {SCRIPT_NAME}")
 
@@ -216,6 +254,12 @@ def main() -> int:
     total_regions = 0
     for skill_dir in sorted(p for p in SKILLS_DIR.iterdir() if p.is_dir()):
         skill = skill_dir.name
+        if not skill.startswith(SKILL_PREFIX):
+            error(skill_dir, f"consumer skill folder name must start with '{SKILL_PREFIX}'")
+            continue
+        if (AI_SKILLS_DIR / skill).is_dir():
+            error(skill_dir, f"name collides with the template skill .ai/skills/{skill}")
+            continue
         if not (skill_dir / "SKILL.md").exists():
             error(skill_dir, "missing SKILL.md")
             continue
@@ -223,7 +267,7 @@ def main() -> int:
         used: set[str] = set()
         total_blocks += check_skill(skill, regions, used)
         for name in sorted(set(regions) - used):
-            error(examples_dir(skill), f"region '{name}' is not shown in skills/{skill}/SKILL.md")
+            error(SKILLS_DIR / skill / "SKILL.md", f"region '{name}' is defined in the examples projects but not shown")
         total_regions += len(regions)
         check_examples(skill)
 

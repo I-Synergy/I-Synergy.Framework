@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Compiles the C# examples of skills/storage/SKILL.md against the packages' projects.
+    Compiles the C# examples of skills/isynergy-framework-storage/SKILL.md against the packages' projects.
     Not a test project (no test SDK, no tests) and never packed. CI builds it through the
     solution and skips it in the test step; scripts/check-consumer-skills.py keeps the
     snippets in the skill identical to the regions in StorageExamples.cs.

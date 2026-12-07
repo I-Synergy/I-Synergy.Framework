@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compiles the C# examples of skills/isynergy-framework-event-sourcing/SKILL.md against the packages' projects.
+    Not a test project (no test SDK, no tests) and never packed. CI builds it through the
+    solution and skips it in the test step; scripts/check-consumer-skills.py keeps the
+    snippets in the skill identical to the regions in the example files.
+    The in-memory provider is only there so the registration compiles; the skill tells
+    consumers to use their own EF Core provider.
+  -->
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Description>Compiles the consumer skill examples for ISynergy.Framework.EventSourcing (not published)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.EventSourcing\ISynergy.Framework.EventSourcing.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.EventSourcing.EntityFramework\ISynergy.Framework.EventSourcing.EntityFramework.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.EventSourcing.Storage\ISynergy.Framework.EventSourcing.Storage.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.EventSourcing.Storage.Azure\ISynergy.Framework.EventSourcing.Storage.Azure.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.EventSourcing.Storage.S3\ISynergy.Framework.EventSourcing.Storage.S3.csproj" />
+  </ItemGroup>
+
+</Project>

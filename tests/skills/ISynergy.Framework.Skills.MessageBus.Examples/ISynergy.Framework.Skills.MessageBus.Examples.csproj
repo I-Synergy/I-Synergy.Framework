@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compiles the C# examples of skills/isynergy-framework-message-bus/SKILL.md against the packages' projects.
+    Not a test project (no test SDK, no tests) and never packed. CI builds it through the
+    solution and skips it in the test step; scripts/check-consumer-skills.py keeps the
+    snippets in the skill identical to the regions in the example files.
+  -->
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Description>Compiles the consumer skill examples for ISynergy.Framework.MessageBus (not published)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.MessageBus\ISynergy.Framework.MessageBus.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.MessageBus.Azure\ISynergy.Framework.MessageBus.Azure.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.MessageBus.RabbitMQ\ISynergy.Framework.MessageBus.RabbitMQ.csproj" />
+  </ItemGroup>
+
+</Project>

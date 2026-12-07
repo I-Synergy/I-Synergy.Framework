@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ISynergy.Framework.Skills.Storage.Examples;
 
 /// <summary>
-/// Compiled source of the C# blocks in skills/storage/SKILL.md. Each region is copied verbatim
+/// Compiled source of the C# blocks in skills/isynergy-framework-storage/SKILL.md. Each region is copied verbatim
 /// into the skill; scripts/check-consumer-skills.py fails when the two differ.
 /// </summary>
 internal static class StorageExamples

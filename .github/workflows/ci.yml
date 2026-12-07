@@ -259,7 +259,7 @@ jobs:
           # by their own steps, so `dotnet test` must not pick them up here. The skill examples are compiled by the
           # solution build only; they have no tests.
           $projects = Get-ChildItem -Path 'tests' -Filter *.csproj -Recurse |
-            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj', 'ISynergy.Framework.AotCompatibility.csproj', 'ISynergy.Framework.Skills.Storage.Examples.csproj') }
+            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj', 'ISynergy.Framework.AotCompatibility.csproj') -and $_.FullName -notmatch '[\\/]tests[\\/]skills[\\/]' }
           foreach ($project in $projects) {
             Write-Host "::group::$($project.Name)"
             dotnet test $project.FullName `

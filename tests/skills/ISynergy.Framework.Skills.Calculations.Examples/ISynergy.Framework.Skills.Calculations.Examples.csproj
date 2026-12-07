@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compiles the C# examples of skills/isynergy-framework-calculations/SKILL.md against the packages' projects.
+    Not a test project (no test SDK, no tests) and never packed. CI builds it through the
+    solution and skips it in the test step; scripts/check-consumer-skills.py keeps the
+    snippets in the skill identical to the regions in CalculationsExamples.cs.
+  -->
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Description>Compiles the consumer skill examples for ISynergy.Framework.Financial, Geography, Mathematics and Physics (not published)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.Financial\ISynergy.Framework.Financial.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.Geography\ISynergy.Framework.Geography.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.Mathematics\ISynergy.Framework.Mathematics.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.Physics\ISynergy.Framework.Physics.csproj" />
+  </ItemGroup>
+
+</Project>

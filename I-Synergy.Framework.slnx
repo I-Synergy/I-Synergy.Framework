@@ -174,5 +174,23 @@
     <Project Path="tests/ISynergy.Framework.UI.WPF.Tests/ISynergy.Framework.UI.WPF.Tests.csproj" />
     <Project Path="tests/Sample.Blazor.UI.Tests/Sample.Blazor.UI.Tests.csproj" />
     <Project Path="tests/skills/ISynergy.Framework.Skills.Storage.Examples/ISynergy.Framework.Skills.Storage.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Aspnetcore.Examples/ISynergy.Framework.Skills.Aspnetcore.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Automations.Examples/ISynergy.Framework.Skills.Automations.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Calculations.Examples/ISynergy.Framework.Skills.Calculations.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Core.Examples/ISynergy.Framework.Skills.Core.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Cqrs.Examples/ISynergy.Framework.Skills.Cqrs.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Documents.Examples/ISynergy.Framework.Skills.Documents.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.EntityFramework.Examples/ISynergy.Framework.Skills.EntityFramework.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.EventSourcing.Examples/ISynergy.Framework.Skills.EventSourcing.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.KeyVault.Examples/ISynergy.Framework.Skills.KeyVault.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Mail.Examples/ISynergy.Framework.Skills.Mail.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.MessageBus.Examples/ISynergy.Framework.Skills.MessageBus.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Mvvm.Examples/ISynergy.Framework.Skills.Mvvm.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Observability.Examples/ISynergy.Framework.Skills.Observability.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Examples/ISynergy.Framework.Skills.Ui.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Maui.Examples/ISynergy.Framework.Skills.Ui.Maui.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.WinUI.Examples/ISynergy.Framework.Skills.Ui.WinUI.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Wpf.Examples/ISynergy.Framework.Skills.Ui.Wpf.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.UiBlazor.Examples/ISynergy.Framework.Skills.UiBlazor.Examples.csproj" />
   </Folder>
 </Solution>

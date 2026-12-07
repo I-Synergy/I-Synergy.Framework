@@ -1,6 +1,6 @@
 ---
-name: storage
-description: Use when a project stores, downloads, replaces or deletes files through ISynergy.Framework.Storage with the Azure Blob (ISynergy.Framework.Storage.Azure) or AWS S3 and MinIO (ISynergy.Framework.Storage.S3) provider. Typical requests - register file storage, configure a blob account or bucket, upload or download a file through IStorageService, UploadFileRequest, AddAzureStorageIntegration, AddS3StorageIntegration, storage configuration keys, or storage errors.
+name: isynergy-framework-storage
+description: "I-Synergy Framework: Use when a project stores, downloads, replaces or deletes files through ISynergy.Framework.Storage with the Azure Blob (ISynergy.Framework.Storage.Azure) or AWS S3 and MinIO (ISynergy.Framework.Storage.S3) provider. Typical requests - register file storage, configure a blob account or bucket, upload or download a file through IStorageService, UploadFileRequest, AddAzureStorageIntegration, AddS3StorageIntegration, storage configuration keys, or storage errors."
 ---
 
 # Storage
