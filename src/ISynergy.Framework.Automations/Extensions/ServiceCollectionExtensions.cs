@@ -43,7 +43,11 @@ public static class ServiceCollectionExtensions
     [RequiresUnreferencedCode("Configuration binding to AutomationOptions uses reflection over its properties; they may be trimmed.")]
     public static void AddAutomationServices(this IServiceCollection services, IConfiguration configuration, string prefix = "")
     {
-        services.AddOptions<AutomationOptions>().BindConfiguration($"{prefix}{nameof(AutomationOptions)}");
+        var sectionName = string.IsNullOrEmpty(prefix) || prefix.EndsWith(':')
+            ? $"{prefix}{nameof(AutomationOptions)}"
+            : $"{prefix}:{nameof(AutomationOptions)}";
+
+        services.AddOptions<AutomationOptions>().Bind(configuration.GetSection(sectionName));
 
         // Register compile-time action executor dispatch table (AOT-safe alternative to MakeGenericType).
         services.TryAddSingleton(sp =>
@@ -68,7 +72,6 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<Services.Operators.AndOperatorStrategy>();
         services.TryAddSingleton<Services.Operators.OrOperatorStrategy>();
 
-        // Action executors - register each executor for its specific action type
         services.TryAddScoped<IActionExecutor<Actions.CommandAction>, CommandActionExecutor>();
         services.TryAddScoped<IActionExecutor<Actions.DelayAction>, DelayActionExecutor>();
         services.TryAddScoped<IActionExecutor<Actions.AutomationAction>, AutomationActionExecutor>();

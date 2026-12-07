@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **ISynergy.Framework.AspNetCore (`BaseViewModel.CurrencySymbol`)**: exposes the currency symbol passed to the constructor. Additive; `IsInitialized` now has a protected setter so a derived view model can set it.
 
+- **ISynergy.Framework.EntityFramework (`ApplyTenantFilters<TContext>`)**: `ApplyTenantFilters<TContext>(modelBuilder, context, tenantId)` takes the tenant from the context instance that runs each query, so a cached model filters each context by its own tenant. Use it when the tenant is held by the context. `QueryableExtensions.CountPagesAsync(pageSize, cancellationToken)` counts pages without blocking.
+
 ### Changed
 
 - **[BREAKING] ISynergy.Framework.AspNetCore.Monitoring (hub authentication)**: the hub no longer declares its authentication scheme as an attribute. `UseMonitorSignalR()` requires the scheme in `MonitorSignalROptions.AuthenticationScheme`, which defaults to the OpenIddict validation scheme, so OpenIddict deployments are unchanged. An application that uses another scheme sets it when it registers the hub. The hub also aborts a connection that is not authenticated, so an application that maps `MonitorHub` with `MapHub` directly must add its own authorization. Migration: none for OpenIddict applications that call `UseMonitorSignalR()`.
@@ -140,6 +142,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Azure integrations are identity-first**: `ISynergy.Framework.Storage.Azure`, `ISynergy.Framework.MessageBus.Azure`, `ISynergy.Framework.Mail.Microsoft365` and `ISynergy.Framework.OpenTelemetry.ApplicationInsights` now prefer managed identity (`ServiceEndpoint`/`FullyQualifiedNamespace`/`UseManagedIdentity` plus `ManagedIdentityClientId` or `DefaultAzureCredential`), with the existing connection string or client secret kept as the fallback. `Storage.Azure` also consumes an Aspire-registered `BlobServiceClient` when present, so a published account URI works without a connection string. `EventSourcing.Storage.Azure` documents the same identity-first precedence for its injected client.
 - **Tests**: added offline coverage for the identity/fallback resolution in Storage, MessageBus (new `ISynergy.Framework.MessageBus.Azure.Tests` project), Mail and Application Insights; changed-line coverage is 92.7%.
 
+- **[BREAKING] ISynergy.Framework.Automations (`ServiceCollectionExtensions.AddAutomationServices`)**: the `prefix` argument is joined to `AutomationOptions` with a `:` separator unless it already ends with one. `"MyApp"` now binds `MyApp:AutomationOptions`; before, it bound `MyAppAutomationOptions`. Pass `"MyApp:"` to keep the old configuration keys.
+- **[BREAKING] ISynergy.Framework.Automations (`AutomationService.ExecuteAsync`)**: a failed run returns `Succeeded = false` and is logged, instead of `Succeeded = true`. Code that relied on the success flag to detect a failed run must check it.
+- **ISynergy.Framework.Automations (`AutomationBackgroundService`)**: automations are refreshed every `AutomationOptions.DefaultRefreshRate` after start (zero keeps the single refresh at start). Before, the rate was never read.
+- **ISynergy.Framework.Automations (`AutomationConditionValidator`)**: the first condition's result starts the evaluation. Before, the conditions were folded onto `true`, so a first `Or` condition made the automation always run.
+- **ISynergy.Framework.EntityFramework (`ApplyDecimalPrecision`)**: a column type configured before the call is kept. Before, the call overwrote it.
+- **ISynergy.Framework.CQRS (`AddCQRSLogging`, `AddCommandNotifications`)**: decorators are registered as a keyed inner handler plus a decorated registration. Calling a decorator method again no longer wraps a registration twice.
 ### Fixed
 
 - **ISynergy.Framework.EventSourcing.Storage (`EventArchiver`)**: a cancelled run throws `OperationCanceledException` instead of counting each stream as an error. A failed stream no longer leaves its staged snapshot or index row to be saved with the next stream. Only the leading run of old events is archived, so a recent event with a later version keeps the hot tier contiguous.
@@ -194,6 +202,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.Storage.S3 (returned `Uri`)**: the object key is escaped segment by segment, so `#`, `?` and `%` in a file name are part of the path and the returned `Uri` points to the object. Names without these characters produce the same `Uri` as before.
 - **ISynergy.Framework.Storage.S3 (`UploadFileAsync` with `Overwrite = false`)**: the write is sent with `If-None-Match: *`, so a concurrent upload of the same key cannot overwrite on servers that enforce it. The existence check stays as the guard for servers that ignore the header. A `412` or `409` response is reported as the same `IOException` conflict as before. A server that rejects the header with `501 Not Implemented` gets the check only and a warning in the log.
 - **ISynergy.Framework.Storage.S3 (`S3StorageOptions` XML documentation)**: the documentation no longer says that IAM roles or instance profiles can replace the access and secret keys. Only static keys are supported; no authentication behavior changed.
+
+- **ISynergy.Framework.Automations (`ActionQueuingBackgroundService`)**: a pending delay or scheduled action starts at its due time, once. Before, it started at the first queue refresh and again on every refresh until it was marked executed. The timers use `TimeProvider`, so tests can drive them.
+- **ISynergy.Framework.Automations (`ActionExtensions.ToTask`, `ScheduledAction`)**: the wait is the time left until the scheduled time. Before, the sign was inverted: a future action threw `ArgumentOutOfRangeException` and an overdue one waited the elapsed time again.
+- **ISynergy.Framework.Automations (`ActionService`)**: queue refreshes and reads are serialized, and an action's failure reaches the caller. The action is awaited directly; the continuation that could hide a failure is removed.
+- **ISynergy.Framework.Automations (`ActionQueueBuilder`)**: a repeat action at the start of an automation has nothing to repeat and no longer throws `ArgumentOutOfRangeException`.
+- **ISynergy.Framework.Automations (`AutomationService.ExecuteAsync`)**: an automation that runs itself, directly or through another automation, stops at the cycle with a warning. Before, the nested runs recursed until the process failed.
+- **ISynergy.Framework.Automations (`CommandActionExecutor`)**: `CanExecute` is checked again when the command runs, not only when the queue is built.
+- **ISynergy.Framework.Automations (`ActionExecutorFactory`)**: executors are resolved in their own scope, so the factory works with scope validation enabled (Development). Before, it failed on the first execution.
+- **ISynergy.Framework.EntityFramework (`ApplyTenantFilters(Func<Guid>)`)**: a static method group as the tenant source no longer throws `ArgumentException` while the model is built.
+- **ISynergy.Framework.EntityFramework (`ApplyDecimalPrecision`)**: nullable `decimal?` properties get the precision too.
+- **ISynergy.Framework.EntityFramework (`ToPage`)**: a page whose offset does not fit in an `int` throws `ArgumentOutOfRangeException` instead of skipping a wrong number of rows.
+- **ISynergy.Framework.CQRS (`AddCQRSLogging`, `AddCommandNotifications`)**: calling the method twice, or registering a handler twice, wraps each registration once. Before, a handler was logged or notified once per wrapper.
+- **ISynergy.Framework.CQRS (inner handlers of the decorators)**: the container creates and disposes the inner handler, so an `IDisposable` handler is disposed with its scope.
+- **ISynergy.Framework.CQRS (`CommandDispatcher`)**: a cancelled command is not logged as an error, which matches the query dispatcher.
+- **Documentation**: the EntityFramework `ApplyVersioning` remarks say it does not add a concurrency token, which a row version needs. `ApplyModelBuilderConfigurations(IReadOnlyList<Type>)` is annotated `RequiresDynamicCode`; it is not AOT-safe. The CQRS readme shows the real namespaces and registers decorators by hand, because there is no public `Decorate` method. The `ISynergy.Framework.CQRS.SourceGenerator`, `AddCqrsHandlers()` and `AddQueryDispatchTable()` named in earlier entries are not in this repository.
 
 ### Removed
 

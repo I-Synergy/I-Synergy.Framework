@@ -40,13 +40,18 @@ public class ActionQueueBuilder : IActionQueueBuilder
         // The index advances manually because repeat actions rewind the queue to the previous action.
         while (index < automation.Actions.Count)
         {
-            var action = automation.Actions[index];
+            var position = index;
+            var action = automation.Actions[position];
             index++;
+
+            // A repeat as the first action has no previous action to repeat, so it does nothing.
+            if (position == 0 && IsRepeatAction(action))
+                continue;
 
             if (TryHandleRepeat(action, value, ref repeatCount, out var rewind))
             {
                 if (rewind)
-                    index -= 2;
+                    index = position - 1;
 
                 continue;
             }
@@ -58,6 +63,13 @@ public class ActionQueueBuilder : IActionQueueBuilder
 
         return Task.FromResult(queue);
     }
+
+    /// <summary>
+    /// Returns <c>true</c> when the action is a repeat action.
+    /// </summary>
+    /// <param name="action">The action to check.</param>
+    private static bool IsRepeatAction(IAction action) =>
+        action is IRepeatAction || action is RepeatPreviousAction { Count: > 0 };
 
     /// <summary>
     /// Applies the repeat bookkeeping for a repeat action.

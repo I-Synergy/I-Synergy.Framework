@@ -12,12 +12,12 @@ description: "I-Synergy Framework: Use when a project defines rule-based automat
 
 ## Version
 
-No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`, for example `2026.11207.11459`). Unreleased change for this package: `IActionService` and `IAutomationService` methods take a `CancellationToken`. Check the installed package's signatures before calling them.
+No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`, for example `2026.11207.11459`). Unreleased changes for this package: `IActionService` and `IAutomationService` methods take a `CancellationToken`; the `prefix` of `AddAutomationServices` is joined with a `:` separator (breaking for a non-empty prefix); `AutomationService.ExecuteAsync` returns `Succeeded = false` for a failed run. Check the installed package's signatures before calling them.
 
 ## Two parts
 
 1. **Automation execution.** `IAutomationService.ExecuteAsync(automation, value, cancellationTokenSource)` checks the automation's conditions against `value`. If the automation is active and the conditions hold, it builds a queue from the actions and runs them in order. It returns `ActionResult` (`Succeeded`, `Result`).
-2. **Queued actions.** `DelayAction`, `ScheduledAction` and `RepeatPreviousAction` belong to the action queue. Two hosted services, `ActionQueuingBackgroundService` and `AutomationBackgroundService`, read it through `IActionService`. The queue behaves incorrectly (see "Behavior that surprises"); do not depend on queued actions until that is fixed.
+2. **Queued actions.** `DelayAction`, `ScheduledAction` and `RepeatPreviousAction` belong to the action queue. Two hosted services, `ActionQueuingBackgroundService` and `AutomationBackgroundService`, read it through `IActionService`. Their timing and failure handling are described in "Behavior that surprises".
 
 ## Register
 
@@ -56,8 +56,8 @@ Options are read from the `AutomationOptions` section:
 ```
 
 - Only `DefaultQueueRefreshRate` has an effect. It is the interval at which the queue is rebuilt.
-- `DefaultTimeout` and `DefaultRefreshRate` are never read.
-- The `prefix` argument is concatenated with `AutomationOptions` without a separator. Pass `"MyApp:"`, not `"MyApp"`, to bind `MyApp:AutomationOptions`.
+- `DefaultTimeout` is never read. `DefaultRefreshRate` sets the periodic refresh of automations (see below).
+- The `prefix` argument is joined with `:` unless it already ends with `:`. `"MyApp"` and `"MyApp:"` both bind `MyApp:AutomationOptions`.
 - The `configuration` argument is not used. The options bind to the `IConfiguration` registered in the container.
 
 ## Store
@@ -97,25 +97,22 @@ return result.Succeeded;
 
 ## Behavior that surprises
 
-- **Conditions combine from left to right, starting from `true`.** The first condition's operator is applied to `true`. If the first condition uses `OperatorTypes.Or`, the condition has no effect and the automation passes whatever its result. Start the list with an `And` condition.
-- **Queued actions can run more than once.** On every queue refresh, `ActionQueuingBackgroundService` starts the next pending action immediately, not at its due time. A pending `DelayAction` or `ScheduledAction` can therefore start once per refresh interval, and each copy runs the action again. Do not rely on exactly-once execution.
-- **Scheduled actions are mistimed.** `ActionExtensions.ToTask` computes the delay as `Now - ExecutionTime`, the wrong sign. A future `ScheduledAction` throws `ArgumentOutOfRangeException` when it starts, and an overdue one waits a second time for the time already elapsed.
-- **Failed queued actions are marked executed.** `ActionService` checks `IsCompleted`, which is also true for a faulted task, then marks the action executed. Its failure is logged nowhere and not rethrown.
+- **Conditions combine from left to right.** The first condition's own result starts the evaluation; its operator has nothing to combine with. An automation with no conditions runs when it is active.
+- **A queued action that throws is not marked executed.** `ActionService` rethrows the failure, and `ActionQueuingBackgroundService` logs it. The action stays pending, so the next queue refresh runs it again, and a failing action repeats at each refresh. Make queued actions idempotent, or remove a failing action from the store.
 - **Triggers do not fire.** `ITrigger` types are data. Nothing in the package subscribes to or evaluates them. The constructors of `BaseNumericTrigger` and `BaseTrigger<T>` discard the function and the callback. Your code must call `ExecuteAsync` itself.
 - **`EventTrigger<T>` never unsubscribes** from the event it attaches to, so the event keeps the entity and the trigger alive.
-- **Automations are loaded once.** `AutomationBackgroundService` calls `RefreshAutomationsAsync` at start only. Call `IAutomationService.RefreshAutomationsAsync` after you add or change automations, or the service does not see them.
-- **Nested automations have no cycle check.** An `AutomationAction` that runs an automation which (directly or through others) runs the first one recurses until the process fails.
-- **Repeat conditions are evaluated once, when the queue is built**, against the same `value`. A condition that depends on an earlier action's effect never changes, so the loop runs to `countCircuitBreaker` (default 100) or stops at once. A repeat as the first action throws `ArgumentOutOfRangeException` while the queue is built.
-- **Timeouts and failures are not reported as results.** When the timeout cancels the queue, `ExecuteAsync` throws `OperationCanceledException`. A failed action is logged as successful (`ContinueWith`) and the result stays `Succeeded = true`.
-- **`CommandAction` runs `Execute` on a thread-pool thread** (`Task.Run`). A command that touches UI-bound state must marshal to the UI thread itself.
-- **Executors are resolved from the root container.** The executor factory is a singleton, so its executors (registered scoped) come from the root provider. With scope validation on (the default in Development), the first execution fails with a scope error.
-- **Unused settings.** `Automation.Mode` (`RunModes`) is never read; `Timeout` on `ScheduledAction` and `CommandAction` is never read. Only `ExecutionTimeout` on the automation applies.
-- **Shared state is replaced, not merged.** Queue and automation lists are cleared and refilled on each refresh. Overlapping timer callbacks can race on them.
+- **A `DelayAction` with no previous completed action is never scheduled.** Its start time is unknown, so the queue waits on it and the actions behind it do not run.
+- **Repeat conditions are evaluated once, when the queue is built**, against the same `value`. A condition that depends on an earlier action's effect never changes, so the loop runs to `countCircuitBreaker` (default 100) or stops at once.
+- **Timeouts throw; failures do not.** When the timeout cancels the run, `ExecuteAsync` throws `OperationCanceledException`. A failed action is logged and `ExecuteAsync` returns `Succeeded = false`.
+- **A nested automation that runs itself stops at the cycle.** `ExecuteAsync` logs a warning and returns `Succeeded = false` for the nested run.
+- **`CommandAction` runs `Execute` on a thread-pool thread** (`Task.Run`). A command that touches UI-bound state must marshal to the UI thread itself. `CanExecute` is checked again just before `Execute`.
+- **Unused settings.** `AutomationOptions.DefaultTimeout`, `Automation.Mode` (`RunModes`), and `Timeout` on `ScheduledAction` and `CommandAction` are never read. Only `ExecutionTimeout` on the automation applies.
+- **Automations are refreshed periodically** only when `AutomationOptions.DefaultRefreshRate` is greater than zero. Otherwise they load once at start, and you must call `RefreshAutomationsAsync` after you change one.
 
 ## Checklist
 
-- Stores are registered before `AddAutomationServices`.
-- Each condition list starts with an `And` condition.
-- Automations are refreshed after every change.
-- `ExecuteAsync` callers catch `OperationCanceledException` and check `Succeeded`.
-- No automation runs another that can reach it again.
+- Stores are registered before `AddAutomationServices`, and `IAutomationManager` and `IActionManager` are registered by the application.
+- The first condition of an automation is the one whose result starts the evaluation.
+- `ExecuteAsync` callers check `Succeeded`, and catch `OperationCanceledException` for a timeout.
+- No automation runs another that can reach it again (the cycle is stopped, but the run is skipped).
+- Queued actions are safe to run again after a failure.

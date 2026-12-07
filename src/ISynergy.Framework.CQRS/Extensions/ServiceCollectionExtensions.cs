@@ -61,6 +61,7 @@ public static class ServiceCollectionExtensions
         // Get all registered command handler types
         var serviceDescriptors = services
             .Where(descriptor =>
+                descriptor.ServiceKey is null &&
                 descriptor.ServiceType.IsGenericType &&
                 (descriptor.ServiceType.GetGenericTypeDefinition() == typeof(ICommandHandler<>) ||
                  descriptor.ServiceType.GetGenericTypeDefinition() == typeof(ICommandHandler<,>)))
@@ -109,6 +110,7 @@ public static class ServiceCollectionExtensions
         // Get all registered command handler types
         var commandHandlerDescriptors = services
             .Where(descriptor =>
+                descriptor.ServiceKey is null &&
                 descriptor.ServiceType.IsGenericType &&
                 descriptor.ServiceType.GetGenericTypeDefinition() == typeof(ICommandHandler<>))
             .ToList();
@@ -123,10 +125,14 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Wraps every unkeyed registration of <paramref name="serviceType"/> in <paramref name="decoratorType"/>.
+    /// A registration that already has this decorator is left alone, so applying a decorator twice wraps once.
+    /// </summary>
     [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]
     private static void Decorate(this IServiceCollection services, Type serviceType, Type decoratorType)
     {
-        var descriptors = services.Where(s => s.ServiceType == serviceType).ToList();
+        var descriptors = services.Where(s => s.ServiceType == serviceType && s.ServiceKey is null).ToList();
 
         if (descriptors.Count == 0)
         {
@@ -135,35 +141,34 @@ public static class ServiceCollectionExtensions
 
         foreach (var descriptor in descriptors)
         {
+            if (descriptor.ImplementationFactory?.Target is DecoratorFactory { DecoratorType: var existing } && existing == decoratorType)
+                continue;
+
             var index = services.IndexOf(descriptor);
             services.Remove(descriptor);
 
-            var decoratorDescriptor = new ServiceDescriptor(
-                serviceType,
-                sp =>
-                {
-                    var service = GetInstance(sp, descriptor);
-                    return ActivatorUtilities.CreateInstance(sp, decoratorType, service);
-                },
-                descriptor.Lifetime);
+            // The inner handler is registered under its own key, so the container creates it, scopes it and disposes it.
+            var innerKey = Guid.NewGuid();
+            var inner = CopyAsKeyed(serviceType, innerKey, descriptor);
+            var factory = new DecoratorFactory(serviceType, decoratorType, innerKey);
 
-            services.Insert(index, decoratorDescriptor);
+            services.Insert(index, new ServiceDescriptor(serviceType, factory.Create, descriptor.Lifetime));
+            services.Insert(index, inner);
         }
     }
 
-    [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]
-    private static object GetInstance(IServiceProvider serviceProvider, ServiceDescriptor descriptor)
+    private static ServiceDescriptor CopyAsKeyed(Type serviceType, object key, ServiceDescriptor descriptor)
     {
-        if (descriptor.ImplementationInstance != null)
-            return descriptor.ImplementationInstance;
+        if (descriptor.ImplementationInstance is { } instance)
+            return ServiceDescriptor.KeyedSingleton(serviceType, key, instance);
 
-        if (descriptor.ImplementationFactory != null)
-            return descriptor.ImplementationFactory(serviceProvider);
+        if (descriptor.ImplementationFactory is { } factory)
+            return new ServiceDescriptor(serviceType, key, (sp, _) => factory(sp), descriptor.Lifetime);
 
-        if (descriptor.ImplementationType == null)
-            throw new InvalidOperationException("ServiceDescriptor must have an ImplementationType, ImplementationFactory, or ImplementationInstance.");
+        if (descriptor.ImplementationType is { } implementationType)
+            return new ServiceDescriptor(serviceType, key, implementationType, descriptor.Lifetime);
 
-        return ActivatorUtilities.GetServiceOrCreateInstance(serviceProvider, descriptor.ImplementationType);
+        throw new InvalidOperationException("ServiceDescriptor must have an ImplementationType, ImplementationFactory, or ImplementationInstance.");
     }
 
     [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]

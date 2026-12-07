@@ -7,7 +7,7 @@ Started: 2026-12-07
 - [x] Event sourcing
 - [x] Message bus
 - [x] Rest of aspnetcore and observability
-- [ ] Automations, entity-framework, cqrs
+- [x] Automations, entity-framework, cqrs
 - [ ] Mail, key-vault, documents, label printing
 - [ ] Mvvm, ui, ui-blazor
 - [ ] Core, calculations

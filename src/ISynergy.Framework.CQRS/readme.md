@@ -60,7 +60,7 @@ public void ConfigureServices(IServiceCollection services)
 Commands represent write operations that change application state:
 
 ```csharp
-using ISynergy.Framework.CQRS.Abstractions.Commands;
+using ISynergy.Framework.CQRS.Commands;
 
 // Command without result
 public record CreateUserCommand : ICommand
@@ -81,6 +81,7 @@ public record CreateOrderCommand : ICommand<int>
 
 ```csharp
 using ISynergy.Framework.CQRS.Abstractions.Commands;
+using ISynergy.Framework.CQRS.Commands;
 
 public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand>
 {
@@ -136,7 +137,7 @@ public class CreateOrderCommandHandler : ICommandHandler<CreateOrderCommand, int
 Queries represent read operations that don't modify state:
 
 ```csharp
-using ISynergy.Framework.CQRS.Abstractions.Queries;
+using ISynergy.Framework.CQRS.Queries;
 
 public record GetUserByIdQuery : IQuery<UserDto>
 {
@@ -153,7 +154,7 @@ public record SearchOrdersQuery : IQuery<List<OrderDto>>
 ### 5. Create a Query Handler
 
 ```csharp
-using ISynergy.Framework.CQRS.Abstractions.Queries;
+using ISynergy.Framework.CQRS.Queries;
 
 public class GetUserByIdQueryHandler : IQueryHandler<GetUserByIdQuery, UserDto>
 {
@@ -318,10 +319,12 @@ public class ValidationCommandHandlerDecorator<TCommand>
 }
 ```
 
-Register the decorator:
+The framework has no public `Decorate` method. Register the decorator by hand, around the inner handler:
 
 ```csharp
-services.Decorate(typeof(ICommandHandler<>), typeof(ValidationCommandHandlerDecorator<>));
+services.AddScoped<CreateUserCommandHandler>();
+services.AddScoped<ICommandHandler<CreateUserCommand>>(sp =>
+    new ValidationCommandHandlerDecorator<CreateUserCommand>(sp.GetRequiredService<CreateUserCommandHandler>()));
 ```
 
 ### Command Notifications

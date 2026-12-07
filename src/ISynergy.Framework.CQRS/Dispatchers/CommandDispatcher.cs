@@ -39,7 +39,7 @@ public class CommandDispatcher : ICommandDispatcher
             var handler = _serviceProvider.GetRequiredService<ICommandHandler<TCommand>>();
             await handler.HandleAsync(command, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogDispatchFailure(ex, typeof(TCommand).Name);
             throw;
@@ -62,7 +62,7 @@ public class CommandDispatcher : ICommandDispatcher
             var handler = _serviceProvider.GetRequiredService<ICommandHandler<TCommand, TResult>>();
             return await handler.HandleAsync(command, cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogDispatchFailure(ex, typeof(TCommand).Name);
             throw;

@@ -208,6 +208,49 @@ public class ActionQueuingBackgroundServiceTests
             "The faulted background task was not reported through the continuation logger.");
         Assert.AreEqual(1, logger.UnhandledErrorCount, "Expected exactly one 'unhandled error' entry.");
     }
+
+    [TestMethod]
+    public async Task ExecutionTimer_UpcomingActionNotDue_DoesNotExecuteBeforeItsDueTime()
+    {
+        var timeProvider = new Fixtures.FakeTimeProvider();
+        var action = new Actions.DelayAction(Guid.NewGuid(), TimeSpan.FromHours(1));
+        _options.DefaultQueueRefreshRate = TimeSpan.FromDays(1);
+        _actionService
+            .Setup(s => s.CalculateTimespanAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TimeSpan.FromHours(1), (IAction)action));
+        using var service = new ActionQueuingBackgroundService(
+            _actionService.Object, Microsoft.Extensions.Options.Options.Create(_options), _logger.Object, timeProvider);
+
+        await service.StartAsync(CancellationToken.None);
+        timeProvider.Advance(TimeSpan.Zero);
+        timeProvider.Advance(TimeSpan.FromMinutes(30));
+
+        _actionService.Verify(s => s.ExcecuteActionAsync(It.IsAny<IAction>(), It.IsAny<CancellationToken>()), Times.Never);
+
+        timeProvider.Advance(TimeSpan.FromMinutes(31));
+
+        _actionService.Verify(s => s.ExcecuteActionAsync(action, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task ExecutionTimer_ActionDue_ExecutesOnlyOnce()
+    {
+        var timeProvider = new Fixtures.FakeTimeProvider();
+        var action = new Actions.DelayAction(Guid.NewGuid(), TimeSpan.FromHours(1));
+        _options.DefaultQueueRefreshRate = TimeSpan.FromDays(1);
+        _actionService
+            .Setup(s => s.CalculateTimespanAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TimeSpan.FromHours(1), (IAction)action));
+        using var service = new ActionQueuingBackgroundService(
+            _actionService.Object, Microsoft.Extensions.Options.Options.Create(_options), _logger.Object, timeProvider);
+
+        await service.StartAsync(CancellationToken.None);
+        timeProvider.Advance(TimeSpan.Zero);
+        timeProvider.Advance(TimeSpan.FromHours(5));
+
+        _actionService.Verify(s => s.ExcecuteActionAsync(action, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
 }
 
 /// <summary>
@@ -276,4 +319,5 @@ internal sealed class ThrowingOnFirstErrorLogger : ILogger<ActionQueuingBackgrou
             _signal.TrySetResult();
         }
     }
+
 }

@@ -147,4 +147,32 @@ public class ServiceCollectionExtensionsTests
         using var provider = services.BuildServiceProvider();
         Assert.AreSame(custom, provider.GetRequiredService<IAutomationService>());
     }
+
+    [TestMethod]
+    public void AddAutomationServices_WithPrefixWithoutSeparator_BindsTheSectionNamedWithTheSeparator()
+    {
+        var configuration = Configuration(new Dictionary<string, string?>
+        {
+            ["Tenant:AutomationOptions:DefaultTimeout"] = "00:00:45",
+        });
+        var services = Services(configuration);
+
+        services.AddAutomationServices(configuration, "Tenant");
+
+        using var provider = services.BuildServiceProvider();
+        Assert.AreEqual(TimeSpan.FromSeconds(45), provider.GetRequiredService<IOptions<AutomationOptions>>().Value.DefaultTimeout);
+    }
+
+    [TestMethod]
+    public void ActionExecutorFactory_ResolvesExecutorsFromValidatedRootProvider()
+    {
+        var configuration = Configuration(new Dictionary<string, string?>());
+        var services = Services(configuration);
+        services.AddAutomationServices(configuration);
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        var factory = provider.GetRequiredService<IActionExecutorFactory>();
+
+        Assert.IsNotNull(factory.GetExecutor(new DelayAction(Guid.NewGuid(), TimeSpan.Zero)));
+    }
 }

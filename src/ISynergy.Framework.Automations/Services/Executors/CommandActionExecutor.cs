@@ -36,15 +36,18 @@ public class CommandActionExecutor : IActionExecutor<CommandAction>
     /// <returns>A function that returns a task representing the command execution, or null if the command cannot execute.</returns>
     public Func<Task>? CreateTaskAsync(CommandAction action, object value, CancellationTokenSource cancellationTokenSource, IAutomationService automationService)
     {
-        if (action.Command.CanExecute(action.CommandParameter))
-        {
-            return new Func<Task>(async () =>
-            {
-                await Task.Run(() => action.Command.Execute(action.CommandParameter), cancellationTokenSource.Token).ConfigureAwait(false);
-            });
-        }
+        if (!action.Command.CanExecute(action.CommandParameter))
+            return null;
 
-        return null;
+        return new Func<Task>(async () =>
+        {
+            // CanExecute can change between queueing and running, so it is checked again before Execute.
+            await Task.Run(() =>
+            {
+                if (action.Command.CanExecute(action.CommandParameter))
+                    action.Command.Execute(action.CommandParameter);
+            }, cancellationTokenSource.Token).ConfigureAwait(false);
+        });
     }
 }
 

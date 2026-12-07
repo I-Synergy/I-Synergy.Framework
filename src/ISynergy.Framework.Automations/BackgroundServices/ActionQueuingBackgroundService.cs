@@ -19,11 +19,13 @@ public class ActionQueuingBackgroundService : IHostedService, IDisposable
     private readonly ILogger _logger;
     private readonly AutomationOptions _options;
     private readonly IActionService _service;
+    private readonly TimeProvider _timeProvider;
 
-    private Timer? _backgroundTimer;
-    private Timer? _executionTimer;
+    private ITimer? _backgroundTimer;
+    private ITimer? _executionTimer;
     private readonly Lock _timerLock = new();
     private readonly CancellationTokenSource _stoppingCts = new();
+    private int _refreshing;
 
     /// <summary>
     /// Default constructor for the background service.
@@ -31,14 +33,17 @@ public class ActionQueuingBackgroundService : IHostedService, IDisposable
     /// <param name="actionService"></param>
     /// <param name="options"></param>
     /// <param name="logger"></param>
+    /// <param name="timeProvider">The clock used for timers. Defaults to <see cref="TimeProvider.System"/>.</param>
     public ActionQueuingBackgroundService(
         IActionService actionService,
         IOptions<AutomationOptions> options,
-        ILogger<ActionQueuingBackgroundService> logger)
+        ILogger<ActionQueuingBackgroundService> logger,
+        TimeProvider? timeProvider = null)
     {
         _service = actionService;
         _options = options.Value;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -50,7 +55,7 @@ public class ActionQueuingBackgroundService : IHostedService, IDisposable
     {
         _logger.LogInformation("Starting scheduled action queuing service.");
         await _service.RefreshTasksAsync(cancellationToken);
-        _backgroundTimer = new Timer(_ =>
+        _backgroundTimer = _timeProvider.CreateTimer(_ =>
         {
             // Fire-and-forget timer callback: RefreshQueueAsync handles and logs its own exceptions.
             RunInBackground(RefreshQueueAsync);
@@ -66,7 +71,7 @@ public class ActionQueuingBackgroundService : IHostedService, IDisposable
     {
         _logger.LogInformation("Scheduled action queuing service is stopping.");
         _stoppingCts.Cancel();
-        _backgroundTimer?.Change(Timeout.Infinite, 0);
+        _backgroundTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         ReplaceExecutionTimer(null);
         return Task.CompletedTask;
     }
@@ -78,24 +83,39 @@ public class ActionQueuingBackgroundService : IHostedService, IDisposable
     /// </summary>
     private async Task RefreshQueueAsync(CancellationToken cancellationToken = default)
     {
+        // A refresh that is still running is not overlapped by the next timer tick.
+        if (Interlocked.Exchange(ref _refreshing, 1) == 1)
+            return;
+
         try
         {
             await _service.RefreshTasksAsync(cancellationToken);
 
             var result = await _service.CalculateTimespanAsync(cancellationToken);
 
-            if (result.HasValue && result.Value.Expiration != TimeSpan.Zero)
-                ReplaceExecutionTimer(new Timer(state =>
+            if (result.HasValue && result.Value.UpcomingTask is { } upcomingTask && !_stoppingCts.IsCancellationRequested)
+            {
+                // One shot, due when the action is due. A periodic timer would start the action again on every period.
+                var dueTime = result.Value.Expiration < TimeSpan.Zero ? TimeSpan.Zero : result.Value.Expiration;
+
+                ReplaceExecutionTimer(_timeProvider.CreateTimer(state =>
                 {
                     // Fire-and-forget timer callback: ExecuteTaskAsync handles and logs its own exceptions.
                     RunInBackground(token => ExecuteTaskAsync(state as IAction, token));
-                }, result.Value.UpcomingTask, TimeSpan.Zero, result.Value.Expiration));
+                }, upcomingTask, dueTime, Timeout.InfiniteTimeSpan));
+            }
             else
+            {
                 ReplaceExecutionTimer(null);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error refreshing automation queue");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _refreshing, 0);
         }
     }
 
@@ -135,9 +155,9 @@ public class ActionQueuingBackgroundService : IHostedService, IDisposable
     /// Atomically swaps the execution timer, disposing the previous one so it does not leak
     /// when the queue is refreshed from a timer callback.
     /// </summary>
-    private void ReplaceExecutionTimer(Timer? timer)
+    private void ReplaceExecutionTimer(ITimer? timer)
     {
-        Timer? previous;
+        ITimer? previous;
 
         lock (_timerLock)
         {

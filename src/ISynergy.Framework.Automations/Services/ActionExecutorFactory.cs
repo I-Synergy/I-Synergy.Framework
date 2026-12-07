@@ -20,6 +20,7 @@ namespace ISynergy.Framework.Automations.Services;
 public class ActionExecutorFactory : IActionExecutorFactory
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly ActionExecutorRegistry _registry;
 
     /// <summary>
@@ -33,6 +34,7 @@ public class ActionExecutorFactory : IActionExecutorFactory
     public ActionExecutorFactory(IServiceProvider serviceProvider, ActionExecutorRegistry registry)
     {
         _serviceProvider = serviceProvider;
+        _scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
         _registry = registry;
     }
 
@@ -43,7 +45,8 @@ public class ActionExecutorFactory : IActionExecutorFactory
     /// <returns>An executor for <typeparamref name="TAction"/>, or <see langword="null"/> if none is registered.</returns>
     public IActionExecutor<TAction>? GetExecutor<TAction>() where TAction : IAction
     {
-        return _serviceProvider.GetService<IActionExecutor<TAction>>();
+        using var scope = _scopeFactory.CreateScope();
+        return scope.ServiceProvider.GetService<IActionExecutor<TAction>>();
     }
 
     /// <summary>
@@ -57,6 +60,8 @@ public class ActionExecutorFactory : IActionExecutorFactory
     /// </returns>
     public object? GetExecutor(IAction action)
     {
-        return _registry.Resolve(action, _serviceProvider);
+        // Executors are scoped, and this factory is a singleton, so each lookup resolves from its own scope.
+        using var scope = _scopeFactory.CreateScope();
+        return _registry.Resolve(action, scope.ServiceProvider);
     }
 }

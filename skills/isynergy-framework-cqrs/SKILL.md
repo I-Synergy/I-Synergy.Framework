@@ -12,7 +12,7 @@ description: "I-Synergy Framework: Use when a project separates commands and que
 
 ## Version
 
-No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`, for example `2026.11207.11459`). The CHANGELOG `Unreleased` section has no breaking change for this package. Its only change is additive: `ICommand<TResult>` and `IQuery<TResult>` carry a default interface member `ResultType`. Existing commands and queries compile unchanged.
+No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`, for example `2026.11207.11459`). The CHANGELOG `Unreleased` section has no breaking change for this package. Its changes are additive (`ICommand<TResult>` and `IQuery<TResult>` carry a default interface member `ResultType`) or fixes to decorator registration and the command dispatcher's cancellation logging.
 
 Older CHANGELOG entries and the package readme mention a query dispatch registration and a handler source generator. Neither is in this package's source; register the pieces as shown below.
 
@@ -144,7 +144,7 @@ Behavior to work around:
 - `DispatchAsync(command)` with a variable typed as `ICommand<T>` binds to the overload without a result. The result type cannot be inferred, so the call compiles and then fails at run time, because no `ICommandHandler<TCommand>` is registered. Always write `DispatchAsync<TCommand, TResult>`.
 - The untyped `IQueryDispatcher.DispatchAsync<TResult>(IQuery<TResult>)` is annotated `RequiresDynamicCode` and `RequiresUnreferencedCode`. Use the typed overload.
 - `QueryDispatchTable` is read only by that untyped overload. The typed overload resolves the handler from DI and ignores the table.
-- The dispatchers log a failure and rethrow it. The command dispatcher also logs a cancellation as an error; the query dispatcher does not.
+- The dispatchers log a failure and rethrow it. Both log no error for a cancellation.
 
 ## Native AOT and manual registration
 
@@ -159,8 +159,8 @@ services.AddScoped<IQueryHandler<GetOrderByIdQuery, OrderResponse?>, GetOrderByI
 
 ## Behavior that surprises
 
-- Decorators run only on registrations present when they are called. Calling `AddCQRSLogging()` or `AddCommandNotifications()` twice, or registering one command's handler twice, wraps the handler again: each command is logged or notified once per wrapper. Call each once, after all handlers.
-- The decorators create the inner handler with `ActivatorUtilities`, outside the container. The container does not dispose it, so a handler that implements `IDisposable` or `IAsyncDisposable` is not disposed.
+- Decorators run only on registrations present when they are called. A registration that already has a decorator is not wrapped again, so calling `AddCQRSLogging()` twice logs once. Register all handlers before calling the decorator methods, because a handler added later is wrapped only on the next call.
+- The inner handler is registered under its own key and created by the container, so a handler that implements `IDisposable` is disposed with its scope.
 - The notification decorator publishes only after the handler returns. If the handler throws, no message is sent.
 - Handler lookup uses the closed interface. A handler registered for `ICommandHandler<TCommand>` is not found for `ICommandHandler<TCommand, TResult>`, and the reverse.
 - The CHANGELOG and the package readme show older namespaces and an older query registration. Use the namespaces in this skill.

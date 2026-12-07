@@ -39,7 +39,11 @@ public class ActionService : IActionService
     public async Task RefreshTasksAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        _tasks.AddNewRange(await _manager.GetItemsAsync());
+        var items = await _manager.GetItemsAsync();
+
+        // Timer callbacks read the queue, so the list is only changed under the lock.
+        lock (_tasks)
+            _tasks.AddNewRange(items);
     }
 
     /// <summary>
@@ -51,20 +55,25 @@ public class ActionService : IActionService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var upcomingTask = _tasks.FirstOrDefault();
+        IAction? upcomingTask;
+        lock (_tasks)
+            upcomingTask = _tasks.FirstOrDefault();
 
-        if (upcomingTask is not null)
-        {
-            if (upcomingTask is ScheduledAction scheduledAction)
-                return (scheduledAction.ExecutionTime - DateTimeOffset.Now, scheduledAction);
+        if (upcomingTask is null)
+            return (TimeSpan.Zero, null);
 
-            if (upcomingTask is DelayAction delayAction &&
-                await _manager.GetTimePreviousCompletedTaskAsync(delayAction.AutomationId) is { } previousCompletedDateTime)
-                return (previousCompletedDateTime.Add(delayAction.Delay) - DateTimeOffset.Now, delayAction);
-        }
+        if (upcomingTask is ScheduledAction scheduledAction)
+            return (NotNegative(scheduledAction.ExecutionTime - DateTimeOffset.Now), scheduledAction);
 
-        return (TimeSpan.Zero, upcomingTask);
+        if (upcomingTask is DelayAction delayAction &&
+            await _manager.GetTimePreviousCompletedTaskAsync(delayAction.AutomationId) is { } previousCompletedDateTime)
+            return (NotNegative(previousCompletedDateTime.Add(delayAction.Delay) - DateTimeOffset.Now), delayAction);
+
+        // A delay without a previous completion has no start time yet, so nothing is scheduled for it.
+        return null;
     }
+
+    private static TimeSpan NotNegative(TimeSpan timespan) => timespan < TimeSpan.Zero ? TimeSpan.Zero : timespan;
 
     /// <summary>
     /// Executes action.
@@ -76,14 +85,9 @@ public class ActionService : IActionService
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (action.ToTask() is { } job)
-            await job
-                .Invoke()
-                .ContinueWith(async x =>
-                {
-                    if (x.IsCompleted)
-                        await _manager.SetActionExcecutedAsync(action.ActionId);
-                    _logger.LogInformation("Task with {ActionId} executed", action.ActionId);
-                }, cancellationToken);
+        // A failure propagates to the caller; the action is only marked executed when it succeeds.
+        await action.ToTask().Invoke();
+        await _manager.SetActionExcecutedAsync(action.ActionId);
+        _logger.LogInformation("Task with {ActionId} executed", action.ActionId);
     }
 }

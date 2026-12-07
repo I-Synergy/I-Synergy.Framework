@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 
 namespace ISynergy.Framework.EntityFramework.Extensions;
@@ -22,6 +23,27 @@ public static class QueryableExtensions
 
         var countPages = Convert.ToDecimal(query.Count());
         return Convert.ToInt32(Math.Ceiling(countPages / pageSize));
+    }
+
+    /// <summary>
+    /// Counts the pages of a query asynchronously.
+    /// </summary>
+    /// <typeparam name="TEntity">The type of the entity.</typeparam>
+    /// <param name="query">The query.</param>
+    /// <param name="pageSize">Has to be greater than 0.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number of pages; zero when the query is empty.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Value must be greater than 0. - pageSize</exception>
+    public static async Task<int> CountPagesAsync<TEntity>(this IQueryable<TEntity> query, int pageSize, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (pageSize < 1)
+            throw new ArgumentOutOfRangeException(nameof(pageSize), "Value must be greater than 0.");
+
+        var count = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+
+        return (int)((count + (long)pageSize - 1) / pageSize);
     }
 
     /// <summary>
@@ -90,5 +112,7 @@ public static class QueryableExtensions
             throw new ArgumentOutOfRangeException(nameof(pageIndex), "Value must be non-negative.");
         if (pageSize < 1)
             throw new ArgumentOutOfRangeException(nameof(pageSize), "Value must be greater than 0.");
+        if ((long)pageIndex * pageSize > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(pageIndex), "The page offset is larger than the query can skip.");
     }
 }

@@ -183,4 +183,13 @@ public class ActionQueueBuilderTests
 
         Assert.AreEqual(2, await BuildAndCount());
     }
+
+    [TestMethod]
+    public async Task BuildQueueAsync_RepeatAsFirstAction_DoesNotThrowAndSkipsTheRepeat()
+    {
+        _automation.Actions.Add(new RepeatPreviousAction(_automation.AutomationId, 2));
+        _automation.Actions.Add(NewDelay());
+
+        Assert.AreEqual(1, await BuildAndCount());
+    }
 }
