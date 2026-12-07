@@ -12,7 +12,6 @@ public partial class BusyIndicator : ContentView
     private readonly ActivityIndicator _activityIndicator;
     private readonly StackLayout _stackLayout;
     private readonly Grid _overlayBackground;
-    private readonly Grid _rootGrid; // NOSONAR
 
     /// <summary>
     /// Bindable property for ShowOverlay.
@@ -135,11 +134,11 @@ public partial class BusyIndicator : ContentView
         _overlayBackground.SetDynamicResource(Grid.BackgroundColorProperty, "Tertiary");
 
         // Create root grid with overlay and indicator
-        _rootGrid = new Grid();
-        _rootGrid.Children.Add(_overlayBackground);
-        _rootGrid.Children.Add(_stackLayout);
+        var rootGrid = new Grid();
+        rootGrid.Children.Add(_overlayBackground);
+        rootGrid.Children.Add(_stackLayout);
 
-        Content = _rootGrid;
+        Content = rootGrid;
 
         BindToBusyService();
     }

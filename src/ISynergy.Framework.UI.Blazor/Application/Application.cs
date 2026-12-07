@@ -86,7 +86,7 @@ public abstract class Application : ComponentBase, IDisposable
             if (_settingsService.LocalSettings is not null && !string.IsNullOrEmpty(_settingsService.LocalSettings.Language))
                 _settingsService.LocalSettings.Language.SetLocalizationLanguage();
 
-            _lifecycleService.ApplicationLoaded += OnApplicationLoaded; // NOSONAR - virtual member subscription is intentional
+            _lifecycleService.ApplicationLoaded += LifecycleService_ApplicationLoaded;
 
             _messengerService.Register<ShowInformationMessage>(this, async m =>
             {
@@ -122,6 +122,12 @@ public abstract class Application : ComponentBase, IDisposable
     {
         _logger?.LogTrace("Application lifecycle event: ApplicationLoaded raised");
     }
+
+    /// <summary>
+    /// Forwards the lifecycle event to <see cref="OnApplicationLoaded"/>. The constructor subscribes to this
+    /// non-virtual forwarder so no virtual member is registered while the instance is being constructed.
+    /// </summary>
+    private void LifecycleService_ApplicationLoaded(object? sender, EventArgs e) => OnApplicationLoaded(sender, e);
 
     /// <summary>
     /// Initializes environment variables from appsettings.json with command-line parameter override.

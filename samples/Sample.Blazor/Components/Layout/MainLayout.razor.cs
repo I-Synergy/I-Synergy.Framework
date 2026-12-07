@@ -10,6 +10,7 @@ using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Messages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.Extensions.Logging;
 using Microsoft.FluentUI.AspNetCore.Components;
 using Microsoft.JSInterop;
 using System.ComponentModel;
@@ -50,6 +51,7 @@ public partial class MainLayout : IDisposable
     private readonly ISupportedCulturesService _supportedCulturesService;
     private readonly IJSRuntime _jsRuntime;
     private readonly ISynergy.Framework.Mvvm.Abstractions.Services.IThemeService _themeService;
+    private readonly ILogger<MainLayout> _logger;
 
     public MainLayout(
         ICommonServices commonServices,
@@ -59,7 +61,8 @@ public partial class MainLayout : IDisposable
         ISettingsService settingsService,
         ISupportedCulturesService supportedCulturesService,
         IJSRuntime jsRuntime,
-        ISynergy.Framework.Mvvm.Abstractions.Services.IThemeService themeService)
+        ISynergy.Framework.Mvvm.Abstractions.Services.IThemeService themeService,
+        ILogger<MainLayout> logger)
     {
         _commonServices = commonServices;
         _settingsService = settingsService;
@@ -70,6 +73,7 @@ public partial class MainLayout : IDisposable
         _notificationService = notificationService;
         _navigationManager = navigationManager;
         _jsRuntime = jsRuntime;
+        _logger = logger;
     }
 
     private string CurrentPageTitle
@@ -105,20 +109,14 @@ public partial class MainLayout : IDisposable
         // v5: ShowInfoAsync/ShowWarningAsync/ShowErrorAsync already return the dialog result
         // (Task<DialogResult>); there is no intermediate reference object and DialogResult has
         // no .Result property, so the v4 'await dialogResult.Result' unwrapping is gone.
-        _commonServices.MessengerService.Register<ShowInformationMessage>(this, async m => // NOSONAR - async void event handler pattern required by messenger service
-        {
-            _ = await _dialogService.ShowInfoAsync(m.Content.Message, m.Content.Title, _commonServices.LanguageService.GetString("OK"));
-        });
+        _commonServices.MessengerService.Register<ShowInformationMessage>(this, m =>
+            _ = ObserveDialogAsync(_dialogService.ShowInfoAsync(m.Content.Message, m.Content.Title, _commonServices.LanguageService.GetString("OK")), "information"));
 
-        _commonServices.MessengerService.Register<ShowWarningMessage>(this, async m => // NOSONAR - async void event handler pattern required by messenger service
-        {
-            _ = await _dialogService.ShowWarningAsync(m.Content.Message, m.Content.Title, _commonServices.LanguageService.GetString("OK"));
-        });
+        _commonServices.MessengerService.Register<ShowWarningMessage>(this, m =>
+            _ = ObserveDialogAsync(_dialogService.ShowWarningAsync(m.Content.Message, m.Content.Title, _commonServices.LanguageService.GetString("OK")), "warning"));
 
-        _commonServices.MessengerService.Register<ShowErrorMessage>(this, async m => // NOSONAR - async void event handler pattern required by messenger service
-        {
-            _ = await _dialogService.ShowErrorAsync(m.Content.Message, m.Content.Title, _commonServices.LanguageService.GetString("OK"));
-        });
+        _commonServices.MessengerService.Register<ShowErrorMessage>(this, m =>
+            _ = ObserveDialogAsync(_dialogService.ShowErrorAsync(m.Content.Message, m.Content.Title, _commonServices.LanguageService.GetString("OK")), "error"));
 
         _navigationManager.LocationChanged += NavigationManager_LocationChanged;
 
@@ -183,6 +181,22 @@ public partial class MainLayout : IDisposable
         catch (JSException)
         {
             // Best effort: a workaround for an upstream bug must not take the app down.
+        }
+    }
+
+    /// <summary>
+    /// Observes a dialog started from a messenger callback. The messenger accepts only void callbacks,
+    /// so the dialog task is awaited here and a failure is logged instead of being lost unobserved.
+    /// </summary>
+    private async Task ObserveDialogAsync<TResult>(Task<TResult> dialogTask, string dialogKind)
+    {
+        try
+        {
+            _ = await dialogTask;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "The {DialogKind} dialog failed", dialogKind);
         }
     }
 

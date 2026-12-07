@@ -8,6 +8,7 @@ using ISynergy.Framework.Mvvm.Enumerations;
 using ISynergy.Framework.Mvvm.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
@@ -27,7 +28,7 @@ public partial class DialogService : IDialogService, IDisposable
     private readonly ILocalSettings _localSettings;
     private readonly IExceptionHandlerService _exceptionHandlerService;
     private readonly ILanguageService _languageService;
-    private readonly ILogger<DialogService>? _logger;
+    private readonly ILogger<DialogService> _logger;
 
     // Enhanced error handling state
     private bool _dialogServiceAvailable = true;
@@ -56,7 +57,7 @@ public partial class DialogService : IDialogService, IDisposable
         _localSettings = localSettings ?? throw new ArgumentNullException(nameof(localSettings));
         _exceptionHandlerService = exceptionHandlerService ?? throw new ArgumentNullException(nameof(exceptionHandlerService));
         _languageService = languageService ?? throw new ArgumentNullException(nameof(languageService));
-        _logger = logger;
+        _logger = logger ?? NullLogger<DialogService>.Instance;
     }
 
     /// <summary>
@@ -130,19 +131,23 @@ public partial class DialogService : IDialogService, IDisposable
     /// <param name="buttons">The buttons.</param>
     /// <param name="notificationTypes"></param>
     /// <returns>MessageBoxResults.</returns>
-    public async Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default) // NOSONAR
+    public async Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default)
     {
+        // The MAUI head renders plain dialogs and has no notification channel, so the requested
+        // notification types are recorded for diagnostics rather than changing the presentation.
+        _logger.LogTrace("Showing dialog '{Title}' with notification types {NotificationTypes}", title, notificationTypes);
+
         // Input validation
         if (string.IsNullOrWhiteSpace(message))
         {
-            _logger?.LogWarning("Attempted to show dialog with empty message");
+            _logger.LogWarning("Attempted to show dialog with empty message");
             return MessageBoxResults.None;
         }
 
         // Circuit breaker pattern: Check if service is in cooldown
         if (!_dialogServiceAvailable && DateTime.UtcNow - _lastFailureTime < _cooldownPeriod)
         {
-            _logger?.LogWarning("DialogService in cooldown period. Message: {Title} - {Message}", title, message);
+            _logger.LogWarning("DialogService in cooldown period. Message: {Title} - {Message}", title, message);
             await TryFallbackNotificationAsync(message, title);
             return MessageBoxResults.None;
         }
@@ -150,7 +155,7 @@ public partial class DialogService : IDialogService, IDisposable
         // Try to recover after cooldown period
         if (!_dialogServiceAvailable && DateTime.UtcNow - _lastFailureTime >= _cooldownPeriod)
         {
-            _logger?.LogInformation("Attempting to recover DialogService after cooldown period");
+            _logger.LogInformation("Attempting to recover DialogService after cooldown period");
             _dialogServiceAvailable = true;
             _consecutiveFailures = 0;
         }
@@ -190,7 +195,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex) when (IsRecoverableDialogException(ex) && retryCount < maxRetries)
         {
-            _logger?.LogWarning(ex, "Dialog failed, attempting retry {RetryCount}/{MaxRetries}", retryCount + 1, maxRetries); // NOSONAR
+            _logger.LogWarning(ex, "Dialog failed, attempting retry {RetryCount}/{MaxRetries}", retryCount + 1, maxRetries);
 
             // Brief delay before retry
             await Task.Delay(TimeSpan.FromMilliseconds(100 * (retryCount + 1)));
@@ -259,7 +264,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (OperationCanceledException ex) when (cts.Token.IsCancellationRequested)
         {
-            _logger?.LogWarning(ex, "Dialog operation timed out after 30 seconds");
+            _logger.LogWarning(ex, "Dialog operation timed out after 30 seconds");
             throw new TimeoutException("Dialog operation timed out");
         }
     }
@@ -294,7 +299,7 @@ public partial class DialogService : IDialogService, IDisposable
         _dialogServiceAvailable = false;
         _lastFailureTime = DateTime.UtcNow;
 
-        _logger?.LogCritical(ex, "Critical dialog service failure. Service disabled. Message: {Title} - {Message}", title, message);
+        _logger.LogCritical(ex, "Critical dialog service failure. Service disabled. Message: {Title} - {Message}", title, message);
 
         // Try emergency fallback
         await TryEmergencyFallbackAsync(message, title);
@@ -308,12 +313,12 @@ public partial class DialogService : IDialogService, IDisposable
         {
             _dialogServiceAvailable = false;
             _lastFailureTime = DateTime.UtcNow;
-            _logger?.LogError(ex, "DialogService disabled after {FailureCount} consecutive failures. Message: {Title} - {Message}", // NOSONAR
+            _logger.LogError(ex, "DialogService disabled after {FailureCount} consecutive failures. Message: {Title} - {Message}",
                 _consecutiveFailures, title, message);
         }
         else
         {
-            _logger?.LogWarning(ex, "Dialog service failure {FailureCount}/{MaxFailures}. Message: {Title} - {Message}", // NOSONAR
+            _logger.LogWarning(ex, "Dialog service failure {FailureCount}/{MaxFailures}. Message: {Title} - {Message}",
                 _consecutiveFailures, _maxConsecutiveFailures, title, message);
         }
 
@@ -337,17 +342,17 @@ public partial class DialogService : IDialogService, IDisposable
             {
                 if (await attempt())
                 {
-                    _logger?.LogInformation("Fallback notification successful for: {Title} - {Message}", title, message);
+                    _logger.LogInformation("Fallback notification successful for: {Title} - {Message}", title, message);
                     return;
                 }
             }
             catch (Exception ex)
             {
-                _logger?.LogWarning(ex, "Fallback notification method failed");
+                _logger.LogWarning(ex, "Fallback notification method failed");
             }
         }
 
-        _logger?.LogError("All fallback notification methods failed for: {Title} - {Message}", title, message);
+        _logger.LogError("All fallback notification methods failed for: {Title} - {Message}", title, message);
     }
 
     private async Task TryEmergencyFallbackAsync(string message, string title)
@@ -366,7 +371,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogCritical(ex, "Emergency fallback failed for critical error: {Title} - {Message}", title, message);
+            _logger.LogCritical(ex, "Emergency fallback failed for critical error: {Title} - {Message}", title, message);
         }
     }
 
@@ -521,12 +526,12 @@ public partial class DialogService : IDialogService, IDisposable
             }
             else
             {
-                _logger?.LogError("Dialog is not of type Window: {DialogType}", window?.GetType().Name ?? "null");
+                _logger.LogError("Dialog is not of type Window: {DialogType}", window?.GetType().Name ?? "null");
             }
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Error showing dialog for window type {WindowType}", window.GetType().Name); // NOSONAR - the logger is an optional constructor parameter
+            _logger.LogError(ex, "Error showing dialog for window type {WindowType}", window.GetType().Name);
 
             bool handled = false;
 
@@ -538,14 +543,14 @@ public partial class DialogService : IDialogService, IDisposable
             catch (Exception handlerEx)
             {
                 // Log failure of exception handler but suppress original exception to prevent app crash
-                _logger?.LogError(handlerEx, ExceptionHandlerFailed); // NOSONAR - the logger is an optional constructor parameter
+                _logger.LogError(handlerEx, ExceptionHandlerFailed);
             }
 
             // Suppress exception if it was successfully handled or if handler is not available
             // This prevents app crashes while still allowing the handler to show user-friendly messages
             if (!handled)
             {
-                _logger?.LogWarning(ExceptionHandlerNotAvailable); // NOSONAR - the logger is an optional constructor parameter
+                _logger.LogWarning(ExceptionHandlerNotAvailable);
             }
         }
     }
@@ -607,12 +612,12 @@ public partial class DialogService : IDialogService, IDisposable
             }
             else
             {
-                _logger?.LogError("Failed to create dialog of type {DialogType}", type.Name);
+                _logger.LogError("Failed to create dialog of type {DialogType}", type.Name);
             }
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Error showing dialog for type {DialogType}", type.Name);
+            _logger.LogError(ex, "Error showing dialog for type {DialogType}", type.Name);
 
             bool handled = false;
 
@@ -624,14 +629,14 @@ public partial class DialogService : IDialogService, IDisposable
             catch (Exception handlerEx)
             {
                 // Log failure of exception handler but suppress original exception to prevent app crash
-                _logger?.LogError(handlerEx, ExceptionHandlerFailed);
+                _logger.LogError(handlerEx, ExceptionHandlerFailed);
             }
 
             // Suppress exception if it was successfully handled or if handler is not available
             // This prevents app crashes while still allowing the handler to show user-friendly messages
             if (!handled)
             {
-                _logger?.LogWarning(ExceptionHandlerNotAvailable);
+                _logger.LogWarning(ExceptionHandlerNotAvailable);
             }
         }
     }
@@ -693,16 +698,16 @@ public partial class DialogService : IDialogService, IDisposable
     private void ReportDialogFailure(Exception ex, string windowTypeName, string viewModelTypeName, string entityTypeName, bool hasEntity)
     {
         if (hasEntity)
-            _logger?.LogError(ex, "Error showing dialog for {WindowType} with {ViewModelType} and entity {EntityType}",
+            _logger.LogError(ex, "Error showing dialog for {WindowType} with {ViewModelType} and entity {EntityType}",
                 windowTypeName, viewModelTypeName, entityTypeName);
         else
-            _logger?.LogError(ex, "Error showing dialog for {WindowType} with {ViewModelType}",
+            _logger.LogError(ex, "Error showing dialog for {WindowType} with {ViewModelType}",
                 windowTypeName, viewModelTypeName);
 
         bool handled = false;
         try { _exceptionHandlerService.HandleException(ex); handled = true; }
-        catch (Exception handlerEx) { _logger?.LogError(handlerEx, ExceptionHandlerFailed); }
-        if (!handled) _logger?.LogWarning(ExceptionHandlerNotAvailable);
+        catch (Exception handlerEx) { _logger.LogError(handlerEx, ExceptionHandlerFailed); }
+        if (!handled) _logger.LogWarning(ExceptionHandlerNotAvailable);
     }
 
     /// <summary>
@@ -718,7 +723,7 @@ public partial class DialogService : IDialogService, IDisposable
         // No additional semaphore lock needed here to avoid deadlock
         if (dialog is not Window window)
         {
-            _logger?.LogError("Dialog is not of type Window: {DialogType}", dialog?.GetType().Name ?? "null");
+            _logger.LogError("Dialog is not of type Window: {DialogType}", dialog?.GetType().Name ?? "null");
 
             // For testing or mock scenarios, try to use the dialog as-is
             // This allows mocks to be used in tests
@@ -729,7 +734,7 @@ public partial class DialogService : IDialogService, IDisposable
             }
             catch (Exception ex)
             {
-                _logger?.LogError(ex, "Error initializing viewmodel");
+                _logger.LogError(ex, "Error initializing viewmodel");
                 HandleExceptionSafely(ex, ViewModelInitExceptionHandlerFailed, ViewModelInitExceptionHandlerNotAvailable);
             }
             return;
@@ -762,7 +767,7 @@ public partial class DialogService : IDialogService, IDisposable
             }
             catch (Exception initEx)
             {
-                _logger?.LogError(initEx, "Error initializing viewmodel");
+                _logger.LogError(initEx, "Error initializing viewmodel");
                 viewmodel.Closed -= viewModelClosedHandler;
                 HandleExceptionSafely(initEx, ViewModelInitExceptionHandlerFailed, ViewModelInitExceptionHandlerNotAvailable);
                 return;
@@ -772,7 +777,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Error creating dialog");
+            _logger.LogError(ex, "Error creating dialog");
 
             // Cleanup on error
             try
@@ -786,7 +791,7 @@ public partial class DialogService : IDialogService, IDisposable
             }
             catch (Exception cleanupEx)
             {
-                _logger?.LogError(cleanupEx, "Error during dialog cleanup");
+                _logger.LogError(cleanupEx, "Error during dialog cleanup");
             }
 
             HandleExceptionSafely(ex, DialogCreationExceptionHandlerFailed, DialogCreationExceptionHandlerNotAvailable);
@@ -835,12 +840,12 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception handlerEx)
         {
-            _logger?.LogError(handlerEx, "{Message}", handlerFailedMessage);
+            _logger.LogError(handlerEx, "{Message}", handlerFailedMessage);
         }
 
         if (!handled)
         {
-            _logger?.LogWarning("{Message}", handlerNotAvailableMessage);
+            _logger.LogWarning("{Message}", handlerNotAvailableMessage);
         }
     }
 
@@ -858,7 +863,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Submit callback failed for {WindowType}/{ViewModelType}",
+            _logger.LogError(ex, "Submit callback failed for {WindowType}/{ViewModelType}",
                 windowTypeName, viewModelTypeName);
         }
     }
@@ -874,7 +879,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Cancel callback failed for {WindowType}/{ViewModelType}",
+            _logger.LogError(ex, "Cancel callback failed for {WindowType}/{ViewModelType}",
                 windowTypeName, viewModelTypeName);
         }
     }
@@ -890,7 +895,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Close callback failed for {WindowType}/{ViewModelType}",
+            _logger.LogError(ex, "Close callback failed for {WindowType}/{ViewModelType}",
                 windowTypeName, viewModelTypeName);
         }
     }
@@ -908,7 +913,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Error unsubscribing from Closed handler");
+            _logger.LogError(ex, "Error unsubscribing from Closed handler");
         }
 
         // Pop the modal. Try without animation first to avoid MAUI rendering issues
@@ -923,7 +928,7 @@ public partial class DialogService : IDialogService, IDisposable
             }
             catch (Exception ex)
             {
-                _logger?.LogDebug(ex, "PopModalAsync(false) failed, will try animated pop as fallback");
+                _logger.LogDebug(ex, "PopModalAsync(false) failed, will try animated pop as fallback");
 
                 // Second attempt: with animation (works when the layout is in a different state)
                 try
@@ -932,14 +937,14 @@ public partial class DialogService : IDialogService, IDisposable
                 }
                 catch (Exception fallbackEx)
                 {
-                    _logger?.LogError(fallbackEx, "PopModalAsync(true) also failed; modal may remain visible");
-                    _logger?.LogWarning("Modal pop failed; the page may still be visible on the navigation stack");
+                    _logger.LogError(fallbackEx, "PopModalAsync(true) also failed; modal may remain visible");
+                    _logger.LogWarning("Modal pop failed; the page may still be visible on the navigation stack");
                 }
             }
         }
         else
         {
-            _logger?.LogWarning("Cannot close modal dialog - Navigation is not available");
+            _logger.LogWarning("Cannot close modal dialog - Navigation is not available");
         }
 
         // Always clean up window resources, even if PopModalAsync failed.
@@ -952,7 +957,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "Error disposing window during dialog close");
+            _logger.LogError(ex, "Error disposing window during dialog close");
         }
     }
 
