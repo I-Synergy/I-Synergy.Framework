@@ -25,7 +25,7 @@ public class MailServiceSendTests
         message.SetCc(["cc@example.com"]);
         message.SetBcc(["bcc@example.com"]);
 
-        await Assert.ThrowsExactlyAsync<AuthenticationFailedException>(() => service.SendEmailAsync(message));
+        await Assert.ThrowsExactlyAsync<AuthenticationFailedException>(() => service.SendEmailAsync(message, TestContext.CancellationToken));
 
         Assert.AreEqual(1, credential.RequestCount);
     }
@@ -37,7 +37,7 @@ public class MailServiceSendTests
         var service = new Microsoft365MailService(OptionsX.Create(CreateOptions()), credential);
         var message = new MailMessage(["to@example.com"], "Subject", "Body", false);
 
-        await Assert.ThrowsExactlyAsync<AuthenticationFailedException>(() => service.SendEmailAsync(message));
+        await Assert.ThrowsExactlyAsync<AuthenticationFailedException>(() => service.SendEmailAsync(message, TestContext.CancellationToken));
 
         Assert.AreEqual(1, credential.RequestCount);
     }
@@ -51,6 +51,8 @@ public class MailServiceSendTests
         ClientSecret = "s3cret",
         Scopes = ["https://graph.microsoft.com/.default"]
     };
+
+    public TestContext TestContext { get; set; }
 
     private sealed class RejectingTokenCredential : TokenCredential
     {

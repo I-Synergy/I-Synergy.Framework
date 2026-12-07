@@ -127,7 +127,7 @@ jobs:
             'S3776', 'S1192', 'S2436', 'S2342'
           )
 
-          $ids = 1..$rules.Count | ForEach-Object { 'e' + $_ }
+          $ids = @(1..$rules.Count | ForEach-Object { 'e' + $_ }) + 'eParams'
           $multicriteria = '/d:sonar.issue.ignore.multicriteria=' + ($ids -join ',')
 
           $scannerArgs = @(
@@ -158,6 +158,11 @@ jobs:
             $scannerArgs += "/d:sonar.issue.ignore.multicriteria.$id.ruleKey=csharpsquid:$($rules[$i])"
             $scannerArgs += "/d:sonar.issue.ignore.multicriteria.$id.resourceKey=src/ISynergy.Framework.Mathematics/**"
           }
+
+          # S107 (too many parameters) is accepted repository-wide by the owner: refactoring the
+          # long parameter lists brings no real benefit and is deferred.
+          $scannerArgs += '/d:sonar.issue.ignore.multicriteria.eParams.ruleKey=csharpsquid:S107'
+          $scannerArgs += '/d:sonar.issue.ignore.multicriteria.eParams.resourceKey=**/*.cs'
 
           dotnet sonarscanner @scannerArgs
 
