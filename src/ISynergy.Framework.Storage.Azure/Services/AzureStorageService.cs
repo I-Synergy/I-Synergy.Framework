@@ -28,7 +28,7 @@ internal class AzureStorageService : IStorageService
     private readonly AzureStorageOptions _options;
     private readonly TokenCredential? _credential;
     private readonly BlobServiceClient? _blobServiceClient;
-    private readonly object _credentialLock = new();
+    private readonly Lock _credentialLock = new();
 
     private TokenCredential? _resolvedCredential;
 

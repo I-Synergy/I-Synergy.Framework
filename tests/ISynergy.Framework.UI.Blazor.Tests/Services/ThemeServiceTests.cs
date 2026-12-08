@@ -2,6 +2,7 @@ using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Enumerations;
 using ISynergy.Framework.UI.Services;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using Moq;
@@ -14,6 +15,8 @@ namespace ISynergy.Framework.UI.Blazor.Tests.Services;
 [TestClass]
 public class ThemeServiceTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private static ThemeService CreateService(Exception interopFailure, Mock<ILogger<ThemeService>> logger)
     {
         var localSettings = new Mock<ILocalSettings>();
@@ -23,12 +26,17 @@ public class ThemeServiceTests
         var settingsService = new Mock<ISettingsService>();
         settingsService.SetupGet(s => s.LocalSettings).Returns(localSettings.Object);
 
-        var jsRuntime = new Mock<IJSRuntime>();
-        jsRuntime
-            .Setup(j => j.InvokeAsync<IJSObjectReference>(It.IsAny<string>(), It.IsAny<object?[]>()))
-            .Throws(interopFailure);
+        return new ThemeService(settingsService.Object, new FailingJSRuntime(interopFailure), logger.Object);
+    }
 
-        return new ThemeService(settingsService.Object, jsRuntime.Object, logger.Object);
+    /// <summary>
+    /// A JavaScript runtime whose calls all fail synchronously with the given exception.
+    /// </summary>
+    private sealed class FailingJSRuntime(Exception failure) : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TValue>(string identifier, object?[]? args) => throw failure;
+
+        public ValueTask<TValue> InvokeAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicProperties)] TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => throw failure;
     }
 
     private static Mock<ILogger<ThemeService>> CreateLogger(TaskCompletionSource<bool> reported, LogLevel[] levels)
@@ -56,7 +64,7 @@ public class ThemeServiceTests
 
         // Act
         service.ApplyTheme();
-        await Task.WhenAny(reported.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        await reported.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
 
         // Assert
         Assert.IsTrue(reported.Task.IsCompleted, "The interop failure was not reported.");
@@ -72,7 +80,7 @@ public class ThemeServiceTests
 
         // Act
         service.ApplyTheme();
-        await Task.WhenAny(reported.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        await reported.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
 
         // Assert
         Assert.IsTrue(reported.Task.IsCompleted, "The unexpected failure was not logged as an error.");

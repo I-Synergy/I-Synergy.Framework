@@ -64,9 +64,9 @@ services.ConfigureFromSection<ExportOptions>(
 
 <!-- example: core.result -->
 ```csharp
-IResult saved = Result.Success("Saved");
-Result<Customer> found = Result<Customer>.Success(customer);
-IResult missing = Result.NotFound("Customer not found");
+Result.Success("Saved");
+Result<Customer>.Success(customer);
+Result.NotFound("Customer not found");
 ```
 
 `Result` and `Result<T>` carry `Succeeded`, `Messages` and an optional `HttpStatusCode`, with `Fail`, `Success`, `NotFound` and similar factories. `Result<T>.Data` is `null` on failure.
@@ -104,15 +104,14 @@ return customer.Clone(CoreJsonContext.Default);
 
 <!-- example: core.json -->
 ```csharp
-JsonSerializerOptions options = DefaultJsonSerializers.WithContext(CoreJsonContext.Default, web: true);
-JsonTypeInfo<Customer> typeInfo = (JsonTypeInfo<Customer>)options.GetTypeInfo(typeof(Customer));
+JsonTypeInfo<Customer> typeInfo = CoreJsonContext.Default.Customer;
 string json = JsonSerializer.Serialize(customer, typeInfo);
 return JsonSerializer.Deserialize(json, typeInfo);
 ```
 
 - `DefaultJsonSerializers.CreateDefault()` and `CreateWeb()` use reflection and add a string enum converter. Use `WithContext(context, web)` for trimmed or AOT apps. Enums are then written as numbers unless the context opts in to string enums.
 - The context must be `partial` and list each type in `[JsonSerializable(typeof(...))]`.
-- The generic `JsonSerializer.Serialize<T>(value, options)` and `Deserialize<T>(json, options)` overloads are marked `RequiresUnreferencedCode` even with a context. Pass the `JsonTypeInfo<T>` from `options.GetTypeInfo(typeof(T))`, as in the example, to stay trim- and AOT-safe.
+- The generic `JsonSerializer.Serialize<T>(value, options)` and `Deserialize<T>(json, options)` overloads are marked `RequiresUnreferencedCode` even with a context. Pass the `JsonTypeInfo<T>` that the context generates (`CoreJsonContext.Default.Customer`), as in the example, to stay trim- and AOT-safe.
 
 ### Enum descriptions
 
@@ -129,7 +128,7 @@ return OrderStatus.Shipped.GetDescription();
 <!-- example: core.paging -->
 ```csharp
 int pages = customers.CountPages(pageSize);
-return customers.ToPage(customer => customer.Name, pageIndex, pageSize);
+return (customers.ToPage(customer => customer.Name, pageIndex, pageSize), pages);
 ```
 
 `pageIndex` is zero-based. Pass an `orderBy` selector so that paging is stable. A page past the end is empty.

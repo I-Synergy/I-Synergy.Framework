@@ -1,13 +1,17 @@
 using ISynergy.Framework.Mathematics.IO.NumPy;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.IO;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace ISynergy.Framework.Mathematics.IO.NumPy;
 
 [TestClass]
+[RequiresDynamicCode("These tests load NumPy arrays, whose element type is only known at run time.")]
 public class NpyFormatHeaderDefectTests
 {
+    private static readonly double[] ExpectedValues = [1.5, 2.5];
+
     [TestMethod]
     public void LoadMatrix_BodyShorterThanShape_ThrowsInvalidDataException()
     {
@@ -34,7 +38,7 @@ public class NpyFormatHeaderDefectTests
 
         var values = (double[])NpyFormat.LoadMatrix(bytes);
 
-        CollectionAssert.AreEqual(new[] { 1.5, 2.5 }, values);
+        Assert.AreSequenceEqual(ExpectedValues, values);
     }
 
     [TestMethod]
@@ -48,7 +52,7 @@ public class NpyFormatHeaderDefectTests
 
         var values = (double[])NpyFormat.LoadMatrix(bytes);
 
-        CollectionAssert.AreEqual(new[] { 1.5, 2.5 }, values);
+        Assert.AreSequenceEqual(ExpectedValues, values);
     }
 
     [TestMethod]
@@ -59,7 +63,7 @@ public class NpyFormatHeaderDefectTests
 
         var values = NpyFormat.LoadMatrix(bytes);
 
-        Assert.AreEqual(0, values.Length);
+        Assert.IsEmpty(values);
     }
 
     private static byte[] Npy(string header, byte[] body)

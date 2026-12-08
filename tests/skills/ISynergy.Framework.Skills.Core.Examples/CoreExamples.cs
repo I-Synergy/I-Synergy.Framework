@@ -43,9 +43,9 @@ internal static class CoreExamples
     public static void Results(Customer customer)
     {
 #region core.result
-        IResult saved = Result.Success("Saved");
-        Result<Customer> found = Result<Customer>.Success(customer);
-        IResult missing = Result.NotFound("Customer not found");
+        Result.Success("Saved");
+        Result<Customer>.Success(customer);
+        Result.NotFound("Customer not found");
 #endregion
     }
 
@@ -66,18 +66,17 @@ internal static class CoreExamples
     public static Customer? RoundTrip(Customer customer)
     {
 #region core.json
-        JsonSerializerOptions options = DefaultJsonSerializers.WithContext(CoreJsonContext.Default, web: true);
-        JsonTypeInfo<Customer> typeInfo = (JsonTypeInfo<Customer>)options.GetTypeInfo(typeof(Customer));
+        JsonTypeInfo<Customer> typeInfo = CoreJsonContext.Default.Customer;
         string json = JsonSerializer.Serialize(customer, typeInfo);
         return JsonSerializer.Deserialize(json, typeInfo);
 #endregion
     }
 
-    public static IEnumerable<Customer> PageOf(IEnumerable<Customer> customers, int pageIndex, int pageSize)
+    public static (IEnumerable<Customer> Items, int Pages) PageOf(IEnumerable<Customer> customers, int pageIndex, int pageSize)
     {
 #region core.paging
         int pages = customers.CountPages(pageSize);
-        return customers.ToPage(customer => customer.Name, pageIndex, pageSize);
+        return (customers.ToPage(customer => customer.Name, pageIndex, pageSize), pages);
 #endregion
     }
 

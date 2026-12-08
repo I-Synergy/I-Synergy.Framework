@@ -15,18 +15,20 @@ namespace ISynergy.Framework.Skills.KeyVault.Examples;
 /// </summary>
 internal static class KeyVaultExamples
 {
-    public static void RegisterAzure(IServiceCollection services)
+    private const string SecretMountPoint = "secret";
+
+    public static void RegisterAzure(IServiceCollection services, string vaultUri)
     {
 #region key-vault.azure.registration
-        services.AddAzureKeyVaultIntegration("https://contoso-vault.vault.azure.net/");
+        services.AddAzureKeyVaultIntegration(vaultUri);
 #endregion
     }
 
-    public static void RegisterAzureWithCredential(IServiceCollection services)
+    public static void RegisterAzureWithCredential(IServiceCollection services, string vaultUri)
     {
 #region key-vault.azure.credential
         services.AddAzureKeyVaultIntegration(
-            "https://contoso-vault.vault.azure.net/",
+            vaultUri,
             new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned));
 #endregion
     }
@@ -38,20 +40,20 @@ internal static class KeyVaultExamples
 #endregion
     }
 
-    public static void PersistDataProtectionKeys(IServiceCollection services, string vaultToken)
+    public static void PersistDataProtectionKeys(IServiceCollection services, string openBaoUri, string vaultToken)
     {
 #region key-vault.dataprotection
         services.AddDataProtection()
-            .PersistKeysToOpenBao("https://openbao.example.com:8200", vaultToken, keyPath: "isynergy/dataprotection", mountPoint: "secret");
+            .PersistKeysToOpenBao(openBaoUri, vaultToken, keyPath: "isynergy/dataprotection", mountPoint: SecretMountPoint);
 #endregion
     }
 
     public static async Task OperationsAsync(IKeyVaultService keyVault, string password, CancellationToken cancellationToken)
     {
 #region key-vault.operations
-        IDictionary<string, string?> secret = await keyVault.GetSecretAsync("app/smtp", "secret", cancellationToken);
-        await keyVault.SetSecretAsync("app/smtp", new Dictionary<string, object> { ["password"] = password }, "secret", cancellationToken);
-        IReadOnlyList<string> paths = await keyVault.ListPathsAsync("app", "secret", cancellationToken);
+        await keyVault.GetSecretAsync("app/smtp", SecretMountPoint, cancellationToken);
+        await keyVault.SetSecretAsync("app/smtp", new Dictionary<string, object> { ["password"] = password }, SecretMountPoint, cancellationToken);
+        await keyVault.ListPathsAsync("app", SecretMountPoint, cancellationToken);
 #endregion
     }
 }

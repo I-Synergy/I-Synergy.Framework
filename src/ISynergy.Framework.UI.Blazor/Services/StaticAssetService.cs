@@ -92,34 +92,50 @@ public class StaticAssetService : IStaticAssetService
             return false;
 
         if (!Uri.TryCreate(url, UriKind.Absolute, out var absoluteUri))
-        {
-            // A relative URL is only safe when it stays on the application's origin once it is resolved.
-            if (baseAddress is null)
-                return true;
+            return IsAllowedRelativeUrl(url, baseAddress);
 
-            return Uri.TryCreate(baseAddress, url, out var resolvedUri) && IsSameOrigin(resolvedUri, baseAddress);
-        }
+        return IsAllowedAbsoluteUrl(absoluteUri, baseAddress);
+    }
 
+    /// <summary>
+    /// A relative URL is only safe when it stays on the application's origin once it is resolved.
+    /// </summary>
+    private static bool IsAllowedRelativeUrl(string url, Uri? baseAddress)
+    {
+        if (baseAddress is null)
+            return true;
+
+        return Uri.TryCreate(baseAddress, url, out var resolvedUri) && IsSameOrigin(resolvedUri, baseAddress);
+    }
+
+    /// <summary>
+    /// An absolute URL must use http or https, must not address a local host, and must match the application's own host/port.
+    /// </summary>
+    private static bool IsAllowedAbsoluteUrl(Uri absoluteUri, Uri? baseAddress)
+    {
         // Only allow http/https schemes.
         if (absoluteUri.Scheme != Uri.UriSchemeHttp && absoluteUri.Scheme != Uri.UriSchemeHttps)
             return false;
 
-        // Block loopback and link-local addresses to prevent SSRF against internal services.
-        if (absoluteUri.HostNameType == UriHostNameType.IPv4 || absoluteUri.HostNameType == UriHostNameType.IPv6)
-        {
-            if (IPAddress.TryParse(absoluteUri.Host, out var ip) && (IPAddress.IsLoopback(ip) || IsPrivateAddress(ip)))
-                return false;
-        }
-        else if (absoluteUri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
-        {
+        if (IsBlockedHost(absoluteUri))
             return false;
-        }
 
         // If an absolute URL is supplied, it must match the application's own host/port.
         if (baseAddress is not null)
             return IsSameOrigin(absoluteUri, baseAddress);
 
         return true;
+    }
+
+    /// <summary>
+    /// Detects loopback and private addresses, and the name localhost, to prevent SSRF against internal services.
+    /// </summary>
+    private static bool IsBlockedHost(Uri absoluteUri)
+    {
+        if (absoluteUri.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6)
+            return IPAddress.TryParse(absoluteUri.Host, out var ip) && (IPAddress.IsLoopback(ip) || IsPrivateAddress(ip));
+
+        return absoluteUri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsSameOrigin(Uri uri, Uri baseAddress) =>

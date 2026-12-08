@@ -11,6 +11,8 @@ namespace ISynergy.Framework.Printer.Label.Dymo.Tests.Services;
 [TestClass]
 public class LabelPrinterServiceTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private const string LabelXml = "<DieCutLabel Version=\"8.0\"></DieCutLabel>";
 
     private Mock<IDymoLabel> _label = null!;
@@ -85,7 +87,7 @@ public class LabelPrinterServiceTests
         _printer.Setup(p => p.PrintAsync(It.IsAny<IDymoLabel>(), It.IsAny<int>()))
             .Returns(async () =>
             {
-                await Task.Delay(20);
+                await Task.Delay(20, TestContext.CancellationToken);
                 Interlocked.Decrement(ref active);
             });
 

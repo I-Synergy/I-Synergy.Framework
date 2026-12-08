@@ -13,6 +13,8 @@ namespace ISynergy.Framework.EntityFramework.Extensions;
 [RequiresDynamicCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
 public class PagingAndPrecisionTests
 {
+    private static readonly int[] ExpectedValues = [1, 2, 3];
+
     private static DbContextOptions<TestDataContext> NewOptions() =>
         new DbContextOptionsBuilder<TestDataContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
@@ -43,7 +45,7 @@ public class PagingAndPrecisionTests
     [TestMethod]
     public void ToPage_PageIndexTimesSizeOverflows_ThrowsArgumentOutOfRange()
     {
-        IQueryable<int> query = new[] { 1, 2, 3 }.AsQueryable();
+        IQueryable<int> query = ExpectedValues.AsQueryable();
 
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => query.ToPage(int.MaxValue, 2));
     }

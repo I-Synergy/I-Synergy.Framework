@@ -14,6 +14,8 @@ namespace ISynergy.Framework.AspNetCore.Globalization.Extensions;
 [TestClass]
 public class UseGlobalizationPipelineTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private static readonly string[] supportedCultures = ["en-US", "nl-NL"];
 
     [TestMethod]
@@ -22,7 +24,7 @@ public class UseGlobalizationPipelineTests
         using var host = await CreateHostAsync(RequestCultureProviderTypes.Route);
         using var client = host.GetTestClient();
 
-        var culture = await client.GetStringAsync("/home?culture=nl-NL");
+        var culture = await client.GetStringAsync("/home?culture=nl-NL", TestContext.CancellationToken);
 
         Assert.AreEqual("nl-NL", culture);
     }
@@ -33,7 +35,7 @@ public class UseGlobalizationPipelineTests
         using var host = await CreateHostAsync(RequestCultureProviderTypes.Route);
         using var client = host.GetTestClient();
 
-        var culture = await client.GetStringAsync("/nl-NL/home?culture=en-US");
+        var culture = await client.GetStringAsync("/nl-NL/home?culture=en-US", TestContext.CancellationToken);
 
         Assert.AreEqual("nl-NL", culture);
     }
@@ -44,7 +46,7 @@ public class UseGlobalizationPipelineTests
         using var host = await CreateHostAsync(RequestCultureProviderTypes.Route);
         using var client = host.GetTestClient();
 
-        var culture = await client.GetStringAsync("/home");
+        var culture = await client.GetStringAsync("/home", TestContext.CancellationToken);
 
         Assert.AreEqual("en-US", culture);
     }

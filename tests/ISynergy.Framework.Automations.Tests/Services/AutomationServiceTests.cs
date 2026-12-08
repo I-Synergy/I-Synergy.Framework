@@ -99,6 +99,6 @@ public class AutomationServiceTests
         using var cts = new CancellationTokenSource();
         await service.ExecuteAsync(automation, _value, cts);
 
-        Assert.IsTrue(depth <= 1, $"The automation ran itself {depth} times.");
+        Assert.IsLessThanOrEqualTo(1, depth, $"The automation ran itself {depth} times.");
     }
 }

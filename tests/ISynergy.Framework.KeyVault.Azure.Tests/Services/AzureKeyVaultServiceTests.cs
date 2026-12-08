@@ -32,7 +32,7 @@ public class AzureKeyVaultServiceTests
 
         var result = await _service.GetSecretAsync("app/db", "secret", TestContext.CancellationToken);
 
-        Assert.AreEqual(2, result.Count);
+        Assert.HasCount(2, result);
         Assert.AreEqual("alice", result["user"]);
         Assert.AreEqual("p4ss", result["password"]);
     }
@@ -55,7 +55,7 @@ public class AzureKeyVaultServiceTests
 
         var result = await _service.GetSecretAsync("app/db", "secret", TestContext.CancellationToken);
 
-        Assert.AreEqual(1, result.Count);
+        Assert.HasCount(1, result);
         Assert.AreEqual("alice", result["user"]);
     }
 
@@ -86,7 +86,7 @@ public class AzureKeyVaultServiceTests
         await Assert.ThrowsExactlyAsync<ArgumentException>(
             () => _service.SetSecretAsync("app/db.v1", new Dictionary<string, object> { ["user"] = "alice" }, "secret", TestContext.CancellationToken));
 
-        Assert.AreEqual(0, _client.Secrets.Count);
+        Assert.IsEmpty(_client.Secrets);
     }
 
     [TestMethod]
@@ -99,9 +99,9 @@ public class AzureKeyVaultServiceTests
     }
 
     [TestMethod]
-    public void ListPathsAsync_Always_IsNotSupported()
+    public async Task ListPathsAsync_Always_IsNotSupported()
     {
-        Assert.ThrowsExactly<NotSupportedException>(() => _service.ListPathsAsync("app", "secret").GetAwaiter().GetResult());
+        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => _service.ListPathsAsync("app", "secret", TestContext.CancellationToken));
     }
 
     public TestContext TestContext { get; set; }

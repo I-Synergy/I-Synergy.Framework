@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **ISynergy.Framework.Monitoring.Client (`BaseClientMonitorService.Dispose(bool)`)**: the standard dispose pattern, a protected virtual `Dispose(bool disposing)` that a derived service can override. Additive; `Dispose()` and `DisposeAsync()` behave as before.
+
 - **ISynergy.Framework.AspNetCore (`ServiceCollectionExtensions.AddDefaultHealthPolicies`)**: registers the output cache and request timeout policies named `HealthChecks` that `MapDefaultHealthEndpoints` applies, each lasting 5 seconds. Additive; call it on the service collection before the application is built. Without it, an application that uses `UseRequestTimeouts` gets an `InvalidOperationException` ("The requested timeout policy 'HealthChecks' is not available.") for `/health` and `/alive`. An application without the timeout middleware is not affected.
 
 - **samples/Sample.Api.Aot (Native AOT API sample)**: a small minimal API (`WebApplication.CreateSlimBuilder`, `PublishAot`, `InvariantGlobalization`) on `ISynergy.Framework.AspNetCore`, with source-generated JSON through `ConfigureDefaultJsonSerialization`, the framework health routes, item create and get (201 with an absolute `Location`), Data Annotations validation through `AddValidation()`, and `scripts/Invoke-AotApiSmoke.ps1` to smoke-test the published executable. The Native AOT publish reports 0 warnings. It registers the health policies with `AddDefaultHealthPolicies()` (see the AspNetCore entry above).
@@ -31,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.Mail (`MailMessage.SetFrom`)**: sets the sender of one message. The address is validated like a recipient. `EmailAddressFrom` is now readable and settable through this method.
 
 ### Changed
+
+- **Logging in catch clauses (`S3EventArchiveStorage`, `S3StorageService`, `DataProtectionRepository`)**: the caught exception is now passed to the log call, so the stack trace is written with the message. Log levels and messages are unchanged.
 
 - **[BREAKING] ISynergy.Framework.AspNetCore.Monitoring (hub authentication)**: the hub no longer declares its authentication scheme as an attribute. `UseMonitorSignalR()` requires the scheme in `MonitorSignalROptions.AuthenticationScheme`, which defaults to the OpenIddict validation scheme, so OpenIddict deployments are unchanged. An application that uses another scheme sets it when it registers the hub. The hub also aborts a connection that is not authenticated, so an application that maps `MonitorHub` with `MapHub` directly must add its own authorization. Migration: none for OpenIddict applications that call `UseMonitorSignalR()`.
 

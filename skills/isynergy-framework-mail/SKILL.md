@@ -109,7 +109,7 @@ services.AddSendGridMailIntegration(configuration);
 var message = new MailMessage(["ada@example.com"], "Invoice 1001", "<p>Your invoice is ready.</p>", sendCopy: false);
 message.SetCc(["finance@example.com"]);
 
-bool sent = await mail.SendEmailAsync(message, cancellationToken);
+await mail.SendEmailAsync(message, cancellationToken);
 ```
 
 ## Behavior that surprises

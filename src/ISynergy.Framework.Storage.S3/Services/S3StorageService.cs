@@ -111,6 +111,7 @@ internal class S3StorageService : IStorageService, IDisposable
             catch (AmazonS3Exception exception) when (exception.StatusCode == HttpStatusCode.NotImplemented)
             {
                 _logger.LogWarning(
+                    exception,
                     "Bucket {Bucket} does not support conditional writes; {Key} was checked but the write is not conditional",
                     containerName,
                     key);

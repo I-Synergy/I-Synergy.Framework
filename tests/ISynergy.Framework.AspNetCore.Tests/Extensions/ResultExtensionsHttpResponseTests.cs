@@ -17,6 +17,8 @@ namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
 [RequiresDynamicCode("These tests call the reflection-based JSON serialization APIs of the library.")]
 public class ResultExtensionsHttpResponseTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private static readonly string[] ExpectedMessages = ["boom"];
     private static readonly int[] ExpectedItems = [1, 2, 3];
 
@@ -28,7 +30,7 @@ public class ResultExtensionsHttpResponseTests
     {
         var json = JsonSerializer.Serialize(Result<int>.Success(42), DefaultJsonSerializers.CreateWeb());
 
-        var result = await Respond(json).ToResult<int>();
+        var result = await Respond(json).ToResult<int>(TestContext.CancellationToken);
 
         Assert.IsNotNull(result);
         Assert.IsTrue(result.Succeeded);
@@ -39,7 +41,7 @@ public class ResultExtensionsHttpResponseTests
     {
         var json = JsonSerializer.Serialize((Result)Result.Fail("boom"), DefaultJsonSerializers.CreateWeb());
 
-        var result = await Respond(json).ToResult();
+        var result = await Respond(json).ToResult(TestContext.CancellationToken);
 
         Assert.IsNotNull(result);
         Assert.IsFalse(result.Succeeded);
@@ -49,8 +51,8 @@ public class ResultExtensionsHttpResponseTests
     [TestMethod]
     public async Task ToResult_NullBody_ReturnsNull()
     {
-        Assert.IsNull(await Respond("null").ToResult());
-        Assert.IsNull(await Respond("null").ToResult<int>());
+        Assert.IsNull(await Respond("null").ToResult(TestContext.CancellationToken));
+        Assert.IsNull(await Respond("null").ToResult<int>(TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -58,7 +60,7 @@ public class ResultExtensionsHttpResponseTests
     {
         var json = JsonSerializer.Serialize(PaginatedResult<int>.Success([1, 2, 3], 3, 1, 10), DefaultJsonSerializers.CreateWeb());
 
-        var result = await Respond(json).ToPaginatedResult<int>();
+        var result = await Respond(json).ToPaginatedResult<int>(TestContext.CancellationToken);
 
         Assert.IsNotNull(result);
         Assert.AreSequenceEqual(ExpectedItems, result.Data!);
@@ -67,6 +69,6 @@ public class ResultExtensionsHttpResponseTests
     [TestMethod]
     public async Task ToResult_InvalidJson_ThrowsJsonException()
     {
-        await Assert.ThrowsExactlyAsync<JsonException>(() => Respond("{ not json").ToResult());
+        await Assert.ThrowsExactlyAsync<JsonException>(() => Respond("{ not json").ToResult(TestContext.CancellationToken));
     }
 }

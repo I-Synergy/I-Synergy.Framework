@@ -24,7 +24,7 @@ namespace ISynergy.Framework.Skills.UiBlazor.Examples;
 /// Compiled source of the C# blocks in skills/isynergy-framework-ui-blazor/SKILL.md. Each region is copied verbatim
 /// into the skill; scripts/check-consumer-skills.py fails when the two differ.
 /// </summary>
-internal static class UiBlazorExamples
+public static class UiBlazorExamples
 {
     public static void Configure(IServiceCollection services, IConfiguration configuration, IInfoService infoService)
     {
@@ -50,7 +50,7 @@ internal static class UiBlazorExamples
         IMessengerService messengerService,
         IOptions<ApplicationFeatures> features,
         IConfiguration configuration,
-        ILogger<Application> logger)
+        ILogger<ExampleApplication> logger)
         : Application(commonServices, applicationServices, exceptionHandlerService, messengerService, features, configuration, logger)
     {
         protected override Task InitializeApplicationAsync() => Task.CompletedTask;

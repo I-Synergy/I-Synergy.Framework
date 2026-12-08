@@ -125,7 +125,7 @@ return monitor.PublishAsync(tenantId.ToString(), "OrderChanged", data, cancellat
 
 <!-- example: observability.monitor.client-service -->
 ```csharp
-public sealed class DashboardMonitorService(IOptions<ClientMonitorOptions> options, ILogger<BaseClientMonitorService> logger)
+public sealed class DashboardMonitorService(IOptions<ClientMonitorOptions> options, ILogger<DashboardMonitorService> logger)
     : BaseClientMonitorService(options, logger)
 {
     public override void OnConnected(HubMessage message)

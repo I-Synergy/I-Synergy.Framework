@@ -6,15 +6,26 @@ namespace ISynergy.Framework.IO.Tests;
 [TestClass]
 public class FileSystemWatcherExLifecycleTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
-    public void StartFolderMonitor_CalledTwice_DoesNotThrow()
+    public async Task StartFolderMonitor_CalledTwice_StillReportsAFolderThatDisappears()
     {
         var folder = CreateFolder();
+        var reported = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var watcher = new FileSystemWatcherEx(folder, 10);
+        watcher.PathAvailabilityEvent += (_, e) =>
+        {
+            if (!e.PathIsAvailable)
+                reported.TrySetResult(true);
+        };
 
         watcher.StartFolderMonitor();
         watcher.StartFolderMonitor();
+        Directory.Delete(folder);
 
+        Assert.IsTrue(await reported.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken),
+            "The monitor did not report the missing folder after the second start.");
         watcher.StopFolderMonitor();
     }
 
@@ -30,7 +41,7 @@ public class FileSystemWatcherExLifecycleTests
         watcher.Dispose();
 
         Directory.Delete(folder);
-        await Task.Delay(300);
+        await Task.Delay(300, TestContext.CancellationToken);
 
         Assert.AreEqual(0, Volatile.Read(ref raised));
     }

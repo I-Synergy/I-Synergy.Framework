@@ -27,7 +27,7 @@ public sealed record OrderChangedEvent(Guid OrderId, string Status);
 #endregion
 
 #region observability.monitor.client-service
-public sealed class DashboardMonitorService(IOptions<ClientMonitorOptions> options, ILogger<BaseClientMonitorService> logger)
+public sealed class DashboardMonitorService(IOptions<ClientMonitorOptions> options, ILogger<DashboardMonitorService> logger)
     : BaseClientMonitorService(options, logger)
 {
     public override void OnConnected(HubMessage message)

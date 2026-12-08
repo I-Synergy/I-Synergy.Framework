@@ -17,6 +17,11 @@ namespace ISynergy.Framework.Skills.Storage.Examples;
 /// </summary>
 internal static class StorageExamples
 {
+    private const string DefaultConnection = "default";
+    private const string DocumentsContainer = "documents";
+    private const string InvoiceFileName = "invoice-1001.pdf";
+    private const string InvoicesFolder = "invoices/2026";
+
     public static void RegisterAzure(IServiceCollection services, IConfiguration configuration)
     {
 #region storage.azure.registration
@@ -41,13 +46,13 @@ internal static class StorageExamples
     public static async Task UploadAsync(IStorageService storage, byte[] bytes, CancellationToken cancellationToken)
     {
 #region storage.upload
-        Uri uri = await storage.UploadFileAsync(new UploadFileRequest(
-            ConnectionStringName: "default",
-            ContainerName: "documents",
+        await storage.UploadFileAsync(new UploadFileRequest(
+            ConnectionStringName: DefaultConnection,
+            ContainerName: DocumentsContainer,
             FileBytes: bytes,
             ContentType: "application/pdf",
-            Filename: "invoice-1001.pdf",
-            Folder: "invoices/2026"), cancellationToken);
+            Filename: InvoiceFileName,
+            Folder: InvoicesFolder), cancellationToken);
 #endregion
     }
 
@@ -56,7 +61,7 @@ internal static class StorageExamples
 #region storage.upload-errors
         try
         {
-            await storage.UploadFileAsync(new UploadFileRequest("default", "documents", bytes, "application/pdf", "invoice-1001.pdf", "invoices/2026"), cancellationToken);
+            await storage.UploadFileAsync(new UploadFileRequest(DefaultConnection, DocumentsContainer, bytes, "application/pdf", InvoiceFileName, InvoicesFolder), cancellationToken);
         }
         catch (IOException)
         {
@@ -72,9 +77,9 @@ internal static class StorageExamples
     public static async Task OperationsAsync(IStorageService storage, byte[] bytes, CancellationToken cancellationToken)
     {
 #region storage.operations
-        byte[] content = await storage.DownloadFileAsync("default", "documents", "invoice-1001.pdf", "invoices/2026", cancellationToken);
-        Uri updated = await storage.UpdateFileAsync("default", "documents", bytes, "application/pdf", "invoice-1001.pdf", "invoices/2026", cancellationToken);
-        bool removed = await storage.RemoveFileAsync("default", "documents", "invoice-1001.pdf", "invoices/2026", cancellationToken);
+        await storage.DownloadFileAsync(DefaultConnection, DocumentsContainer, InvoiceFileName, InvoicesFolder, cancellationToken);
+        await storage.UpdateFileAsync(DefaultConnection, DocumentsContainer, bytes, "application/pdf", InvoiceFileName, InvoicesFolder, cancellationToken);
+        await storage.RemoveFileAsync(DefaultConnection, DocumentsContainer, InvoiceFileName, InvoicesFolder, cancellationToken);
 #endregion
     }
 }

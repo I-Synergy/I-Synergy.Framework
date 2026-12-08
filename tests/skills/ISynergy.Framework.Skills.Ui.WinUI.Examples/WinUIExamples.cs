@@ -28,7 +28,7 @@ internal static class WinUIExamples
     }
 }
 
-public sealed class ExampleWinUIApp : ISynergy.Framework.UI.Application
+public sealed partial class ExampleWinUIApp : ISynergy.Framework.UI.Application
 {
     protected override Task InitializeApplicationAsync() => Task.CompletedTask;
 }

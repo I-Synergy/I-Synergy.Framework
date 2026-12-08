@@ -8,16 +8,18 @@ namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
 [TestClass]
 public class ProxyHeadersTests
 {
+    private static readonly string[] ExpectedCustomValues = ["kept"];
+
     [TestMethod]
     public void CreateProxyHttpRequest_HopByHopHeaders_AreNotForwarded()
     {
         var context = new DefaultHttpContext();
         context.Request.Method = HttpMethods.Get;
-        context.Request.Headers["Connection"] = "keep-alive";
-        context.Request.Headers["Keep-Alive"] = "timeout=5";
-        context.Request.Headers["Upgrade"] = "h2c";
-        context.Request.Headers["Proxy-Authorization"] = "Basic abc";
-        context.Request.Headers["TE"] = "trailers";
+        context.Request.Headers.Connection = "keep-alive";
+        context.Request.Headers.KeepAlive = "timeout=5";
+        context.Request.Headers.Upgrade = "h2c";
+        context.Request.Headers.ProxyAuthorization = "Basic abc";
+        context.Request.Headers.TE = "trailers";
         context.Request.Headers["X-Custom"] = "kept";
 
         var request = context.CreateProxyHttpRequest(new Uri("http://backend.local/resource"));
@@ -27,7 +29,7 @@ public class ProxyHeadersTests
         Assert.IsFalse(request.Headers.Contains("Upgrade"));
         Assert.IsFalse(request.Headers.Contains("Proxy-Authorization"));
         Assert.IsFalse(request.Headers.Contains("TE"));
-        CollectionAssert.AreEqual(new[] { "kept" }, request.Headers.GetValues("X-Custom").ToArray());
+        Assert.AreSequenceEqual(ExpectedCustomValues, request.Headers.GetValues("X-Custom").ToArray());
     }
 
     [TestMethod]

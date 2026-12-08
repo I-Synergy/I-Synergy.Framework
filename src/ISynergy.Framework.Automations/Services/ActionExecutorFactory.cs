@@ -19,7 +19,6 @@ namespace ISynergy.Framework.Automations.Services;
 /// </remarks>
 public class ActionExecutorFactory : IActionExecutorFactory
 {
-    private readonly IServiceProvider _serviceProvider;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ActionExecutorRegistry _registry;
 
@@ -33,7 +32,6 @@ public class ActionExecutorFactory : IActionExecutorFactory
     /// </param>
     public ActionExecutorFactory(IServiceProvider serviceProvider, ActionExecutorRegistry registry)
     {
-        _serviceProvider = serviceProvider;
         _scopeFactory = serviceProvider.GetRequiredService<IServiceScopeFactory>();
         _registry = registry;
     }

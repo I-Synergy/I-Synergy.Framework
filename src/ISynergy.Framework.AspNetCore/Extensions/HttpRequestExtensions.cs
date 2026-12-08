@@ -58,13 +58,7 @@ public static class HttpRequestExtensions
 
     private static bool WasRelayed(HttpRequest httpRequest)
     {
-        foreach (var header in _relayHeaders)
-        {
-            if (httpRequest.Headers.ContainsKey(header))
-                return true;
-        }
-
-        return false;
+        return _relayHeaders.Any(header => httpRequest.Headers.ContainsKey(header));
     }
 
     /// <summary>

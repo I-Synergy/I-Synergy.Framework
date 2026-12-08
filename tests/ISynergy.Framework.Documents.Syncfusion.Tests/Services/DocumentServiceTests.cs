@@ -3,6 +3,7 @@ using ISynergy.Framework.Documents.Syncfusion.Options;
 using ISynergy.Framework.Documents.Syncfusion.Services;
 using OptionsX = Microsoft.Extensions.Options.Options;
 using Syncfusion.DocIO.DLS;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Documents.Syncfusion.Tests.Services;
 
@@ -10,6 +11,7 @@ namespace ISynergy.Framework.Documents.Syncfusion.Tests.Services;
 /// Tests <see cref="DocumentService"/> with small documents generated in the test. No license key is used.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("These tests generate Excel sheets from row types, which reads their public properties through reflection.")]
 public class DocumentServiceTests
 {
     [TestMethod]

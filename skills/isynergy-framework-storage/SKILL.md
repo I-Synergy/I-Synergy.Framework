@@ -99,20 +99,20 @@ Every method takes a `connectionStringName`. Azure rejects an empty value and bo
 
 <!-- example: storage.upload -->
 ```csharp
-Uri uri = await storage.UploadFileAsync(new UploadFileRequest(
-    ConnectionStringName: "default",
-    ContainerName: "documents",
+await storage.UploadFileAsync(new UploadFileRequest(
+    ConnectionStringName: DefaultConnection,
+    ContainerName: DocumentsContainer,
     FileBytes: bytes,
     ContentType: "application/pdf",
-    Filename: "invoice-1001.pdf",
-    Folder: "invoices/2026"), cancellationToken);
+    Filename: InvoiceFileName,
+    Folder: InvoicesFolder), cancellationToken);
 ```
 
 <!-- example: storage.upload-errors -->
 ```csharp
 try
 {
-    await storage.UploadFileAsync(new UploadFileRequest("default", "documents", bytes, "application/pdf", "invoice-1001.pdf", "invoices/2026"), cancellationToken);
+    await storage.UploadFileAsync(new UploadFileRequest(DefaultConnection, DocumentsContainer, bytes, "application/pdf", InvoiceFileName, InvoicesFolder), cancellationToken);
 }
 catch (IOException)
 {
@@ -126,9 +126,9 @@ catch (RequestFailedException)
 
 <!-- example: storage.operations -->
 ```csharp
-byte[] content = await storage.DownloadFileAsync("default", "documents", "invoice-1001.pdf", "invoices/2026", cancellationToken);
-Uri updated = await storage.UpdateFileAsync("default", "documents", bytes, "application/pdf", "invoice-1001.pdf", "invoices/2026", cancellationToken);
-bool removed = await storage.RemoveFileAsync("default", "documents", "invoice-1001.pdf", "invoices/2026", cancellationToken);
+await storage.DownloadFileAsync(DefaultConnection, DocumentsContainer, InvoiceFileName, InvoicesFolder, cancellationToken);
+await storage.UpdateFileAsync(DefaultConnection, DocumentsContainer, bytes, "application/pdf", InvoiceFileName, InvoicesFolder, cancellationToken);
+await storage.RemoveFileAsync(DefaultConnection, DocumentsContainer, InvoiceFileName, InvoicesFolder, cancellationToken);
 ```
 
 ## Behavior that surprises

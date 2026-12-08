@@ -13,7 +13,7 @@ public sealed class OrderPlacedRabbitMqSubscriber : SubscriberServiceBus<OrderPl
     /// <summary>Initializes a new instance of the subscriber.</summary>
     public OrderPlacedRabbitMqSubscriber(
         IOptions<RabbitMQSubscriberOptions> options,
-        ILogger<SubscriberServiceBus<OrderPlacedMessage, RabbitMQSubscriberOptions>> logger,
+        ILogger<OrderPlacedRabbitMqSubscriber> logger,
         JsonTypeInfo<OrderPlacedMessage> jsonTypeInfo)
         : base(options, logger, jsonTypeInfo)
     {

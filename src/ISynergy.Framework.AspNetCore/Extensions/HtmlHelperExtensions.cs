@@ -150,14 +150,20 @@ public static class HtmlHelperExtensions
     /// <param name="attributes">The attributes.</param>
     /// <returns>The attribute text.</returns>
     /// <exception cref="ArgumentException">An attribute name is not a valid HTML name.</exception>
-    private static string FormatAttributes(IEnumerable<KeyValuePair<string, object?>> attributes) =>
-        string.Join(" ", attributes.Select(x =>
-        {
-            if (!IsValidAttributeName(x.Key))
-                throw new ArgumentException($"'{x.Key}' is not a valid HTML attribute name.", nameof(attributes));
+    private static string FormatAttributes(IEnumerable<KeyValuePair<string, object?>> attributes)
+    {
+        var formatted = new List<string>();
 
-            return $"{x.Key}=\"{HtmlEncoder.Default.Encode(x.Value?.ToString() ?? string.Empty)}\"";
-        }));
+        foreach (var attribute in attributes)
+        {
+            if (!IsValidAttributeName(attribute.Key))
+                throw new ArgumentException($"'{attribute.Key}' is not a valid HTML attribute name.", nameof(attributes));
+
+            formatted.Add($"{attribute.Key}=\"{HtmlEncoder.Default.Encode(attribute.Value?.ToString() ?? string.Empty)}\"");
+        }
+
+        return string.Join(" ", formatted);
+    }
 
     private static bool IsValidAttributeName(string name)
     {

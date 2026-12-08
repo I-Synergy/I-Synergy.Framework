@@ -111,19 +111,22 @@ public abstract class BaseClientMonitorService : IClientMonitorService, IDisposa
     /// <summary>
     /// disconnect as an asynchronous operation.
     /// </summary>
-    public virtual async Task DisconnectAsync()
-    {
-        var connection = _connection;
-        _connection = null;
-
-        if (connection is not null)
-            await connection.DisposeAsync().ConfigureAwait(false);
-    }
+    public virtual Task DisconnectAsync() => DisposeConnectionAsync();
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Releases the hub connection. A synchronous dispose waits for the asynchronous disposal of the connection.
+    /// </summary>
+    /// <param name="disposing">True when called from <see cref="Dispose()"/>; nothing is released otherwise.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (!disposing || _disposed)
             return;
 
         _disposed = true;

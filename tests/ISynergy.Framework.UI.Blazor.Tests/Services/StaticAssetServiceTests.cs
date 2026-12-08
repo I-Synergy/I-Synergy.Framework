@@ -54,7 +54,7 @@ public class StaticAssetServiceTests
         await Assert.ThrowsAsync<ArgumentException>(() => service.GetAsync(assetUrl, useCache: false));
 
         // Assert
-        Assert.AreEqual(0, handler.RequestedUris.Count);
+        Assert.IsEmpty(handler.RequestedUris);
     }
 
     [TestMethod]
@@ -76,7 +76,7 @@ public class StaticAssetServiceTests
     {
         // Arrange
         var cache = new Mock<ICacheStorageService>();
-        cache.Setup(c => c.GetAsync(It.IsAny<HttpRequestMessage>())).Returns(ValueTask.FromResult("cached"));
+        cache.Setup(c => c.GetAsync(It.IsAny<HttpRequestMessage>())).Returns(() => ValueTask.FromResult("cached"));
         var (service, handler) = CreateService(cache.Object);
 
         // Act
@@ -84,7 +84,7 @@ public class StaticAssetServiceTests
 
         // Assert
         Assert.AreEqual("cached", content);
-        Assert.AreEqual(0, handler.RequestedUris.Count);
+        Assert.IsEmpty(handler.RequestedUris);
     }
 
     [TestMethod]
@@ -92,8 +92,8 @@ public class StaticAssetServiceTests
     {
         // Arrange
         var cache = new Mock<ICacheStorageService>();
-        cache.Setup(c => c.GetAsync(It.IsAny<HttpRequestMessage>())).Returns(ValueTask.FromResult(string.Empty));
-        cache.Setup(c => c.PutAndGetAsync(It.IsAny<HttpRequestMessage>(), It.IsAny<HttpResponseMessage>())).Returns(ValueTask.FromResult("stored"));
+        cache.Setup(c => c.GetAsync(It.IsAny<HttpRequestMessage>())).Returns(() => ValueTask.FromResult(string.Empty));
+        cache.Setup(c => c.PutAndGetAsync(It.IsAny<HttpRequestMessage>(), It.IsAny<HttpResponseMessage>())).Returns(() => ValueTask.FromResult("stored"));
         var (service, handler) = CreateService(cache.Object);
 
         // Act
@@ -101,6 +101,6 @@ public class StaticAssetServiceTests
 
         // Assert
         Assert.AreEqual("stored", content);
-        Assert.AreEqual(1, handler.RequestedUris.Count);
+        Assert.HasCount(1, handler.RequestedUris);
     }
 }

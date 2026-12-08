@@ -5,6 +5,8 @@ namespace ISynergy.Framework.Core.Extensions;
 [TestClass]
 public class EnumerableExtensionsToPageOverflowTests
 {
+    private static readonly int[] ExpectedPage = [3];
+
     [TestMethod]
     public void ToPage_PageIndexTimesDefaultPageSizeOverflows_ReturnsEmptyPage()
     {
@@ -32,6 +34,6 @@ public class EnumerableExtensionsToPageOverflowTests
 
         var page = items.ToPage(1, 2).ToList();
 
-        CollectionAssert.AreEqual(new[] { 3 }, page);
+        Assert.AreSequenceEqual(ExpectedPage, page);
     }
 }

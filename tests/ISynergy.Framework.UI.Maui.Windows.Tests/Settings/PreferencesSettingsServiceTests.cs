@@ -278,8 +278,8 @@ public class PreferencesSettingsServiceTests
         }
 
         // Assert
-        Assert.AreEqual(0, context.Exceptions.Count, "The reload failure escaped the async void sign-in handler.");
-        Assert.IsTrue(_logger.Messages.Any(message => message.Contains("sign-in", StringComparison.OrdinalIgnoreCase)), "The reload failure was not logged.");
+        Assert.IsEmpty(context.Exceptions, "The reload failure escaped the async void sign-in handler.");
+        Assert.Contains(message => message.Contains("sign-in", StringComparison.OrdinalIgnoreCase), _logger.Messages, "The reload failure was not logged.");
     }
 
     [TestMethod]

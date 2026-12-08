@@ -136,7 +136,7 @@ await commands.DispatchAsync(new CancelOrderCommand(orderId), cancellationToken)
 
 <!-- example: cqrs.dispatch-query -->
 ```csharp
-OrderResponse? order = await queries.DispatchAsync<GetOrderByIdQuery, OrderResponse?>(new GetOrderByIdQuery(orderId), cancellationToken);
+await queries.DispatchAsync<GetOrderByIdQuery, OrderResponse?>(new GetOrderByIdQuery(orderId), cancellationToken);
 ```
 
 Behavior to work around:

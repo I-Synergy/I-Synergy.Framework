@@ -143,7 +143,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         {
             // The credentials may not create buckets, so the bucket is expected to be provisioned. A missing
             // bucket still fails the PutObject call that follows.
-            _logger.LogDebug("Bucket {Bucket} could not be created by these credentials; assuming it is provisioned.", bucketName);
+            _logger.LogDebug(ex, "Bucket {Bucket} could not be created by these credentials; assuming it is provisioned.", bucketName);
         }
 
         _ensuredBuckets.TryAdd(bucketName, true);

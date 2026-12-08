@@ -21,6 +21,8 @@ namespace ISynergy.Framework.AspNetCore.MultiTenancy.Middleware;
 [TestClass]
 public class TenantResolutionPipelineTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private const string TestScheme = "Test";
 
     [TestInitialize]
@@ -68,7 +70,7 @@ public class TenantResolutionPipelineTests
         using var host = await StartAsync(authenticationFirst: true);
         var client = host.GetTestClient();
 
-        var response = await client.GetAsync("/login");
+        var response = await client.GetAsync("/login", TestContext.CancellationToken);
 
         Assert.AreEqual(System.Net.HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual(Guid.Empty.ToString(), response.Headers.GetValues("X-Tenant").Single());
@@ -83,7 +85,7 @@ public class TenantResolutionPipelineTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "/items");
         request.Headers.Add("X-Test-Tenant", tenantId.ToString());
 
-        var response = await client.SendAsync(request);
+        var response = await client.SendAsync(request, TestContext.CancellationToken);
 
         Assert.AreEqual(tenantId.ToString(), response.Headers.GetValues("X-Tenant").Single());
     }
@@ -96,7 +98,7 @@ public class TenantResolutionPipelineTests
         using var request = new HttpRequestMessage(HttpMethod.Get, "/items");
         request.Headers.Add("X-Test-Tenant", "not-a-guid");
 
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => client.SendAsync(request));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => client.SendAsync(request, TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -105,7 +107,7 @@ public class TenantResolutionPipelineTests
         using var host = await StartAsync(authenticationFirst: false);
         var client = host.GetTestClient();
 
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => client.GetAsync("/login"));
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => client.GetAsync("/login", TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -114,7 +116,7 @@ public class TenantResolutionPipelineTests
         using var host = await StartAsync(authenticationFirst: false, requireTenant: false);
         var client = host.GetTestClient();
 
-        var response = await client.GetAsync("/login");
+        var response = await client.GetAsync("/login", TestContext.CancellationToken);
 
         Assert.AreEqual(System.Net.HttpStatusCode.OK, response.StatusCode);
     }

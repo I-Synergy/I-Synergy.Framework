@@ -624,11 +624,11 @@ public class BaseAsyncRelayCommandTests
         var timeout = TimeSpan.FromSeconds(4);
         _ = first.CreateTimeout(timeout);
 
-        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        await Task.Delay(TimeSpan.FromSeconds(2.5), TestContext.CancellationToken);
 
         // Act
         var cancellationTokenSource = second.CreateTimeout(timeout);
-        await Task.Delay(TimeSpan.FromSeconds(2));
+        await Task.Delay(TimeSpan.FromSeconds(2), TestContext.CancellationToken);
 
         // Assert - the second deadline is still about 2 seconds away
         Assert.IsFalse(cancellationTokenSource.IsCancellationRequested);

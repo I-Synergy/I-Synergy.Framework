@@ -21,6 +21,11 @@ namespace ISynergy.Framework.Storage.Azure;
 [TestClass]
 public class AzureStorageServiceBlobTests
 {
+    private static readonly string[] ExpectedRootBlob = ["file.txt"];
+    private static readonly string[] ExpectedInvoiceBlob = ["invoices/2026/a.pdf"];
+    private static readonly string[] ExpectedFolderPng = ["folder/file.png"];
+    private static readonly string[] ExpectedFolderTxt = ["folder/file.txt"];
+
     [TestMethod]
     [DataRow(null, "file.txt", "file.txt")]
     [DataRow("", "file.txt", "file.txt")]
@@ -41,7 +46,7 @@ public class AzureStorageServiceBlobTests
 
         _ = await harness.Service.UploadFileAsync(new UploadFileRequest("conn", "documents", [1], "text/plain", "file.txt", null!), TestContext.CancellationToken);
 
-        CollectionAssert.AreEqual(new[] { "file.txt" }, harness.RequestedBlobNames);
+        Assert.AreSequenceEqual(ExpectedRootBlob, harness.RequestedBlobNames);
     }
 
     [TestMethod]
@@ -51,7 +56,7 @@ public class AzureStorageServiceBlobTests
 
         _ = await harness.Service.UploadFileAsync(new UploadFileRequest("conn", "documents", [1], "application/pdf", "a.pdf", "invoices\\2026"), TestContext.CancellationToken);
 
-        CollectionAssert.AreEqual(new[] { "invoices/2026/a.pdf" }, harness.RequestedBlobNames);
+        Assert.AreSequenceEqual(ExpectedInvoiceBlob, harness.RequestedBlobNames);
     }
 
     [TestMethod]
@@ -100,7 +105,7 @@ public class AzureStorageServiceBlobTests
         var uri = await harness.Service.UpdateFileAsync("conn", "documents", [1, 2], "image/png", "file.png", "folder", TestContext.CancellationToken);
 
         Assert.AreEqual(harness.Blob.Object.Uri, uri);
-        CollectionAssert.AreEqual(new[] { "folder/file.png" }, harness.RequestedBlobNames);
+        Assert.AreSequenceEqual(ExpectedFolderPng, harness.RequestedBlobNames);
         harness.Blob.Verify(b => b.UploadAsync(
                 It.IsAny<Stream>(),
                 It.Is<BlobHttpHeaders>(h => h.ContentType == "image/png"),
@@ -134,8 +139,8 @@ public class AzureStorageServiceBlobTests
 
         var content = await harness.Service.DownloadFileAsync("conn", "documents", "file.txt", "folder", TestContext.CancellationToken);
 
-        CollectionAssert.AreEqual(new byte[] { 7, 8, 9 }, content);
-        CollectionAssert.AreEqual(new[] { "folder/file.txt" }, harness.RequestedBlobNames);
+        Assert.AreSequenceEqual(new byte[] { 7, 8, 9 }, content);
+        Assert.AreSequenceEqual(ExpectedFolderTxt, harness.RequestedBlobNames);
     }
 
     [TestMethod]
@@ -227,7 +232,7 @@ public class AzureStorageServiceBlobTests
             .GetBlobClient(AzureStorageService.GetBlobName(null, "a#b?c.txt"))
             .Uri;
 
-        StringAssert.EndsWith(uri.AbsoluteUri, "/documents/a%23b%3Fc.txt");
+        Assert.EndsWith("/documents/a%23b%3Fc.txt", uri.AbsoluteUri);
     }
 
     [TestMethod]

@@ -11,11 +11,11 @@ namespace ISynergy.Framework.Skills.Ui.StandIns;
 // them, so every member throws if it is ever reached. This file is compiled into the MAUI example project and
 // linked into the WinUI and WPF example projects. Never instantiated.
 
-public sealed class ExampleResources
+public interface ExampleResources
 {
 }
 
-public sealed class ExampleService
+public interface ExampleService
 {
 }
 

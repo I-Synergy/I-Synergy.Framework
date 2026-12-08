@@ -14,7 +14,7 @@ public sealed class OrderPlacedAzureSubscriber : SubscriberServiceBus<OrderPlace
     /// <summary>Initializes a new instance of the subscriber.</summary>
     public OrderPlacedAzureSubscriber(
         IOptions<AzureSubscriberOptions> options,
-        ILogger<SubscriberServiceBus<OrderPlacedMessage, AzureSubscriberOptions>> logger,
+        ILogger<OrderPlacedAzureSubscriber> logger,
         JsonTypeInfo<OrderPlacedMessage> jsonTypeInfo,
         TokenCredential? credential = null)
         : base(options, logger, jsonTypeInfo, credential)

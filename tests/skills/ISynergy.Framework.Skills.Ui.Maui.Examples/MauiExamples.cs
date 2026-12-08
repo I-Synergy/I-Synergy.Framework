@@ -28,7 +28,7 @@ internal static class MauiExamples
     }
 }
 
-public sealed class ExampleMauiApp : ISynergy.Framework.UI.Application
+public sealed partial class ExampleMauiApp : ISynergy.Framework.UI.Application
 {
     protected override Task InitializeApplicationAsync() => Task.CompletedTask;
 }

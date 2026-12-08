@@ -5,6 +5,8 @@ namespace ISynergy.Framework.Core.Utilities;
 [TestClass]
 public class NetworkUtilityCancellationTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public async Task GetInternetIPAddressAsync_CancelledToken_ThrowsOperationCanceledException()
     {
@@ -36,7 +38,7 @@ public class NetworkUtilityCancellationTests
     public async Task IsUrlReachableAsync_InvalidMethod_ThrowsArgumentException()
     {
         await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
-            NetworkUtility.IsUrlReachableAsync(new Uri("https://example.invalid/"), "BAD METHOD"));
+            NetworkUtility.IsUrlReachableAsync(new Uri("https://example.invalid/"), "BAD METHOD", TestContext.CancellationToken));
     }
 
     private static async Task AssertCancelledAsync(Func<Task> action)

@@ -75,7 +75,7 @@ public sealed class ExampleApplication(
     IMessengerService messengerService,
     IOptions<ApplicationFeatures> features,
     IConfiguration configuration,
-    ILogger<Application> logger)
+    ILogger<ExampleApplication> logger)
     : Application(commonServices, applicationServices, exceptionHandlerService, messengerService, features, configuration, logger)
 {
     protected override Task InitializeApplicationAsync() => Task.CompletedTask;

@@ -92,7 +92,7 @@ public class MailServiceMessageTests
         Parallel.For(0, 32, _ => results.Add(service.GetOrCreateCredential()));
 
         var first = results.First();
-        Assert.AreEqual(32, results.Count);
+        Assert.HasCount(32, results);
         Assert.IsTrue(results.All(c => ReferenceEquals(c, first)));
     }
 

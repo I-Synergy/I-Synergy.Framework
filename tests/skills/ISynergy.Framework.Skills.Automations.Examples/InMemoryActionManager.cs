@@ -21,7 +21,7 @@ public sealed class InMemoryActionManager : IActionManager
 
     public Task<bool> UpdateAsync(IAction automationQueue) => Task.FromResult(true);
 
-    public Task<IAction> GetFirstUpcomingTaskAsync() => Task.FromResult(_items.First());
+    public Task<IAction> GetFirstUpcomingTaskAsync() => Task.FromResult(_items[0]);
 
     public Task<List<IAction>> GetItemsAsync(bool onlyActive = true) =>
         Task.FromResult(_items.Where(item => !onlyActive || !item.Executed).ToList());

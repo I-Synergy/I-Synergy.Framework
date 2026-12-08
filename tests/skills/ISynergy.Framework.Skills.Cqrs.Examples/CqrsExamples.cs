@@ -56,7 +56,7 @@ public static class CqrsExamples
 #endregion
 
 #region cqrs.dispatch-query
-        OrderResponse? order = await queries.DispatchAsync<GetOrderByIdQuery, OrderResponse?>(new GetOrderByIdQuery(orderId), cancellationToken);
+        await queries.DispatchAsync<GetOrderByIdQuery, OrderResponse?>(new GetOrderByIdQuery(orderId), cancellationToken);
 #endregion
     }
 }

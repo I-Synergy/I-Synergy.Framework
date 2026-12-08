@@ -16,7 +16,7 @@ public class HtmlHelperExtensionsTests
 
         var html = HtmlHelperExtensions.InlineImageAsync(null!, "logo.png", image, "png", attributes);
 
-        StringAssert.Contains(html.ToString(), "data:image/png;base64,");
+        Assert.Contains("data:image/png;base64,", html.ToString());
     }
 
     [TestMethod]
@@ -26,7 +26,7 @@ public class HtmlHelperExtensionsTests
 
         var html = HtmlHelperExtensions.InlineImageAsync(null!, "logo.jpg", image, ".JPG", attributes);
 
-        StringAssert.Contains(html.ToString(), "data:image/jpeg;base64,");
+        Assert.Contains("data:image/jpeg;base64,", html.ToString());
     }
 
     [TestMethod]
@@ -45,7 +45,7 @@ public class HtmlHelperExtensionsTests
 
         var html = HtmlHelperExtensions.InlineImageAsync(null!, "logo.png", image, ".png", attributes);
 
-        StringAssert.Contains(html.ToString(), "data-id=\"42\"");
-        StringAssert.Contains(html.ToString(), "class=\"logo\"");
+        Assert.Contains("data-id=\"42\"", html.ToString());
+        Assert.Contains("class=\"logo\"", html.ToString());
     }
 }

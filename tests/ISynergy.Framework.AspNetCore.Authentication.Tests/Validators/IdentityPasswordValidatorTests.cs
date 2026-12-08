@@ -29,7 +29,7 @@ public class IdentityPasswordValidatorTests
         var result = await validator.ValidateAsync(manager, new IdentityUser(), "Abcdefgh1!");
 
         Assert.IsFalse(result.Succeeded);
-        CollectionAssert.Contains(result.Errors.Select(e => e.Code).ToList(), "PasswordTooShort");
+        Assert.Contains("PasswordTooShort", result.Errors.Select(e => e.Code).ToList());
     }
 
     [TestMethod]
@@ -50,7 +50,7 @@ public class IdentityPasswordValidatorTests
         var result = await validator.ValidateAsync(manager, new IdentityUser(), "Abcdefgh123");
 
         Assert.IsFalse(result.Succeeded);
-        CollectionAssert.Contains(result.Errors.Select(e => e.Code).ToList(), "PasswordRequiresNonAlphanumeric");
+        Assert.Contains("PasswordRequiresNonAlphanumeric", result.Errors.Select(e => e.Code).ToList());
     }
 
     [TestMethod]
@@ -64,7 +64,7 @@ public class IdentityPasswordValidatorTests
         var result = await validator.ValidateAsync(manager, new IdentityUser(), "1Abcdefgh!");
 
         Assert.IsFalse(result.Succeeded);
-        CollectionAssert.Contains(result.Errors.Select(e => e.Code).ToList(), "PasswordRequirementsFailed");
+        Assert.Contains("PasswordRequirementsFailed", result.Errors.Select(e => e.Code).ToList());
     }
 
     private static IdentityPasswordValidator<IdentityUser> CreateValidator(IdentityPasswordOptions options) =>

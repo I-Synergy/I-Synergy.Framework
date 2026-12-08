@@ -35,8 +35,8 @@ internal class Microsoft365MailService : IMailService
     private readonly Microsoft365MailOptions _mailOptions;
 
     private readonly TokenCredential? _credential;
-    private readonly object _credentialLock = new();
-    private readonly object _graphClientLock = new();
+    private readonly Lock _credentialLock = new();
+    private readonly Lock _graphClientLock = new();
     private TokenCredential? _resolvedCredential;
     private GraphServiceClient? _graphClient;
 

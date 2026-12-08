@@ -117,7 +117,7 @@ public class SendGridMailServiceSendTests
         }), new HttpClient(handler));
 
     private static JsonElement Body(CapturingHandler handler) =>
-        JsonDocument.Parse(handler.Body ?? "{}").RootElement.Clone();
+        JsonElement.Parse(handler.Body ?? "{}");
 
     public TestContext TestContext { get; set; }
 

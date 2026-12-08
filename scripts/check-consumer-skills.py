@@ -32,6 +32,7 @@ SCRIPT_NAME = "check-consumer-skills.py"
 SKILLS_TESTS_DIR = ROOT / "tests" / "skills"
 # Every consumer skill folder carries this prefix so its name cannot collide with a template skill under .ai/skills/.
 SKILL_PREFIX = "isynergy-framework-"
+SKILL_FILE = "SKILL.md"
 AI_SKILLS_DIR = ROOT / ".ai" / "skills"
 # The CI test loop skips every project under tests/skills/ with one path pattern (PowerShell regex).
 CI_SKILLS_EXCLUSION = "tests[\\\\/]skills"
@@ -82,65 +83,48 @@ def examples_dirs(skill: str) -> list[Path]:
     return found
 
 
+def read_regions(path: Path) -> list[tuple[str, list[str]]]:
+    """Returns (region name, body lines) for every #region in the file, in order."""
+    found: list[tuple[str, list[str]]] = []
+    name, body = None, []
+    for line in read_text(path).split("\n"):
+        if name is None:
+            start = REGION_START.match(line)
+            if start:
+                name, body = start.group(1), []
+            continue
+        if REGION_END.match(line):
+            found.append((name, body))
+            name = None
+        else:
+            body.append(line)
+    if name is not None:
+        error(path, f"region '{name}' is not closed by #endregion")
+    return found
+
+
 def load_regions(skill: str) -> dict[str, str]:
     """Returns region name -> normalized content for the skill's examples project."""
     regions: dict[str, str] = {}
-    for path in [f for base in examples_dirs(skill) for f in sorted(base.rglob("*.cs"))]:
-        base = next(b for b in examples_dirs(skill) if b in path.parents)
-        if any(part in ("bin", "obj") for part in path.relative_to(base).parts):
-            continue
-        name, body = None, []
-        for line in read_text(path).split("\n"):
-            if name is None:
-                start = REGION_START.match(line)
-                if start:
-                    name, body = start.group(1), []
+    for base in examples_dirs(skill):
+        for path in sorted(base.rglob("*.cs")):
+            if any(part in ("bin", "obj") for part in path.relative_to(base).parts):
                 continue
-            if REGION_END.match(line):
+            for name, body in read_regions(path):
                 if name in regions:
                     error(path, f"region '{name}' is defined more than once")
                 else:
                     regions[name] = normalize(body)
-                name = None
-            else:
-                body.append(line)
-        if name is not None:
-            error(path, f"region '{name}' is not closed by #endregion")
     return regions
 
 
-def check_skill(skill: str, regions: dict[str, str], used: set[str]) -> int:
-    path = SKILLS_DIR / skill / "SKILL.md"
-    lines = read_text(path).split("\n")
-
-    # Frontmatter: name must equal the folder, description must be present.
-    if not lines or lines[0].strip() != "---" or "---" not in [l.strip() for l in lines[1:]]:
-        error(path, "missing frontmatter")
-    else:
-        end = [l.strip() for l in lines[1:]].index("---") + 1
-        front = {}
-        for line in lines[1:end]:
-            if ":" in line and not line.startswith(" "):
-                key, _, value = line.partition(":")
-                value = value.strip()
-                if value.startswith('"') and value.endswith('"') and len(value) > 1:
-                    value = value[1:-1]
-                elif ": " in value:
-                    error(path, f"frontmatter '{key.strip()}' contains ': ' and must be in double quotes (invalid YAML)")
-                front[key.strip()] = value
-        if front.get("name") != skill:
-            error(path, f"frontmatter name must be '{skill}', found '{front.get('name', '')}'")
-        if not front.get("description"):
-            error(path, "frontmatter description is empty")
-        elif not front["description"].startswith("I-Synergy Framework:"):
-            error(path, "frontmatter description must start with 'I-Synergy Framework:'")
-
-    blocks = 0
+def fenced_blocks(lines: list[str]):
+    """Yields (opening line number, language, line above the fence, body, closed) for every code fence.
+    The line above is the previous non-blank line outside a fence; an unclosed fence is yielded at the end."""
+    previous = ""  # previous non-blank line outside a fence
     in_fence = False
     fence_lang = ""
     block: list[str] = []
-    previous = ""  # previous non-blank line outside a fence
-    seen_markers: set[str] = set()
     start_line = 0
     for number, line in enumerate(lines, start=1):
         stripped = line.strip()
@@ -149,34 +133,78 @@ def check_skill(skill: str, regions: dict[str, str], used: set[str]) -> int:
                 in_fence = True
                 fence_lang = stripped[3:].strip().lower()
                 block, start_line = [], number
-                compare_with = None  # region to compare the block with, when the block is C#
-                if fence_lang == "csharp":
-                    marker = MARKER.match(previous)
-                    if not marker:
-                        error(path, f"line {number}: C# block has no '<!-- example: NAME -->' marker above it")
-                    else:
-                        name = marker.group(1)
-                        blocks += 1
-                        used.add(name)
-                        if name in seen_markers:
-                            error(path, f"line {number}: marker '{name}' is used twice")
-                        seen_markers.add(name)
-                        if name in regions:
-                            compare_with = name
-                        else:
-                            error(path, f"line {number}: no region named '{name}' in the examples projects of skill '{skill}'")
             elif stripped:
                 previous = stripped
+        elif stripped == "```":
+            in_fence = False
+            yield start_line, fence_lang, previous, block, True
+            previous = "```"
         else:
-            if stripped == "```":
-                in_fence = False
-                if compare_with is not None and normalize(block) != regions[compare_with]:
-                    error(path, f"line {start_line}: block differs from region '{compare_with}'")
-                previous = "```"
-            else:
-                block.append(line)
+            block.append(line)
     if in_fence:
-        error(path, f"line {start_line}: code fence is not closed")
+        yield start_line, fence_lang, previous, block, False
+
+
+def check_frontmatter(path: Path, skill: str, lines: list[str]) -> None:
+    # Frontmatter: name must equal the folder, description must be present.
+    if not lines or lines[0].strip() != "---" or "---" not in [l.strip() for l in lines[1:]]:
+        error(path, "missing frontmatter")
+        return
+    end = [l.strip() for l in lines[1:]].index("---") + 1
+    front = parse_frontmatter(path, lines[1:end])
+    if front.get("name") != skill:
+        error(path, f"frontmatter name must be '{skill}', found '{front.get('name', '')}'")
+    if not front.get("description"):
+        error(path, "frontmatter description is empty")
+    elif not front["description"].startswith("I-Synergy Framework:"):
+        error(path, "frontmatter description must start with 'I-Synergy Framework:'")
+
+
+def parse_frontmatter(path: Path, lines: list[str]) -> dict[str, str]:
+    front = {}
+    for line in lines:
+        if ":" in line and not line.startswith(" "):
+            key, _, value = line.partition(":")
+            value = value.strip()
+            if value.startswith('"') and value.endswith('"') and len(value) > 1:
+                value = value[1:-1]
+            elif ": " in value:
+                error(path, f"frontmatter '{key.strip()}' contains ': ' and must be in double quotes (invalid YAML)")
+            front[key.strip()] = value
+    return front
+
+
+def check_csharp_block(path: Path, skill: str, number: int, previous: str, block: list[str], closed: bool,
+                       regions: dict[str, str], used: set[str], seen_markers: set[str]) -> int:
+    """Checks one C# block against its marker and region. Returns 1 when the block carries a marker, else 0."""
+    marker = MARKER.match(previous)
+    if not marker:
+        error(path, f"line {number}: C# block has no '<!-- example: NAME -->' marker above it")
+        return 0
+    name = marker.group(1)
+    used.add(name)
+    if name in seen_markers:
+        error(path, f"line {number}: marker '{name}' is used twice")
+    seen_markers.add(name)
+    if name not in regions:
+        error(path, f"line {number}: no region named '{name}' in the examples projects of skill '{skill}'")
+    elif closed and normalize(block) != regions[name]:
+        error(path, f"line {number}: block differs from region '{name}'")
+    return 1
+
+
+def check_skill(skill: str, regions: dict[str, str], used: set[str]) -> int:
+    path = SKILLS_DIR / skill / SKILL_FILE
+    lines = read_text(path).split("\n")
+    check_frontmatter(path, skill, lines)
+
+    blocks = 0
+    seen_markers: set[str] = set()
+    for number, language, previous, block, closed in fenced_blocks(lines):
+        if not closed:
+            error(path, f"line {number}: code fence is not closed")
+        if language == "csharp":
+            blocks += check_csharp_block(path, skill, number, previous, block, closed, regions, used, seen_markers)
     return blocks
 
 
@@ -233,7 +261,7 @@ def check_coverage() -> None:
     for library, value in sorted(mapping.items()):
         if value == "pending":
             continue
-        if not isinstance(value, str) or not (SKILLS_DIR / value / "SKILL.md").exists():
+        if not isinstance(value, str) or not (SKILLS_DIR / value / SKILL_FILE).exists():
             error(COVERAGE, f"'{library}' maps to '{value}', which has no skills/{value}/SKILL.md")
             continue
         skills_in_use.add(value)
@@ -260,14 +288,14 @@ def main() -> int:
         if (AI_SKILLS_DIR / skill).is_dir():
             error(skill_dir, f"name collides with the template skill .ai/skills/{skill}")
             continue
-        if not (skill_dir / "SKILL.md").exists():
-            error(skill_dir, "missing SKILL.md")
+        if not (skill_dir / SKILL_FILE).exists():
+            error(skill_dir, f"missing {SKILL_FILE}")
             continue
         regions = load_regions(skill)
         used: set[str] = set()
         total_blocks += check_skill(skill, regions, used)
         for name in sorted(set(regions) - used):
-            error(SKILLS_DIR / skill / "SKILL.md", f"region '{name}' is defined in the examples projects but not shown")
+            error(SKILLS_DIR / skill / SKILL_FILE, f"region '{name}' is defined in the examples projects but not shown")
         total_regions += len(regions)
         check_examples(skill)
 

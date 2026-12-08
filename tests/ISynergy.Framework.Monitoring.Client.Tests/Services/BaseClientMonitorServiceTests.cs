@@ -14,6 +14,8 @@ namespace ISynergy.Framework.Monitoring.Client.Tests.Services;
 [TestClass]
 public class BaseClientMonitorServiceTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private const string EndpointUrl = "http://localhost.invalid/monitor";
 
     [TestMethod]
@@ -28,7 +30,7 @@ public class BaseClientMonitorServiceTests
 
         // The token expired and was refreshed: the next request of the same connection must use the new token.
         token = "token-2";
-        await Assert.ThrowsExactlyAsync<HttpRequestException>(() => service.Connection!.StartAsync());
+        await Assert.ThrowsExactlyAsync<HttpRequestException>(() => service.Connection!.StartAsync(TestContext.CancellationToken));
 
         Assert.AreEqual("Bearer token-2", handler.Authorizations.Last());
     }
@@ -65,6 +67,8 @@ public class BaseClientMonitorServiceTests
 
         ((IDisposable)service).Dispose();
         ((IDisposable)service).Dispose();
+
+        Assert.IsNull(service.Connection, "Disposing a service that never connected must leave no connection.");
     }
 
     [TestMethod]

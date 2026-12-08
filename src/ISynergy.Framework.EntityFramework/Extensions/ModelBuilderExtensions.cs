@@ -31,15 +31,14 @@ public static class ModelBuilderExtensions
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             var decimalProperties = entityType.ClrType.GetProperties()
-                .Where(p => (Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) == typeof(decimal));
+                .Where(p => (Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) == typeof(decimal))
+                // A column type configured before this call is kept. The annotation is read directly,
+                // because the GetColumnType extension requires a relational provider.
+                .Where(p => entityType.FindProperty(p.Name)?.FindAnnotation("Relational:ColumnType")?.Value is null)
+                .ToList();
 
             foreach (var property in decimalProperties)
             {
-                // A column type configured before this call is kept. The annotation is read directly,
-                // because the GetColumnType extension requires a relational provider.
-                if (entityType.FindProperty(property.Name)?.FindAnnotation("Relational:ColumnType")?.Value is not null)
-                    continue;
-
                 modelBuilder
                     .Entity(entityType.Name)
                     .Property(property.Name)

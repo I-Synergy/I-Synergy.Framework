@@ -16,7 +16,7 @@ public class MailMessageTests
 
         recipients.Add("evil@example.com\r\nBcc: someone@example.com");
 
-        Assert.AreEqual(1, message.EmailAddressesTo.Count);
+        Assert.HasCount(1, message.EmailAddressesTo);
         Assert.AreEqual("to@example.com", message.EmailAddressesTo[0]);
     }
 

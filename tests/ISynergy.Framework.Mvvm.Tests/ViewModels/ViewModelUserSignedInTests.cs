@@ -14,6 +14,8 @@ namespace ISynergy.Framework.Mvvm.ViewModels.Tests;
 [TestClass]
 public class ViewModelUserSignedInTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private sealed class FailingInitializeViewModel : ViewModel
     {
         public FailingInitializeViewModel(ICommonServices commonServices, ILogger<ViewModel> logger)
@@ -47,7 +49,7 @@ public class ViewModelUserSignedInTests
 
         // Act
         messenger.Send(new UserSignedInMessage(new Mock<IProfile>().Object));
-        await Task.WhenAny(errorLogged.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        await errorLogged.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
 
         // Assert
         Assert.IsTrue(errorLogged.Task.IsCompleted, "The failed reinitialization was not logged.");

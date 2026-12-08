@@ -28,10 +28,10 @@ public class UserContextEnrichingLogProcessorTests
 
         factory.CreateLogger("Test").LogInformation("Order {OrderId} placed", 42);
 
-        Assert.IsTrue(captured.Attributes.Any(a => a.Key == "OrderId" && Equals(a.Value, 42)),
+        Assert.Contains(a => a.Key == "OrderId" && Equals(a.Value, 42), captured.Attributes,
             "The template value of the record must survive the enrichment.");
-        Assert.IsTrue(captured.Attributes.Any(a => a.Key == "ProductName" && Equals(a.Value, "Test product")));
-        Assert.IsTrue(captured.Attributes.Any(a => a.Key == "ProductVersion" && Equals(a.Value, new Version(1, 2, 3))));
+        Assert.Contains(a => a.Key == "ProductName" && Equals(a.Value, "Test product"), captured.Attributes);
+        Assert.Contains(a => a.Key == "ProductVersion" && Equals(a.Value, new Version(1, 2, 3)), captured.Attributes);
     }
 
     private sealed class CapturingLogProcessor : BaseProcessor<LogRecord>

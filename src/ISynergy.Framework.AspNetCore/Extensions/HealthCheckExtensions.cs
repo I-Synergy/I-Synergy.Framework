@@ -52,7 +52,7 @@ public static class HealthCheckExtensions
     /// </summary>
     /// <param name="data">The data reported by a health check.</param>
     /// <returns>The data with JSON-compatible values.</returns>
-    private static IReadOnlyDictionary<string, object> ToJsonValues(IReadOnlyDictionary<string, object> data)
+    private static Dictionary<string, object> ToJsonValues(IReadOnlyDictionary<string, object> data)
     {
         var result = new Dictionary<string, object>(data.Count);
 

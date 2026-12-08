@@ -15,7 +15,7 @@ public class ResultExtensionsCancellationTests
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => response.ToResult(cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => response.ToResult(TestJsonContext.Default.Result, cancellation.Token));
     }
 
     [TestMethod]
@@ -25,7 +25,7 @@ public class ResultExtensionsCancellationTests
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAsync<OperationCanceledException>(() => response.ToPaginatedResult<int>(cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => response.ToPaginatedResult(TestJsonContext.Default.PaginatedResultInt32, cancellation.Token));
     }
 
     private sealed class ObservingContent : HttpContent

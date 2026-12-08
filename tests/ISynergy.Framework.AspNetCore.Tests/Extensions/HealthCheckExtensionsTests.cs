@@ -12,6 +12,8 @@ namespace ISynergy.Framework.AspNetCore.Tests.Extensions;
 [TestClass]
 public class HealthCheckExtensionsTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod]
     public async Task MapTelemetryHealthChecks_CheckDataOfAnyType_ReportsEveryValueAsText()
     {
@@ -28,10 +30,10 @@ public class HealthCheckExtensionsTests
                 webHost.Configure(app => app.MapTelemetryHealthChecks("/health"));
             })
             .Build();
-        await host.StartAsync();
+        await host.StartAsync(TestContext.CancellationToken);
         using var client = host.GetTestClient();
 
-        var body = await client.GetStringAsync("/health");
+        var body = await client.GetStringAsync("/health", TestContext.CancellationToken);
 
         using var document = JsonDocument.Parse(body);
         var data = document.RootElement.GetProperty("Info")[0].GetProperty("Data");

@@ -75,7 +75,18 @@ internal class LabelPrinterService : ILabelPrinterService, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _printLock.Dispose();
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Releases the print lock.
+    /// </summary>
+    /// <param name="disposing">True when called from <see cref="Dispose()"/>; nothing is released otherwise.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+            _printLock.Dispose();
     }
 
     private static IDymoLabel CreateSharedLabel()

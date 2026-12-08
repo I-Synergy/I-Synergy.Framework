@@ -39,7 +39,7 @@ Azure takes the vault URI and a credential. It has no configuration section and 
 
 <!-- example: key-vault.azure.registration -->
 ```csharp
-services.AddAzureKeyVaultIntegration("https://contoso-vault.vault.azure.net/");
+services.AddAzureKeyVaultIntegration(vaultUri);
 ```
 
 Without a credential the provider uses `DefaultAzureCredential`, which probes several sources at run time and is not trim- or AOT-safe. For Native AOT, pass an explicit credential:
@@ -47,7 +47,7 @@ Without a credential the provider uses `DefaultAzureCredential`, which probes se
 <!-- example: key-vault.azure.credential -->
 ```csharp
 services.AddAzureKeyVaultIntegration(
-    "https://contoso-vault.vault.azure.net/",
+    vaultUri,
     new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned));
 ```
 
@@ -85,7 +85,7 @@ Data Protection keys can be stored in OpenBao KV v2 at `{mountPoint}/{keyPath}/{
 <!-- example: key-vault.dataprotection -->
 ```csharp
 services.AddDataProtection()
-    .PersistKeysToOpenBao("https://openbao.example.com:8200", vaultToken, keyPath: "isynergy/dataprotection", mountPoint: "secret");
+    .PersistKeysToOpenBao(openBaoUri, vaultToken, keyPath: "isynergy/dataprotection", mountPoint: SecretMountPoint);
 ```
 
 ## Operations
@@ -98,9 +98,9 @@ services.AddDataProtection()
 
 <!-- example: key-vault.operations -->
 ```csharp
-IDictionary<string, string?> secret = await keyVault.GetSecretAsync("app/smtp", "secret", cancellationToken);
-await keyVault.SetSecretAsync("app/smtp", new Dictionary<string, object> { ["password"] = password }, "secret", cancellationToken);
-IReadOnlyList<string> paths = await keyVault.ListPathsAsync("app", "secret", cancellationToken);
+await keyVault.GetSecretAsync("app/smtp", SecretMountPoint, cancellationToken);
+await keyVault.SetSecretAsync("app/smtp", new Dictionary<string, object> { ["password"] = password }, SecretMountPoint, cancellationToken);
+await keyVault.ListPathsAsync("app", SecretMountPoint, cancellationToken);
 ```
 
 ## Behavior that surprises

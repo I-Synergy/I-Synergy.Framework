@@ -56,7 +56,7 @@ public class DataProtectionRepository : IXmlRepository
         catch (VaultApiException ex) when (ex.HttpStatusCode == HttpStatusCode.NotFound)
         {
             // No keys have been stored yet.
-            _logger.LogInformation("No data protection keys exist in OpenBao at path {KeyPath}", _keyPath);
+            _logger.LogInformation(ex, "No data protection keys exist in OpenBao at path {KeyPath}", _keyPath);
             return elements.AsReadOnly();
         }
         catch (Exception ex)
