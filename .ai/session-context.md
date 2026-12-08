@@ -3,6 +3,12 @@
 **Written By:** Claude Code
 **Next Session May Use:** Any
 
+## CI disk space on PR build (2026-12-09, Claude Code)
+- Run 48180015965 (`f01c1430f`) failed in Restore: no space on the runner's `C:`.
+- Fix pushed, check its CI run: `ci.yml` puts NuGet packages and HTTP cache on `D:`; the AOT job no longer uses the shared NuGet cache.
+- `build` and `trim-smoke` still share one cache key, so `trim-smoke` can still save a cache that lacks some of the build job's packages.
+- The package update below is now committed (`f01c1430f`).
+
 ## Package update and pin cleanup (2026-12-08, Claude Code)
 - Uncommitted: package and SDK 11.0.101 updates (user's), `net10.0` entries on 10.0.16, removed `NU1507` NoWarn, two `WindowsSdkPackageVersion` pins and a legacy `Microsoft.Build.CentralPackageVersions` import.
 - 134 projects restore without NuGet warnings; affected builds and WinUI tests (301 passed, 9 skipped) pass locally. Full solution and CI not run.
