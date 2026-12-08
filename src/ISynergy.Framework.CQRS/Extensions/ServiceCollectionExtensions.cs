@@ -130,7 +130,7 @@ public static class ServiceCollectionExtensions
     /// A registration that already has this decorator is left alone, so applying a decorator twice wraps once.
     /// </summary>
     [RequiresUnreferencedCode("Reflects over assembly types / service descriptors; callers are annotated with the same requirement.")]
-    private static void Decorate(this IServiceCollection services, Type serviceType, Type decoratorType)
+    private static void Decorate(this IServiceCollection services, Type serviceType, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type decoratorType)
     {
         var descriptors = services.Where(s => s.ServiceType == serviceType && s.ServiceKey is null).ToList();
 
