@@ -9,7 +9,7 @@ Started: 2026-12-07
 - [x] Rest of aspnetcore and observability
 - [x] Automations, entity-framework, cqrs
 - [x] Mail, key-vault, documents, label printing
-- [ ] Mvvm, ui, ui-blazor
+- [x] Mvvm, ui, ui-blazor
 - [ ] Core, calculations
 
 ## Notes

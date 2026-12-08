@@ -581,39 +581,24 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
             return timeoutCts;
         }
 
-        // For common timeout values, use the cache
-        // Round the timeout to the nearest second to improve cache hits
-        var roundedTimeout = TimeSpan.FromSeconds(Math.Round(timeoutDuration.TotalSeconds));
+        // Each execution owns its timeout. CancelAfter starts the deadline now, so an execution that
+        // starts later is never cut short by the remainder of an earlier execution's deadline.
+        var combinedCts = CancellationTokenSource.CreateLinkedTokenSource(_cancellationTokenSource!.Token);
+        combinedCts.CancelAfter(timeoutDuration);
 
-        var sharedTimeoutCts = CommandExecutionResourcePool.GetOrCreateTimeoutTokenSource(roundedTimeout);
-
-        try
+        lock (_syncLock)
         {
-            // FIXED: Link with the command's cancellation token source directly
-            // This ensures cancellation propagates correctly when Cancel() is called
-            var combinedCts = CancellationTokenSource.CreateLinkedTokenSource(
-                _cancellationTokenSource!.Token, sharedTimeoutCts.Token);
-
-            lock (_syncLock)
+            if (_isDisposed)
             {
-                if (_isDisposed)
-                {
-                    combinedCts.Dispose();
-                    return new CancellationTokenSource();
-                }
-
-                _cancellationTokenSources.Add(combinedCts);
-                CleanupCompletedTokenSources();
+                combinedCts.Dispose();
+                return new CancellationTokenSource();
             }
 
-            return combinedCts;
+            _cancellationTokenSources.Add(combinedCts);
+            CleanupCompletedTokenSources();
         }
-        catch (ObjectDisposedException)
-        {
-            // If the shared token was disposed, remove it from cache and try again
-            CommandExecutionResourcePool.RemoveTimeoutTokenSource(roundedTimeout);
-            return CreateTimeoutTokenSource(timeout);
-        }
+
+        return combinedCts;
     }
 
 

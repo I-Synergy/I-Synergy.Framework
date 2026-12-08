@@ -237,6 +237,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.Documents.Syncfusion (image scaling)**: the height of a scaled image is the scaled height minus 10 points, with a minimum of 1. It used to be negative for very short images.
 - **ISynergy.Framework.Printer.Label.Dymo (`LabelPrinterService`)**: calls are serialized, so two prints do not load and print the shared label at the same time. The documentation names `NotSupportedException`, the exception the code throws.
 
+- **ISynergy.Framework.Mvvm (`BaseAsyncRelayCommand`)**: each cancelable execution has its own timeout, counted from the moment it starts. Executions used to share one deadline per rounded timeout, so an execution that started later could be cancelled early, and new executions could receive an already cancelled token until the cache was cleaned. The internal timeout cache of `CommandExecutionResourcePool` is removed.
+- **ISynergy.Framework.Mvvm (`ViewModel`)**: a failed reinitialization after `UserSignedInMessage` is logged as an error. It used to be an unobserved task exception.
+- **ISynergy.Framework.UI.Blazor (`StaticAssetService`)**: the asset URL check no longer depends on the platform's URI parser. A URL that contains a backslash is rejected, and a relative URL must stay on the application's host once it is resolved. Before, the check could accept a relative URL on some platforms that resolves to another host.
+- **ISynergy.Framework.UI.Blazor (`StaticAssetService`)**: the cache is optional. Without a registered `ICacheStorageService`, `IStaticAssetService` resolves and downloads each asset. Before, resolving it failed.
+- **ISynergy.Framework.UI.Blazor (`Application`)**: `Dispose` unsubscribes from `IApplicationLifecycleService.ApplicationLoaded`, so a lifecycle service that outlives the application no longer keeps it referenced.
+- **ISynergy.Framework.UI.Blazor (`View<TViewModel>`)**: property and command change notifications render through `InvokeAsync`, so changes raised from background work reach the render thread.
+- **ISynergy.Framework.UI.Blazor (`ThemeService`)**: an interop failure is matched by its exception type, so a disconnected JavaScript runtime is handled. Any other failure while applying the theme is logged as an error instead of being left unobserved.
+- **ISynergy.Framework.UI.Maui (`PreferencesSettingsService`)**: a failed settings reload after sign-in is logged as an error. It used to escape the `async void` handler.
+
 ### Removed
 
 - **[BREAKING] ISynergy.Framework.EntityFramework (`ModelBuilderExtensions.ApplyModelBuilderConfigurations(ModelBuilder, Assembly[])`)**: removed. It scanned assemblies at run time. Use the overload that takes `IReadOnlyList<Type>` and pass the configuration types explicitly.

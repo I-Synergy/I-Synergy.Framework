@@ -4,7 +4,7 @@ namespace ISynergy.Framework.Mvvm.Commands.Base;
 
 /// <summary>
 /// Owns the process-wide, allocation-reducing resources shared by every <see cref="BaseAsyncRelayCommand"/>:
-/// pooled weak references and continuation token sources, and the rounded timeout token cache.
+/// pooled weak references and continuation token sources.
 /// </summary>
 /// <remarks>
 /// Extracted from <see cref="BaseAsyncRelayCommand"/> so that per-command lifecycle logic is not
@@ -17,11 +17,6 @@ internal static class CommandExecutionResourcePool
 
     private static readonly ConcurrentQueue<WeakReference<BaseAsyncRelayCommand>> _weakReferencePool = new();
     private static readonly ConcurrentQueue<CancellationTokenSource> _continuationCtsPool = new();
-
-    private static readonly ConcurrentDictionary<TimeSpan, Lazy<CancellationTokenSource>> _timeoutTokenCache = new();
-
-    // Cleans up the token cache every minute.
-    private static readonly Timer _cacheCleanupTimer = new Timer(_ => CleanupTokenCache(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 
     /// <summary>
     /// Rents a weak reference that tracks <paramref name="command"/>.
@@ -71,63 +66,16 @@ internal static class CommandExecutionResourcePool
     }
 
     /// <summary>
-    /// Gets or lazily creates the shared timeout token source for a rounded timeout.
-    /// </summary>
-    public static CancellationTokenSource GetOrCreateTimeoutTokenSource(TimeSpan roundedTimeout) =>
-        _timeoutTokenCache
-            .GetOrAdd(roundedTimeout, key => new Lazy<CancellationTokenSource>(() => new CancellationTokenSource(key)))
-            .Value;
-
-    /// <summary>
-    /// Removes a timeout token source from the cache (for example after its token source was disposed).
-    /// </summary>
-    public static void RemoveTimeoutTokenSource(TimeSpan roundedTimeout) =>
-        _timeoutTokenCache.TryRemove(roundedTimeout, out _);
-
-    /// <summary>
-    /// Releases all process-wide resources: the cleanup timer, the timeout cache, and the pools.
+    /// Releases all pooled resources.
     /// </summary>
     public static void Cleanup()
     {
-        _cacheCleanupTimer?.Dispose();
-
-        foreach (var entry in _timeoutTokenCache.Where(entry => entry.Value.IsValueCreated))
-        {
-            try
-            {
-                entry.Value.Value.Dispose();
-            }
-            catch (Exception ex)
-            {
-                // Ignore disposal errors during static cleanup
-                System.Diagnostics.Debug.WriteLine($"Error disposing timeout token: {ex.Message}");
-            }
-        }
-
-        _timeoutTokenCache.Clear();
-
         // Clean up pooled resources
         while (_weakReferencePool.TryDequeue(out _)) { /* drain the pool */ }
 
         while (_continuationCtsPool.TryDequeue(out var cts))
         {
             cts.Dispose();
-        }
-    }
-
-    /// <summary>
-    /// Removes canceled timeout token sources from the cache periodically.
-    /// </summary>
-    private static void CleanupTokenCache()
-    {
-        foreach (var key in _timeoutTokenCache.Keys)
-        {
-            if (_timeoutTokenCache.TryGetValue(key, out var lazyCts) &&
-                lazyCts.IsValueCreated &&
-                lazyCts.Value.IsCancellationRequested)
-            {
-                _timeoutTokenCache.TryRemove(key, out _);
-            }
         }
     }
 }

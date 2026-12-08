@@ -21,14 +21,14 @@ public class ApplicationTests
 
     private sealed class TestApplication : ISynergy.Framework.UI.Application
     {
-        public TestApplication(IConfiguration configuration, IExceptionHandlerService? exceptionHandler = null)
+        public TestApplication(IConfiguration configuration, IExceptionHandlerService? exceptionHandler = null, IApplicationLifecycleService? lifecycleService = null)
             : base(
                 CreateCommonServices(),
                 new ApplicationServices(
                     CreateSettingsService(),
                     Mock.Of<IDialogService>(),
                     Mock.Of<INavigationService>(),
-                    Mock.Of<IApplicationLifecycleService>()),
+                    lifecycleService ?? Mock.Of<IApplicationLifecycleService>()),
                 exceptionHandler ?? Mock.Of<IExceptionHandlerService>(),
                 Mock.Of<IMessengerService>(),
                 Microsoft.Extensions.Options.Options.Create(new ApplicationFeatures()),
@@ -74,6 +74,21 @@ public class ApplicationTests
         {
             Environment.SetEnvironmentVariable(EnvironmentVariable, original);
         }
+    }
+
+    [TestMethod]
+    public void Dispose_UnsubscribesFromApplicationLoaded()
+    {
+        // Arrange
+        var lifecycleService = new Mock<IApplicationLifecycleService>();
+        var application = new TestApplication(Configuration(null), lifecycleService: lifecycleService.Object);
+        lifecycleService.VerifyAdd(s => s.ApplicationLoaded += It.IsAny<EventHandler<EventArgs>>(), Times.Once);
+
+        // Act
+        application.Dispose();
+
+        // Assert
+        lifecycleService.VerifyRemove(s => s.ApplicationLoaded -= It.IsAny<EventHandler<EventArgs>>(), Times.Once);
     }
 
     [TestMethod]

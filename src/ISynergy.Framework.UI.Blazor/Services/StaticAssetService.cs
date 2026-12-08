@@ -7,9 +7,15 @@ namespace ISynergy.Framework.UI.Services;
 public class StaticAssetService : IStaticAssetService
 {
     private readonly HttpClient _httpClient;
-    private readonly ICacheStorageService _cacheStorageAccessor;
+    private readonly ICacheStorageService? _cacheStorageAccessor;
 
-    public StaticAssetService(HttpClient httpClient, NavigationManager navigationManager, ICacheStorageService cacheStorageAccessor)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="StaticAssetService"/> class.
+    /// </summary>
+    /// <param name="httpClient">The client used to download assets.</param>
+    /// <param name="navigationManager">The navigation manager that supplies the application base address.</param>
+    /// <param name="cacheStorageAccessor">The optional cache. Without a cache every request downloads the asset.</param>
+    public StaticAssetService(HttpClient httpClient, NavigationManager navigationManager, ICacheStorageService? cacheStorageAccessor = null)
     {
         _httpClient = httpClient;
         _httpClient.BaseAddress ??= new Uri(navigationManager.BaseUri);
@@ -27,10 +33,12 @@ public class StaticAssetService : IStaticAssetService
 
         var message = CreateMessage(assetUrl);
 
-        if (useCache)
+        var cache = useCache ? _cacheStorageAccessor : null;
+
+        if (cache is not null)
         {
             // Get the result from the cache
-            result = await _cacheStorageAccessor.GetAsync(message);
+            result = await cache.GetAsync(message);
         }
 
         if (string.IsNullOrEmpty(result))
@@ -41,10 +49,10 @@ public class StaticAssetService : IStaticAssetService
             // If successful, store the response in the cache and get the result
             if (response.IsSuccessStatusCode)
             {
-                if (useCache)
+                if (cache is not null)
                 {
                     // Store the response in the cache and get the result
-                    result = await _cacheStorageAccessor.PutAndGetAsync(message, response);
+                    result = await cache.PutAndGetAsync(message, response);
                 }
                 else
                 {
@@ -73,15 +81,24 @@ public class StaticAssetService : IStaticAssetService
         if (string.IsNullOrWhiteSpace(url))
             return false;
 
-        // Reject scheme-relative URLs (e.g. "//evil.example/path") and UNC-style paths
-        // (e.g. "\\server\share") which are not parsed as absolute URIs but are resolved
-        // by HttpClient against their own host, bypassing the application base-address restriction.
-        if (url.StartsWith("//", StringComparison.Ordinal) || url.StartsWith("\\\\", StringComparison.Ordinal))
+        // Fail closed: a backslash is never valid in an asset path. HttpClient treats it as a slash for
+        // http(s), and whether a URL with a leading backslash parses as absolute depends on the platform,
+        // so this check must not rely on the URI parser.
+        if (url.Contains('\\'))
             return false;
 
-        // Relative URLs are always safe — the HttpClient BaseAddress constrains the target.
+        // Reject scheme-relative URLs (e.g. "//evil.example/path"), which resolve against their own host.
+        if (url.StartsWith("//", StringComparison.Ordinal))
+            return false;
+
         if (!Uri.TryCreate(url, UriKind.Absolute, out var absoluteUri))
-            return true;
+        {
+            // A relative URL is only safe when it stays on the application's origin once it is resolved.
+            if (baseAddress is null)
+                return true;
+
+            return Uri.TryCreate(baseAddress, url, out var resolvedUri) && IsSameOrigin(resolvedUri, baseAddress);
+        }
 
         // Only allow http/https schemes.
         if (absoluteUri.Scheme != Uri.UriSchemeHttp && absoluteUri.Scheme != Uri.UriSchemeHttps)
@@ -100,11 +117,14 @@ public class StaticAssetService : IStaticAssetService
 
         // If an absolute URL is supplied, it must match the application's own host/port.
         if (baseAddress is not null)
-            return string.Equals(absoluteUri.Host, baseAddress.Host, StringComparison.OrdinalIgnoreCase)
-                   && absoluteUri.Port == baseAddress.Port;
+            return IsSameOrigin(absoluteUri, baseAddress);
 
         return true;
     }
+
+    private static bool IsSameOrigin(Uri uri, Uri baseAddress) =>
+        string.Equals(uri.Host, baseAddress.Host, StringComparison.OrdinalIgnoreCase)
+        && uri.Port == baseAddress.Port;
 
     private static bool IsPrivateAddress(IPAddress address)
     {

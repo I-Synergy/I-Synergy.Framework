@@ -121,11 +121,19 @@ public abstract class ViewModel : ObservableClass, IViewModel
 
     private async Task OnUserSignedInAsync()
     {
-        IsInitialized = false;
-        Cleanup();
+        try
+        {
+            IsInitialized = false;
+            Cleanup();
 
-        if (!IsDisposed)
-            await InitializeAsync();
+            if (!IsDisposed)
+                await InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            // The caller discards this task; log here so a failed reinitialization is not left unobserved.
+            _logger.LogError(ex, "{ViewModelName} could not be reinitialized after sign-in.", GetType().Name);
+        }
     }
 
     /// <summary>

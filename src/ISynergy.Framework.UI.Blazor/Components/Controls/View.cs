@@ -55,7 +55,8 @@ public partial class View<TViewModel> : ComponentBase, IView
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        StateHasChanged();
+        // View models can raise change notifications from background work; rendering must run on the renderer's dispatcher.
+        _ = InvokeAsync(StateHasChanged);
     }
 
     /// <summary>
@@ -128,7 +129,8 @@ public partial class View<TViewModel> : ComponentBase, IView
     /// </summary>
     private void OnCommandCanExecuteChanged(object? sender, EventArgs e)
     {
-        StateHasChanged();
+        // Commands can report CanExecute changes from background work; switch to the renderer's dispatcher first.
+        _ = InvokeAsync(StateHasChanged);
     }
 
     #region IDisposable

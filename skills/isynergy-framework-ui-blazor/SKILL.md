@@ -58,7 +58,7 @@ Services the framework does not implement for Blazor (register them yourself):
 
 - `IDialogService` and `INavigationService`: `ApplicationServices` takes them, and the repository has no Blazor implementation. Implement or provide them before the first request for `ApplicationServices`.
 - `IApplicationLifecycleService`: `ApplicationServices` takes it. The shared `ApplicationLifecycleService` (from `ISynergy.Framework.UI`) can be registered for it.
-- `ICacheStorageService`: `IStaticAssetService` needs it. Nothing implements it in the repository, so resolving `IStaticAssetService` fails until you register one.
+- `ICacheStorageService` is optional for `IStaticAssetService`. When you register one, `GetAsync` caches through it; without one every `GetAsync` downloads the asset. Nothing in the repository implements it.
 
 The `Sample.Blazor` head registers `INavigationMenuService` and `IThemeService` itself; it has no `Application` subclass.
 
@@ -93,7 +93,6 @@ Behavior that surprises:
 - The framework never calls `InitializeApplicationAsync()` on this head. Call it yourself, for example from the root component's `OnInitializedAsync`.
 - Nothing on this head signals the lifecycle service, so `OnApplicationLoaded` does not run unless your code calls `SignalApplicationLoaded()`.
 - The first-chance exception handler passes every first-chance exception to `IExceptionHandlerService`, including exceptions your code catches. Keep the handler quiet for expected exceptions.
-- `Dispose` does not unsubscribe from `IApplicationLifecycleService.ApplicationLoaded`. If the lifecycle service outlives the component, the component stays referenced.
 - Because the culture is set on every construction, a language chosen by one user applies to every circuit on Blazor Server. Use request localization on the server if circuits need different languages.
 
 ## View<TViewModel>
@@ -107,7 +106,7 @@ Behavior that surprises:
 
 - The base disposes the view model when the component is disposed. If another component in the same circuit uses that view model, it is disposed too.
 - `IsEnabled` is a parameter with no effect in the framework's `View`.
-- `PropertyChanged` handling calls `StateHasChanged` directly. When a view model raises property changes from background work, marshal the change to the render thread first.
+- `PropertyChanged` and command `CanExecuteChanged` handling marshal `StateHasChanged` to the render thread with `InvokeAsync`, so background work in a view model can raise them.
 - For a trimmed or WebAssembly build, implement `ICommandProvider` on the view model. Without it, `View` falls back to reflection.
 
 `LocalizedComponentBase` re-renders when `LocalizedStrings.Default.Changed` fires. A subclass that overrides `OnInitialized` must call `base.OnInitialized()`, and one that overrides `Dispose(bool)` must call the base.
@@ -156,7 +155,7 @@ return jsRuntime.FocusElementById("name");
 return factory.CreateClientAsync("authorizedClient");
 ```
 
-- `IStaticAssetService.GetAsync(url, useCache)` loads a text asset. Pass a relative URL; other URLs are rejected with `ArgumentException`. It caches through `ICacheStorageService` (see Register).
+- `IStaticAssetService.GetAsync(url, useCache)` loads a text asset. Pass a relative URL or an absolute URL on the application's own host; other URLs are rejected with `ArgumentException` before any request is sent. It caches through `ICacheStorageService` when one is registered (see Register).
 
 <!-- example: ui-blazor.static-asset -->
 ```csharp

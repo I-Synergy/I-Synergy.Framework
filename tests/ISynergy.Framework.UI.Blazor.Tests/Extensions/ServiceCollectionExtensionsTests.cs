@@ -7,7 +7,9 @@ using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.UI.Abstractions.Providers;
 using ISynergy.Framework.UI.Abstractions.Services;
 using ISynergy.Framework.UI.Extensions;
+using ISynergy.Framework.UI.Blazor.Tests.Services;
 using ISynergy.Framework.UI.Options;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -152,6 +154,28 @@ public class ServiceCollectionExtensionsTests
 
         using var provider = services.BuildServiceProvider();
         Assert.AreSame(custom, provider.GetRequiredService<IBusyService>());
+    }
+
+    [TestMethod]
+    public void ConfigureServices_StaticAssetService_ResolvesWithoutACacheStorageRegistration()
+    {
+        // Arrange
+        var services = Configure(Configuration(), action: s =>
+        {
+            s.AddScoped(_ => new Mock<IDialogService>().Object);
+            s.AddScoped(_ => new Mock<INavigationService>().Object);
+            s.AddScoped(_ => new Mock<IApplicationLifecycleService>().Object);
+            s.AddScoped<NavigationManager>(_ => new TestNavigationManager("https://app.example/", "https://app.example/"));
+        });
+
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+
+        // Act
+        var staticAssetService = scope.ServiceProvider.GetRequiredService<IStaticAssetService>();
+
+        // Assert
+        Assert.IsNotNull(staticAssetService);
     }
 
     [TestMethod]

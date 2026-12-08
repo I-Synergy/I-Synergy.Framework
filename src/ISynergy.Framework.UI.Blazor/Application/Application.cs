@@ -402,6 +402,8 @@ public abstract class Application : ComponentBase, IDisposable
                 _messengerService.Unregister<ShowWarningMessage>(this);
                 _messengerService.Unregister<ShowErrorMessage>(this);
 
+                _lifecycleService.ApplicationLoaded -= LifecycleService_ApplicationLoaded;
+
                 AppDomain.CurrentDomain.FirstChanceException -= CurrentDomain_FirstChanceException;
                 AppDomain.CurrentDomain.UnhandledException -= CurrentDomain_UnhandledException;
                 TaskScheduler.UnobservedTaskException -= TaskScheduler_UnobservedTaskException;

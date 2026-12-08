@@ -130,14 +130,14 @@ These are implemented by the heads or the shared project. Interfaces are in `ISy
 
 - `IDialogService`: the base dialog service is abstract in the shared project. Each head provides the concrete service (`ContentDialog` on WinUI, a window or page on WPF and MAUI).
 - `INavigationService`: the base navigation service is abstract. MAUI, WinUI and WPF each provide one. `BaseNavigationService.Dispose` is not virtual (see Version).
-- `ITokenStorageService` (`ISynergy.Framework.UI.Abstractions`): `SaveTokensAsync`, `GetAccessTokenAsync`, `GetRefreshTokenAsync`, `GetIdTokenAsync`, `GetTokenExpiryAsync`, `GetEnvironmentAsync`, `ClearTokensAsync`. Where the tokens are kept depends on the head (on Windows, the Windows credential store). Read the head's implementation before storing anything else next to them.
+- `ITokenStorageService` (`ISynergy.Framework.UI.Abstractions`): `SaveTokensAsync`, `GetAccessTokenAsync`, `GetRefreshTokenAsync`, `GetIdTokenAsync`, `GetTokenExpiryAsync`, `GetEnvironmentAsync`, `ClearTokensAsync`. Where the tokens are kept depends on the head (on Windows, the Windows credential store). On Android the tokens are in the app's private preferences, not in the Android Keystore, and the framework does not encrypt them. Read the head's implementation before storing anything else next to them.
 - `IDownloadFileService.DownloadFileAsync(folder, filename, bytes)`: saves the file through `IFileService` and then opens it with the operating system's default handler. Use it only for content your application trusts.
 - `IThemeService`: `SetTheme(Themes)` persists the choice and applies it; `Themes.Default` follows the operating system. `ThemeChanged` fires on a change.
 - `IMigrationService`, `IClipboardService`, `ICameraService`, `IUpdateService`, `IFileService<T>`: implemented by the heads; the signatures are not covered here.
 
 ## Behavior that surprises
 
-- MAUI `PreferencesSettingsService` reloads its global settings from an `async void` handler when a user signs in. The framework does not catch an exception from that reload.
+- MAUI `PreferencesSettingsService` reloads its settings when a user signs in. It runs from an `async void` handler, so a reload failure is logged as an error and not thrown.
 - A single-instance WinUI app redirects the second launch's activation and exits; the first instance receives the activation through `ConfigureSingleInstance`.
 - `ApplicationFeatures` and `ClientApplicationOptions` are read once at startup. A change needs a restart.
 - `SetLocalizationLanguage` sets the process-wide `CultureInfo` defaults, and `LanguageService.Default` is one shared instance. Call it once per process on these heads.

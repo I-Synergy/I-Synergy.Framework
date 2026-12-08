@@ -250,6 +250,39 @@ public class PreferencesSettingsServiceTests
     }
 
     [TestMethod]
+    public void UserSignedIn_ReloadFails_IsLoggedAndNotRaisedOnTheSynchronizationContext()
+    {
+        Action<UserSignedInMessage>? onSignedIn = null;
+        _messenger
+            .Setup(m => m.Register<UserSignedInMessage>(It.IsAny<object>(), It.IsAny<Action<UserSignedInMessage>>(), It.IsAny<bool>()))
+            .Callback<object, Action<UserSignedInMessage>, bool>((_, action, _) => onSignedIn = action);
+
+        var preferences = new FailingPreferences();
+        _ = new SmokeRoundTripSettingsService(_messenger.Object, _logger, preferences);
+        preferences.FailReads = true;
+
+        var context = new RecordingSynchronizationContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+
+        try
+        {
+            Assert.IsNotNull(onSignedIn);
+
+            // Act
+            onSignedIn.Invoke(new UserSignedInMessage(Mock.Of<IProfile>()));
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        // Assert
+        Assert.AreEqual(0, context.Exceptions.Count, "The reload failure escaped the async void sign-in handler.");
+        Assert.IsTrue(_logger.Messages.Any(message => message.Contains("sign-in", StringComparison.OrdinalIgnoreCase)), "The reload failure was not logged.");
+    }
+
+    [TestMethod]
     public void SettingsInterfaces_LocalSettings_ReturnsTheSameInstance()
     {
         var service = CreateService();

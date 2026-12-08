@@ -153,7 +153,18 @@ public abstract class PreferencesSettingsService<
         await LoadGlobalSettingsAsync(cancellationToken);
     }
 
-    private async void OnUserSignedIn(UserSignedInMessage message) => await ReloadAsync();
+    private async void OnUserSignedIn(UserSignedInMessage message)
+    {
+        try
+        {
+            await ReloadAsync();
+        }
+        catch (Exception exception)
+        {
+            // An async void handler reports an unhandled exception on the synchronization context, which can end the app.
+            _logger.LogError(exception, "Settings could not be reloaded after sign-in.");
+        }
+    }
 
     private void LoadFirstRun()
     {

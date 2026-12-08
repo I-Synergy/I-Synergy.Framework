@@ -75,7 +75,7 @@ public sealed class CounterViewModel : ViewModel
 - Properties use `GetValue<T>()` and `SetValue(value)` from `ObservableClass`, which raise `PropertyChanged`.
 - Members: `Title`, `IsInitialized`, `IsRefreshing`, `Parameter`, `CanClose`, `IsCancelled`, `CloseCommand`, `CancelCommand`, the `Cancelled` and `Closed` events. Virtual methods: `InitializeAsync()`, `Cleanup(bool isClosing = true)`, `ReleaseBackgroundResources()`, `OnNavigatedTo()`, `OnNavigatedFrom()`, `CancelAsync()`, `CloseAsync()`.
 - `Dispose()` unregisters the view model from the messenger, clears its events and disposes its close and cancel commands.
-- On `UserSignedInMessage` the view model sets `IsInitialized` to false, runs `Cleanup()` and then `InitializeAsync()`. That runs fire-and-forget.
+- On `UserSignedInMessage` the view model sets `IsInitialized` to false, runs `Cleanup()` and then `InitializeAsync()`. That runs fire-and-forget, so an exception from `InitializeAsync()` is logged by the view model, not thrown to the sender.
 
 Specialized bases, for the common screen shapes (not exhaustive):
 
@@ -132,7 +132,7 @@ Messages `ShowInformationMessage`, `ShowWarningMessage` and `ShowErrorMessage` a
 - `ViewModelCollection<TModel>.SubmitAsync` and `ViewModelNavigation<TModel>.SubmitAsync` hide (`new`) the base method. Calling them through the base type or an interface runs the base method, which closes the view model. Call them on the concrete type, or do not bind a collection's `SubmitCommand` expecting the view to stay open.
 - The default `RetrieveItemsAsync` clears `Items` and adds nothing. Override it to load.
 - `AsyncRelayCommand` does not time out a `Func<Task>` command, whatever `TimeSpan` you pass. Pass a `CancellationToken` overload when a timeout matters.
-- The timeout of a cancelable command is rounded to whole seconds, so it can fire up to half a second early. Pass your own token and cancel it yourself when the exact time matters.
+- The timeout of a cancelable command starts when that execution starts. Executions do not share a deadline.
 - A command call during a run is dropped silently. Check `IsRunning` when the caller needs to know.
 - `ObservableClass` validation runs only when `Validator` is set. `Validate()` returns `true` for a class without a validator.
 

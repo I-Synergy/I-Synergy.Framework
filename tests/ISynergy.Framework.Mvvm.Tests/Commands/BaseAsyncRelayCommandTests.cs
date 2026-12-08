@@ -615,6 +615,26 @@ public class BaseAsyncRelayCommandTests
     }
 
     [TestMethod]
+    public async Task CreateTimeoutTokenSource_ExecutionStartedLater_GetsItsOwnFullTimeout()
+    {
+        // Arrange - the first execution creates the timeout; a later execution must get the full
+        // timeout counted from its own start, not the remainder of the first execution's deadline.
+        using var first = new TestCommand();
+        using var second = new TestCommand();
+        var timeout = TimeSpan.FromSeconds(4);
+        _ = first.CreateTimeout(timeout);
+
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
+
+        // Act
+        var cancellationTokenSource = second.CreateTimeout(timeout);
+        await Task.Delay(TimeSpan.FromSeconds(2));
+
+        // Assert - the second deadline is still about 2 seconds away
+        Assert.IsFalse(cancellationTokenSource.IsCancellationRequested);
+    }
+
+    [TestMethod]
     public void CreateTimeoutTokenSource_WithoutTimeout_UsesDefaultTimeout()
     {
         // Arrange
@@ -915,26 +935,6 @@ public class BaseAsyncRelayCommandTests
         command.DisposeTokens();
         Assert.IsFalse(command.HasActiveCancellationTokens);
         Assert.AreEqual(0, command.ContinuationCount);
-    }
-
-    [TestMethod]
-    public void CreateTimeoutTokenSource_WhenSharedTimeoutTokenWasDisposed_RecreatesTokenSource()
-    {
-        // Arrange
-        using var command = new TestCommand();
-        var timeout = TimeSpan.FromMinutes(3);
-
-        // Dispose the cached shared token source out-of-band so the linked token creation fails once
-        var shared = CommandExecutionResourcePool.GetOrCreateTimeoutTokenSource(timeout);
-        shared.Dispose();
-
-        // Act
-        var cancellationTokenSource = command.CreateTimeout(timeout);
-
-        // Assert - a fresh, usable and tracked token source is returned
-        Assert.IsNotNull(cancellationTokenSource);
-        Assert.IsFalse(cancellationTokenSource.IsCancellationRequested);
-        Assert.AreEqual(1, command.TokenSourceCount);
     }
 
     [TestMethod]
