@@ -8,15 +8,18 @@ using ISynergy.Framework.Globalization.Abstractions.Services;
 namespace ISynergy.Framework.Skills.Ui.StandIns;
 
 // Stand-in types for the generic constraints of the head bootstrapper methods. The skill's snippets only name
-// them, so every member throws if it is ever reached. This file is compiled into the MAUI example project and
-// linked into the WinUI and WPF example projects. Never instantiated.
+// them, and they must be concrete classes (TryAddSingleton<ExampleService>() needs one). Each carries a single
+// harmless member; the examples never resolve or use it. This file is compiled into the MAUI example project and
+// linked into the WinUI, WPF and UiBlazor example projects. Never instantiated by the examples.
 
-public interface ExampleResources
+public sealed class ExampleResources
 {
+    public string Name { get; } = nameof(ExampleResources);
 }
 
-public interface ExampleService
+public sealed class ExampleService
 {
+    public string Name { get; } = nameof(ExampleService);
 }
 
 public sealed class ExampleContext : IContext

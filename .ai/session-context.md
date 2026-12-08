@@ -3,6 +3,12 @@
 **Written By:** Claude Code
 **Next Session May Use:** Any
 
+## Push, CI and Sonar on PR 183 (2026-12-08, Claude Code)
+- Pushed through the commit that adds this section; this supersedes "not pushed" and "CI not run" below.
+- On `9d3ea9bed`: build, tests, AOT, trim smoke and template validation passed; Sonar gate OK (82.7%) with 2 findings, fixed in the commit that adds this section (check its analysis).
+- GitGuardian fails on three made-up test values in PR history (one from `6c8f6ed73`). Open for the user: mark them in the dashboard; no history rewrite without their request.
+- Every successful PR build publishes signed `-preview` packages to NuGet.org (`ci.yml`, job `release`). Say so before pushing.
+
 ## All consumer skills (2026-12-07, Claude Code)
 - 16 skills as `skills/isynergy-framework-<family>/` with compiled examples; committed, not pushed (`.ai/completed/consumer-skills-all-families.md`).
 - Defect fixes done in 7 batches, committed, not pushed (`.ai/completed/defect-fixes.md`). CI and Sonar not run on any of it. Open owner decisions: `.ai/tmp/defects/owner-decisions.md` (local only).
