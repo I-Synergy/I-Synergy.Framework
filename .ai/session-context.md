@@ -3,6 +3,11 @@
 **Written By:** Claude Code
 **Next Session May Use:** Any
 
+## Package update and pin cleanup (2026-12-08, Claude Code)
+- Uncommitted: package and SDK 11.0.101 updates (user's), `net10.0` entries on 10.0.16, removed `NU1507` NoWarn, two `WindowsSdkPackageVersion` pins and a legacy `Microsoft.Build.CentralPackageVersions` import.
+- 134 projects restore without NuGet warnings; affected builds and WinUI tests (301 passed, 9 skipped) pass locally. Full solution and CI not run.
+- Keep the `Pkcs` pin (vulnerable 8.0.1 without it) and MediaElement 11 for `net10.0`.
+
 ## Push, CI and Sonar on PR 183 (2026-12-08, Claude Code)
 - Pushed through the commit that adds this section; this supersedes "not pushed" and "CI not run" below.
 - On `9d3ea9bed`: build, tests, AOT, trim smoke and template validation passed; Sonar gate OK (82.7%) with 2 findings, fixed in the commit that adds this section (check its analysis).

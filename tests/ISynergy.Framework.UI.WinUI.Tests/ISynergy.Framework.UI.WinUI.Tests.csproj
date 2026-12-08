@@ -9,7 +9,6 @@
 		<EnableWindowsTargeting>true</EnableWindowsTargeting>
 		<!-- Generated WinRT code for the generic collection interfaces of the types the tests pass around (CsWinRT1030 requires it). -->
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<WindowsSdkPackageVersion>10.0.26100.87</WindowsSdkPackageVersion>
 		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
 		<!-- Platform of the sample that the parity test loads into this process: the architecture of the .NET SDK that runs the build. -->
 		<SampleWinUIPlatform Condition="'$(NETCoreSdkRuntimeIdentifier)' == 'win-arm64'">arm64</SampleWinUIPlatform>
