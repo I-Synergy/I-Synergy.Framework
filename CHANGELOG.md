@@ -157,6 +157,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.Mail.Microsoft365 (`SendEmailAsync`)**: a message with `ContentType` `text/plain` is sent as text. Any other value is sent as HTML. The `Endpoint` option is now used as the Graph base address.
 - **ISynergy.Framework.KeyVault.Azure (`GetSecretAsync`)**: reads the fields written by `SetSecretAsync`, so the two calls round-trip. A secret stored under the path name alone is still read, under the key `value`. Secret names that contain characters other than letters, digits and dashes, or are longer than 127 characters, throw `ArgumentException`.
 
+- **[BREAKING] ISynergy.Framework.Core (`NetworkUtility`)**: `GetInternetIPAddressAsync`, `IsInternetConnectionAvailable` and `IsUrlReachableAsync` throw `OperationCanceledException` when the caller cancels. They used to return `"127.0.0.1"`, `false` and `false`. `IsUrlReachableAsync` throws `ArgumentException` for a method that is not a valid HTTP token; it threw `FormatException`.
+- **[BREAKING] ISynergy.Framework.Mathematics (`Euclidean`, `Manhattan`, `SquareEuclidean`, `WeightedEuclidean`, `WeightedSquareEuclidean`)**: the `Distance(double[], double[])` overloads throw `ArgumentException` for vectors of different lengths. A shorter second vector threw `IndexOutOfRangeException`, and a longer one was silently truncated.
+- **[BREAKING] ISynergy.Framework.Physics (`UnitConversionService`)**: `Convert` with an unknown unit symbol throws `ArgumentException`, as its message says. It threw `InvalidOperationException`.
+- **[BREAKING] ISynergy.Framework.Globalization (`DateTimeExtensions`)**: `ToStartOfDay`, `ToEndOfDay`, `ToStartOfMonth`, `ToEndOfMonth`, `ToStartOfQuarter`, `ToEndOfQuarter` and `FirstOfYear` keep the `DateTimeKind` of the input. A UTC value used to become Unspecified, so its `DateTimeOffset` and `ToJsonString` values were shifted as local time. Code that relied on that shift must now handle UTC values correctly.
+- **[BREAKING] ISynergy.Framework.IO (`FileTypeAnalyzer`, `CustomFileTypeAnalyzer`)**: `DetectType` and `GetMimeTypeByExtension` match an extension or alias exactly, ignoring case. A partial alias (for example `jp` for `jpg`) and an empty extension used to match.
+
 ### Fixed
 
 - **ISynergy.Framework.EventSourcing.Storage (`EventArchiver`)**: a cancelled run throws `OperationCanceledException` instead of counting each stream as an error. A failed stream no longer leaves its staged snapshot or index row to be saved with the next stream. Only the leading run of old events is archived, so a recent event with a later version keeps the hot tier contiguous.
@@ -245,6 +251,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ISynergy.Framework.UI.Blazor (`View<TViewModel>`)**: property and command change notifications render through `InvokeAsync`, so changes raised from background work reach the render thread.
 - **ISynergy.Framework.UI.Blazor (`ThemeService`)**: an interop failure is matched by its exception type, so a disconnected JavaScript runtime is handled. Any other failure while applying the theme is logged as an error instead of being left unobserved.
 - **ISynergy.Framework.UI.Maui (`PreferencesSettingsService`)**: a failed settings reload after sign-in is logged as an error. It used to escape the `async void` handler.
+
+- **ISynergy.Framework.Core (`StringExtensions.ExtractQueryParameter`)**: the value is the text after the first `=`, so `==` padding and `=` inside the value are kept. A value was truncated or returned `null`.
+- **ISynergy.Framework.Core (`UriExtensions.AddQueryParameter`)**: a key with several values keeps every value as its own parameter. The values used to be joined and encoded into one.
+- **ISynergy.Framework.Core (`EnumerableExtensions.ToPage`)**: a page past the end of a large page size is empty. The offset overflowed, so the first page was returned.
+- **ISynergy.Framework.Core (`BusyService.Default`)**: the busy message uses the language service that is registered after the first use, instead of the placeholder text from creation.
+- **ISynergy.Framework.IO (`BaseFileTypeAnalyzer.DetectType`)**: a non-seekable stream is read to its end, and one short read no longer leaves zeros in the buffer.
+- **ISynergy.Framework.IO (`CustomFileTypeAnalyzer`)**: a definition without a signature no longer matches every file.
+- **ISynergy.Framework.IO (`FileSystemWatcherEx`)**: `StartFolderMonitor` can be called again without throwing, `Dispose` stops the monitor thread, and the run flag is read and written under a lock.
+- **ISynergy.Framework.IO (`DriveInformation.IsFreeSpaceAvailable`)**: compares the space available to the user, not the total free space.
+- **ISynergy.Framework.Mathematics (NumPy readers)**: a negative dimension, or a shape that needs more data than the stream holds, throws `InvalidDataException` before an array is allocated. Data shorter than the header declares throws instead of returning zeros. A one-dimensional shape written as `(n,)` is read.
+- **ISynergy.Framework.Mathematics (`NpzDictionary<T>`)**: each entry stream is disposed after its array is loaded.
+- **ISynergy.Framework.Mathematics (`CholeskyDecomposition`)**: the `NonSymmetricMatrixException` entries are removed from the `Solve` documentation; `Solve` does not throw it.
+- **ISynergy.Framework.Financial (`Banking.ElevenTest`)**: a nine-character value with a leading sign or space returns `false`; it threw `FormatException`.
 
 ### Removed
 

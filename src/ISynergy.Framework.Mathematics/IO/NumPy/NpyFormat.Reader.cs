@@ -255,7 +255,7 @@ public static partial class NpyFormat
             total *= shape[i];
         var buffer = new byte[bytes * total];
 
-        reader.Read(buffer, 0, buffer.Length);
+        ReadExactly(reader, buffer, buffer.Length);
         Buffer.BlockCopy(buffer, 0, matrix, 0, buffer.Length);
 
         return matrix;
@@ -285,7 +285,7 @@ public static partial class NpyFormat
 
             var arr = (Array)matrix.GetValue(true, firsts);
 
-            reader.Read(buffer, 0, buffer.Length);
+            ReadExactly(reader, buffer, buffer.Length);
             Buffer.BlockCopy(buffer, 0, arr, 0, buffer.Length);
         }
 
@@ -302,7 +302,7 @@ public static partial class NpyFormat
 
         foreach (var p in matrix.GetIndices(true))
         {
-            reader.Read(buffer, 0, bytes);
+            ReadExactly(reader, buffer, bytes);
 
             if (buffer[0] == byte.MinValue)
             {
@@ -375,9 +375,57 @@ public static partial class NpyFormat
         mark = "'shape': (";
         s = header.IndexOf(mark) + mark.Length;
         e = header.IndexOf(')', s + 1);
-        shape = header.Substring(s, e - s).Split(',').Select(int.Parse).ToArray();
+        // NumPy writes a one-dimensional shape with a trailing comma, "(2,)"; drop the empty entry.
+        shape = header.Substring(s, e - s).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+
+        ValidateShape(reader, shape, bytes);
 
         return true;
+    }
+
+    /// <summary>
+    /// Rejects a negative dimension, or a shape that needs more bytes than the stream still holds, before any array is allocated.
+    /// </summary>
+    private static void ValidateShape(BinaryReader reader, int[] shape, int elementSize)
+    {
+        foreach (var dimension in shape)
+        {
+            if (dimension < 0)
+                throw new InvalidDataException($"Invalid NumPy shape dimension {dimension}: must not be negative.");
+        }
+
+        // An array with a zero-length dimension holds no elements and needs no data.
+        if (shape.Contains(0))
+            return;
+
+        var available = reader.BaseStream.CanSeek
+            ? reader.BaseStream.Length - reader.BaseStream.Position
+            : long.MaxValue;
+
+        Int128 needed = elementSize;
+        foreach (var dimension in shape)
+        {
+            needed *= dimension;
+
+            if (needed > available)
+                throw new InvalidDataException("The NumPy data is shorter than the shape in its header.");
+        }
+    }
+
+    /// <summary>
+    /// Reads exactly <paramref name="count"/> bytes, failing when the stream ends first instead of leaving zeros.
+    /// </summary>
+    private static void ReadExactly(BinaryReader reader, byte[] buffer, int count)
+    {
+        var offset = 0;
+        while (offset < count)
+        {
+            var read = reader.Read(buffer, offset, count - offset);
+            if (read == 0)
+                throw new InvalidDataException("The NumPy data is shorter than the shape in its header.");
+
+            offset += read;
+        }
     }
 
     private static Type GetType(string dtype, out int bytes, out bool? isLittleEndian)

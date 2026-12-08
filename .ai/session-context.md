@@ -5,7 +5,7 @@
 
 ## All consumer skills (2026-12-07, Claude Code)
 - 16 skills as `skills/isynergy-framework-<family>/` with compiled examples; committed, not pushed (`.ai/completed/consumer-skills-all-families.md`).
-- Fixing defects now, access control first, then event sourcing and message bus (`.ai/progress/defect-fixes.md`; findings in `.ai/tmp/defects/`, local only).
+- Defect fixes done in 7 batches, committed, not pushed (`.ai/completed/defect-fixes.md`). CI and Sonar not run on any of it. Open owner decisions: `.ai/tmp/defects/owner-decisions.md` (local only).
 
 ## Consumer skills storage pilot (2026-12-07, Claude Code)
 - Committed, not pushed: `skills/storage`, compiled examples in `tests/skills/`, `scripts/check-consumer-skills.py`, CI step, AGENTS.md rule. No Claude plugin (user decision) (`.ai/completed/consumer-skills-storage-pilot.md`).

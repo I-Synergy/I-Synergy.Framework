@@ -58,8 +58,21 @@ public static class EnumerableExtensions
         if (pageSize < 1)
             throw new ArgumentOutOfRangeException(nameof(pageSize), "Value must be greater than 0.");
 
+        return ToPageSlice(source, pageIndex, pageSize);
+    }
+
+    /// <summary>
+    /// Skips to the page and takes its items. The offset is computed in 64 bits: an int product overflows
+    /// for large page sizes, and a negative Skip count returned the first page instead of an empty one.
+    /// </summary>
+    private static IEnumerable<TSource> ToPageSlice<TSource>(IEnumerable<TSource> source, int pageIndex, int pageSize)
+    {
+        var offset = (long)pageIndex * pageSize;
+        if (offset > int.MaxValue)
+            return Enumerable.Empty<TSource>();
+
         return source
-            .Skip(pageIndex * pageSize)
+            .Skip((int)offset)
             .Take(pageSize);
     }
 
@@ -87,10 +100,7 @@ public static class EnumerableExtensions
         if (pageSize < 1)
             throw new ArgumentOutOfRangeException(nameof(pageSize), "Value must be greater than 0.");
 
-        return source
-            .OrderBy(orderBy)
-            .Skip(pageIndex * pageSize)
-            .Take(pageSize);
+        return ToPageSlice(source.OrderBy(orderBy), pageIndex, pageSize);
     }
 
     /// <summary>

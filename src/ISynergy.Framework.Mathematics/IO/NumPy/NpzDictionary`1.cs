@@ -227,7 +227,7 @@ public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICo
         if (arrays.TryGetValue(entry.Name, out array))
             return array;
 
-        var s = entry.Open();
+        using var s = entry.Open();
         array = Load(s);
         arrays[entry.Name] = array;
         return array;

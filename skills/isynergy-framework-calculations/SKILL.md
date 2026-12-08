@@ -22,6 +22,8 @@ Breaking changes in the `Unreleased` section of CHANGELOG.md that affect these l
 
 - Financial: `VAT` is renamed `Vat`; its members are unchanged.
 - Geography: `EuclidianCoordinateBase` rejects a `null` projection with `ArgumentNullException` at construction. `EuclidianCoordinate` is sealed and implements `IEquatable<EuclidianCoordinate>`; its state moved to the new abstract `EuclidianCoordinateBase`, which `UtmCoordinate` derives from.
+- Mathematics: the `double[]` `Distance` overloads of `Euclidean`, `Manhattan`, `SquareEuclidean`, `WeightedEuclidean` and `WeightedSquareEuclidean` throw `ArgumentException` for vectors of different lengths. The NumPy readers throw `InvalidDataException` for a negative dimension or for data shorter than the header declares.
+- Physics: an unknown unit symbol throws `ArgumentException`, not `InvalidOperationException`.
 - Mathematics: `OctaveEnvironment` and `REnvironment` members are renamed (`pi` becomes `Pi`, `eps` becomes `Eps`, the protected `Mat.matrix` becomes `Elements`). `Matrix.GetNumberOfBytes` sizes struct elements by their managed size, so a struct with one `bool` is 1 byte. `NpzDictionary` and `NpzDictionary<T>` carry `RequiresUnreferencedCode` and `RequiresDynamicCode`.
 - Physics: no signature change; `EnumExtensions.GetSymbol` reads the member field and is annotated `PublicFields`.
 
@@ -60,7 +62,7 @@ return Percentage.CalculatePercentageAmountOfAmount(previous, actual);
 return Banking.ElevenTest(account);
 ```
 
-`Banking.ElevenTest` checks the eleven test (elfproef) of a nine-digit Dutch bank account number. It returns `false` for any other length or non-digit input, but it throws `FormatException` for a nine-character string with a leading sign or space, because the integer check accepts those and the digit conversion then fails. Check that every character is a digit before calling it.
+`Banking.ElevenTest` checks the eleven test (elfproef) of a nine-digit Dutch bank account number. It returns `false` for any other length, and for any input that has a non-digit character, including a leading sign or space.
 
 ## Geography
 
@@ -94,7 +96,7 @@ return service.Convert("ft", feet, "m");
 - Symbols are case-sensitive and come from the `Units` enum's `[Symbol]` attributes, for example `s`, `m`, `kg`, `K`, `N`, `J`, `Hz`, `nm`, `mm`, `cm`, `in`, `ft`, `yd`, `au`, `min`, `h`, `d`, `L`, `ha`, `kgf`. There is no `km`; convert to `m` and scale.
 - `Convert` also accepts two `IUnit` values or two `Units` members. Converting a unit to itself returns the value unchanged.
 - Two SI units, or units with no shared unit type (for example length to time), throw `ArgumentException`.
-- An unknown symbol throws `InvalidOperationException` (from a LINQ `Single` lookup), not the `ArgumentException` that its message suggests. Catch both if the symbol comes from user input.
+- An unknown symbol throws `ArgumentException`.
 - `Units` is a public, mutable `List<IUnit>`. Each instance defines its own list.
 
 ## Mathematics
@@ -125,13 +127,13 @@ var euclidean = new Euclidean();
 return euclidean.Distance(first, second);
 ```
 
-The `double[]` overloads take the length from the first vector and never check the second. Pass vectors of the same length. A shorter second vector throws `IndexOutOfRangeException`; a longer one is silently truncated.
+The `double[]` overloads throw `ArgumentException` when the two vectors have different lengths.
 
 Further behavior that surprises:
 
 - `Generator.Random` is a `System.Random`, not a cryptographic generator; use `SecretUtility` from the Core package for secrets. `Generator.Seed` is process-wide and changes the seed of every thread's generator.
 - `CholeskyDecomposition` reads only the triangle named by its `valueType` argument (upper by default) and does not check symmetry, so a non-symmetric matrix decomposes without an error. Check symmetry yourself.
-- The NumPy readers support only version 1.0 headers, little-endian data and C order. An `NpzDictionary` key is the entry name with the extension, so `"arr_0.npy"`, not `"arr_0"`.
+- The NumPy readers support only version 1.0 headers, little-endian data and C order. They read a stream of unknown length without checking its size first. An `NpzDictionary` key is the entry name with the extension, so `"arr_0.npy"`, not `"arr_0"`.
 - Load `.npy`, `.npz` and `.mat` files only from sources you trust.
 - The NumPy dictionaries carry trim and Native AOT attributes; do not use them in a trimmed or Native AOT app.
 

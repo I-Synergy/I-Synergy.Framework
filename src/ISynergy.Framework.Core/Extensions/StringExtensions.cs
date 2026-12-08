@@ -579,13 +579,20 @@ public static class StringExtensions
         try
         {
             var cleanQuery = queryString.TrimStart('?');
-            var parameters = cleanQuery.Split('&', StringSplitOptions.RemoveEmptyEntries);
 
-            var match = parameters
-                .Select(parameter => parameter.Split('=', StringSplitOptions.RemoveEmptyEntries))
-                .FirstOrDefault(keyValue => keyValue.Length == 2 && keyValue[0].Equals(parameterName, StringComparison.OrdinalIgnoreCase));
+            foreach (var parameter in cleanQuery.Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                // Split on the first '=' only, so padding ("abc==") and '=' inside the value are kept.
+                var separator = parameter.IndexOf('=');
+                if (separator < 0 || !parameter[..separator].Equals(parameterName, StringComparison.OrdinalIgnoreCase))
+                    continue;
 
-            return match is null ? null : Uri.UnescapeDataString(match[1]);
+                var value = parameter[(separator + 1)..];
+                if (value.Length > 0)
+                    return Uri.UnescapeDataString(value);
+            }
+
+            return null;
         }
         catch (Exception ex)
         {

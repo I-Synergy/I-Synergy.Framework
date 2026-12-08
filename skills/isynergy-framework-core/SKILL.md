@@ -21,8 +21,10 @@ Breaking changes in the `Unreleased` section of CHANGELOG.md:
 
 - Core: `ObservableValidatedClass` is removed (`ObservableClass` carries validation); `FileResult.File` and `GetStream()` are removed; the sync `NetworkUtility.GetInternetIPAddress` is removed; `PasswordRegEx` is renamed `CredentialStrengthRegEx`.
 - Core no longer references Globalization. Projects that got it only through Core must reference it.
+- Core: `NetworkUtility.GetInternetIPAddressAsync`, `IsInternetConnectionAvailable` and `IsUrlReachableAsync` throw `OperationCanceledException` when the caller cancels; `IsUrlReachableAsync` throws `ArgumentException` for an invalid method.
 - Core: `ToDataTable` carries `RequiresUnreferencedCode`; `DefaultJsonSerializers.WithContext` no longer adds a string enum converter.
-- Globalization and IO: none listed.
+- Globalization: the `ToStartOf*`, `ToEndOf*` and `ToStartOfDay` helpers keep the `DateTimeKind` of the input; a UTC value stays UTC.
+- IO: `DetectType` and `GetMimeTypeByExtension` match an extension or alias exactly; a partial one no longer matches.
 
 ## Register
 
@@ -130,7 +132,7 @@ int pages = customers.CountPages(pageSize);
 return customers.ToPage(customer => customer.Name, pageIndex, pageSize);
 ```
 
-`pageIndex` is zero-based. Pass an `orderBy` selector so that paging is stable.
+`pageIndex` is zero-based. Pass an `orderBy` selector so that paging is stable. A page past the end is empty.
 
 ### Secrets and network
 
@@ -146,9 +148,9 @@ return SecretUtility.GenerateSecret();
 return await NetworkUtility.IsInternetConnectionAvailable(cancellationToken);
 ```
 
-- The probe pings `dns.google` and `one.one.one.one`; it returns `false` when ICMP is blocked, even if the network works, and does not throw on cancellation.
+- The probe pings `dns.google` and `one.one.one.one`; it returns `false` when ICMP is blocked, even if the network works.
 - `GetInternetIPAddressAsync` returns `"127.0.0.1"` when every service fails. Treat that as "unknown".
-- `IsUrlReachableAsync` returns `false` on cancellation as well as on failure.
+- The three methods throw `OperationCanceledException` when the caller cancels. `IsUrlReachableAsync` returns `false` when the request fails or times out.
 
 ### URLs and query strings
 
@@ -163,9 +165,9 @@ Dictionary<string, string> parameters = query.ParseQueryString();
 return parameters.TryGetValue("page", out var page) ? page : null;
 ```
 
-- `AddQueryParameter` replaces the first value of a key. A key that has several values is rebuilt as one value joined with `&` and encoded, so build such a query string yourself.
+- `AddQueryParameter` replaces every value of the key with the new one and keeps the other parameters, including their repeated values.
 - `ParseQueryString` keys are case-insensitive, a later duplicate replaces an earlier one, and a value keeps any `=` after the first. `+` is not decoded to a space.
-- `ExtractQueryParameter` drops empty segments, so a value that ends in `=` (base64 padding) loses it. Use `ParseQueryString` for such values.
+- `ExtractQueryParameter` returns the text after the first `=`, so base64 padding and `=` inside the value are kept. An empty value returns `null`.
 
 ### Files
 
@@ -176,13 +178,13 @@ FileTypeInfo? type = analyzer.DetectType(content, "pdf");
 return type is not null && analyzer.IsType(content, "pdf");
 ```
 
-- `FileTypeAnalyzer` loads the embedded definitions. `CustomFileTypeAnalyzer` takes the JSON definitions as a `string` or `Stream`, or a file path with an `Encoding`. A custom definition with an empty signature matches every file (see the report).
+- `FileTypeAnalyzer` loads the embedded definitions. `CustomFileTypeAnalyzer` takes the JSON definitions as a `string` or `Stream`, or a file path with an `Encoding`. A custom definition with an empty signature never matches.
 - `DetectType(byte[], extension)` checks the signature of matching types, then falls back to ASCII or UTF-8 text, and returns `null` when nothing matches. An empty array throws `ArgumentException`.
-- `DetectType(Stream, ...)` reads `Stream.Length`, so the stream must be seekable. Copy a non-seekable stream into a `MemoryStream` first. A seekable stream above 50 MB is refused.
-- `IsType` accepts an extension, an alias or a MIME type. The lookup in `DetectType` and `GetMimeTypeByExtension` also matches part of an alias, so pass a full extension.
+- `DetectType(Stream, ...)` accepts non-seekable streams. It reads the stream to its end and refuses more than 50 MB; a seekable stream is rewound before and after.
+- `IsType` accepts an extension, an alias or a MIME type. `DetectType` and `GetMimeTypeByExtension` accept an extension or an alias; all three compare exactly, ignoring case.
 
-- `DriveInformation.IsFreeSpaceAvailable(path, size)` returns `true` for any UNC path without measuring it. It compares the drive's total free space, not the space available to the user.
-- `Watcher` and `WatcherEx` wrap `FileSystemWatcher`; call `Start()` and `Dispose()`. `FileSystemWatcherEx.StartFolderMonitor()` starts a thread that disposing the watcher does not stop; call `StopFolderMonitor()` first.
+- `DriveInformation.IsFreeSpaceAvailable(path, size)` compares the space available to the user. It returns `true` for any UNC path without measuring it.
+- `Watcher` and `WatcherEx` wrap `FileSystemWatcher`; call `Start()` and `Dispose()`. `FileSystemWatcherEx.StartFolderMonitor()` starts the monitor thread, and calling it again while the monitor runs has no effect. `StopFolderMonitor()` or `Dispose()` stops it.
 
 ### Culture and localized strings
 
@@ -209,7 +211,7 @@ return (start, start.ToEndOfMonth());
 return new CurrencyFormatter(CultureInfo.GetCultureInfo("nl-NL")).FormatValue(amount);
 ```
 
-- The `ToStartOf*`, `ToEndOf*` and `ToStartOfDay` helpers return `DateTimeKind.Unspecified`, whatever the kind of the input. Apply `DateTime.SpecifyKind` again when the value is UTC; `ToJsonString` converts Unspecified values as local time.
+- The `ToStartOf*`, `ToEndOf*` and `ToStartOfDay` helpers keep the `DateTimeKind` of the input. `ToJsonString` converts an Unspecified value as local time, so give such values a kind before converting.
 - `Age()` uses `DateTime.Now`, so the result depends on the machine clock and time zone.
 - `CurrencyFormatter`, `DecimalFormatter` and `IntegerFormatter` take a `CultureInfo`; `LocalizedStrings` raises `Changed` on `Refresh()`.
 
@@ -217,5 +219,7 @@ return new CurrencyFormatter(CultureInfo.GetCultureInfo("nl-NL")).FormatValue(am
 
 - `Result` reports failure through `Succeeded` and `Messages`, not an exception.
 - The reflection JSON factories can miss members in a trimmed or AOT app; use `WithContext`.
+- `NumericRange.Intersection` of two disjoint ranges returns a range whose `Min` is greater than its `Max`; check the result before using it.
+- `DelayTimer.StartAsync` stops its loop when the step throws; the exception is only traced.
 
 Not exhaustive: see the installed package's XML documentation for collections, weak events, timers, messenger and busy services.

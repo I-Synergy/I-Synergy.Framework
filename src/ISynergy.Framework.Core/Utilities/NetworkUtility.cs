@@ -52,6 +52,11 @@ public static class NetworkUtility
             }
             return false;
         }
+        catch (OperationCanceledException)
+        {
+            // The caller cancelled: report it instead of answering "no connection".
+            throw;
+        }
         catch (Exception ex)
         {
             System.Diagnostics.Trace.WriteLine($"NetworkUtility.IsInternetConnectionAvailable failed: {ex}");
@@ -74,6 +79,11 @@ public static class NetworkUtility
             {
                 var response = await HttpClient.GetStringAsync(service, cancellationToken);
                 return response.Trim();
+            }
+            catch (OperationCanceledException)
+            {
+                // The caller cancelled: stop instead of trying the next service.
+                throw;
             }
             catch (Exception ex)
             {
@@ -149,13 +159,23 @@ public static class NetworkUtility
     /// <returns><c>true</c> if [is URL reachable] [the specified URL]; otherwise, <c>false</c>.</returns>
     public static async Task<bool> IsUrlReachableAsync(Uri url, string method = "GET", CancellationToken cancellationToken = default)
     {
+        HttpMethod httpMethod;
         try
         {
-            var request = new HttpRequestMessage(new HttpMethod(method), url);
+            httpMethod = new HttpMethod(method);
+        }
+        catch (FormatException ex)
+        {
+            throw new ArgumentException("The HTTP method is not a valid token.", nameof(method), ex);
+        }
+
+        try
+        {
+            var request = new HttpRequestMessage(httpMethod, url);
             using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             return response.IsSuccessStatusCode;
         }
-        catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return false;
         }

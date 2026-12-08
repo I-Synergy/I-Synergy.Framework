@@ -20,7 +20,7 @@ public static class Banking
             return false;
         }
 
-        if (!nineCharactersLongNumber.IsInteger())
+        if (!nineCharactersLongNumber.All(char.IsAsciiDigit))
         {
             return false;
         }

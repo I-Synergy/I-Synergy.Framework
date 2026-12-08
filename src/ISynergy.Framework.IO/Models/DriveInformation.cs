@@ -28,7 +28,7 @@ public static class DriveInformation
 
         // Get just the drive letter for WMI call
         if (DriveInfo.GetDrives().SingleOrDefault(q => q.Name == GetDriveName(path)) is { } drive)
-            return drive.TotalFreeSpace > fileSize;
+            return drive.AvailableFreeSpace > fileSize;
 
         return false;
     }
