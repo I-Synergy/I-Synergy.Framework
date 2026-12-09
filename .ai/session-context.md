@@ -7,7 +7,7 @@
 - Run 48180015965 (`f01c1430f`) failed in Restore: no space on the runner's `C:`.
 - Fix pushed (`930cfc7a7`): `ci.yml` puts NuGet packages and HTTP cache on `D:`; the AOT job no longer uses the shared NuGet cache. Its run 48182978159 passed Restore and Build, then failed 6 EventSourcing S3 tests.
 - Cause: `AWSSDK.Core` 4.1.2 omits `System.IO.Hashing` from its `net11.0` dependencies. Fixed: `net11.0` reference added to `EventSourcing.Storage.S3` (22 tests pass locally) and `Storage.S3` (28 pass locally). Not run in CI. Remove both once AWS declares the dependency.
-- `build` and `trim-smoke` still share one cache key, so `trim-smoke` can still save a cache that lacks some of the build job's packages.
+- Committed, not pushed: setup-dotnet cache removed from all jobs; NuGet paths use `${{ github.workspace }}-nuget` because template validation rejects literal drive paths (it failed on `930cfc7a7` and `071af6deb`). Scaffold check passes locally. Push after run 48212735551 finishes.
 - The package update below is now committed (`f01c1430f`).
 
 ## Package update and pin cleanup (2026-12-08, Claude Code)

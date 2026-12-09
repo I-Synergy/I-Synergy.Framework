@@ -25,9 +25,10 @@ env:
   MSBUILDDISABLENODEREUSE: '1'
   DOTNET_CLI_USE_MSBUILD_SERVER: '0'
   BUILD_CONFIGURATION: ${{ vars.BUILD_CONFIGURATION || 'Release' }}
-  # C: on the hosted runner runs out of space during restore, so NuGet's package folder and HTTP cache live on D:.
-  NUGET_PACKAGES: 'D:\nuget\packages'
-  NUGET_HTTP_CACHE_PATH: 'D:\nuget\http-cache'
+  # C: on the hosted runner runs out of space during restore, so NuGet writes next to the checkout, on the workspace drive.
+  # The setup-dotnet package cache is deliberately off: downloading from nuget.org was faster than restoring it.
+  NUGET_PACKAGES: '${{ github.workspace }}-nuget\packages'
+  NUGET_HTTP_CACHE_PATH: '${{ github.workspace }}-nuget\http-cache'
 
 jobs:
   build:
@@ -76,8 +77,6 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: ${{ steps.sdk.outputs.version }}
-          cache: true
-          cache-dependency-path: Directory.Packages.props
 
       - name: Verify the installed SDK matches global.json
         shell: pwsh
@@ -354,8 +353,6 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: ${{ steps.sdk.outputs.version }}
-          cache: true
-          cache-dependency-path: Directory.Packages.props
 
       - name: Verify the installed SDK matches global.json
         shell: pwsh
@@ -410,8 +407,6 @@ jobs:
           Write-Host "global.json pins .NET SDK $sdkVersion"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$sdkVersion"
 
-      # Cache is off for this job: all jobs would share one cache key, and this job restores only a
-      # subset, so it must not save a partial cache for the others.
       - name: Install .NET SDK from global.json
         uses: actions/setup-dotnet@v5
         with:
