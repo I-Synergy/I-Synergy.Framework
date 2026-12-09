@@ -13,6 +13,12 @@
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
+  <!-- Workaround: AWSSDK.Core 4.1.2 (via AWSSDK.S3) declares System.IO.Hashing 11.0.0 for net8.0/net10.0 but
+       omits it from its net11.0 dependency group, while its net11.0 assembly needs it at run time.
+       Remove this reference once AWSSDK.Core declares the dependency for net11.0. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="System.IO.Hashing" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ISynergy.Framework.EventSourcing.Storage\ISynergy.Framework.EventSourcing.Storage.csproj" />
   </ItemGroup>

@@ -5,7 +5,8 @@
 
 ## CI disk space on PR build (2026-12-09, Claude Code)
 - Run 48180015965 (`f01c1430f`) failed in Restore: no space on the runner's `C:`.
-- Fix pushed, check its CI run: `ci.yml` puts NuGet packages and HTTP cache on `D:`; the AOT job no longer uses the shared NuGet cache.
+- Fix pushed (`930cfc7a7`): `ci.yml` puts NuGet packages and HTTP cache on `D:`; the AOT job no longer uses the shared NuGet cache. Its run 48182978159 passed Restore and Build, then failed 6 EventSourcing S3 tests.
+- Cause: `AWSSDK.Core` 4.1.2 omits `System.IO.Hashing` from its `net11.0` dependencies. Fixed: `net11.0` reference added to `EventSourcing.Storage.S3` (22 tests pass locally) and `Storage.S3` (28 pass locally). Not run in CI. Remove both once AWS declares the dependency.
 - `build` and `trim-smoke` still share one cache key, so `trim-smoke` can still save a cache that lacks some of the build job's packages.
 - The package update below is now committed (`f01c1430f`).
 
