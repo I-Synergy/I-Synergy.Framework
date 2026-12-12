@@ -79,7 +79,7 @@ public partial class SettingsViewModel : ViewModelBlade<object>
             if (changed && !_isInitializing && !string.IsNullOrWhiteSpace(value))
             {
                 var culture = new CultureInfo(value);
-                culture.ApplyCulture();
+                culture.ApplyCulture(_commonServices.MessengerService);
                 _settingsService.LocalSettings.Language = value;
                 _settingsService.SaveLocalSettings();
             }

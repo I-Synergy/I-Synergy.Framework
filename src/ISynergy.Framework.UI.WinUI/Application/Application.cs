@@ -168,7 +168,7 @@ public abstract class Application : Microsoft.UI.Xaml.Application, IDisposable
                 var initialCulture = !string.IsNullOrEmpty(_settingsService.LocalSettings?.Language)
                     ? CultureInfo.GetCultureInfo(_settingsService.LocalSettings.Language)
                     : CultureInfo.CurrentCulture;
-                initialCulture.ApplyCulture(ConfigureNumberFormat);
+                initialCulture.ApplyCulture(_messengerService, ConfigureNumberFormat);
 
                 _lifecycleService.ApplicationLoaded += OnApplicationLoaded;
 

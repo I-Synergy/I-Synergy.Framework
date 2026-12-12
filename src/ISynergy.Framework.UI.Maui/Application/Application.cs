@@ -148,7 +148,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
                     ? CultureInfo.GetCultureInfo(_language)
                     : CultureInfo.CurrentCulture;
 
-                initialCulture.ApplyCulture(ConfigureNumberFormat);
+                initialCulture.ApplyCulture(_messengerService, ConfigureNumberFormat);
 
                 _lifecycleService.ApplicationLoaded += LifecycleService_ApplicationLoaded;
 

@@ -59,7 +59,7 @@ public class SettingsViewModel : ViewModelBlade<object>
 
             if (changed && !_isInitializing && value is not null)
             {
-                value.ApplyCulture();
+                value.ApplyCulture(_commonServices.MessengerService);
                 _settingsService.LocalSettings.Language = value.Name;
                 _settingsService.SaveLocalSettings();
             }

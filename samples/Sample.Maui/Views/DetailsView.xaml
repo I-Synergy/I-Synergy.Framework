@@ -32,13 +32,13 @@
 
         <ScrollView Grid.Row="1" Margin="25,4">
             <StackLayout
-                BindableLayout.EmptyView="{m:GetString NoItemsToDisplay}"
+                BindableLayout.EmptyView="{m:LocalizedStrings Key=NoItemsToDisplay}"
                 BindableLayout.ItemsSource="{Binding Items}"
                 Orientation="Vertical"
                 Spacing="4">
                 <FlyoutBase.ContextFlyout>
                     <MenuFlyout>
-                        <MenuFlyoutItem Command="{Binding AddCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}" Text="{m:GetString Add}">
+                        <MenuFlyoutItem Command="{Binding AddCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}" Text="{m:LocalizedStrings Key=Add}">
                             <MenuFlyoutItem.IconImageSource>
                                 <FontImageSource
                                     FontFamily="fontawesome"
@@ -49,7 +49,7 @@
                                 <KeyboardAccelerator Key="N" Modifiers="Ctrl" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem Command="{Binding RefreshCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}" Text="{m:GetString Refresh}">
+                        <MenuFlyoutItem Command="{Binding RefreshCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}" Text="{m:LocalizedStrings Key=Refresh}">
                             <MenuFlyoutItem.IconImageSource>
                                 <FontImageSource
                                     FontFamily="fontawesome"
@@ -78,7 +78,7 @@
                                         BackgroundColor="{DynamicResource GreenAccent}"
                                         Command="{Binding EditCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}"
                                         CommandParameter="{Binding}"
-                                        Text="{m:GetString Edit}">
+                                        Text="{m:LocalizedStrings Key=Edit}">
                                         <SwipeItem.IconImageSource>
                                             <FontImageSource
                                                 FontFamily="fontawesome"
@@ -94,7 +94,7 @@
                                         BackgroundColor="{DynamicResource RedAccent}"
                                         Command="{Binding DeleteCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}"
                                         CommandParameter="{Binding}"
-                                        Text="{m:GetString Delete}">
+                                        Text="{m:LocalizedStrings Key=Delete}">
                                         <SwipeItem.IconImageSource>
                                             <FontImageSource
                                                 FontFamily="fontawesome"
@@ -119,7 +119,7 @@
                                         <MenuFlyoutItem
                                             Command="{Binding EditCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}"
                                             CommandParameter="{Binding}"
-                                            Text="{m:GetString Edit}">
+                                            Text="{m:LocalizedStrings Key=Edit}">
                                             <MenuFlyoutItem.IconImageSource>
                                                 <FontImageSource
                                                     FontFamily="fontawesome"
@@ -130,7 +130,7 @@
                                         <MenuFlyoutItem
                                             Command="{Binding DeleteCommand, Source={RelativeSource AncestorType={x:Type viewmodels:DetailsViewModel}}}"
                                             CommandParameter="{Binding}"
-                                            Text="{m:GetString Delete}">
+                                            Text="{m:LocalizedStrings Key=Delete}">
                                             <MenuFlyoutItem.IconImageSource>
                                                 <FontImageSource
                                                     FontFamily="fontawesome"

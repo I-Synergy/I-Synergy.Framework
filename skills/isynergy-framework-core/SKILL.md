@@ -193,7 +193,7 @@ CultureInfo.GetCultureInfo("nl-NL").ApplyCulture();
 return LocalizedStrings.Default["PleaseWait"];
 ```
 
-- `ApplyCulture` clones the culture, sets `DefaultThreadCurrentCulture` and `DefaultThreadCurrentUICulture`, and refreshes `LocalizedStrings`. Threads that already exist keep their current culture.
+- `ApplyCulture` clones the culture, sets `DefaultThreadCurrentCulture` and `DefaultThreadCurrentUICulture`, sets `CurrentCulture` and `CurrentUICulture` on the calling thread, and refreshes `LocalizedStrings`. Call it on the UI thread for a runtime language change; other existing threads keep their culture. `ApplyCulture(messenger)` also sends a `LanguageChangedMessage` (carrying the new `CultureInfo`) after the strings are refreshed; view models subscribe to it to reload language-dependent data.
 - `LanguageService.Default` is the process singleton. Its `GetString(key)` returns `"[key]"` for a missing key, never `null`. `AddResourceManager(type)` adds resources; the most recently added set is searched first.
 - Creating a `LanguageService` sets `LanguageServiceProvider.Default`, the ambient provider that Core uses. Create it once, before services that read the provider are constructed.
 

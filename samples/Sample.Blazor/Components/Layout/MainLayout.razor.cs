@@ -247,7 +247,7 @@ public partial class MainLayout : IDisposable
             return;
 
         var culture = new CultureInfo(_selectedLanguage);
-        culture.ApplyCulture();
+        culture.ApplyCulture(_commonServices.MessengerService);
         _settingsService.LocalSettings.Language = _selectedLanguage;
         _settingsService.SaveLocalSettings();
 

@@ -41,7 +41,7 @@
                 HorizontalOptions="Center"
                 LineBreakMode="WordWrap"
                 SemanticProperties.HeadingLevel="Level1"
-                Text="{m:GetString SignupTitle}"
+                Text="{m:LocalizedStrings Key=SignupTitle}"
                 TextColor="{DynamicResource Primary}" />
 
             <Label
@@ -49,7 +49,7 @@
                 HorizontalOptions="Center"
                 LineBreakMode="WordWrap"
                 SemanticProperties.HeadingLevel="Level2"
-                Text="{m:GetString SignupText}"
+                Text="{m:LocalizedStrings Key=SignupText}"
                 TextColor="{DynamicResource Primary}" />
         </VerticalStackLayout>
 
@@ -61,10 +61,10 @@
                 MaximumWidthRequest="250"
                 Spacing="10"
                 VerticalOptions="Center">
-                <Entry Placeholder="{m:GetString Fullname}" Text="{Binding Name}" />
+                <Entry Placeholder="{m:LocalizedStrings Key=Fullname}" Text="{Binding Name}" />
                 <Entry
                     Keyboard="Email"
-                    Placeholder="{m:GetString EmailAddress}"
+                    Placeholder="{m:LocalizedStrings Key=EmailAddress}"
                     Text="{Binding Mail}">
                     <!--<Entry.Behaviors>
                         <toolkitbehaviors:UserStoppedTypingBehavior
@@ -77,25 +77,25 @@
 
                 <Entry
                     IsPassword="True"
-                    Placeholder="{m:GetString Password}"
+                    Placeholder="{m:LocalizedStrings Key=Password}"
                     Text="{Binding Password}" />
                 <Entry
                     IsPassword="True"
-                    Placeholder="{m:GetString PasswordRetype}"
+                    Placeholder="{m:LocalizedStrings Key=PasswordRetype}"
                     Text="{Binding PasswordCheck}" />
 
                 <Picker
-                    Title="{m:GetString Modules}"
+                    Title="{m:LocalizedStrings Key=Modules}"
                     IsEnabled="{Binding ArePickersAvailable}"
                     ItemsSource="{Binding Modules}"
                     SelectedItem="{Binding SelectedModules}" />
                 <Picker
-                    Title="{m:GetString Country}"
+                    Title="{m:LocalizedStrings Key=Country}"
                     IsEnabled="{Binding ArePickersAvailable}"
                     ItemsSource="{Binding Countries}"
                     SelectedItem="{Binding SelectedCountry}" />
                 <Picker
-                    Title="{m:GetString TimeZone}"
+                    Title="{m:LocalizedStrings Key=TimeZone}"
                     IsEnabled="{Binding ArePickersAvailable}"
                     ItemsSource="{Binding TimeZones}"
                     SelectedItem="{Binding SelectedTimeZone}" />
@@ -104,7 +104,7 @@
                     Command="{Binding SignUpCommand}"
                     HorizontalOptions="Center"
                     IsEnabled="{Binding ArePickersAvailable}"
-                    Text="{m:GetString Register}" />
+                    Text="{m:LocalizedStrings Key=Register}" />
             </VerticalStackLayout>
         </ScrollView>
 
@@ -116,8 +116,8 @@
             Orientation="Horizontal"
             Spacing="5"
             VerticalOptions="End">
-            <Label Text="{m:GetString LoginAccount}" TextColor="{DynamicResource Gray600}" />
-            <Label Text="{m:GetString SignInHere}" TextColor="{DynamicResource Primary}">
+            <Label Text="{m:LocalizedStrings Key=LoginAccount}" TextColor="{DynamicResource Gray600}" />
+            <Label Text="{m:LocalizedStrings Key=SignInHere}" TextColor="{DynamicResource Primary}">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding SignInCommand}" />
                 </Label.GestureRecognizers>

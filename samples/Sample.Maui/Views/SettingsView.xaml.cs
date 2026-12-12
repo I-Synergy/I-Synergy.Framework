@@ -58,7 +58,7 @@ public partial class SettingsView
         _settingsService?.SaveLocalSettings();
 
         var culture = new CultureInfo(local.Language);
-        culture.ApplyCulture();
+        culture.ApplyCulture(IPlatformApplication.Current?.Services.GetService<IMessengerService>());
 
         // Update FlowDirection for RTL languages (Arabic).
         if (Application.Current?.Windows.Count > 0)
