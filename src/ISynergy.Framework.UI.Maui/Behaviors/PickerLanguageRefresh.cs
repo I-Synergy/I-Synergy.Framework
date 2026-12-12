@@ -47,19 +47,19 @@ public static class PickerLanguageRefresh
         }
     }
 
-    private static void OnLoaded(object? sender, EventArgs e)
+    internal static void OnLoaded(object? sender, EventArgs e)
     {
         if (sender is Picker picker)
             Attach(picker);
     }
 
-    private static void OnUnloaded(object? sender, EventArgs e)
+    internal static void OnUnloaded(object? sender, EventArgs e)
     {
         if (sender is Picker picker)
             Detach(picker);
     }
 
-    private static void Attach(Picker picker)
+    internal static void Attach(Picker picker)
     {
         // Titles may be stale from before the picker was loaded.
         Refresh(picker);
@@ -71,7 +71,7 @@ public static class PickerLanguageRefresh
         picker.SetValue(HandlerProperty, handler);
     }
 
-    private static void Detach(Picker picker)
+    internal static void Detach(Picker picker)
     {
         if (picker.GetValue(HandlerProperty) is Handler handler)
         {
@@ -87,7 +87,7 @@ public static class PickerLanguageRefresh
             typeof(PickerLanguageRefresh),
             null);
 
-    private static void Refresh(Picker picker)
+    internal static void Refresh(Picker picker)
     {
         var binding = picker.ItemDisplayBinding;
         if (binding is null)
