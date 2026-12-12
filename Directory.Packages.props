@@ -62,7 +62,7 @@
     <PackageVersion Include="Syncfusion.Maui.Core" Version="35.2.17" />
     <PackageVersion Include="Syncfusion.SfInput.WPF" Version="35.2.17" />
     <PackageVersion Include="Syncfusion.XlsIO.Net.Core" Version="35.2.17" />
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageVersion Include="VaultSharp" Version="1.17.5.1" />
   </ItemGroup>
