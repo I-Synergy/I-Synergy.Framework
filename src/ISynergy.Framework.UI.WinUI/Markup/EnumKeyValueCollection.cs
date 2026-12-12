@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Validation;
+using ISynergy.Framework.Core.Utilities;
 using ISynergy.Framework.Globalization.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Data;
@@ -27,10 +28,9 @@ public partial class EnumKeyValueCollection : MarkupExtension
     /// <param name="serviceProvider">The service provider.</param>
     /// <returns>A list of <see cref="KeyValuePair{TKey,TValue}"/> with enum integer values and their localized descriptions.</returns>
     /// <remarks>
-    /// Uses <see cref="Enum.GetValues(Type)"/> with a runtime <see cref="Type"/> argument.
-    /// This requires the enum type's members to be preserved by the IL trimmer and is not compatible
-    /// with NativeAOT. For AOT-safe scenarios, compute enum key-value pairs using
-    /// <c>Enum.GetValues&lt;TEnum&gt;()</c> in ViewModel code and bind to the resulting collection.
+    /// Reads the values with <see cref="EnumUtility.GetValues(Type)"/>, which does not create an array of the enum
+    /// type at run time, so it is safe for trimmed and NativeAOT applications. The enum type itself must be
+    /// referenced by the application.
     /// </remarks>
     protected override object ProvideValue(IXamlServiceProvider serviceProvider)
     {
@@ -40,7 +40,7 @@ public partial class EnumKeyValueCollection : MarkupExtension
 
         if (EnumType!.IsEnum)
         {
-            list.AddRange(from Enum item in Enum.GetValues(EnumType) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), GetDescription(item)));
+            list.AddRange(from item in EnumUtility.GetValues(EnumType) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), GetDescription(item)));
         }
 
         return list;

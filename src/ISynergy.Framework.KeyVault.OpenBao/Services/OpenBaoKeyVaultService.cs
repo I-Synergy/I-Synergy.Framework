@@ -10,7 +10,7 @@ internal sealed class OpenBaoKeyVaultService(IVaultClient vaultClient) : IKeyVau
         var secret = await vaultClient.V1.Secrets.KeyValue.V2
             .ReadSecretAsync<Dictionary<string, string>>(path, mountPoint: mountPoint)
             .WaitAsync(cancellationToken);
-        return secret.Data.Data.ToDictionary(k => k.Key, v => (string?)v.Value); // NOSONAR - dictionary invariance requires the nullable value type
+        return secret.Data.Data.ToDictionary<KeyValuePair<string, string>, string, string?>(k => k.Key, v => v.Value);
     }
 
     public async Task SetSecretAsync(string path, IDictionary<string, object> data, string mountPoint, CancellationToken cancellationToken = default)
@@ -26,18 +26,5 @@ internal sealed class OpenBaoKeyVaultService(IVaultClient vaultClient) : IKeyVau
             .ReadSecretPathsAsync(path, mountPoint: mountPoint)
             .WaitAsync(cancellationToken);
         return result.Data.Keys.ToList();
-    }
-
-    public async Task WaitUntilUnsealedAsync(CancellationToken cancellationToken = default)
-    {
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            var status = await vaultClient.V1.System.GetSealStatusAsync();
-
-            if (!status.Sealed)
-                return;
-
-            await Task.Delay(2000, cancellationToken);
-        }
     }
 }

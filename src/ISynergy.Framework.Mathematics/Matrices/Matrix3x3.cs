@@ -102,7 +102,7 @@ public struct Matrix3x3
     /// 
     /// <returns>Returns rotation matrix to rotate an object around Y axis.</returns>
     /// 
-    public static Matrix3x3 CreateRotationY(float radians) // NOSONAR
+    public static Matrix3x3 CreateRotationY(float radians)
     {
         Matrix3x3 m = new Matrix3x3();
 
@@ -841,7 +841,7 @@ ExactComparisons.AreNotEqual(            matrix1.V22 ,matrix2.V22
     /// </code>
     /// </para></remarks>
     /// 
-    public void SVD(out Matrix3x3 u, out Vector3 e, out Matrix3x3 v) // NOSONAR
+    public void SVD(out Matrix3x3 u, out Vector3 e, out Matrix3x3 v)
     {
         double[,] uArray = new double[3, 3]
         {

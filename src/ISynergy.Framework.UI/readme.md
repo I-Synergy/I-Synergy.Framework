@@ -250,6 +250,11 @@ public void ConfigureServices(IServiceCollection services)
 }
 ```
 
+This overload scans assemblies at run time and does not support full trimming (it is marked `RequiresUnreferencedCode`).
+For a trimmed or Native AOT app, register each `IView`, `IWindow` and `IViewModel` explicitly with `RegisterView`,
+`RegisterWindow` and `RegisterViewModel`, using `typeof` so the trimmer can see the types. The MAUI and WinUI
+readmes show the explicit registration in full.
+
 ### Extension Methods
 
 The UI framework provides several useful extension methods:

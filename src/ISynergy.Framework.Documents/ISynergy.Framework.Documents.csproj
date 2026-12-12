@@ -5,6 +5,7 @@
 		<PackageId>I-Synergy.Framework.Documents</PackageId>
 		<Description>I-Synergy Framework Documents</Description>
 		<PackageTags>I-Synergy, Framework, Documents</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 		<GenerateLibraryLayout>true</GenerateLibraryLayout>
 	</PropertyGroup>
 </Project>

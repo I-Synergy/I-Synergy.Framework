@@ -480,5 +480,69 @@ namespace ISynergy.Framework.Core.Extensions
         #endregion
 
         #endregion
+
+        [TestMethod]
+        public void ToMessage_AggregateException_ListsEachInnerException()
+        {
+            var aggregate = new AggregateException("outer", new InvalidOperationException("first"), new ArgumentException("second"));
+
+            var message = aggregate.ToMessage(string.Empty, ExceptionExtensions.ExceptionVerbosityLevels.Standard, false);
+
+            Assert.Contains("AggregateException with 2 inner exceptions:", message);
+            Assert.Contains("--- Inner Exception 1 ---", message);
+            Assert.Contains("Message: first", message);
+            Assert.Contains("--- Inner Exception 2 ---", message);
+            Assert.Contains("Message: second", message);
+        }
+
+        [TestMethod]
+        public void ToMessage_ExceptionWithData_ListsDataEntries()
+        {
+            var exception = new InvalidOperationException("failed");
+            exception.Data["Reference"] = "ORDER-42";
+
+            var message = exception.ToMessage(string.Empty, ExceptionExtensions.ExceptionVerbosityLevels.Standard, false, false);
+
+            Assert.Contains("Exception Data:", message);
+            Assert.Contains("  Reference: ORDER-42", message);
+        }
+
+        [TestMethod]
+        public void ToMessage_InnerExceptionWithDataAtFullVerbosity_ListsInnerData()
+        {
+            var inner = new ArgumentException("inner");
+            inner.Data["Code"] = "E1";
+            var outer = new InvalidOperationException("outer", inner);
+
+            var message = outer.ToMessage(string.Empty, ExceptionExtensions.ExceptionVerbosityLevels.Full, false, false);
+
+            Assert.Contains("Inner exception: System.ArgumentException", message);
+            Assert.Contains("  Code: E1", message);
+        }
+
+        [TestMethod]
+        public void ToMessage_InnerExceptionWithDataAtStandardVerbosity_OmitsInnerData()
+        {
+            var inner = new ArgumentException("inner");
+            inner.Data["Code"] = "E1";
+            var outer = new InvalidOperationException("outer", inner);
+
+            var message = outer.ToMessage(string.Empty, ExceptionExtensions.ExceptionVerbosityLevels.Standard, false, false);
+
+            Assert.Contains("Message: inner", message);
+            Assert.DoesNotContain("  Code: E1", message);
+        }
+
+        [TestMethod]
+        public void ToMessage_ExceptionDataWithSensitiveValue_RedactsValue()
+        {
+            var exception = new InvalidOperationException("failed");
+            exception.Data["Connection"] = "password=MyP@ssw0rd!";
+
+            var message = exception.ToMessage(string.Empty, ExceptionExtensions.ExceptionVerbosityLevels.Standard, false);
+
+            Assert.DoesNotContain("MyP@ssw0rd!", message);
+            Assert.Contains("[REDACTED]", message);
+        }
     }
 }

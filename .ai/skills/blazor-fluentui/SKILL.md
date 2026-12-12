@@ -30,7 +30,7 @@ This skill is sourced directly from the production packages in [src/ISynergy.Fra
 
 ## I-Synergy Architecture Highlights
 
-- **Single bootstrapper**: All apps call `builder.Services.ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Resources>(...)` to register MVVM services, scoped contexts, validation, and localization. See [samples/Sample.Blazor/Program.cs](samples/Sample.Blazor/Program.cs#L1-L62).
+- **Single bootstrapper**: All apps call `builder.Services.ConfigureServices<Resources>(...)` followed by `.UseContext<Context>()`, `.UseCommonServices<CommonServices>()`, `.UseExceptionHandler<ExceptionHandlerService>()`, `.UseSettings<SettingsService>()` and `.RegisterTypes(...)` to register MVVM services, scoped contexts, validation, and localization. See [samples/Sample.Blazor/Program.cs](samples/Sample.Blazor/Program.cs#L1-L62).
 - **MVVM-first Razor components**: UI files inherit `View<TViewModel>` from [src/ISynergy.Framework.UI.Blazor/Components/Controls/View.cs](src/ISynergy.Framework.UI.Blazor/Components/Controls/View.cs#L13-L111) so Dependency Injection provides the ViewModel, initializes it once, subscribes to `PropertyChanged`, and wires every `ICommand` automatically.
 - **Command binding helpers**: Use `@this.CommandBinding(ViewModel.SomeCommand)` from [src/ISynergy.Framework.UI.Blazor/Extensions/ComponentExtensions.cs](src/ISynergy.Framework.UI.Blazor/Extensions/ComponentExtensions.cs#L5-L33) to get button click handlers plus disabled state that respects `CanExecute`.
 - **CommonServices hub**: ViewModels inherit from [src/ISynergy.Framework.Mvvm/ViewModels](src/ISynergy.Framework.Mvvm/readme.md) and receive `ICommonServices`, giving access to `BusyService`, `DialogService`, `NavigationService`, `LanguageService`, and a scoped child container for spawning dialog ViewModels.
@@ -53,9 +53,12 @@ var infoService = new InfoService();
 infoService.LoadAssembly(mainAssembly);
 
 builder.Services
-    .ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(
-        builder.Configuration,
-        infoService,
+    .ConfigureServices<Properties.Resources>(builder.Configuration, infoService)
+    .UseContext<Context>()
+    .UseCommonServices<CommonServices>()
+    .UseExceptionHandler<ExceptionHandlerService>()
+    .UseSettings<SettingsService>()
+    .RegisterTypes(
         services =>
         {
             builder.Services.AddSingleton(_ => DefaultJsonSerializers.Web);

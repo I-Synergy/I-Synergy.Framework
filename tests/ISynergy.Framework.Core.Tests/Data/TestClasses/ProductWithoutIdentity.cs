@@ -6,10 +6,10 @@ namespace ISynergy.Framework.Core.Data.TestClasses;
 
 /// <summary>
 /// Class Product.
-/// Implements the <see cref="ObservableValidatedClass" />
+/// Implements the <see cref="ObservableClass" />
 /// </summary>
-/// <seealso cref="ObservableValidatedClass" />
-public class ProductWithoutIdentity : ObservableValidatedClass
+/// <seealso cref="ObservableClass" />
+public class ProductWithoutIdentity : ObservableClass
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="Product"/> class.

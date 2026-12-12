@@ -67,7 +67,8 @@ public class UserContextEnrichingLogProcessor : BaseProcessor<LogRecord>
         attributes.Add(new KeyValuePair<string, object?>("ProductName", _infoService.ProductName));
         attributes.Add(new KeyValuePair<string, object?>("ProductVersion", _infoService.ProductVersion));
 
-        data.Attributes = attributes;
+        // Keep the attributes the record already has (for example the message template values); append to them.
+        data.Attributes = (data.Attributes ?? []).Concat(attributes).ToList();
 
         base.OnEnd(data);
     }

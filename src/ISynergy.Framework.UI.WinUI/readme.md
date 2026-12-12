@@ -91,6 +91,39 @@ public partial class App : Application
 }
 ```
 
+#### Trimming: register views, windows and view models explicitly
+
+The `ConfigureServices` overload that takes an assembly and a filter finds views, windows and view models by scanning
+assemblies at run time. **That overload does not support full trimming.** The trimmer cannot see types that only the
+scan refers to, so it removes their constructors, and a fully trimmed app fails at start. Use the overload without the
+assembly arguments and register each `IView`, `IWindow` and `IViewModel` explicitly:
+
+```csharp
+var builder = new WindowsAppSdkHostBuilder<App>();
+
+builder
+    .ConfigureServices<App, Resources>()
+    .UseContext<Context>()
+    .UseCommonServices<CommonServices>()
+    .UseExceptionHandler<ExceptionHandlerService>()
+    .UseSettings<SettingsService>()
+    .RegisterTypes(appBuilder =>
+    {
+        // Register additional services here
+        appBuilder.Services.AddScoped<IProductService, ProductService>();
+
+        // Register every view, window and view model explicitly
+        appBuilder.Services.RegisterViewModel(typeof(MainViewModel));
+        appBuilder.Services.RegisterView(typeof(ProductListView));
+        appBuilder.Services.RegisterWindow(typeof(NoteWindow));
+    });
+```
+
+`RegisterTypes` registers the framework's own views, windows and view models (dialogs, selection views, splash
+screen). Your application registers its own. `samples/Sample.WinUI/Extensions/SampleServiceCollectionExtensions.cs`
+lists a complete application, and `SampleRegistrationParityTests` shows how to check that the list matches what
+scanning would find.
+
 ### 2. Create XAML Windows with ViewModels
 
 ```xml
@@ -406,6 +439,19 @@ WinUI 3 provides modern Fluent Design features:
 </Border>
 ```
 
+## Enum Descriptions
+
+`EnumToStringConverter` (with an enum type parameter, or from the value's own type) and `EnumToDescriptionConverter` reach
+the enum as `System.Enum`. They show the attribute text only for enum types registered with
+`EnumTypeRegistry.Register<TEnum>()` (namespace `ISynergy.Framework.Core.Utilities`). Register each such enum once at startup;
+the smoke app checks this under Native AOT, and `Core.Tests` checks it on JIT. An unregistered enum shows its member name, with no warning. `Themes` is
+registered by the framework. `EnumToArrayConverter` and the `EnumCollection` markup extension do not read the attribute: they
+translate the member name through the language service.
+
+```csharp
+EnumTypeRegistry.Register<OrderStatus>();
+```
+
 ## Theme Support
 
 The WinUI framework includes 40+ built-in theme palettes with modern Fluent Design:
@@ -503,6 +549,69 @@ Using CommunityToolkit.WinUI.Behaviors:
 - **CommunityToolkit.WinUI.Behaviors** - WinUI behaviors
 - **Microsoft.Extensions.Configuration.Json** - Configuration
 - **Microsoft.Extensions.Hosting** - Application hosting
+
+## Trimming Support
+
+Trimming support is claimed only for what has been published with `TrimMode=full` and run successfully. The evidence is the
+trim smoke app `tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests`, which runs the shared scenarios trimmed and untrimmed,
+and `scripts/Invoke-TrimSmoke.ps1`, which publishes, checks and runs it.
+
+| Platform | Configuration | Status |
+|---|---|---|
+| Windows | `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained, `TrimMode=full` | **Verified locally**, last run 29/29 scenarios, exit 0, before the final enum-description change (2026-12-05). Not re-run on the final code, which has 30 scenarios. Earlier, 2026-12-04, before the selection views moved to `x:Bind`: trimmed 23/23, untrimmed control 23/23, 0 ILLink warnings from any origin. The untrimmed control has not been re-run on the final code |
+| Windows | `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained, `PublishAot=true` | **Verified locally** (2026-12-05): 100 of 100 launches of one Native AOT publish passed 35/35 scenarios, exit 0 (after an intermittent early exit in the smoke app itself was fixed). Not marked `IsAotCompatible`; see [Native AOT Support](#native-aot-support) |
+| Windows | `net10.0-windows10.0.26100.0` | Not tested |
+| Windows | `x86`, `arm64` | Not tested |
+| Android, iOS, Mac Catalyst | not a WinUI target | Not applicable |
+
+Versions used for the verified run: .NET SDK 11.0.100 (`global.json`), Microsoft.WindowsAppSDK 2.7.0, Microsoft.Windows.SDK.BuildTools
+10.0.28000.3231. The CI job `trim-smoke` in `.github/workflows/ci.yml` runs the same script on a Windows runner. **CI has not
+yet run green**, so it is not evidence of support yet. Run the verification locally with:
+
+```powershell
+pwsh -NoProfile -File scripts/Invoke-TrimSmoke.ps1 -Head WinUI
+```
+
+Requirements for a trimmed app that uses this library (each one was needed by the smoke app):
+
+- **Register views, windows and view models explicitly.** The `ConfigureServices` overload that takes an assembly and a filter
+  scans assemblies and **does not support full trimming**. Use the overload without the assembly arguments (see above).
+- **The application class is a XAML `Application` that calls `InitializeComponent()`.** The XAML compiler then emits the type
+  metadata that runtime XAML needs to resolve the library's own types (`LanguageResource`, `View`). A code-only application
+  does not get that metadata.
+- **Define the default styles the library refers to in the application resources.** `DialogService` and `NoteWindow` use
+  `DefaultDialogButtonStyle` (`ThemeResource`), and `NoteWindow` uses `DefaultNoteTextBoxStyle` (`StaticResource`). The library
+  does not define them. `DefaultNoteTextBoxStyle` is normally based on `DefaultTextBoxStyle`, so define that as well. The smoke
+  app's `App.xaml` has minimal definitions of all three.
+- **Unpackaged self-contained apps** need the Windows App SDK runtime bundled (`WindowsAppSDKSelfContained=true`, as the smoke
+  app sets it). Without it the app fails at start with `REGDB_E_CLASSNOTREG`, trimmed or not.
+- **Third-party controls** (for example Syncfusion) can produce trim warnings in their own assemblies. They are not from this
+  library, but a trimmed app that uses them must be run to confirm it still works.
+- **Do not switch between trimmed and untrimmed publishes in the same `obj` folder.** The second publish reuses stale
+  intermediate output and produces a broken build. Clean `obj` (or publish into a separate build tree) between the two.
+
+What the smoke scenarios exercise (23 in the 2026-12-04 run; the final Native AOT run has 30 scenarios, and the areas below are the ones the 23 covered): the DI bootstrap and service resolution (navigation and dialog services are resolved, not
+run), view and window resolution by name, enum helpers, localisation, the splash screen ViewModel, the single and multiple
+selection views (loaded and bound), the dynamic theme dictionary and JSON preferences. They do not open every page or dialog
+of an application, and they do not exercise every control.
+
+## Native AOT Support
+
+Native AOT is verified for one configuration: `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained,
+`PublishAot=true`. The smoke app's 35 scenarios pass as a native binary (exit 0, 100 of 100 launches, 2026-12-05). The head is **not** marked
+`IsAotCompatible`, and the library makes no blanket Native AOT claim: the framework still carries trim and AOT
+suppressions (see `docs/AOT-READINESS-REVIEW.md`). x86, arm64, net10.0 and non-Windows targets are not verified.
+
+The trimming requirements above apply to a Native AOT app too, and the following is required in addition:
+
+- **Consumer types bound to WinUI controls must be `partial`, and the project must set `AllowUnsafeBlocks`.** The single
+  and multiple selection views bind through the internal adapters `SelectionCommand` and `SelectionItemList`, which the
+  XAML compiler can bind under AOT. An application that binds its own `ICommand` or `ObservableCollection<T>` to a WinUI
+  control (for example `Button.Command` or `ListView.ItemsSource`) must make those classes `partial` and set
+  `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>`. Without `AllowUnsafeBlocks`, the `ItemsSource` setter fails with `E_INVALIDARG`.
+
+**Breaking change:** the selection views' XAML bindings changed (no public API signature did). An application that derives
+from or copies `SingleSelectionView` or `MultipleSelectionView` must update its own XAML bindings to match.
 
 ## Platform Requirements
 

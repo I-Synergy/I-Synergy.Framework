@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Attributes;
+using ISynergy.Framework.Core.Utilities;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
@@ -7,68 +8,124 @@ namespace ISynergy.Framework.Core.Extensions;
 /// <summary>
 /// Class EnumExtensions.
 /// </summary>
+/// <remarks>
+/// <para>
+/// The description methods come in two forms. The generic overloads for a statically known enum type read the
+/// attribute from <c>typeof(TEnum)</c> and need no registration. The <see cref="Enum"/> overloads, which converters use
+/// when they only hold a boxed value, read the attribute only for enum types registered with
+/// <see cref="EnumTypeRegistry.Register{TEnum}"/>. For any other enum type they return the member name.
+/// </para>
+/// </remarks>
 public static class EnumExtensions
 {
     /// <summary>
-    /// Gets the description.
+    /// Gets the description of an enum value from the <see cref="DescriptionAttribute"/> of its member.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
+    /// <typeparam name="TEnum">The enum type, known at compile time. No registration is required.</typeparam>
     /// <param name="enumerationValue">The enumeration value.</param>
-    /// <returns>System.String.</returns>
-    /// <exception cref="ArgumentException">EnumerationValue must be of Enum type - enumerationValue</exception>
-    [UnconditionalSuppressMessage("Trimming", "IL2075:UnrecognizedReflectionPattern",
-        Justification = "GetType() is deliberate: typeof(T) resolves to System.Enum when called on an Enum-typed variable. The trimmer preserves an enum type together with its fields and their attributes whenever the enum is preserved, so GetMember on the value runtime type is safe.")]
-    public static string GetDescription<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicNestedTypes | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicEvents)] T>(this T enumerationValue)
-        where T : Enum
+    /// <returns>The attribute text, or the member name when the member has no <see cref="DescriptionAttribute"/>.</returns>
+    public static string GetDescription<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] TEnum>(this TEnum enumerationValue)
+        where TEnum : struct, Enum
     {
-        // Use the concrete runtime type (e.g. Themes) rather than typeof(T)
-        // which resolves to System.Enum when called on an Enum-typed variable.
-        Type concreteType = enumerationValue.GetType();
+        var name = enumerationValue.ToString();
+        var field = typeof(TEnum).GetField(name, BindingFlags.Public | BindingFlags.Static);
 
-        //Tries to find a DescriptionAttribute for a potential friendly name
-        //for the enum
-        MemberInfo[] memberInfo = concreteType.GetMember(enumerationValue.ToString());
-        if (memberInfo is not null && memberInfo.Length > 0)
-        {
-            object[] attrs = memberInfo[0].GetCustomAttributes(typeof(DescriptionAttribute), false);
-
-            if (attrs is not null && attrs.Length > 0)
-                return ((DescriptionAttribute)attrs[0]).Description;
-        }
-
-        //If we have no description attribute, just return the ToString of the enum
-        return enumerationValue.ToString();
+        return GetText<DescriptionAttribute>(field, name, attribute => attribute.Description);
     }
 
     /// <summary>
-    /// Gets the localized description.
+    /// Gets the description of an enum value whose type is only known as <see cref="Enum"/>.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
     /// <param name="enumerationValue">The enumeration value.</param>
-    /// <returns>System.String.</returns>
-    /// <exception cref="ArgumentException">EnumerationValue must be of Enum type - enumerationValue</exception>
-    [UnconditionalSuppressMessage("Trimming", "IL2075:UnrecognizedReflectionPattern",
-        Justification = "GetType() is deliberate: typeof(T) resolves to System.Enum when called on an Enum-typed variable. The trimmer preserves an enum type together with its fields and their attributes whenever the enum is preserved, so GetMember on the value runtime type is safe.")]
-    public static string GetLocalizedDescription<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors | DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.PublicFields | DynamicallyAccessedMemberTypes.PublicNestedTypes | DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicEvents)] T>(this T enumerationValue)
-        where T : Enum
+    /// <returns>
+    /// The attribute text when the enum type is registered with <see cref="EnumTypeRegistry.Register{TEnum}"/>;
+    /// otherwise the member name.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="enumerationValue"/> is <see langword="null"/>.</exception>
+    public static string GetDescription(this Enum enumerationValue)
     {
-        // Use the concrete runtime type (e.g. Themes) rather than typeof(T)
-        // which resolves to System.Enum when called on an Enum-typed variable.
-        Type concreteType = enumerationValue.GetType();
+        TryGetDescription(enumerationValue, out var description);
+        return description;
+    }
 
-        //Tries to find a LocalizedDescriptionAttribute for a potential friendly name
-        //for the enum
-        MemberInfo[] memberInfo = concreteType.GetMember(enumerationValue.ToString());
-        if (memberInfo is not null && memberInfo.Length > 0)
+    /// <summary>
+    /// Gets the localized description of an enum value from the <see cref="LocalizedDescriptionAttribute"/> of its member.
+    /// </summary>
+    /// <typeparam name="TEnum">The enum type, known at compile time. No registration is required.</typeparam>
+    /// <param name="enumerationValue">The enumeration value.</param>
+    /// <returns>The localized attribute text, or the member name when the member has no <see cref="LocalizedDescriptionAttribute"/>.</returns>
+    public static string GetLocalizedDescription<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] TEnum>(this TEnum enumerationValue)
+        where TEnum : struct, Enum
+    {
+        var name = enumerationValue.ToString();
+        var field = typeof(TEnum).GetField(name, BindingFlags.Public | BindingFlags.Static);
+
+        return GetText<LocalizedDescriptionAttribute>(field, name, attribute => attribute.Description);
+    }
+
+    /// <summary>
+    /// Gets the localized description of an enum value whose type is only known as <see cref="Enum"/>.
+    /// </summary>
+    /// <param name="enumerationValue">The enumeration value.</param>
+    /// <returns>
+    /// The localized attribute text when the enum type is registered with <see cref="EnumTypeRegistry.Register{TEnum}"/>;
+    /// otherwise the member name.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="enumerationValue"/> is <see langword="null"/>.</exception>
+    public static string GetLocalizedDescription(this Enum enumerationValue)
+    {
+        TryGetLocalizedDescription(enumerationValue, out var description);
+        return description;
+    }
+
+    /// <summary>
+    /// Tries to get the description of an enum value whose type is only known as <see cref="Enum"/>.
+    /// </summary>
+    /// <param name="enumerationValue">The enumeration value.</param>
+    /// <param name="description">
+    /// The attribute text, or the member name. The same value <see cref="GetDescription(Enum)"/> returns.
+    /// </param>
+    /// <returns><c>true</c> when the enum type is registered with <see cref="EnumTypeRegistry.Register{TEnum}"/>; otherwise <c>false</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="enumerationValue"/> is <see langword="null"/>.</exception>
+    public static bool TryGetDescription(this Enum enumerationValue, out string description)
+    {
+        ArgumentNullException.ThrowIfNull(enumerationValue);
+
+        var name = enumerationValue.ToString();
+
+        if (!EnumTypeRegistry.TryGetFields(enumerationValue.GetType(), out var fields))
         {
-            object[] attrs = memberInfo[0].GetCustomAttributes(typeof(LocalizedDescriptionAttribute), false);
-
-            if (attrs is not null && attrs.Length > 0)
-                return ((LocalizedDescriptionAttribute)attrs[0]).Description;
+            description = name;
+            return false;
         }
 
-        //If we have no description attribute, just return the ToString of the enum
-        return enumerationValue.ToString();
+        description = GetText<DescriptionAttribute>(fields.FirstOrDefault(field => field.Name == name), name, attribute => attribute.Description);
+        return true;
+    }
+
+    /// <summary>
+    /// Tries to get the localized description of an enum value whose type is only known as <see cref="Enum"/>.
+    /// </summary>
+    /// <param name="enumerationValue">The enumeration value.</param>
+    /// <param name="description">
+    /// The localized attribute text, or the member name. The same value <see cref="GetLocalizedDescription(Enum)"/> returns.
+    /// </param>
+    /// <returns><c>true</c> when the enum type is registered with <see cref="EnumTypeRegistry.Register{TEnum}"/>; otherwise <c>false</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="enumerationValue"/> is <see langword="null"/>.</exception>
+    public static bool TryGetLocalizedDescription(this Enum enumerationValue, out string description)
+    {
+        ArgumentNullException.ThrowIfNull(enumerationValue);
+
+        var name = enumerationValue.ToString();
+
+        if (!EnumTypeRegistry.TryGetFields(enumerationValue.GetType(), out var fields))
+        {
+            description = name;
+            return false;
+        }
+
+        description = GetText<LocalizedDescriptionAttribute>(fields.FirstOrDefault(field => field.Name == name), name, attribute => attribute.Description);
+        return true;
     }
 
     /// <summary>
@@ -76,13 +133,21 @@ public static class EnumExtensions
     /// </summary>
     /// <param name="enumeration"></param>
     /// <returns></returns>
-    public static List<Enum> ToList([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] this Type enumeration)
+    public static List<Enum> ToList(this Type enumeration)
     {
         var list = new List<Enum>();
 
         if (enumeration.IsEnum)
-            list.AddRange(Enum.GetValues(enumeration).Cast<Enum>());
+            list.AddRange(EnumUtility.GetValues(enumeration));
 
         return list;
+    }
+
+    private static string GetText<TAttribute>(FieldInfo? field, string name, Func<TAttribute, string> text)
+        where TAttribute : Attribute
+    {
+        var attribute = field?.GetCustomAttributes<TAttribute>(false).FirstOrDefault();
+
+        return attribute is null ? name : text(attribute);
     }
 }

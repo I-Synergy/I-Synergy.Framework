@@ -47,7 +47,7 @@ public static class MatrixExtensions
         var centerX = transform.CenterX;
         var centerY = transform.CenterY;
 
-        var hasCenter = centerX != 0 || centerY != 0; // NOSONAR
+        var hasCenter = !centerX.Equals(0d) || !centerY.Equals(0d);
 
         if (hasCenter)
         {
@@ -72,7 +72,7 @@ public static class MatrixExtensions
     public static bool HasInverse(this Matrix matrix)
     {
         // Non-zero determinant means the matrix is invertible.
-        return ((matrix.M11 * matrix.M22) - (matrix.M12 * matrix.M21)) != 0; // NOSONAR
+        return !((matrix.M11 * matrix.M22) - (matrix.M12 * matrix.M21)).Equals(0d);
     }
 
     /// <summary>

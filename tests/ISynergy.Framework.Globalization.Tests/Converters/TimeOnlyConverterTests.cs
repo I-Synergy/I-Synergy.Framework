@@ -1,9 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace ISynergy.Framework.Globalization.Converters;
 
 [TestClass]
+[RequiresUnreferencedCode("The converters are exercised through the reflection-based System.Text.Json serializer.")]
+[RequiresDynamicCode("The converters are exercised through the reflection-based System.Text.Json serializer.")]
 public class TimeOnlyConverterTests
 {
     private readonly JsonSerializerOptions options = new JsonSerializerOptions(JsonSerializerDefaults.General)

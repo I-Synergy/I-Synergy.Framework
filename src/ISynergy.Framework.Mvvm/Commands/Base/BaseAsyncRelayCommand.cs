@@ -80,6 +80,63 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
     }
 
     /// <summary>
+    /// Determines whether a new execution may start. A running command rejects a new execution unless concurrent executions are allowed.
+    /// </summary>
+    /// <returns><see langword="true"/> if the execution may proceed; otherwise, <see langword="false"/>.</returns>
+    protected bool TryBeginExecution()
+    {
+        lock (_syncLock)
+        {
+            return !IsRunning || (_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) != 0;
+        }
+    }
+
+    /// <summary>
+    /// Cancels any running operation and creates the cancellation state for a new cancelable execution.
+    /// </summary>
+    /// <returns>The linked cancellation token source for the new execution.</returns>
+    protected CancellationTokenSource BeginCancelableExecution()
+    {
+        lock (_syncLock)
+        {
+            // Cancel any existing operation
+            if (_cancellationTokenSource != null)
+                _cancellationTokenSource.Cancel();
+
+            // Create a new cancellation token source for this execution
+            _cancellationTokenSource = new CancellationTokenSource();
+
+            var linkedCts = CreateTimeoutTokenSource();
+
+            // Add to tracking collection for cleanup
+            _cancellationTokenSources.Add(_cancellationTokenSource);
+
+            return linkedCts;
+        }
+    }
+
+    /// <summary>
+    /// Resets the execution state after an execution completes, including after an exception.
+    /// </summary>
+    /// <param name="hasStarted">Whether the execution task was published and must therefore be cleared.</param>
+    protected void EndExecution(bool hasStarted)
+    {
+        // Always ensure we reset the execution state, especially after exceptions
+        lock (_syncLock)
+        {
+            // Only clear ExecutionTask if we set it in the first place
+            if (hasStarted)
+            {
+                ExecutionTask = null;
+            }
+        }
+
+        // Update CanExecute state if needed
+        if ((_options & AsyncRelayCommandOptions.AllowConcurrentExecutions) == 0)
+            OnCanExecuteChanged();
+    }
+
+    /// <summary>
     /// Raises the <see cref="CanExecuteChanged"/> event.
     /// </summary>
     protected void OnCanExecuteChanged()
@@ -144,7 +201,7 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
                 _executionTask = value;
             }
 
-            // valueChanged is always true here (we return early above if !valueChanged) // NOSONAR
+            // Reaching this point means the value changed, because unchanged values return early above.
             // Collect all property changes to batch them
             var propertyChanges = new List<PropertyChangedEventArgs> { ExecutionTaskChangedEventArgs };
 
@@ -170,7 +227,7 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
             // Batch raise all property changes
             RaisePropertyChangedBatch(propertyChanges.ToArray());
 
-            // value is not null when !isAlreadyCompletedOrNull (null value would make it true) // NOSONAR
+            // A task that has not completed is never null, because a null value counts as completed.
             if (!isAlreadyCompletedOrNull)
             {
                 MonitorTask(value!);
@@ -524,39 +581,24 @@ public abstract class BaseAsyncRelayCommand : IAsyncRelayCommand, ICancellationA
             return timeoutCts;
         }
 
-        // For common timeout values, use the cache
-        // Round the timeout to the nearest second to improve cache hits
-        var roundedTimeout = TimeSpan.FromSeconds(Math.Round(timeoutDuration.TotalSeconds));
+        // Each execution owns its timeout. CancelAfter starts the deadline now, so an execution that
+        // starts later is never cut short by the remainder of an earlier execution's deadline.
+        var combinedCts = CancellationTokenSource.CreateLinkedTokenSource(_cancellationTokenSource!.Token);
+        combinedCts.CancelAfter(timeoutDuration);
 
-        var sharedTimeoutCts = CommandExecutionResourcePool.GetOrCreateTimeoutTokenSource(roundedTimeout);
-
-        try
+        lock (_syncLock)
         {
-            // FIXED: Link with the command's cancellation token source directly
-            // This ensures cancellation propagates correctly when Cancel() is called
-            var combinedCts = CancellationTokenSource.CreateLinkedTokenSource(
-                _cancellationTokenSource!.Token, sharedTimeoutCts.Token);
-
-            lock (_syncLock)
+            if (_isDisposed)
             {
-                if (_isDisposed)
-                {
-                    combinedCts.Dispose();
-                    return new CancellationTokenSource();
-                }
-
-                _cancellationTokenSources.Add(combinedCts);
-                CleanupCompletedTokenSources();
+                combinedCts.Dispose();
+                return new CancellationTokenSource();
             }
 
-            return combinedCts;
+            _cancellationTokenSources.Add(combinedCts);
+            CleanupCompletedTokenSources();
         }
-        catch (ObjectDisposedException)
-        {
-            // If the shared token was disposed, remove it from cache and try again
-            CommandExecutionResourcePool.RemoveTimeoutTokenSource(roundedTimeout);
-            return CreateTimeoutTokenSource(timeout);
-        }
+
+        return combinedCts;
     }
 
 

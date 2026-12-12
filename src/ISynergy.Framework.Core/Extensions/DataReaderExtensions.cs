@@ -3,7 +3,6 @@ using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
-#pragma warning disable S3267 // foreach loop uses prop.SetValue side effects; cannot be simplified to LINQ
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -18,7 +17,7 @@ public static class DataReaderExtensions
     /// <typeparam name="T"></typeparam>
     /// <param name="datareader">The datareader.</param>
     /// <returns>List&lt;T&gt;.</returns>
-    public static List<T> MapToList<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>(this IDataReader datareader)
+    public static List<T> MapToList<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicConstructors)] T>(this IDataReader datareader)
     {
         var list = new List<T>();
 
@@ -27,18 +26,18 @@ public static class DataReaderExtensions
             var fieldNames = Enumerable.Range(0, datareader.FieldCount).Select(i => datareader.GetName(i)).ToArray();
             T? obj = TypeActivator.CreateInstance<T>();
 
-            foreach (var prop in typeof(T).GetProperties().EnsureNotNull()) // NOSONAR
+            var properties = typeof(T).GetProperties()
+                .Where(prop => fieldNames.Contains(prop.Name) && !datareader.IsDBNull(prop.Name));
+
+            foreach (var prop in properties)
             {
-                if (fieldNames.Contains(prop.Name) && !datareader.IsDBNull(prop.Name))
+                if (prop.PropertyType.GetTypeInfo().IsEnum)
                 {
-                    if (prop.PropertyType.GetTypeInfo().IsEnum)
-                    {
-                        prop.SetValue(obj, datareader[prop.Name]);
-                    }
-                    else
-                    {
-                        prop.SetValue(obj, Convert.ChangeType(datareader[prop.Name], prop.PropertyType), null);
-                    }
+                    prop.SetValue(obj, datareader[prop.Name]);
+                }
+                else
+                {
+                    prop.SetValue(obj, Convert.ChangeType(datareader[prop.Name], prop.PropertyType), null);
                 }
             }
 

@@ -9,9 +9,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+#if DEBUG
 using Microsoft.Maui.DevFlow.Agent;
+#endif
 using Microsoft.Maui.LifecycleEvents;
 using Sample.Abstractions.Services;
+using Sample.Diagnostics;
+using Sample.Licensing;
 using Sample.Extensions;
 using Sample.OpenTelemetry;
 using Sample.Services;
@@ -26,6 +30,15 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        // Opt-in: only logs when SAMPLE_DIAGNOSTIC_LOG names a file (see Diagnostics/StartupDiagnostics.cs).
+        StartupDiagnostics.Enable();
+
+        // Syncfusion license key from the process environment only; registered before any Syncfusion control exists.
+        // Only the outcome is logged, never the key.
+        StartupDiagnostics.Milestone(SyncfusionLicensing.RegisterFromEnvironment()
+            ? "syncfusion license key registered"
+            : "syncfusion license key not set");
+
         var builder = MauiApp.CreateBuilder();
 
         var mainAssembly = Assembly.GetAssembly(typeof(App)) ?? throw new InvalidOperationException("Unable to load main assembly");
@@ -69,17 +82,9 @@ public static class MauiProgram
             .AddOtlpExporter();
 
         var mauiBuilder = builder
-            // The framework picks the hosting backend for the current head.
+            // The framework picks the hosting backend for the current head and registers
+            // the MediaElement handlers the framework's LoadingView needs.
             .UseMauiAppForCurrentHead<App>();
-
-#if ANDROID
-        // UseMauiCommunityToolkitMediaElement is only supported on Android 26.0+ (CA1416).
-        if (OperatingSystem.IsAndroidVersionAtLeast(26))
-            mauiBuilder = mauiBuilder.UseMauiCommunityToolkitMediaElement(false);
-#else
-        // Every other supported head meets the API's minimum OS version.
-        mauiBuilder = mauiBuilder.UseMauiCommunityToolkitMediaElement(false);
-#endif
 
         mauiBuilder
             .UseFonts(fonts =>
@@ -91,15 +96,22 @@ public static class MauiProgram
                 fonts.AddFont("Figtree-SemiBold.ttf", "FigtreeSemiBold");
                 fonts.AddFont("Figtree-Bold.ttf", "FigtreeBold");
             })
-            .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(appBuilder =>
+            .ConfigureServices<App, Properties.Resources>()
+            .UseContext<Context>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes(appBuilder =>
             {
                 appBuilder.Services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
                 appBuilder.Services.TryAddSingleton<ICameraService, CameraService>();
                 appBuilder.Services.TryAddSingleton<ApplicationMonitor>();
                 appBuilder.Services.AddSingleton<ShellAccentTokens>();
-            },
-                mainAssembly,
-                f => f.Name!.StartsWith(typeof(App).Namespace!))
+
+                // Views, windows and view models are registered explicitly, not by assembly scanning, so the
+                // trimmer keeps them. Extensions/SampleServiceCollectionExtensions.cs lists them all.
+                appBuilder.Services.RegisterSampleTypes();
+            })
             // Windows-only activation plumbing (single instance, protocol/launch arguments); the
             // framework no-ops on the other heads.
             .ConfigureActivationDiagnostics()

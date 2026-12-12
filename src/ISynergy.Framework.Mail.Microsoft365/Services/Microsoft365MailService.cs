@@ -35,7 +35,10 @@ internal class Microsoft365MailService : IMailService
     private readonly Microsoft365MailOptions _mailOptions;
 
     private readonly TokenCredential? _credential;
+    private readonly Lock _credentialLock = new();
+    private readonly Lock _graphClientLock = new();
     private TokenCredential? _resolvedCredential;
+    private GraphServiceClient? _graphClient;
 
     /// <summary>
     /// Constructor of Email Service.
@@ -80,55 +83,9 @@ internal class Microsoft365MailService : IMailService
     /// <returns>A Task&lt;System.Boolean&gt; representing the asynchronous operation.</returns>
     public async Task<bool> SendEmailAsync(MailMessage emailMessage, CancellationToken cancellationToken = default)
     {
-        var message = new Message();
+        var message = BuildMessage(emailMessage, _mailOptions);
 
-        if (emailMessage.EmailAddressFrom is not null)
-            message.From = new Recipient { EmailAddress = new EmailAddress { Address = emailMessage.EmailAddressFrom } };
-        else
-            message.From = new Recipient { EmailAddress = new EmailAddress { Address = _mailOptions.EmailAddress, Name = _mailOptions.Sender } };
-
-        if (emailMessage.EmailAddressesTo.Count > 0)
-        {
-            var recipients = new List<Recipient>();
-
-            foreach (var address in emailMessage.EmailAddressesTo.EnsureNotNull()) // NOSONAR
-                recipients.Add(new Recipient { EmailAddress = new EmailAddress { Address = address } });
-
-            message.ToRecipients = recipients;
-        }
-
-        if (emailMessage.EmailAddressesCc.Count > 0)
-        {
-            var recipients = new List<Recipient>();
-
-            foreach (var address in emailMessage.EmailAddressesCc.EnsureNotNull()) // NOSONAR
-                recipients.Add(new Recipient { EmailAddress = new EmailAddress { Address = address } });
-
-            message.CcRecipients = recipients;
-        }
-
-        if (emailMessage.EmailAddressesBcc.Count > 0 || emailMessage.SendCopy)
-        {
-            var recipients = new List<Recipient>();
-
-            foreach (var address in emailMessage.EmailAddressesBcc.EnsureNotNull()) // NOSONAR
-                recipients.Add(new Recipient { EmailAddress = new EmailAddress { Address = address } });
-
-            if (emailMessage.SendCopy)
-                recipients.Add(message.From);
-
-            message.BccRecipients = recipients;
-        }
-
-        message.Subject = emailMessage.Subject;
-
-        message.Body = new ItemBody
-        {
-            ContentType = BodyType.Html,
-            Content = emailMessage.Message
-        };
-
-        var client = new GraphServiceClient(GetOrCreateCredential(), _mailOptions.Scopes);
+        var client = GetOrCreateGraphClient();
         var body = new SendMailPostRequestBody
         {
             Message = message,
@@ -140,6 +97,66 @@ internal class Microsoft365MailService : IMailService
             .PostAsync(body, cancellationToken: cancellationToken);
 
         return true;
+    }
+
+    /// <summary>
+    /// Builds the Graph message for a mail message. Recipients, sender, copy and body type are mapped here.
+    /// </summary>
+    /// <param name="emailMessage">The mail message.</param>
+    /// <param name="options">The Microsoft 365 options that supply the default sender.</param>
+    /// <returns>The Graph message.</returns>
+    internal static Message BuildMessage(MailMessage emailMessage, Microsoft365MailOptions options)
+    {
+        var message = new Message();
+
+        static Recipient CreateRecipient(string address) => new Recipient { EmailAddress = new EmailAddress { Address = address } };
+
+        if (emailMessage.EmailAddressFrom is not null)
+            message.From = CreateRecipient(emailMessage.EmailAddressFrom);
+        else
+            message.From = new Recipient { EmailAddress = new EmailAddress { Address = options.EmailAddress, Name = options.Sender } };
+
+        if (emailMessage.EmailAddressesTo.Count > 0)
+            message.ToRecipients = emailMessage.EmailAddressesTo.EnsureNotNull().Select(CreateRecipient).ToList();
+
+        if (emailMessage.EmailAddressesCc.Count > 0)
+            message.CcRecipients = emailMessage.EmailAddressesCc.EnsureNotNull().Select(CreateRecipient).ToList();
+
+        if (emailMessage.EmailAddressesBcc.Count > 0 || emailMessage.SendCopy)
+        {
+            var recipients = emailMessage.EmailAddressesBcc.EnsureNotNull().Select(CreateRecipient).ToList();
+
+            if (emailMessage.SendCopy)
+                recipients.Add(message.From);
+
+            message.BccRecipients = recipients;
+        }
+
+        message.Subject = emailMessage.Subject;
+
+        // Send the body in the type the caller declared. An empty type is treated as HTML.
+        message.Body = new ItemBody
+        {
+            ContentType = string.Equals(emailMessage.ContentType, "text/plain", StringComparison.OrdinalIgnoreCase)
+                ? BodyType.Text
+                : BodyType.Html,
+            Content = emailMessage.Message
+        };
+
+        return message;
+    }
+
+    /// <summary>
+    /// Returns the Graph client, creating it once. The client is bound to the configured <c>Endpoint</c> option.
+    /// </summary>
+    /// <returns>The Graph service client.</returns>
+    internal GraphServiceClient GetOrCreateGraphClient()
+    {
+        lock (_graphClientLock)
+        {
+            _graphClient ??= new GraphServiceClient(GetOrCreateCredential(), _mailOptions.Scopes, _mailOptions.Endpoint);
+            return _graphClient;
+        }
     }
 
     /// <summary>
@@ -158,27 +175,29 @@ internal class Microsoft365MailService : IMailService
         if (_credential is not null)
             return _credential;
 
-        if (_resolvedCredential is not null)
+        lock (_credentialLock)
+        {
+            _resolvedCredential ??= ResolveCredential();
             return _resolvedCredential;
+        }
+    }
 
+    private TokenCredential ResolveCredential()
+    {
         if (UseIdentity)
         {
-            _resolvedCredential = string.IsNullOrWhiteSpace(_mailOptions.ManagedIdentityClientId)
+            return string.IsNullOrWhiteSpace(_mailOptions.ManagedIdentityClientId)
                 ? new DefaultAzureCredential()
                 : new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(_mailOptions.ManagedIdentityClientId));
         }
-        else
-        {
-            _resolvedCredential = new ClientSecretCredential(
-                _mailOptions.TenantId,
-                _mailOptions.ClientId,
-                _mailOptions.ClientSecret,
-                new TokenCredentialOptions
-                {
-                    AuthorityHost = AzureAuthorityHosts.AzurePublicCloud
-                });
-        }
 
-        return _resolvedCredential;
+        return new ClientSecretCredential(
+            _mailOptions.TenantId,
+            _mailOptions.ClientId,
+            _mailOptions.ClientSecret,
+            new TokenCredentialOptions
+            {
+                AuthorityHost = AzureAuthorityHosts.AzurePublicCloud
+            });
     }
 }

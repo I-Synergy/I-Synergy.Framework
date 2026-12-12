@@ -20,7 +20,7 @@ The following sections are derived from the concrete classes in [src/ISynergy.Fr
 
 ## 1. Hosting & DI (`WpfAppBuilderExtensions.ConfigureServices`)
 
-[src/ISynergy.Framework.UI.Wpf/Extensions/WPFAppBuilderExtensions.cs](src/ISynergy.Framework.UI.Wpf/Extensions/WPFAppBuilderExtensions.cs) defines `ConfigureServices<TContext, ...>` which Host builders should call:
+[src/ISynergy.Framework.UI.Wpf/Extensions/WPFAppBuilderExtensions.cs](src/ISynergy.Framework.UI.Wpf/Extensions/WPFAppBuilderExtensions.cs) defines `ConfigureServices<TResource>(infoService)`, which Host builders call first. Chain `UseContext<T>()`, `UseCommonServices<T>()`, `UseExceptionHandler<T>()` and `UseSettings<T>()` (one type argument each) and finish with `RegisterTypes(action, assembly, filter)`. Together they register:
 
 ```csharp
 services.AddOptions();

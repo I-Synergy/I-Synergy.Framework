@@ -6,7 +6,6 @@ using ISynergy.Framework.UI.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
@@ -23,6 +22,8 @@ public partial class LoadingView : Page
     private Image? _backgroundImage;
     private Button? _signInButton;
     private bool _loadingCompleted;
+    private TextBlock? _statusLabel;
+    private IBusyService? _busyService;
 
     /// <summary>
     /// Initializes a new instance of the LoadingView class.
@@ -189,7 +190,7 @@ public partial class LoadingView : Page
         mainGrid.Background = (Brush)Application.Current.Resources["TintedBackgroundBrush"];
 
         // Add background element based on type
-        if (_backgroundImage is not null) // NOSONAR
+        if (_backgroundImage is not null)
         {
             mainGrid.Children.Add(_backgroundImage);
         }
@@ -207,11 +208,12 @@ public partial class LoadingView : Page
             Margin = new Microsoft.UI.Xaml.Thickness(0, 8, 0, 0)
         };
 
-        statusLabel.SetBinding(TextBlock.TextProperty, new Binding
-        {
-            Source = _commonServices.BusyService,
-            Path = new PropertyPath(nameof(IBusyService.BusyMessage))
-        });
+        // Not a XAML binding: a string-path binding to a type that is not bindable (BusyService) throws under
+        // Native AOT (ICustomProperty support needs WinRT.GeneratedBindableCustomPropertyAttribute), so the status
+        // never shows. The text follows BusyService.PropertyChanged while the view is loaded.
+        _statusLabel = statusLabel;
+        _busyService = _commonServices.BusyService;
+        statusLabel.Text = _busyService.BusyMessage;
 
         var spinner = new ProgressRing
         {
@@ -278,6 +280,13 @@ public partial class LoadingView : Page
     /// </summary>
     private void OnViewLoaded(object? sender, RoutedEventArgs e)
     {
+        if (_busyService is not null)
+        {
+            _busyService.PropertyChanged -= OnBusyPropertyChanged;
+            _busyService.PropertyChanged += OnBusyPropertyChanged;
+            UpdateStatusText();
+        }
+
         if (_backgroundMediaElement?.MediaPlayer is { } player)
         {
             player.MediaEnded += OnMediaEnded;
@@ -305,11 +314,37 @@ public partial class LoadingView : Page
     /// </summary>
     private void OnViewUnloaded(object? sender, RoutedEventArgs e)
     {
+        if (_busyService is not null)
+            _busyService.PropertyChanged -= OnBusyPropertyChanged;
+
         if (_backgroundMediaElement?.MediaPlayer is { } player)
         {
             player.MediaEnded -= OnMediaEnded;
             player.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Shows a new busy message. The change may come from any thread, so the update is marshalled to the UI thread.
+    /// </summary>
+    private void OnBusyPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is null or nameof(IBusyService.BusyMessage))
+        {
+            if (DispatcherQueue.HasThreadAccess)
+                UpdateStatusText();
+            else
+                DispatcherQueue.TryEnqueue(UpdateStatusText);
+        }
+    }
+
+    /// <summary>
+    /// Copies the current busy message to the status label.
+    /// </summary>
+    private void UpdateStatusText()
+    {
+        if (_statusLabel is not null && _busyService is not null)
+            _statusLabel.Text = _busyService.BusyMessage;
     }
 
     /// <summary>

@@ -29,40 +29,139 @@ namespace ISynergy.Framework.UI.Extensions;
 public static class WindowsAppBuilderExtensions
 {
     /// <summary>
-    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all appBuilder.
+    /// Registers the framework services shared by every application. Follow it with
+    /// <see cref="UseContext{TContext}"/>, <see cref="UseCommonServices{TCommonServices}"/>,
+    /// <see cref="UseExceptionHandler{TExceptionHandlerService}"/> and <see cref="UseSettings{TSettingsService}"/>,
+    /// and finish with <see cref="RegisterTypes(IHostApplicationBuilder, Action{IHostApplicationBuilder})"/>.
     /// </summary>
-    /// <typeparam name="TApplication"></typeparam>
-    /// <typeparam name="TContext"></typeparam>
-    /// <typeparam name="TCommonServices"></typeparam>
-    /// <typeparam name="TExceptionHandlerService"></typeparam>
-    /// <typeparam name="TSettingsService"></typeparam>
-    /// <typeparam name="TResource"></typeparam>
-    /// <param name="appBuilder"></param>
-    /// <param name="action"></param>
-    /// <param name="assembly"></param>
-    /// <param name="assemblyFilter"></param>
-    /// <returns></returns>
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "View, ViewModel and Window types are rooted by the application XAML compilation (XamlTypeInfo) and direct references; RegisterAssemblies only rediscovers types the application already preserves. typeof(TResource) is statically known, so its ResourceManager is preserved at compile time.")]
-#pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
-    public static IHostApplicationBuilder ConfigureServices<
-        TApplication,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
-        TResource>(
+    /// <typeparam name="TApplication">The application type.</typeparam>
+    /// <typeparam name="TResource">The resource type for localization.</typeparam>
+    /// <param name="appBuilder">The host application builder.</param>
+    /// <returns>The configured <see cref="IHostApplicationBuilder"/>.</returns>
+    public static IHostApplicationBuilder ConfigureServices<TApplication, TResource>(this IHostApplicationBuilder appBuilder)
+        where TApplication : Application
+        where TResource : class
+    {
+        AddFrameworkServices<TApplication, TResource>(appBuilder);
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the application context as <typeparamref name="TContext"/> and <see cref="IContext"/>.
+    /// </summary>
+    /// <typeparam name="TContext">The application context type.</typeparam>
+    /// <param name="appBuilder">The host application builder.</param>
+    /// <returns>The configured <see cref="IHostApplicationBuilder"/>.</returns>
+    public static IHostApplicationBuilder UseContext<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext>(this IHostApplicationBuilder appBuilder)
+        where TContext : class, IContext
+    {
+        appBuilder.Services.TryAddSingleton<TContext>();
+        appBuilder.Services.TryAddSingleton<IContext>(s => s.GetRequiredService<TContext>());
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the common services as <typeparamref name="TCommonServices"/> and <see cref="ICommonServices"/>.
+    /// </summary>
+    /// <typeparam name="TCommonServices">The common services type.</typeparam>
+    /// <param name="appBuilder">The host application builder.</param>
+    /// <returns>The configured <see cref="IHostApplicationBuilder"/>.</returns>
+    public static IHostApplicationBuilder UseCommonServices<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices>(this IHostApplicationBuilder appBuilder)
+        where TCommonServices : class, ICommonServices
+    {
+        appBuilder.Services.TryAddSingleton<TCommonServices>();
+        appBuilder.Services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the exception handler service.
+    /// </summary>
+    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
+    /// <param name="appBuilder">The host application builder.</param>
+    /// <returns>The configured <see cref="IHostApplicationBuilder"/>.</returns>
+    public static IHostApplicationBuilder UseExceptionHandler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService>(this IHostApplicationBuilder appBuilder)
+        where TExceptionHandlerService : class, IExceptionHandlerService
+    {
+        appBuilder.Services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the settings service together with its local, roaming and global settings.
+    /// </summary>
+    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
+    /// <param name="appBuilder">The host application builder.</param>
+    /// <returns>The configured <see cref="IHostApplicationBuilder"/>.</returns>
+    public static IHostApplicationBuilder UseSettings<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService>(this IHostApplicationBuilder appBuilder)
+        where TSettingsService : class, ISettingsService
+    {
+        appBuilder.Services.TryAddSingleton<ISettingsService, TSettingsService>();
+        appBuilder.Services.TryAddSingleton<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
+        appBuilder.Services.TryAddSingleton<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
+        appBuilder.Services.TryAddSingleton<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the framework's own views, windows and view models, then invokes <paramref name="action"/>.
+    /// </summary>
+    /// <param name="appBuilder">The host application builder.</param>
+    /// <param name="action">Additional service configuration action.</param>
+    /// <returns>The configured <see cref="IHostApplicationBuilder"/>.</returns>
+    /// <remarks>
+    /// Trim- and AOT-safe: nothing is discovered by scanning. Register views, windows and view models explicitly in
+    /// <paramref name="action"/> with <c>RegisterView</c>, <c>RegisterWindow</c> and <c>RegisterViewModel</c>.
+    /// </remarks>
+    public static IHostApplicationBuilder RegisterTypes(
+        this IHostApplicationBuilder appBuilder,
+        Action<IHostApplicationBuilder> action)
+    {
+        appBuilder.Services.RegisterHeadFrameworkTypes();
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Scans <paramref name="assembly"/> for views, windows and view models, then invokes <paramref name="action"/>.
+    /// </summary>
+    /// <param name="appBuilder">The host application builder.</param>
+    /// <param name="action">Additional service configuration action.</param>
+    /// <param name="assembly">The assembly to scan.</param>
+    /// <param name="assemblyFilter">A filter function for assembly names.</param>
+    /// <returns>The configured <see cref="IHostApplicationBuilder"/>.</returns>
+    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors; not trim-compatible. Use the overload without assembly scanning when trimming.")]
+    public static IHostApplicationBuilder RegisterTypes(
         this IHostApplicationBuilder appBuilder,
         Action<IHostApplicationBuilder> action,
         Assembly assembly,
         Func<AssemblyName, bool> assemblyFilter)
+    {
+        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the views, windows and view models that assembly scanning would find in the framework's own
+    /// assemblies, so the built-in dialogs and selection views work without scanning.
+    /// </summary>
+    internal static void RegisterHeadFrameworkTypes(this IServiceCollection services)
+    {
+        services.RegisterFrameworkViewModels();
+        services.RegisterViewModel(typeof(ViewModels.SplashScreenViewModel));
+        services.RegisterView(typeof(SingleSelectionView));
+        services.RegisterView(typeof(MultipleSelectionView));
+        services.RegisterWindow(typeof(NoteWindow));
+    }
+
+    private static void AddFrameworkServices<TApplication, TResource>(IHostApplicationBuilder appBuilder)
         where TApplication : Application
-        where TContext : class, IContext
-        where TCommonServices : class, ICommonServices
-        where TExceptionHandlerService : class, IExceptionHandlerService
-        where TSettingsService : class, ISettingsService
         where TResource : class
-#pragma warning restore S2436
     {
         appBuilder.Services.AddOptions();
 
@@ -103,19 +202,6 @@ public static class WindowsAppBuilderExtensions
 
         appBuilder.Services.TryAddSingleton<IMessengerService, MessengerService>();
 
-        appBuilder.Services.TryAddSingleton<TContext>();
-        appBuilder.Services.TryAddSingleton<IContext>(s => s.GetRequiredService<TContext>());
-
-        appBuilder.Services.TryAddSingleton<TCommonServices>();
-        appBuilder.Services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
-
-        appBuilder.Services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
-
-        appBuilder.Services.TryAddSingleton<ISettingsService, TSettingsService>();
-        appBuilder.Services.TryAddSingleton<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
-        appBuilder.Services.TryAddSingleton<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
-        appBuilder.Services.TryAddSingleton<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
-
         appBuilder.Services.TryAddSingleton<IAuthenticationProvider, AuthenticationProvider>();
         appBuilder.Services.TryAddSingleton<IMigrationService, MigrationService>();
         appBuilder.Services.TryAddSingleton<IThemeService, ThemeService>();
@@ -131,12 +217,6 @@ public static class WindowsAppBuilderExtensions
         appBuilder.Services.TryAddSingleton<IDialogService>(sp => sp.GetRequiredService<DialogService>());
         appBuilder.Services.TryAddSingleton<IClipboardService, ClipboardService>();
         appBuilder.Services.TryAddSingleton<IFileService<FileResult>, FileService>();
-
-        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
-
-        action.Invoke(appBuilder);
-
-        return appBuilder;
     }
 
     /// <summary>

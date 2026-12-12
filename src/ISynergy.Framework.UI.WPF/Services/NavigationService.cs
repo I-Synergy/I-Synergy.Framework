@@ -66,6 +66,15 @@ public class NavigationService : BaseNavigationService
     }
 
     /// <summary>
+    /// Clears the data context so bindings stop writing into the view model before its scope is disposed.
+    /// </summary>
+    protected override void DetachFrameView(IView view)
+    {
+        if (view is FrameworkElement element)
+            element.DataContext = null;
+    }
+
+    /// <summary>
     /// Gets the MainWindow's current content directly.
     /// </summary>
     protected override object? GetWindowContent()

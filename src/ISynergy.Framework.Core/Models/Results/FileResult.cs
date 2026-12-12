@@ -73,23 +73,6 @@ public sealed class FileResult : IDisposable
     }
 
     /// <summary>
-    /// Gets or sets the file.
-    /// </summary>
-    /// <value>The file.</value>
-    // S1133: kept for binary compatibility with existing consumers; removal would be a breaking public API change.
-    #pragma warning disable S1133 // obsolete public API kept for backward compatibility
-    [Obsolete("Use GetFileAsync() instead. Synchronous access to a file supplied through an async getter blocks the calling thread and can deadlock.")]
-    public byte[] File
-    {
-        get
-        {
-            using var stream = GetStreamCore();
-            return stream.ToByteArray();
-        }
-    }
-    #pragma warning restore S1133
-
-    /// <summary>
     /// Gets the picked file's contents asynchronously. This is the preferred accessor and
     /// never blocks the calling thread.
     /// </summary>
@@ -99,37 +82,6 @@ public sealed class FileResult : IDisposable
     {
         using var stream = await GetStreamAsync().ConfigureAwait(false);
         return await stream.ToByteArrayAsync().ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Gets stream to access the picked file.
-    /// Note that when DataArray property was already accessed, the stream
-    /// must be rewinded to the beginning.
-    /// </summary>
-    /// <returns>stream object</returns>
-    /// <exception cref="ObjectDisposedException">null</exception>
-    // S1133: kept for binary compatibility with existing consumers; removal would be a breaking public API change.
-    #pragma warning disable S1133 // obsolete public API kept for backward compatibility
-    [Obsolete("Use GetStreamAsync() instead. This method can block the calling thread and deadlock when the file was supplied through an async getter.")]
-    public Stream GetStream()
-    {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
-
-        return GetStreamCore();
-    }
-    #pragma warning restore S1133
-
-    /// <summary>
-    /// Backing implementation for the synchronous accessors. When the file was supplied
-    /// through an async getter this blocks on the thread pool via <c>Task.Run</c> to avoid
-    /// deadlocking a captured synchronization context; prefer <see cref="GetStreamAsync"/>.
-    /// </summary>
-    private Stream GetStreamCore()
-    {
-        if (_asyncStreamGetter is not null)
-            return Task.Run(async () => await _asyncStreamGetter()).GetAwaiter().GetResult();
-
-        return _streamGetter!();
     }
 
     /// <summary>
@@ -151,7 +103,7 @@ public sealed class FileResult : IDisposable
     /// Full filepath of the picked file.
     /// Note that on specific platforms this can also contain an URI that
     /// can't be opened with file related APIs. Use DataArray property or
-    /// GetStream() method in this cases.
+    /// GetStreamAsync() method in this case.
     /// </summary>
     /// <value>The file path.</value>
     /// <exception cref="ObjectDisposedException">null</exception>

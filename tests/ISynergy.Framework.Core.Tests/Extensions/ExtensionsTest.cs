@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -16,6 +17,7 @@ public class ExtensionsTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("MakeArrayType builds an array type at runtime.")]
     public void MakeArrayType_test()
     {
         System.Type t = typeof(double);

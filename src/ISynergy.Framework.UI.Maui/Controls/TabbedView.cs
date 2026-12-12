@@ -6,9 +6,7 @@ using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 namespace ISynergy.Framework.UI.Controls;
 
 [Lifetime(Lifetimes.Singleton)]
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 public abstract class TabbedView : TabbedPage, IView
-#pragma warning restore S3881
 {
     private IServiceScope? _viewModelScope;
 
@@ -28,7 +26,7 @@ public abstract class TabbedView : TabbedPage, IView
         set
         {
             BindingContext = value;
-            SetBinding(View.TitleProperty, new Binding(nameof(value.Title)));
+            this.SetBinding(View.TitleProperty, static (IViewModel viewModel) => viewModel.Title, BindingMode.OneWay);
         }
     }
 
@@ -70,6 +68,7 @@ public abstract class TabbedView : TabbedPage, IView
     public void Dispose()
     {
         Dispose(true);
+        GC.SuppressFinalize(this);
     }
 
     // The bulk of the clean-up code is implemented in Dispose(bool)

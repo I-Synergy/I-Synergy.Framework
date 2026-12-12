@@ -3,6 +3,8 @@ using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.Aggregates;
 using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 
@@ -33,20 +35,28 @@ public sealed class AggregateRepository<TAggregate, TId> : IAggregateRepository<
     private readonly ITenantService _tenantService;
     private readonly IEventTypeResolver _typeResolver;
     private readonly IEventSerializer _serializer;
+    private readonly ILogger<AggregateRepository<TAggregate, TId>> _logger;
 
     /// <summary>
     /// Initializes a new instance of <see cref="AggregateRepository{TAggregate, TId}"/>.
     /// </summary>
+    /// <param name="eventStore">The event store that persists and loads the events.</param>
+    /// <param name="tenantService">Provides the tenant that owns the aggregate on save.</param>
+    /// <param name="typeResolver">Maps stored event type names back to CLR types.</param>
+    /// <param name="serializer">Deserializes stored event data.</param>
+    /// <param name="logger">Receives a warning for each stored event whose type cannot be resolved. When omitted, nothing is logged.</param>
     public AggregateRepository(
         IEventStore eventStore,
         ITenantService tenantService,
         IEventTypeResolver typeResolver,
-        IEventSerializer serializer)
+        IEventSerializer serializer,
+        ILogger<AggregateRepository<TAggregate, TId>>? logger = null)
     {
         _eventStore = eventStore;
         _tenantService = tenantService;
         _typeResolver = typeResolver;
         _serializer = serializer;
+        _logger = logger ?? NullLogger<AggregateRepository<TAggregate, TId>>.Instance;
     }
 
     /// <inheritdoc />
@@ -83,11 +93,20 @@ public sealed class AggregateRepository<TAggregate, TId> : IAggregateRepository<
         if (records.Count == 0 && snapshot is null)
             return null;
 
-        var events = records
-            .Select(r => DeserializeEvent(r))
-            .Where(e => e is not null)
-            .Cast<IDomainEvent>() // NOSONAR - narrows IDomainEvent? to IDomainEvent for LoadFromHistory
-            .ToList();
+        var events = new List<IDomainEvent>(records.Count);
+        foreach (var record in records)
+        {
+            var domainEvent = DeserializeEvent(record);
+            if (domainEvent is null)
+            {
+                _logger.LogWarning(
+                    "Skipped event {EventType} at version {Version} of {AggregateType}/{AggregateId}: the type cannot be resolved.",
+                    record.EventType, record.AggregateVersion, aggregateType, aggregateId);
+                continue;
+            }
+
+            events.Add(domainEvent);
+        }
 
         aggregate.LoadFromHistory(events);
         return aggregate;
@@ -105,17 +124,16 @@ public sealed class AggregateRepository<TAggregate, TId> : IAggregateRepository<
         var aggregateId = ToGuid(aggregate.Id);
         var expectedVersion = aggregate.Version;
 
-        foreach (var @event in uncommitted)
-        {
-            expectedVersion = await _eventStore.AppendEventAsync(
-                tenantId,
-                aggregateType,
-                aggregateId,
-                expectedVersion,
-                @event,
-                cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-        }
+        // One batch: the store persists every event or none, so a failure leaves the aggregate unchanged
+        // and a retry with the same instance can succeed.
+        await _eventStore.AppendEventsAsync(
+            tenantId,
+            aggregateType,
+            aggregateId,
+            expectedVersion,
+            uncommitted,
+            cancellationToken)
+            .ConfigureAwait(false);
 
         aggregate.MarkEventsAsCommitted();
     }

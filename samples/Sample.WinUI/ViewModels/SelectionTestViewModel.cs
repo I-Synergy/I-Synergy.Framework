@@ -58,7 +58,8 @@ public partial class SelectionTestViewModel : ViewModelBladeView<TestItem>
     /// <param name="dialogService"></param>
     /// <param name="bladeService"></param>
     /// <param name="logger"></param>
-    public SelectionTestViewModel(ICommonServices commonServices, IDialogService dialogService, IBladeService bladeService, ILogger<SelectionTestViewModel> logger)        : base(commonServices, logger)
+    public SelectionTestViewModel(ICommonServices commonServices, IDialogService dialogService, IBladeService bladeService, ILogger<ViewModelBladeView<TestItem>> logger)
+        : base(commonServices, logger, CloneItem)
     {
         _dialogService = dialogService;
         _bladeService = bladeService;
@@ -72,6 +73,12 @@ public partial class SelectionTestViewModel : ViewModelBladeView<TestItem>
         ShowUnitsCommand = new AsyncRelayCommand(ShowUnitsAsync);
         ShowTestCommand = new AsyncRelayCommand(ShowUnitsAsync, canExecute: () => CanExecuteTest);
     }
+
+    /// <summary>
+    /// Copies the selected item for the edit command. Explicit copy instead of reflection-based JSON cloning, so the
+    /// view model trims safely. The sample never sets the item's command properties, so nothing else needs copying.
+    /// </summary>
+    private static TestItem CloneItem(TestItem item) => new() { Id = item.Id, Description = item.Description };
 
     /// <summary>
     /// Gets or sets the CanExecuteTest property value.

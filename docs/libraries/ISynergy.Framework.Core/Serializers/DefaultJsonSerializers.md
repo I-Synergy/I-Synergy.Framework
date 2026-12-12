@@ -15,3 +15,26 @@ The main difference in the logic flow between these two methods is that the Web(
 Both methods achieve their purpose by creating a new JsonSerializerOptions object and then configuring various properties on that object. The configuration includes adding custom converters, setting naming policies, and adjusting how certain types of data should be handled during serialization and deserialization.
 
 In summary, this code provides a convenient way to get pre-configured JSON serialization options for different scenarios, saving developers time and ensuring consistent JSON handling across an application.
+
+## Current methods and string enums
+
+The class exposes `CreateDefault()`, `CreateWeb()` and `WithContext(JsonSerializerContext, bool web = false)`. The first two use the reflection-based resolver and are `RequiresUnreferencedCode` and `RequiresDynamicCode`. `WithContext` is the trim- and Native AOT-safe path.
+
+Enums are written as strings in different ways:
+
+| Method | Enum written as | How |
+|---|---|---|
+| `CreateDefault()`, `CreateWeb()` | string | adds `JsonStringEnumConverter` |
+| `WithContext(context, ...)` | number, unless the context opts in | the context must opt in |
+
+To get string enums through `WithContext`, opt in on the source-generated context:
+
+```csharp
+[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSerializable(typeof(MyPayload))]
+internal partial class MyJsonContext : JsonSerializerContext { }
+
+var options = DefaultJsonSerializers.WithContext(MyJsonContext.Default, web: true);
+```
+
+Without the opt-in, an enum is written as its number and reading a string into it throws `JsonException`. Earlier versions added the string converter inside `WithContext`; that is a breaking change. The AspNetCore overloads `ApplyDefaultJsonSerializerOptions(context)` and `ConfigureDefaultJsonSerialization(context)` use `WithContext` and follow the same rule.

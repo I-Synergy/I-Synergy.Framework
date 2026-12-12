@@ -36,46 +36,47 @@ public partial class TreeNodeViewModel : ViewModelNavigation<TreeNode<Guid, Publ
     {
         Publication = [];
 
-        Publication publication = new("Test publication", "1.0.0", 0);
+        var publicationId = Guid.NewGuid();
+        PublicationNode publication = new(new PublicationItem(publicationId, "Test publication", PublicationItemTypes.Chapter));
 
-        PublicationItem chapter1Model = new(publication.PublicationId, "Chapter 1", PublicationItemTypes.Chapter);
-        PublicationItem topicAModel = new(publication.PublicationId, "Topic A", PublicationItemTypes.Topic);
-        PublicationItem documentA1Model = new(publication.PublicationId, "Document A1", PublicationItemTypes.Document);
-        PublicationItem documentA2Model = new(publication.PublicationId, "Document A2", PublicationItemTypes.Document);
-        PublicationItem documentA3Model = new(publication.PublicationId, "Document A3", PublicationItemTypes.Document);
-        PublicationItem topicBModel = new(publication.PublicationId, "Topic B", PublicationItemTypes.Topic);
-        PublicationItem documentB1Model = new(publication.PublicationId, "Document B1", PublicationItemTypes.Document);
-        PublicationItem documentB2Model = new(publication.PublicationId, "Document B2", PublicationItemTypes.Document);
-        PublicationItem documentB3Model = new(publication.PublicationId, "Document B3", PublicationItemTypes.Document);
-        PublicationItem documentB4Model = new(publication.PublicationId, "Document B4", PublicationItemTypes.Document);
-        PublicationItem chapter2Model = new(publication.PublicationId, "Chapter 2", PublicationItemTypes.Chapter);
-        PublicationItem topicCModel = new(publication.PublicationId, "Topic C", PublicationItemTypes.Topic);
-        PublicationItem documentC1Model = new(publication.PublicationId, "Document C1", PublicationItemTypes.Document);
-        PublicationItem documentC2Model = new(publication.PublicationId, "Document C2", PublicationItemTypes.Document);
-        PublicationItem documentC3Model = new(publication.PublicationId, "Document C3", PublicationItemTypes.Document);
-        PublicationItem documentC4Model = new(publication.PublicationId, "Document C4", PublicationItemTypes.Document);
-        PublicationItem documentC5Model = new(publication.PublicationId, "Document C5", PublicationItemTypes.Document);
+        PublicationItem chapter1Model = new(publicationId, "Chapter 1", PublicationItemTypes.Chapter);
+        PublicationItem topicAModel = new(publicationId, "Topic A", PublicationItemTypes.Topic);
+        PublicationItem documentA1Model = new(publicationId, "Document A1", PublicationItemTypes.Document);
+        PublicationItem documentA2Model = new(publicationId, "Document A2", PublicationItemTypes.Document);
+        PublicationItem documentA3Model = new(publicationId, "Document A3", PublicationItemTypes.Document);
+        PublicationItem topicBModel = new(publicationId, "Topic B", PublicationItemTypes.Topic);
+        PublicationItem documentB1Model = new(publicationId, "Document B1", PublicationItemTypes.Document);
+        PublicationItem documentB2Model = new(publicationId, "Document B2", PublicationItemTypes.Document);
+        PublicationItem documentB3Model = new(publicationId, "Document B3", PublicationItemTypes.Document);
+        PublicationItem documentB4Model = new(publicationId, "Document B4", PublicationItemTypes.Document);
+        PublicationItem chapter2Model = new(publicationId, "Chapter 2", PublicationItemTypes.Chapter);
+        PublicationItem topicCModel = new(publicationId, "Topic C", PublicationItemTypes.Topic);
+        PublicationItem documentC1Model = new(publicationId, "Document C1", PublicationItemTypes.Document);
+        PublicationItem documentC2Model = new(publicationId, "Document C2", PublicationItemTypes.Document);
+        PublicationItem documentC3Model = new(publicationId, "Document C3", PublicationItemTypes.Document);
+        PublicationItem documentC4Model = new(publicationId, "Document C4", PublicationItemTypes.Document);
+        PublicationItem documentC5Model = new(publicationId, "Document C5", PublicationItemTypes.Document);
 
-        TreeNode<Guid, PublicationItem> chapter1 = publication.AddChild(chapter1Model);
-        TreeNode<Guid, PublicationItem> topicA = chapter1.AddChild(topicAModel);
-        topicA.AddChild(documentA1Model);
-        topicA.AddChild(documentA2Model);
-        topicA.AddChild(documentA3Model);
+        PublicationNode chapter1 = publication.Add(chapter1Model);
+        PublicationNode topicA = chapter1.Add(topicAModel);
+        topicA.Add(documentA1Model);
+        topicA.Add(documentA2Model);
+        topicA.Add(documentA3Model);
 
-        TreeNode<Guid, PublicationItem> topicB = chapter1.AddChild(topicBModel);
-        topicB.AddChild(documentB1Model);
-        topicB.AddChild(documentB2Model);
-        topicB.AddChild(documentB3Model);
-        topicB.AddChild(documentB4Model);
+        PublicationNode topicB = chapter1.Add(topicBModel);
+        topicB.Add(documentB1Model);
+        topicB.Add(documentB2Model);
+        topicB.Add(documentB3Model);
+        topicB.Add(documentB4Model);
 
-        TreeNode<Guid, PublicationItem> chapter2 = publication.AddChild(chapter2Model);
+        PublicationNode chapter2 = publication.Add(chapter2Model);
 
-        TreeNode<Guid, PublicationItem> topicC = chapter2.AddChild(topicCModel);
-        topicC.AddChild(documentC1Model);
-        topicC.AddChild(documentC2Model);
-        topicC.AddChild(documentC3Model);
-        topicC.AddChild(documentC4Model);
-        topicC.AddChild(documentC5Model);
+        PublicationNode topicC = chapter2.Add(topicCModel);
+        topicC.Add(documentC1Model);
+        topicC.Add(documentC2Model);
+        topicC.Add(documentC3Model);
+        topicC.Add(documentC4Model);
+        topicC.Add(documentC5Model);
 
         Publication.Add(publication);
     }

@@ -6,7 +6,7 @@ using System.Globalization;
 
 namespace Sample.Models;
 
-public class LocalSettings : ObservableValidatedClass, ILocalSettings
+public class LocalSettings : ObservableClass, ILocalSettings
 {
     public string Language { get; set; }
     public bool IsFullscreen { get; set; }

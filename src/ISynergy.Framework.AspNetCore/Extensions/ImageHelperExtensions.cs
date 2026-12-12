@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Encodings.Web;
 
 namespace ISynergy.Framework.AspNetCore.Extensions;
@@ -49,6 +50,7 @@ public static class ImageHelperExtensions
     /// <param name="imagePath">The image path.</param>
     /// <param name="attributes">The attributes.</param>
     /// <returns>HtmlString.</returns>
+    [RequiresUnreferencedCode("Uses runtime reflection over an arbitrary attributes object; use the IDictionary<string, object?> overload when trimming.")]
     public static HtmlString InlineImageAsync(this IHtmlHelper html, string notfoundPath, string imagePath, object? attributes = null)
     {
         if (attributes is IDictionary<string, object?> dict)

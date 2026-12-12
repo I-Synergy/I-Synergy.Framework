@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 
 
 
@@ -149,6 +150,7 @@ public class MatReader : IDisposable
     /// <param name="lazy">Whether matrices should be read lazily (if set to true, only
     ///   matrices that have explicitly been asked for will be loaded).</param>
     /// 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public MatReader(string fileName, bool autoTranspose = true, bool lazy = true)
     {
         init(new BinaryReader(new FileStream(fileName, FileMode.Open, FileAccess.Read)), autoTranspose, lazy);
@@ -164,6 +166,7 @@ public class MatReader : IDisposable
     /// <param name="lazy">Whether matrices should be read lazily (if set to true, only
     ///   matrices that have explicitly been asked for will be loaded).</param>
     /// 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public MatReader(Stream input, bool autoTranspose = true, bool lazy = true)
     {
         init(new BinaryReader(input), autoTranspose, lazy);
@@ -179,6 +182,7 @@ public class MatReader : IDisposable
     /// <param name="lazy">Whether matrices should be read lazily (if set to true, only
     ///   matrices that have explicitly been asked for will be loaded).</param>
     /// 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public MatReader(byte[] input, bool autoTranspose = true, bool lazy = true)
     {
         init(new BinaryReader(new MemoryStream(input)), autoTranspose, lazy);
@@ -194,11 +198,13 @@ public class MatReader : IDisposable
     /// <param name="lazy">Whether matrices should be read lazily (if set to true, only
     ///   matrices that have explicitly been asked for will be loaded).</param>
     /// 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public MatReader(BinaryReader reader, bool autoTranspose = true, bool lazy = true)
     {
         init(reader, autoTranspose, lazy);
     }
 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private void init(BinaryReader reader, bool autoTranspose, bool lazy)
     {
         Transpose = autoTranspose;
@@ -248,6 +254,7 @@ public class MatReader : IDisposable
     /// <typeparam name="T">The type of the object to be read.</typeparam>
     /// <param name="key">The name of the object.</param>
     /// 
+    [RequiresDynamicCode("Reading the value creates an array whose element type is only known at run time; not supported under Native AOT.")]
     public T Read<T>(string key)
     {
         return (T)Fields[key].Value;
@@ -259,6 +266,7 @@ public class MatReader : IDisposable
     /// 
     /// <param name="key">The name of the object.</param>
     /// 
+    [RequiresDynamicCode("Reading the value creates an array whose element type is only known at run time; not supported under Native AOT.")]
     public object Read(string key)
     {
         return Fields[key].Value;

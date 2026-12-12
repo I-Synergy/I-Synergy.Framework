@@ -126,16 +126,16 @@ public abstract class OctaveEnvironment
     /// 
     protected static bool UseOctaveDimensionIndexing
     {
-        get { return dimensionOffset == 1; }
-        set { dimensionOffset = (value) ? 1 : 0; }
+        get { return _dimensionOffset == 1; }
+        set { _dimensionOffset = (value) ? 1 : 0; }
     }
 
-    private static int dimensionOffset; // NOSONAR
+    private static int _dimensionOffset;
     /// <summary>Pi.</summary>
-    protected static readonly double pi = System.Math.PI; // NOSONAR
+    protected static readonly double Pi = System.Math.PI;
 
     /// <summary>Machine epsilon.</summary>
-    protected static readonly double eps = Constants.DoubleEpsilon; // NOSONAR
+    protected static readonly double Eps = Constants.DoubleEpsilon;
 
     // octave language commands
     /// <summary>Creates an identity matrix.</summary>
@@ -163,7 +163,7 @@ public abstract class OctaveEnvironment
     /// <summary>Sum of vector elements.</summary>
     protected static double sum(double[] vector) { return Matrix.Sum(vector); }
     /// <summary>Matrix sum vector.</summary>
-    protected static double[] sum(Matrix<double> matrix, int dimension) { return Matrix.Sum(matrix.Array, dimension - dimensionOffset); }
+    protected static double[] sum(Matrix<double> matrix, int dimension) { return Matrix.Sum(matrix.Array, dimension - _dimensionOffset); }
     /// <summary>Product of vector elements.</summary>
     protected static double prod(double[] vector) { return Matrix.Product(vector); }
     /// <summary>Rounding.</summary>
@@ -348,7 +348,7 @@ public abstract class OctaveEnvironment
                 int i = 0;
                 foreach (var m in value)
                 {
-                    a[i++].matrix = m.matrix;
+                    a[i++].Elements = m.Elements;
                 }
             }
         }
@@ -364,7 +364,7 @@ public abstract class OctaveEnvironment
         ///   Inner matrix object.
         /// </summary>
         ///
-        public double[,] matrix { get; set; } // NOSONAR
+        public double[,] Elements { get; set; }
 
         /// <summary>
         ///   Initializes a new instance of the <see cref="Mat"/> class.
@@ -372,7 +372,7 @@ public abstract class OctaveEnvironment
         ///
         public Mat(Matrix<double> matrix)
         {
-            this.matrix = matrix.Array;
+            this.Elements = matrix.Array;
         }
 
         /// <summary>
@@ -381,7 +381,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator *(Mat a, Mat b)
         {
-            return Matrix.Dot(new Matrix<double>(a.matrix), new Matrix<double>(b.matrix));
+            return Matrix.Dot(new Matrix<double>(a.Elements), new Matrix<double>(b.Elements));
         }
 
         /// <summary>
@@ -390,7 +390,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator *(Mat a, double x)
         {
-            return new Matrix<double>(a.matrix).Multiply(x);
+            return new Matrix<double>(a.Elements).Multiply(x);
         }
 
         /// <summary>
@@ -399,7 +399,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator *(double x, Mat a)
         {
-            return new Matrix<double>(a.matrix).Multiply(x);
+            return new Matrix<double>(a.Elements).Multiply(x);
         }
 
         /// <summary>
@@ -408,7 +408,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator +(Mat a, double x)
         {
-            return a.matrix.Add(x);
+            return a.Elements.Add(x);
         }
 
         /// <summary>
@@ -417,7 +417,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator +(double x, Mat a)
         {
-            return a.matrix.Add(x);
+            return a.Elements.Add(x);
         }
 
         /// <summary>
@@ -426,7 +426,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator +(Mat a, Mat b)
         {
-            return a.matrix.Add(b.matrix);
+            return a.Elements.Add(b.Elements);
         }
 
         /// <summary>
@@ -435,7 +435,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator -(Mat a, Mat b)
         {
-            return new Matrix<double>(a.matrix).Subtract(new Matrix<double>(b.matrix));
+            return new Matrix<double>(a.Elements).Subtract(new Matrix<double>(b.Elements));
         }
 
         /// <summary>
@@ -444,7 +444,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator -(Mat a, double x)
         {
-            return new Matrix<double>(a.matrix).Subtract(x);
+            return new Matrix<double>(a.Elements).Subtract(x);
         }
 
         /// <summary>
@@ -453,7 +453,7 @@ public abstract class OctaveEnvironment
         /// 
         public static Mat operator -(double x, Mat a)
         {
-            return new Matrix<double>(a.matrix).Subtract(x);
+            return new Matrix<double>(a.Elements).Subtract(x);
         }
 
         /// <summary>
@@ -462,7 +462,7 @@ public abstract class OctaveEnvironment
         /// 
         public static bool operator ==(Mat a, Mat b)
         {
-            return a.matrix.IsEqual(new Matrix<double>(b.matrix));
+            return a.Elements.IsEqual(new Matrix<double>(b.Elements));
         }
 
         /// <summary>
@@ -471,7 +471,7 @@ public abstract class OctaveEnvironment
         /// 
         public static bool operator !=(Mat a, Mat b)
         {
-            return !a.matrix.IsEqual(new Matrix<double>(b.matrix));
+            return !a.Elements.IsEqual(new Matrix<double>(b.Elements));
         }
 
         /// <summary>
@@ -489,7 +489,7 @@ public abstract class OctaveEnvironment
         /// 
         public static implicit operator double[,](Mat m)
         {
-            return m.matrix;
+            return m.Elements;
         }
 
         /// <summary>
@@ -500,7 +500,7 @@ public abstract class OctaveEnvironment
         {
             if ((Object)m is null)
                 return String.Empty;
-            return Matrix.ToString(m.matrix, "e");
+            return Matrix.ToString(m.Elements, "e");
         }
 
         /// <summary>
@@ -518,7 +518,7 @@ public abstract class OctaveEnvironment
         /// 
         public Mat t
         {
-            get { return matrix.Transpose(); }
+            get { return Elements.Transpose(); }
         }
 
         /// <summary>
@@ -529,18 +529,20 @@ public abstract class OctaveEnvironment
         {
             Mat m = obj as Mat;
             if (m is not null)
-                return this.matrix == m.matrix;
+                return this.Elements == m.Elements;
 
-            return matrix.Equals(obj);
+            return Elements.Equals(obj);
         }
 
         /// <summary>
         ///   Returns a hash code for this instance.
         /// </summary>
         /// 
-        public override int GetHashCode() // NOSONAR
+        public override int GetHashCode()
         {
-            return matrix.GetHashCode();
+            // Mat is mutable (the DSL reassigns Elements in place), so its hash code cannot depend on
+            // the matrix without breaking the Equals/GetHashCode contract. Equal instances share this value.
+            return 0;
         }
     }
 

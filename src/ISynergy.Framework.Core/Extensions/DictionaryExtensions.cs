@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 
-#pragma warning disable S3776 // cognitive complexity is inherent in deep equality comparison of generic dictionaries
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -13,7 +13,7 @@ public static class DictionaryExtensions
     ///   Checks whether two dictionaries have the same contents.
     /// </summary>
     /// 
-    public static bool IsEqual<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] TValue>(this IDictionary<TKey, TValue>? a, IDictionary<TKey, TValue>? b) // NOSONAR
+    public static bool IsEqual<TKey, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] TValue>(this IDictionary<TKey, TValue>? a, IDictionary<TKey, TValue>? b)
         where TKey : notnull
     {
         if (ReferenceEquals(a, b))
@@ -30,42 +30,55 @@ public static class DictionaryExtensions
         if (!aKeys.SetEquals(bKeys))
             return false;
 
-        if (StringExtensions.HasMethod<TValue>("SetEquals"))
+        var setEquals = typeof(TValue).GetMethod("SetEquals");
+        return setEquals is not null
+            ? AreSetValuesEqual(a, b, aKeys, setEquals)
+            : AreValuesEqual(a, b, aKeys);
+    }
+
+    /// <summary>
+    ///   Compares the values of the shared keys with the value type's own <c>SetEquals</c> method.
+    /// </summary>
+    private static bool AreSetValuesEqual<TKey, TValue>(IDictionary<TKey, TValue> a, IDictionary<TKey, TValue> b, HashSet<TKey> aKeys, MethodInfo setEquals)
+        where TKey : notnull
+    {
+        foreach (var k in aKeys.EnsureNotNull())
         {
-            var setEquals = typeof(TValue).GetMethod("SetEquals");
-            if (setEquals is not null)
+            var aValue = a[k];
+            var bValue = b[k];
+
+            if (aValue is null)
             {
-                foreach (var k in aKeys.EnsureNotNull())
-                {
-                    var aValue = a[k];
-                    var bValue = b[k];
-
-                    if (aValue is null)
-                    {
-                        if (bValue is not null)
-                            return false;
-                        continue;
-                    }
-
-                    if (!(bool)(setEquals.Invoke(aValue, [bValue]) ?? false))
-                        return false;
-                }
-            }
-        }
-        else
-        {
-            foreach (var k in aKeys.EnsureNotNull())
-            {
-                var aValue = a[k];
-                var bValue = b[k];
-
-                if (aValue is null)
-                    return bValue is null;
-
-                if (!aValue.Equals(bValue))
+                if (bValue is not null)
                     return false;
+                continue;
             }
+
+            if (!(bool)(setEquals.Invoke(aValue, [bValue]) ?? false))
+                return false;
         }
+
+        return true;
+    }
+
+    /// <summary>
+    ///   Compares the values of the shared keys with <see cref="object.Equals(object?)"/>.
+    /// </summary>
+    private static bool AreValuesEqual<TKey, TValue>(IDictionary<TKey, TValue> a, IDictionary<TKey, TValue> b, HashSet<TKey> aKeys)
+        where TKey : notnull
+    {
+        foreach (var k in aKeys.EnsureNotNull())
+        {
+            var aValue = a[k];
+            var bValue = b[k];
+
+            if (aValue is null)
+                return bValue is null;
+
+            if (!aValue.Equals(bValue))
+                return false;
+        }
+
         return true;
     }
 }

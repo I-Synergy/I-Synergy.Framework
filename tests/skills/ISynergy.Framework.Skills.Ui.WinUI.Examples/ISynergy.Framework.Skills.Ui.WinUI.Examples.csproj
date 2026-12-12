@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compiles the WinUI bootstrapper block of skills/isynergy-framework-ui/SKILL.md against ISynergy.Framework.UI.WinUI.
+    Windows only. Not a test project and never packed. CI builds it through the solution and skips it in the test
+    step; scripts/check-consumer-skills.py keeps the snippets in the skill identical to WinUIExamples.cs.
+  -->
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-windows10.0.26100.0</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0-windows10.0.26100.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Description>Compiles the consumer skill examples for ISynergy.Framework.UI.WinUI (not published)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.UI.WinUI\ISynergy.Framework.UI.WinUI.csproj" />
+    <Compile Include="..\ISynergy.Framework.Skills.Ui.Maui.Examples\UiStandIns.cs" Link="UiStandIns.cs" />
+  </ItemGroup>
+
+</Project>

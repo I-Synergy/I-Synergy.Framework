@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Azure.Core;
 using Azure.Messaging.ServiceBus;
 using ISynergy.Framework.Core.Validation;
@@ -22,8 +23,14 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     where TOption : class, IAzureQueueOption, new()
 {
     private readonly TOption _option;
-    private readonly JsonTypeInfo<TQueueMessage>? _jsonTypeInfo;
+    private readonly Func<TQueueMessage, string> _serialize;
     private readonly TokenCredential? _credential;
+    private readonly SemaphoreSlim _senderLock = new(1, 1);
+
+    // One client and one sender per publisher instance. Both are thread-safe and costly to create per message; the
+    // publisher is registered as a singleton, so the client lives for the application's lifetime, as the SDK recommends.
+    private ServiceBusClient? _client;
+    private ServiceBusSender? _sender;
 
     /// <summary>
     /// Constructor of service bus. Uses AOT-safe source-generated JSON serialization.
@@ -47,7 +54,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
         ValidateAuthenticationConfiguration();
 
-        _jsonTypeInfo = jsonTypeInfo;
+        _serialize = message => JsonSerializer.Serialize(message, jsonTypeInfo);
         _credential = credential;
     }
 
@@ -64,6 +71,8 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public PublisherServiceBus(
         IOptions<TOption> options,
         ILogger<PublisherServiceBus<TQueueMessage, TOption>> logger,
@@ -74,6 +83,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
         ValidateAuthenticationConfiguration();
 
+        _serialize = static message => JsonSerializer.Serialize(message);
         _credential = credential;
     }
 
@@ -89,23 +99,27 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
 
     /// <summary>
     /// Send message to queue.
-    /// If sessionId is provided, messages retrieval is based on FIFO.
+    /// If sessionId is provided, the message is added to that session. Ordering within a session is only
+    /// delivered to a session-enabled queue read by a session-aware receiver; the built-in subscriber does not
+    /// use sessions, so it does not provide FIFO order.
     /// If sessionId is Guid.Empty, sessionId is not added and retrieval is random.
     /// </summary>
     /// <param name="queueMessage">The queue message.</param>
     /// <param name="sessionId">The session identifier.</param>
     /// <returns>Task.</returns>
     /// <exception cref="ArgumentException">Entity should be type of IQueueMessage{TModel} instead of {queueMessage.GetType().FullName}</exception>
-    public virtual async Task SendMessageAsync(TQueueMessage queueMessage, Guid sessionId) // NOSONAR
+    public virtual Task SendMessageAsync(TQueueMessage queueMessage, Guid sessionId)
     {
-        if (queueMessage is { } model)
-        {
-            await using var client = AzureServiceBusClientFactory.Create(_option, _credential);
-            var sender = client.CreateSender(_option.QueueName);
+        if (queueMessage is null)
+            throw new ArgumentException("Entity should be type of IQueueMessage<TModel>");
 
-            var body = _jsonTypeInfo is not null
-                ? JsonSerializer.Serialize(queueMessage, _jsonTypeInfo)
-                : JsonSerializer.Serialize(queueMessage);
+        return sendMessageAsync();
+
+        async Task sendMessageAsync()
+        {
+            var sender = await GetSenderAsync().ConfigureAwait(false);
+
+            var body = _serialize(queueMessage);
 
             var message = new ServiceBusMessage(Encoding.UTF8.GetBytes(body));
 
@@ -114,18 +128,43 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
                 message.SessionId = sessionId.ToString();
 
             //If a ContentType is provided, add ContentType to session.
-            if (!string.IsNullOrEmpty(model.ContentType))
-                message.ContentType = model.ContentType;
+            if (!string.IsNullOrEmpty(queueMessage.ContentType))
+                message.ContentType = queueMessage.ContentType;
 
             //If a Tag is provided, add label to session.
-            if (!string.IsNullOrEmpty(model.Tag))
-                message.Subject = model.Tag;
+            if (!string.IsNullOrEmpty(queueMessage.Tag))
+                message.Subject = queueMessage.Tag;
 
             await sender.SendMessageAsync(message);
         }
-        else
+    }
+
+    /// <summary>
+    /// Returns the publisher's sender, creating it on first use.
+    /// </summary>
+    private async Task<ServiceBusSender> GetSenderAsync()
+    {
+        if (_sender is not null)
+            return _sender;
+
+        await _senderLock.WaitAsync().ConfigureAwait(false);
+        try
         {
-            throw new ArgumentException("Entity should be type of IQueueMessage<TModel>");
+            _sender ??= CreateSender();
+            return _sender;
         }
+        finally
+        {
+            _senderLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Creates the sender for the queue, creating the client on first use. Internal and virtual so tests can replace it.
+    /// </summary>
+    internal virtual ServiceBusSender CreateSender()
+    {
+        _client ??= AzureServiceBusClientFactory.Create(_option, _credential);
+        return _client.CreateSender(_option.QueueName);
     }
 }

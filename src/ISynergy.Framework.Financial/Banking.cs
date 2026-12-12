@@ -20,7 +20,7 @@ public static class Banking
             return false;
         }
 
-        if (!nineCharactersLongNumber.IsInteger())
+        if (!nineCharactersLongNumber.All(char.IsAsciiDigit))
         {
             return false;
         }
@@ -37,9 +37,9 @@ public static class Banking
         NumTotal += Convert.ToInt32(nineCharactersLongNumber.Substring(7, 1)) * 2;
         NumTotal += Convert.ToInt32(nineCharactersLongNumber.Substring(8, 1)) * 1;
 
-        double CheckNum = NumTotal % 11;
+        var checkNum = NumTotal % 11;
 
-        if (CheckNum != 0) // NOSONAR
+        if (checkNum != 0)
         {
             return false;
         }

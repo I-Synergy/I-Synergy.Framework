@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 
 namespace ISynergy.Framework.Mvvm.Abstractions;
@@ -5,6 +6,7 @@ namespace ISynergy.Framework.Mvvm.Abstractions;
 /// <summary>
 /// Interface IView
 /// </summary>
+[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)]
 public interface IView : IDisposable
 {
     /// <summary>

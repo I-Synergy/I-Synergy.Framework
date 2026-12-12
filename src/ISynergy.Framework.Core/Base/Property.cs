@@ -11,8 +11,6 @@ namespace ISynergy.Framework.Core.Base;
 /// </summary>
 /// <typeparam name="T"></typeparam>
 /// <seealso cref="IProperty{T}" />
-// S3881: no finalizer on this type, so GC.SuppressFinalize() is omitted (Sonar S3971 forbids it).
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 public class Property<T> : IProperty<T>, IDisposable
 {
     /// <summary>
@@ -126,7 +124,7 @@ public class Property<T> : IProperty<T>, IDisposable
     /// <param name="value">The value.</param>
     private static void Set<TT>(ref TT storage, TT value)
     {
-        if (!Equals(storage, value))
+        if (!ObservableIdentity.AreSame(storage, value))
             storage = value;
     }
 
@@ -160,6 +158,7 @@ public class Property<T> : IProperty<T>, IDisposable
     public void Dispose()
     {
         Dispose(true);
+        GC.SuppressFinalize(this);
     }
 
     /// <summary>
@@ -172,4 +171,3 @@ public class Property<T> : IProperty<T>, IDisposable
             ValueChanged = null;
     }
 }
-#pragma warning restore S3881

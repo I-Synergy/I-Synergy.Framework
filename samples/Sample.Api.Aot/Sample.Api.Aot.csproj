@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+	<!--
+		Small ASP.NET Core API that is published with Native AOT. It uses only ISynergy.Framework.AspNetCore and the
+		framework's own minimal API features: no EF Core, no NSwag, no telemetry exporters. See readme.md.
+	-->
+	<PropertyGroup>
+		<TargetFramework>$(SampleTargetFramework)</TargetFramework>
+		<RootNamespace>Sample.Api.Aot</RootNamespace>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<PublishAot>true</PublishAot>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<!-- Full detail per warning (not collapsed to one per assembly), so the warnings can be counted per origin. -->
+		<TrimmerSingleWarn>false</TrimmerSingleWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\ISynergy.Framework.AspNetCore\ISynergy.Framework.AspNetCore.csproj" />
+	</ItemGroup>
+
+</Project>

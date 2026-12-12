@@ -4,7 +4,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:ISynergy.Framework.UI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:m="using:ISynergy.Framework.UI.Markup"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     Scrollable="False"
@@ -17,7 +16,7 @@
             RelativePanel.AlignRightWithPanel="True"
             RelativePanel.AlignTopWithPanel="True"
             Style="{StaticResource TitleTextBlockStyle}"
-            Text="{Binding Title}" />
+            Text="{x:Bind Selection.Title, Mode=OneWay}" />
         <RelativePanel
             x:Name="LayoutRoot"
             RelativePanel.AlignBottomWithPanel="True"
@@ -31,29 +30,19 @@
                 QueryIcon="Find"
                 RelativePanel.AlignLeftWithPanel="True"
                 RelativePanel.AlignRightWithPanel="True"
-                RelativePanel.AlignTopWithPanel="True">
-                <i:Interaction.Behaviors>
-                    <i:EventTriggerBehavior EventName="QuerySubmitted">
-                        <i:InvokeCommandAction Command="{Binding RefreshCommand}" CommandParameter="{Binding Text, ElementName=SearchQuery}" />
-                    </i:EventTriggerBehavior>
-                </i:Interaction.Behaviors>
-            </AutoSuggestBox>
+                RelativePanel.AlignTopWithPanel="True"
+                QuerySubmitted="SearchQuery_QuerySubmitted" />
 
             <ListView
                 x:Name="DataSummary"
                 Margin="1,4"
-                ItemsSource="{Binding Items}"
+                ItemsSource="{x:Bind ItemsAdapter}"
                 RelativePanel.Above="BottomLayout"
                 RelativePanel.AlignLeftWithPanel="True"
                 RelativePanel.AlignRightWithPanel="True"
                 RelativePanel.Below="SearchQuery"
-                SelectionMode="Single">
-                <i:Interaction.Behaviors>
-                    <i:EventTriggerBehavior EventName="DoubleTapped">
-                        <i:InvokeCommandAction Command="{Binding SelectCommand}" CommandParameter="{Binding SelectedItem}" />
-                    </i:EventTriggerBehavior>
-                </i:Interaction.Behaviors>
-            </ListView>
+                SelectionMode="Single"
+                DoubleTapped="DataSummary_DoubleTapped" />
 
             <StackPanel
                 x:Name="BottomLayout"
@@ -67,8 +56,8 @@
                     MaxWidth="{ThemeResource ContentDialogButtonMaxWidth}"
                     Margin="{ThemeResource ContentDialogButton1HostMargin}"
                     HorizontalAlignment="Right"
-                    Command="{Binding SelectCommand}"
-                    CommandParameter="{Binding SelectedItem}"
+                    Command="{x:Bind SelectCommandAdapter}"
+                    CommandParameter="{x:Bind Selection.SelectedItem, Mode=OneWay}"
                     Content="{m:LanguageResource Key=Select}" />
                 <Button
                     x:Name="Cancel_Button"
@@ -77,7 +66,7 @@
                     MaxWidth="{ThemeResource ContentDialogButtonMaxWidth}"
                     Margin="{ThemeResource ContentDialogButton2HostMargin}"
                     HorizontalAlignment="Right"
-                    Command="{Binding CancelCommand}"
+                    Command="{x:Bind CancelCommandAdapter}"
                     Content="{m:LanguageResource Key=Cancel}" />
             </StackPanel>
         </RelativePanel>

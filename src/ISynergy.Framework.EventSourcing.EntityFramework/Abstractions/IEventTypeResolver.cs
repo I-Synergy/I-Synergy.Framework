@@ -20,4 +20,14 @@ public interface IEventTypeResolver
     /// Returns the canonical string name for <paramref name="eventType"/> to be stored in the event log.
     /// </summary>
     string GetTypeName(Type eventType);
+
+    /// <summary>
+    /// Returns every name under which <paramref name="eventType"/> can be stored: the name written by
+    /// <see cref="GetTypeName"/> first, followed by the additional names that <see cref="Resolve"/> accepts for it.
+    /// </summary>
+    /// <remarks>
+    /// The default returns only <see cref="GetTypeName"/>. Implementations that accept read aliases override it so
+    /// that typed queries match rows written under any of those names.
+    /// </remarks>
+    IReadOnlyList<string> GetTypeNames(Type eventType) => [GetTypeName(eventType)];
 }

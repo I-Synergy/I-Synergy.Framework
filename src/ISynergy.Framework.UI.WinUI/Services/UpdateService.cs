@@ -14,8 +14,8 @@ internal class UpdateService : IUpdateService
     private readonly IDialogService _dialogService;
     private readonly ILanguageService _languageService;
 
-    private StoreContext? _storeContext; // NOSONAR - assigned inside #if WINDOWS, which automatic analysis does not evaluate
-    private IReadOnlyList<StorePackageUpdate>? _updates; // NOSONAR - assigned inside #if WINDOWS, which automatic analysis does not evaluate
+    private StoreContext? _storeContext;
+    private IReadOnlyList<StorePackageUpdate>? _updates;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateService" /> class.
@@ -48,7 +48,6 @@ internal class UpdateService : IUpdateService
         {
             if (_storeContext is null)
             {
-#if WINDOWS
                 if (Application.MainWindow is null)
                     return result;
                 var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(Application.MainWindow);
@@ -63,7 +62,6 @@ internal class UpdateService : IUpdateService
                 {
                     result = true;
                 }
-#endif
             }
         }
         catch (Exception)
@@ -79,7 +77,7 @@ internal class UpdateService : IUpdateService
     /// </summary>
     public async Task DownloadAndInstallUpdateAsync()
     {
-        if (_updates is not null && _updates.Count > 0) // NOSONAR
+        if (_updates is not null && _updates.Count > 0)
         {
             // Download the packages.
             if (_storeContext is not null && _storeContext.CanSilentlyDownloadStorePackageUpdates)

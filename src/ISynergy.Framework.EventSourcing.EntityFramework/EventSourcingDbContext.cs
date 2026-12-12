@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.EventSourcing.EntityFramework.Configurations;
 using ISynergy.Framework.EventSourcing.EntityFramework.Entities;
@@ -35,6 +36,8 @@ public class EventSourcingDbContext : DbContext
     /// <param name="tenantService">
     /// Provides the current tenant identifier used to scope all read queries.
     /// </param>
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible. Register the context with AddEventSourcingEntityFramework, which carries the same contract.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor requires dynamic code. Register the context with AddEventSourcingEntityFramework, which carries the same contract.")]
     public EventSourcingDbContext(DbContextOptions<EventSourcingDbContext> options, ITenantService tenantService)
         : base(options)
     {

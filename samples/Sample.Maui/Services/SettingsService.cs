@@ -1,218 +1,26 @@
 using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Abstractions.Services;
-using ISynergy.Framework.Core.Extensions;
-using ISynergy.Framework.Core.Messages;
+using ISynergy.Framework.UI.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Maui.Storage;
 using Sample.Models;
-using System.Text.Json;
 
 namespace Sample.Services;
 
-public class SettingsService : ISettingsService, IReloadable
+/// <summary>
+/// The sample's settings service. The framework's <see cref="PreferencesSettingsService{TLocalSettings, TGlobalSettings}"/>
+/// stores the settings; the sample only names its settings types. The sample's types need no JSON context of their own.
+/// </summary>
+public class SettingsService : PreferencesSettingsService<LocalSettings, GlobalSettings>
 {
-    private const string IsFirstRunKey = nameof(GlobalSettings.IsFirstRun);
-
-    private LocalSettings? _localSettings;
-    private RoamingSettings? _roamingSettings;
-    private GlobalSettings? _globalSettings;
-
-    private readonly HashSet<Type> _supportedTypes =
-    [
-        typeof(string),
-        typeof(int),
-        typeof(bool),
-        typeof(long),
-        typeof(double),
-        typeof(float),
-        typeof(DateTime),
-        typeof(DateTimeOffset)
-    ];
-
     /// <summary>
     /// Initializes a new instance of the <see cref="SettingsService"/> class.
     /// </summary>
-    public SettingsService(IMessengerService messengerService, ILogger<SettingsService> logger)
+    public SettingsService(IMessengerService messengerService, ILogger<SettingsService> logger, IPreferences preferences)
+        : base(messengerService, logger, preferences)
     {
-        logger.LogTrace("SettingsService instance created with ID: {InstanceId}", Guid.NewGuid());
-
-        _localSettings = new LocalSettings();
-        _roamingSettings = new RoamingSettings();
-        _globalSettings = new GlobalSettings();
-
-        LoadLocalSettings();
-        LoadFirstRun();
-
-        messengerService.Register<UserSignedInMessage>(this, OnUserSignedIn, keepTargetAlive: true);
     }
 
-    private async void OnUserSignedIn(UserSignedInMessage message) => await ReloadAsync();
-
-    public async Task ReloadAsync(CancellationToken cancellationToken = default)
-    {
-        LoadLocalSettings();
-        await LoadGlobalSettingsAsync(cancellationToken);
-    }
-
-    private void LoadFirstRun()
-    {
-        if (_globalSettings is not null)
-            _globalSettings.IsFirstRun = Preferences.Default.Get(IsFirstRunKey, true);
-    }
-
-    public void LoadLocalSettings()
-    {
-        try
-        {
-            var properties = _localSettings!.GetProperties();
-
-            foreach (var property in properties.EnsureNotNull())
-            {
-                var targetType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-
-                if (!Preferences.Default.ContainsKey(property.Name))
-                    continue;
-
-                var value = ReadPreferenceValue(property.Name, targetType);
-
-                if (value is null)
-                    continue;
-
-                property.SetValue(_localSettings, value);
-            }
-        }
-        catch
-        {
-            _localSettings = new LocalSettings();
-        }
-    }
-
-    private object? ReadPreferenceValue(string name, Type targetType)
-    {
-        if (!_supportedTypes.Contains(targetType))
-        {
-            var json = Preferences.Default.Get(name, default(string));
-            return !string.IsNullOrEmpty(json)
-                ? JsonSerializer.Deserialize(json, targetType)
-                : null;
-        }
-
-        return targetType switch
-        {
-            Type t when t == typeof(string) => Preferences.Default.Get(name, default(string)),
-            Type t when t == typeof(int) => Preferences.Default.Get(name, default(int)),
-            Type t when t == typeof(bool) => Preferences.Default.Get(name, default(bool)),
-            Type t when t == typeof(long) => Preferences.Default.Get(name, default(long)),
-            Type t when t == typeof(double) => Preferences.Default.Get(name, default(double)),
-            Type t when t == typeof(float) => Preferences.Default.Get(name, default(float)),
-            Type t when t == typeof(DateTime) => Preferences.Default.Get(name, default(DateTime)),
-            Type t when t == typeof(DateTimeOffset) => Preferences.Default.Get(name, default(DateTimeOffset)),
-            _ => null
-        };
-    }
-
-    public bool SaveLocalSettings()
-    {
-        try
-        {
-            var properties = _localSettings!.GetProperties();
-
-            foreach (var property in properties.EnsureNotNull())
-            {
-                var targetType = property.PropertyType;
-                var underlyingType = Nullable.GetUnderlyingType(targetType);
-
-                if (underlyingType != null)
-                    targetType = underlyingType;
-
-                var value = property.GetValue(_localSettings);
-
-                if (value is null)
-                    continue;
-
-                if (_supportedTypes.Contains(targetType))
-                {
-                    switch (targetType)
-                    {
-                        case Type t when t == typeof(string):
-                            Preferences.Default.Set(property.Name, (string)value);
-                            break;
-                        case Type t when t == typeof(int):
-                            Preferences.Default.Set(property.Name, (int)value);
-                            break;
-                        case Type t when t == typeof(bool):
-                            Preferences.Default.Set(property.Name, (bool)value);
-                            break;
-                        case Type t when t == typeof(long):
-                            Preferences.Default.Set(property.Name, (long)value);
-                            break;
-                        case Type t when t == typeof(double):
-                            Preferences.Default.Set(property.Name, (double)value);
-                            break;
-                        case Type t when t == typeof(float):
-                            Preferences.Default.Set(property.Name, (float)value);
-                            break;
-                        case Type t when t == typeof(DateTime):
-                            Preferences.Default.Set(property.Name, (DateTime)value);
-                            break;
-                        case Type t when t == typeof(DateTimeOffset):
-                            Preferences.Default.Set(property.Name, (DateTimeOffset)value);
-                            break;
-                    }
-                }
-                else
-                {
-                    var json = JsonSerializer.Serialize(value, targetType);
-                    Preferences.Default.Set(property.Name, json);
-                }
-            }
-
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    public Task LoadRoamingSettingsAsync()
-    {
-        throw new NotImplementedException();
-    }
-
-    public Task<bool> SaveRoamingSettingsAsync()
-    {
-        throw new NotImplementedException();
-    }
-
-    public Task<int> AddOrUpdateGlobalSettingsAsync(IGlobalSettings e, CancellationToken cancellationToken = default)
-    {
-        // Global settings are not stored remotely in this sample; only the first-run flag is kept on the device.
-        Preferences.Default.Set(IsFirstRunKey, e.IsFirstRun);
-        return Task.FromResult(1);
-    }
-
-    public Task LoadGlobalSettingsAsync(CancellationToken cancellationToken = default)
-    {
-        // Load settings from database
-        LoadFirstRun();
-        return Task.CompletedTask;
-    }
-
-    public T GetGlobalSetting<T>(string name, T defaultvalue) where T : IComparable<T> =>
-        _globalSettings!.GetPropertyValue(name, defaultvalue);
-
-
-    public void ClearSettings()
-    {
-        _globalSettings = null;
-        _roamingSettings = null;
-    }
-
-    public LocalSettings LocalSettings => _localSettings!;
-    public RoamingSettings RoamingSettings => _roamingSettings!;
-    public GlobalSettings GlobalSettings => _globalSettings!;
-
-    ILocalSettings ISettingsService.LocalSettings => _localSettings!;
-    IRoamingSettings ISettingsService.RoamingSettings => _roamingSettings!;
-    IGlobalSettings ISettingsService.GlobalSettings => _globalSettings!;
+    /// <inheritdoc />
+    protected override IRoamingSettings CreateRoamingSettings() => new RoamingSettings();
 }

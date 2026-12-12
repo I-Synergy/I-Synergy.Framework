@@ -24,7 +24,7 @@
 
         <c:BladeView
             x:Name="BladeDetails"
-            ItemsSource="{Binding Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            ItemsSource="{x:Bind Vm.Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
             RelativePanel.AlignBottomWithPanel="True"
             RelativePanel.AlignRightWithPanel="True"
             RelativePanel.AlignTopWithPanel="True" />

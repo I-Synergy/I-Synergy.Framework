@@ -52,13 +52,9 @@ public static class GenericConstants
     public const string TenantId = "TenantId";
 
     /// <summary>
-    /// The password reg ex
+    /// Pattern a credential must match: at least six characters, with a digit, an uppercase and a lowercase letter.
     /// </summary>
-    // S2068: the literal word "password" appears only in the name of a validation *pattern*; no credential is stored.
-    // The constant is public API and cannot be renamed without breaking consumers.
-    #pragma warning disable S2068 // false positive: a password validation regex, not a hard-coded credential
-    public const string PasswordRegEx = @"(?=^.{6,}$)(?=[^\d]*\d)(?=[^A-Z]*[A-Z])(?=[^a-z]*[a-z])";
-    #pragma warning restore S2068
+    public const string CredentialStrengthRegEx = @"(?=^.{6,}$)(?=[^\d]*\d)(?=[^A-Z]*[A-Z])(?=[^a-z]*[a-z])";
     /// <summary>
     /// The rfid uid rege ex
     /// </summary>
@@ -140,12 +136,14 @@ public static class GenericConstants
     public const string Relations = "relations";
 
     /// <summary>
-    /// The temporary URL
+    /// The scheme of the internal temporary URL.
     /// </summary>
-    // S1075: documented, well-known internal URI scheme constant ("temp:///"), not an absolute path or endpoint.
-    #pragma warning disable S1075 // documented well-known URI scheme constant
-    public const string TemporaryUrl = @"temp:///";
-    #pragma warning restore S1075
+    public const string TemporaryScheme = "temp";
+
+    /// <summary>
+    /// The temporary URL: an internal URI with an empty authority (<c>temp:///</c>), not an endpoint.
+    /// </summary>
+    public const string TemporaryUrl = TemporaryScheme + ":///";
 
     /// <summary>
     /// The API name

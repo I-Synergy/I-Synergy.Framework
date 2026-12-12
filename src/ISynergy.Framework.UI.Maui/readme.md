@@ -49,7 +49,7 @@ public static class MauiProgram
         var builder = MauiApp.CreateBuilder();
 
         builder
-            .UseMauiApp<App>()
+            .UseMauiAppForCurrentHead<App>()
             .ConfigureLogging((appBuilder, logging) =>
             {
 #if DEBUG
@@ -57,21 +57,47 @@ public static class MauiProgram
                 logging.SetMinimumLevel(LogLevel.Trace);
 #endif
             })
-            .ConfigureServices<App, AppContext, CommonServices, SettingsService, Resources>(
+            .ConfigureServices<App, Resources>()
+            .UseContext<AppContext>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes(
                 appBuilder =>
                 {
                     // Register additional services here
                     appBuilder.Services.AddScoped<IProductService, ProductService>();
-                    appBuilder.Services.AddTransient<MainViewModel>();
-                },
-                Assembly.GetExecutingAssembly(),
-                assemblyName => assemblyName.Name.StartsWith("MyApp")
+
+                    // Register every view, window and view model explicitly (see "Trimming" below)
+                    appBuilder.Services.RegisterViewModel(typeof(MainViewModel));
+                    appBuilder.Services.RegisterView(typeof(ProductListView));
+                }
             );
 
         return builder.Build();
     }
 }
 ```
+
+`UseMauiAppForCurrentHead<App>()` starts the MAUI application for the current head and also registers the
+CommunityToolkit MediaElement handlers. The framework's `LoadingView` renders a `MediaElement` for the splash
+video, so do not call `UseMauiApp<App>()` or `UseMauiCommunityToolkitMediaElement()` yourself: the analyzer
+(MCTME001) requires the toolkit call in the same method as `UseMauiApp<T>()`, which the wrapper provides.
+On Android the registration is skipped below API 26, the minimum the toolkit supports; the splash video is
+not rendered on those devices.
+
+#### Trimming: register views, windows and view models explicitly
+
+The overload of `ConfigureServices` that takes an assembly and a filter finds views, windows and view models by
+scanning assemblies at run time. **That overload does not support full trimming.** The trimmer cannot see types that
+only the scan refers to, so it removes their constructors, and a fully trimmed app fails at start, typically on the
+splash screen. Use the overload without the assembly arguments, as above, and register each `IView`, `IWindow` and
+`IViewModel` with `RegisterView`, `RegisterWindow` and `RegisterViewModel`.
+
+`ConfigureServices` registers the framework's own views, windows and view models (dialogs, selection views, blades).
+Your application registers its own. `samples/Sample.Maui/Extensions/SampleServiceCollectionExtensions.cs` lists a
+complete application, and `SampleRegistrationParityTests` shows how to check that the list matches what scanning
+would find.
 
 ### 2. Create XAML Views with ViewModels
 
@@ -307,6 +333,55 @@ The theme service supports:
 - Dynamic theme switching
 - Platform-specific customization (Windows title bar, Android status bar)
 
+### 5a. Settings Storage
+
+`PreferencesSettingsService<TLocalSettings, TGlobalSettings>` stores the settings in MAUI `IPreferences`.
+Derive from it and keep only the parts that are specific to your application:
+
+```csharp
+public class SettingsService : PreferencesSettingsService<LocalSettings, GlobalSettings>
+{
+    public SettingsService(IMessengerService messengerService, ILogger<SettingsService> logger, IPreferences preferences)
+        : base(messengerService, logger, preferences)
+    {
+    }
+
+    // Optional: return the application's own roaming settings. The default is an empty object.
+    protected override IRoamingSettings CreateRoamingSettings() => new RoamingSettings();
+}
+```
+
+Register it as the settings service in `ConfigureServices<...>` as before. The base class:
+
+- stores each public read-write property of `LocalSettings` under its property name; read-only properties are not stored;
+- stores `bool`, `int`, `long`, `double`, `float`, `string`, `DateTime`, `DateTimeOffset` and their nullable forms as native preference values, and every other type as JSON;
+- supports `List<string>` and the `Themes` enum without any setup, because the framework supplies their metadata;
+- reloads the local settings when `UserSignedInMessage` is published;
+- stores the first-run flag of `GlobalSettings` (`IsFirstRun`), and clears the global and roaming settings in `ClearSettings`.
+
+**Application types.** JSON types come from source-generated metadata only, so an application that stores its own types
+passes its `JsonSerializerContext` to the base constructor:
+
+```csharp
+[JsonSerializable(typeof(ServerInfo))]
+public partial class AppJsonContext : JsonSerializerContext;
+
+public SettingsService(IMessengerService messengerService, ILogger<SettingsService> logger, IPreferences preferences)
+    : base(messengerService, logger, preferences, AppJsonContext.Default)
+{
+}
+```
+
+To supply a single `JsonTypeInfo` instead, override `ResolveJsonTypeInfo(Type)` and return it for that type.
+
+**Failures.** Each setting is read and written on its own. A setting whose stored value cannot be read keeps its default and
+is logged with its name; the other settings still load. A setting whose type has no metadata, or that cannot be written, is
+logged with its name; the other settings still save, and `SaveLocalSettings` returns `false`. A null value is not written,
+so the stored value stays.
+
+**Tests.** The preferences are injected (`IPreferences`), so a test can pass an in-memory store and run without a MAUI app.
+When no store is passed, `Preferences.Default` is used.
+
 ### 6. Use Custom Controls
 
 #### NavigationMenu
@@ -464,6 +539,17 @@ Theme colors are automatically applied to Android status bar and action bar.
 ### iOS/macOS Integration
 
 Native navigation bar and status bar colors are synchronized with theme.
+
+## Enum Descriptions
+
+`EnumToStringConverter` and `EnumToDescriptionConverter` reach the enum as `System.Enum` and show its `LocalizedDescription`
+only for enum types registered with `EnumTypeRegistry.Register<TEnum>()` (namespace `ISynergy.Framework.Core.Utilities`).
+Register each such enum once at startup. The smoke app checks this under Native AOT, and `Core.Tests` checks it on JIT.
+An unregistered enum shows its member name, with no warning. `Themes` is registered by the framework.
+
+```csharp
+EnumTypeRegistry.Register<OrderStatus>();
+```
 
 ## Value Converters
 
@@ -703,6 +789,72 @@ The framework automatically configures multiple fonts:
 - **Microsoft.Extensions.DependencyInjection** - DI container
 - **Microsoft.Extensions.Configuration.Json** - Configuration
 - **SkiaSharp** - 2D graphics
+
+## Trimming Support
+
+Trimming support is claimed only for what has been published with `TrimMode=full` and run successfully. The evidence is the
+trim smoke app `tests/ISynergy.Framework.UI.Maui.TrimSmokeTests`, which runs the shared scenarios trimmed and untrimmed, and
+`scripts/Invoke-TrimSmoke.ps1`, which publishes, checks and runs it.
+
+| Platform | Configuration | Status |
+|---|---|---|
+| Windows | `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained, `TrimMode=full` | **Verified locally** (2026-12-04): trimmed run 39/39 scenarios, exit 0; untrimmed control 39/39; 0 ILLink warnings from our assemblies (1 MAUI-internal warning, below). Not re-run on the final code (2026-12-05) |
+| Windows | `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained, `PublishAot=true` | **Verified locally** on the final code: Native AOT run 44/44 scenarios, exit 0; one MAUI-internal ILC warning, `IL2070` (below). Not marked `IsAotCompatible`; see [Native AOT Support](#native-aot-support) |
+| Windows | `net10.0-windows10.0.26100.0` | Not tested |
+| Android | `net11.0-android` | **Unverified**: not built, published or run by this repository's verification |
+| iOS | `net11.0-ios` | **Unverified**: not built, published or run by this repository's verification |
+| Mac Catalyst | `net11.0-maccatalyst` | **Unverified**: not built, published or run by this repository's verification |
+
+Microsoft's trimming documentation covers Android, iOS and Mac Catalyst. It does not cover trimming on Windows, so the Windows
+row rests on the run above, not on Microsoft's documentation.
+
+Versions used for the verified Windows run (read from the smoke app's resolved packages): .NET SDK 11.0.100 (`global.json`),
+Microsoft.Maui.Controls 11.0.0, Microsoft.WindowsAppSDK 2.5.1 (pulled in by MAUI), Microsoft.Windows.SDK.BuildTools
+10.0.28000.2705. The CI job `trim-smoke` in `.github/workflows/ci.yml` runs the same script on a Windows runner. **CI has not
+yet run green**, so it is not evidence of support yet. Run the verification locally with:
+
+```powershell
+pwsh -NoProfile -File scripts/Invoke-TrimSmoke.ps1 -Head Maui
+```
+
+Known warning from MAUI's own code: the trimmer reports `IL2070` in `MauiItemsView.DragDrop` (MAUI's `CollectionView`
+drag-and-drop), and the Native AOT compiler reports the same `IL2070`. It is not from this library. The smoke scenarios do not exercise drag-and-drop, so an application that uses
+it must test that path itself.
+
+Requirements for a trimmed app that uses this library:
+
+- **Register views, windows and view models explicitly.** The `ConfigureServices` overload that takes an assembly and a filter
+  scans assemblies and **does not support full trimming**. Use the overload without the assembly arguments (see above).
+- **Do not use the `{OnPlatform ...}` and `{OnIdiom ...}` markup extensions** in XAML that a trimmed app loads. Full trimming
+  removes them. Use the element form (`<OnPlatform x:TypeArguments="...">`, `<OnIdiom ...>`) or `x:Static` values. The library's
+  own XAML has been converted.
+- **Every binding needs `x:DataType`.** Full trimming turns compiled bindings on by default. String-path bindings and
+  `LoadFromXaml` are removed by the trimmer.
+- **Unpackaged self-contained apps** need the Windows App SDK runtime bundled (`WindowsAppSDKSelfContained=true`, as the smoke
+  app sets it).
+- **Third-party controls and packages** can produce trim warnings in their own assemblies. They are not from this library, but
+  a trimmed app that uses them must be run to confirm it still works.
+- **Do not switch between trimmed and untrimmed publishes in the same `obj` folder.** The second publish reuses stale
+  intermediate output and produces a broken build. Clean `obj` (or publish into a separate build tree) between the two.
+
+What the 39 scenarios of the 2026-12-04 trimmed run exercise (the final Native AOT run has 44 scenarios): the DI bootstrap and service resolution (navigation and dialog services are resolved, not run),
+view and window resolution by name, enum helpers, converters (including `ConvertBack` returning `UnsetValue`), `FindResource`,
+localisation (the `GetString` and `LocalizedStrings` markup extensions, with a culture change), the library's generic styles,
+the default dialog template, live views and windows (selection views, `NoteWindow`, `TabbedView`, `ImageBrowser`,
+`ErrorPresenter`, `BusyIndicator`), the dynamic theme dictionary and JSON preferences. They do not open every page or dialog of
+an application, and they do not exercise every control.
+
+## Native AOT Support
+
+Native AOT is verified for one configuration: `net11.0-windows10.0.26100.0`, `win-x64`, unpackaged, self-contained,
+`PublishAot=true`. The smoke app's 44 scenarios pass as a native binary (exit 0) on the final code, with the one MAUI-internal warning above.
+Android, iOS and Mac Catalyst Native AOT are **unverified**. The head is **not** marked `IsAotCompatible`, and the library
+makes no blanket Native AOT claim: the framework still carries trim and AOT suppressions (see
+`docs/AOT-READINESS-REVIEW.md`). net10.0 is not verified.
+
+- The `EnumCollection` markup extension failed under Native AOT before the `ISynergy.Framework.Core` enum helpers were made
+  AOT-safe. It passes in the smoke run now, and apps need no change for it.
+- The trimming requirements above apply to a Native AOT app as well.
 
 ## Platform Requirements
 

@@ -1,6 +1,7 @@
 using ISynergy.Framework.Core.Abstractions.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -93,13 +94,15 @@ public class ServiceCollectionExtensionsTests
                     .ConfigureServices(services =>
                     {
                         services.AddRouting();
+                        services.AddAuthentication();
                         services.AddMultiTenancyIntegration();
                     })
                     .Configure(app =>
                     {
                         app.UseRouting();
+                        app.UseAuthentication();
                         app.UseMultiTenancyMiddleware();
-                        app.UseEndpoints(e => e.MapGet("/ping", () => "pong"));
+                        app.UseEndpoints(e => e.MapGet("/ping", (RequestDelegate)(context => context.Response.WriteAsync("pong", TestContext.CancellationToken))));
                     });
             })
             .StartAsync(TestContext.CancellationToken);
@@ -123,18 +126,20 @@ public class ServiceCollectionExtensionsTests
                     .ConfigureServices(services =>
                     {
                         services.AddRouting();
+                        services.AddAuthentication();
                         services.AddMultiTenancyIntegration();
                     })
                     .Configure(app =>
                     {
                         app.UseRouting();
+                        app.UseAuthentication();
                         app.UseMultiTenancyMiddleware();
                         app.Use(async (_, next) =>
                         {
                             nextInvoked = true;
                             await next();
                         });
-                        app.UseEndpoints(e => e.MapGet("/", () => string.Empty));
+                        app.UseEndpoints(e => e.MapGet("/", (RequestDelegate)(_ => Task.CompletedTask)));
                     });
             })
             .StartAsync(TestContext.CancellationToken);

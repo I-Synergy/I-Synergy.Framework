@@ -104,8 +104,7 @@ public static class OrderEndpoints
         }
 
         // 2. Hot orders not yet snapshotted — read from their OrderPlaced event (single query).
-        var placedTypeName = typeof(OrderPlaced).FullName!;
-        var hotEvents = await store.GetEventsByTypeAsync(placedTypeName, cancellationToken: cancellationToken);
+        var hotEvents = await store.GetEventsByTypeAsync<OrderPlaced>(cancellationToken: cancellationToken);
 
         foreach (var ev in hotEvents)
         {

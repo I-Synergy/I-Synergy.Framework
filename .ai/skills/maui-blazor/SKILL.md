@@ -37,7 +37,12 @@ builder
     {
         colors.Add("#512BD4");
     })
-    .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, global::{ApplicationName}.Resources.Properties.Resources>(
+    .ConfigureServices<App, global::{ApplicationName}.Resources.Properties.Resources>()
+    .UseContext<Context>()
+    .UseCommonServices<CommonServices>()
+    .UseExceptionHandler<ExceptionHandlerService>()
+    .UseSettings<SettingsService>()
+    .RegisterTypes(
         appBuilder =>
         {
             appBuilder.Add{ApplicationName}ApiServices();
@@ -48,7 +53,7 @@ builder
 ```
 
 - `UseMauiAppForCurrentHead<App>()` is the entry point for every MAUI head. `UseMauiApp<App>()` is not used.
-- `ConfigureServices` takes six type arguments in this order: the application, the context, the common services, the exception handler, the settings service, and the resource class. The callback receives the host builder, so the shared layer and the device store register there.
+- `ConfigureServices<App, Resources>()` takes the application and the resource class. `UseContext`, `UseCommonServices`, `UseExceptionHandler` and `UseSettings` each take one type argument, and `RegisterTypes` ends the chain. The `RegisterTypes` callback receives the host builder, so the shared layer and the device store register there.
 - `UseFonts` registers the fonts the framework ships. The sample adds none of its own, so the callback is empty. Add a font with `fonts.AddFont("file.ttf", "alias")` only when the application ships one.
 - The assembly filter limits framework discovery to the application's own namespace.
 

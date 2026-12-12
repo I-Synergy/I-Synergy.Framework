@@ -70,10 +70,9 @@ public class LanguageExtensionsTests
         // Should NOT throw — these are safe no-ops
         "".SetLocalizationLanguage();
 
-        // Test with null — pass via nullable variable to avoid CS8600/CS8625
-#pragma warning disable CS8600, CS8625
-        ((string)null).SetLocalizationLanguage();
-#pragma warning restore CS8600, CS8625
+        // Test with null — the extension treats it as a safe no-op
+        string? nullName = null;
+        nullName!.SetLocalizationLanguage();
 
         // At minimum, no exception was thrown — verify culture is set (cleanup runs after)
         Assert.IsNotNull(CultureInfo.DefaultThreadCurrentCulture);

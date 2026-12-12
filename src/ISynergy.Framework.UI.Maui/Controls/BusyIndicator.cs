@@ -12,7 +12,6 @@ public partial class BusyIndicator : ContentView
     private readonly ActivityIndicator _activityIndicator;
     private readonly StackLayout _stackLayout;
     private readonly Grid _overlayBackground;
-    private readonly Grid _rootGrid; // NOSONAR
 
     /// <summary>
     /// Bindable property for ShowOverlay.
@@ -135,11 +134,11 @@ public partial class BusyIndicator : ContentView
         _overlayBackground.SetDynamicResource(Grid.BackgroundColorProperty, "Tertiary");
 
         // Create root grid with overlay and indicator
-        _rootGrid = new Grid();
-        _rootGrid.Children.Add(_overlayBackground);
-        _rootGrid.Children.Add(_stackLayout);
+        var rootGrid = new Grid();
+        rootGrid.Children.Add(_overlayBackground);
+        rootGrid.Children.Add(_stackLayout);
 
-        Content = _rootGrid;
+        Content = rootGrid;
 
         BindToBusyService();
     }
@@ -152,15 +151,15 @@ public partial class BusyIndicator : ContentView
         IBusyService busyService = IPlatformApplication.Current!.Services.GetRequiredService<IBusyService>();
 
         _messageLabel.BindingContext = busyService;
-        _messageLabel.SetBinding(Label.TextProperty, new Binding(nameof(IBusyService.BusyMessage), BindingMode.OneWay));
-        _messageLabel.SetBinding(Label.IsVisibleProperty, new Binding(nameof(IBusyService.IsBusy), BindingMode.OneWay));
+        _messageLabel.SetBinding(Label.TextProperty, static (IBusyService service) => service.BusyMessage, BindingMode.OneWay);
+        _messageLabel.SetBinding(Label.IsVisibleProperty, static (IBusyService service) => service.IsBusy, BindingMode.OneWay);
 
         _activityIndicator.BindingContext = busyService;
-        _activityIndicator.SetBinding(ActivityIndicator.IsRunningProperty, new Binding(nameof(IBusyService.IsBusy), BindingMode.OneWay));
+        _activityIndicator.SetBinding(ActivityIndicator.IsRunningProperty, static (IBusyService service) => service.IsBusy, BindingMode.OneWay);
 
         // Bind the root visibility to busy state
         this.BindingContext = busyService;
-        this.SetBinding(IsVisibleProperty, new Binding(nameof(IBusyService.IsBusy), BindingMode.OneWay));
+        this.SetBinding(IsVisibleProperty, static (IBusyService service) => service.IsBusy, BindingMode.OneWay);
     }
 
     /// <summary>

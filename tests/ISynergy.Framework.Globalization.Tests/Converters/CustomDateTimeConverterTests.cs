@@ -1,10 +1,13 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace ISynergy.Framework.Globalization.Converters;
 
 [TestClass()]
+[RequiresUnreferencedCode("The converters are exercised through the reflection-based System.Text.Json serializer.")]
+[RequiresDynamicCode("The converters are exercised through the reflection-based System.Text.Json serializer.")]
 public class CustomDateTimeConverterTests
 {
     private readonly DateTime _dateUnspecified;

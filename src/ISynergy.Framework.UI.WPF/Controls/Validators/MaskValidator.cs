@@ -141,7 +141,7 @@ public static class MaskValidator
         textBox.GotFocus -= Textbox_GotFocus;
         textBox.Loaded += Textbox_Loaded;
 
-        Textbox_Loaded(textBox, new RoutedEventArgs()); // NOSONAR
+        Textbox_Loaded(textBox, new RoutedEventArgs());
     }
 
     private static void Textbox_Loaded(object sender, RoutedEventArgs e)

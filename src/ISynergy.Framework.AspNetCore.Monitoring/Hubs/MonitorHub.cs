@@ -1,28 +1,36 @@
+using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.MessageBus.Models;
 using ISynergy.Framework.Monitoring.Enumerations;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ISynergy.Framework.AspNetCore.Monitoring.Hubs;
 
 /// <summary>
 /// Monitor hub class.
 /// </summary>
-[Authorize(AuthenticationSchemes = "OpenIddict.Validation.AspNetCore")]
+/// <remarks>
+/// The hub does not declare an authentication scheme: <c>UseMonitorSignalR()</c> requires the scheme configured in
+/// <see cref="MonitorSignalROptions.AuthenticationScheme"/> when the hub is mapped. A connection that is not
+/// authenticated is aborted here as well, so a hub mapped without that requirement still refuses anonymous clients.
+/// </remarks>
 public class MonitorHub : Hub
 {
     private readonly ILogger _logger;
+    private readonly MonitorSignalROptions _options;
 
     /// <summary>
     /// Constructor of MonitorHub.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    public MonitorHub(ILogger<MonitorHub> logger)
+    /// <param name="options">The monitor hub options.</param>
+    public MonitorHub(ILogger<MonitorHub> logger, IOptions<MonitorSignalROptions> options)
     {
         _logger = logger;
+        _options = options.Value;
     }
 
     /// <summary>
@@ -35,17 +43,23 @@ public class MonitorHub : Hub
     /// <returns>A <see cref="T:System.Threading.Tasks.Task" /> that represents the asynchronous connect.</returns>
     public override async Task OnConnectedAsync()
     {
-        _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
-
         Argument.IsNotNull(Context);
         Argument.IsNotNull(Context.User);
 
-        var accountId = Context.User.GetTenantId();
+        _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
+
+        if (!IsAuthenticated())
+        {
+            Context.Abort();
+            return;
+        }
+
+        var accountId = Context.User.GetSingleClaimAsGuid(_options.TenantIdClaimType);
         var userId = Context.User.GetUserId();
         var userName = Context.User.GetUsername();
 
         // add user to own Group
-        await Groups.AddToGroupAsync(Context.ConnectionId, userId.ToString());
+        await Groups.AddToGroupAsync(Context.ConnectionId, userId);
         // add user to Account Group
         await Groups.AddToGroupAsync(Context.ConnectionId, accountId.ToString());
 
@@ -61,21 +75,27 @@ public class MonitorHub : Hub
     /// <returns>A Task representing the asynchronous operation.</returns>
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        _logger.LogInformation("Client disconnected: {ConnectionId}", Context.ConnectionId);
-
         Argument.IsNotNull(Context);
         Argument.IsNotNull(Context.User);
 
-        var accountId = Context.User.GetTenantId();
-        var userId = Context.User.GetTenantId();
+        _logger.LogInformation("Client disconnected: {ConnectionId}", Context.ConnectionId);
+
+        // A connection that was aborted before it was authenticated joined no group.
+        if (!IsAuthenticated())
+            return;
+
+        var accountId = Context.User.GetSingleClaimAsGuid(_options.TenantIdClaimType);
+        var userId = Context.User.GetUserId();
         var userName = Context.User.GetUsername();
 
         // remove user own Group
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, userId.ToString());
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, userId);
         // remove user from Account Group
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, accountId.ToString());
 
         await Clients.OthersInGroup(accountId.ToString()).SendAsync(nameof(MonitorEvents.Disconnected),
             new HubMessage<string>(accountId.ToString(), MonitorEvents.Disconnected.ToString(), userName));
     }
+
+    private bool IsAuthenticated() => Context.User?.Identity?.IsAuthenticated == true;
 }

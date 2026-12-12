@@ -51,22 +51,16 @@
     <x:Double x:Key="DialogTitleFontSize">18</x:Double>
 
     <ControlTemplate x:Key="DefaultDialogTemplate">
-        <Border
+        <controls:TemplatedParentSizedBorder
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
-            HeightRequest="{TemplateBinding HeightRequest}"
             HorizontalOptions="Center"
-            MaximumHeightRequest="{TemplateBinding MaximumHeightRequest}"
-            MaximumWidthRequest="{TemplateBinding MaximumWidthRequest}"
-            MinimumHeightRequest="{TemplateBinding MinimumHeightRequest}"
-            MinimumWidthRequest="{TemplateBinding MinimumWidthRequest}"
-            VerticalOptions="Center"
-            WidthRequest="{TemplateBinding WidthRequest}">
-            <Border.StrokeShape>
+            VerticalOptions="Center">
+            <controls:TemplatedParentSizedBorder.StrokeShape>
                 <RoundRectangle CornerRadius="{DynamicResource DefaultCornerRadius}" />
-            </Border.StrokeShape>
+            </controls:TemplatedParentSizedBorder.StrokeShape>
             <Grid Margin="10" x:DataType="vm:IDialogViewModel">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -98,26 +92,20 @@
                     </HorizontalStackLayout>
                 </Grid>
             </Grid>
-        </Border>
+        </controls:TemplatedParentSizedBorder>
     </ControlTemplate>
 
     <ControlTemplate x:Key="DefaultSingleSelectionDialogTemplate">
-        <Border
+        <controls:TemplatedParentSizedBorder
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
-            HeightRequest="{TemplateBinding HeightRequest}"
             HorizontalOptions="Center"
-            MaximumHeightRequest="{TemplateBinding MaximumHeightRequest}"
-            MaximumWidthRequest="{TemplateBinding MaximumWidthRequest}"
-            MinimumHeightRequest="{TemplateBinding MinimumHeightRequest}"
-            MinimumWidthRequest="{TemplateBinding MinimumWidthRequest}"
-            VerticalOptions="Center"
-            WidthRequest="{TemplateBinding WidthRequest}">
-            <Border.StrokeShape>
+            VerticalOptions="Center">
+            <controls:TemplatedParentSizedBorder.StrokeShape>
                 <RoundRectangle CornerRadius="{DynamicResource DefaultCornerRadius}" />
-            </Border.StrokeShape>
+            </controls:TemplatedParentSizedBorder.StrokeShape>
             <Grid Margin="10" x:DataType="vm:ISelectionViewModel">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -149,26 +137,20 @@
                     </HorizontalStackLayout>
                 </Grid>
             </Grid>
-        </Border>
+        </controls:TemplatedParentSizedBorder>
     </ControlTemplate>
 
     <ControlTemplate x:Key="DefaultSelectionDialogTemplate">
-        <Border
+        <controls:TemplatedParentSizedBorder
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
-            HeightRequest="{TemplateBinding HeightRequest}"
             HorizontalOptions="Center"
-            MaximumHeightRequest="{TemplateBinding MaximumHeightRequest}"
-            MaximumWidthRequest="{TemplateBinding MaximumWidthRequest}"
-            MinimumHeightRequest="{TemplateBinding MinimumHeightRequest}"
-            MinimumWidthRequest="{TemplateBinding MinimumWidthRequest}"
-            VerticalOptions="Center"
-            WidthRequest="{TemplateBinding WidthRequest}">
-            <Border.StrokeShape>
+            VerticalOptions="Center">
+            <controls:TemplatedParentSizedBorder.StrokeShape>
                 <RoundRectangle CornerRadius="{DynamicResource DefaultCornerRadius}" />
-            </Border.StrokeShape>
+            </controls:TemplatedParentSizedBorder.StrokeShape>
             <Grid Margin="10" x:DataType="vm:ISelectionViewModel">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -200,30 +182,24 @@
                     </HorizontalStackLayout>
                 </Grid>
             </Grid>
-        </Border>
+        </controls:TemplatedParentSizedBorder>
     </ControlTemplate>
 
     <ControlTemplate x:Key="DefaultCleanDialogTemplate">
-        <Border
+        <controls:TemplatedParentSizedBorder
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
-            HeightRequest="{TemplateBinding HeightRequest}"
             HorizontalOptions="Center"
-            MaximumHeightRequest="{TemplateBinding MaximumHeightRequest}"
-            MaximumWidthRequest="{TemplateBinding MaximumWidthRequest}"
-            MinimumHeightRequest="{TemplateBinding MinimumHeightRequest}"
-            MinimumWidthRequest="{TemplateBinding MinimumWidthRequest}"
-            VerticalOptions="Center"
-            WidthRequest="{TemplateBinding WidthRequest}">
-            <Border.StrokeShape>
+            VerticalOptions="Center">
+            <controls:TemplatedParentSizedBorder.StrokeShape>
                 <RoundRectangle CornerRadius="{DynamicResource DefaultCornerRadius}" />
-            </Border.StrokeShape>
+            </controls:TemplatedParentSizedBorder.StrokeShape>
 
             <Grid Margin="10">
                 <ContentPresenter Margin="{DynamicResource DefaultMargin}" />
             </Grid>
-        </Border>
+        </controls:TemplatedParentSizedBorder>
     </ControlTemplate>
 </ResourceDictionary>

@@ -5,6 +5,7 @@
 		<PackageId>I-Synergy.Framework.IO</PackageId>
 		<Description>I-Synergy IO Framework</Description>
 		<PackageTags>I-Synergy, Framework, IO</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 	</PropertyGroup>
 
 	<ItemGroup>

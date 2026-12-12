@@ -8,7 +8,6 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Windows.ApplicationModel.Activation;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI.Extensions;
 
@@ -149,7 +148,7 @@ public static partial class AppWindowExtensions
     public static MauiAppBuilder ConfigureActivationHandlers(this MauiAppBuilder builder,
         Action<string[]> defaultAction,
         Action<ProtocolActivatedEventArgs> protocolAction,
-        Action<LaunchActivatedEventArgs> launchAction) // NOSONAR
+        Action<LaunchActivatedEventArgs> launchAction)
     {
         // Store callbacks — invoked directly by OnAppInstanceActivated when a
         // redirected activation arrives at the first instance.
@@ -171,7 +170,7 @@ public static partial class AppWindowExtensions
     /// can run simultaneously.
     /// </para>
     /// </summary>
-    public static MauiAppBuilder ConfigureSingleInstance(this MauiAppBuilder builder) // NOSONAR
+    public static MauiAppBuilder ConfigureSingleInstance(this MauiAppBuilder builder)
     {
         builder.ConfigureLifecycleEvents(configureDelegate =>
         {

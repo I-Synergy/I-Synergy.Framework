@@ -301,13 +301,12 @@ public class AggregateRootTests
     // -------------------------------------------------------------------------
 
     [TestMethod]
-    public void GetSnapshotData_DefaultImplementation_ReturnsEmptyJson()
+    public void GetSnapshotData_DefaultImplementation_ThrowsNotSupported()
     {
+        // An aggregate without an override cannot be archived: its state would be lost with the events.
         var aggregate = new OrderAggregate();
 
-        var data = aggregate.GetSnapshotData();
-
-        Assert.AreEqual("{}", data);
+        Assert.ThrowsExactly<NotSupportedException>(() => aggregate.GetSnapshotData());
     }
 
     // -------------------------------------------------------------------------

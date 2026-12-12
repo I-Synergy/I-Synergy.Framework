@@ -1,5 +1,7 @@
+using Microsoft.Maui.Controls.Xaml;
 using ISynergy.Framework.Globalization.Services;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.UI.Markup;
 
@@ -21,6 +23,7 @@ namespace ISynergy.Framework.UI.Markup;
 /// </remarks>
 [Bindable(BindableSupport.Yes)]
 [ContentProperty(nameof(Key))]
+[AcceptEmptyServiceProvider]
 public class LocalizedStringsExtension : IMarkupExtension<BindingBase>
 {
     /// <summary>
@@ -33,6 +36,7 @@ public class LocalizedStringsExtension : IMarkupExtension<BindingBase>
     {
     }
 
+    [SetsRequiredMembers]
     public LocalizedStringsExtension(string key)
     {
         Key = key;
@@ -46,14 +50,12 @@ public class LocalizedStringsExtension : IMarkupExtension<BindingBase>
     /// <returns>A <see cref="Binding"/> configured for live localization updates.</returns>
     public BindingBase ProvideValue(IServiceProvider serviceProvider)
     {
-        // A string indexer is addressed as "[key]" in a binding path (not "Item[key]").
-        // LocalizedStrings raises PropertyChanged("Item[]"), which refreshes every indexer binding.
-        return new Binding
-        {
-            Source = LocalizedStrings.Default,
-            Path = $"[{Key}]",
-            Mode = BindingMode.OneWay
-        };
+        // A compiled binding to a per-key entry: a string indexer path such as "[key]" would be resolved by reflection
+        // and removed by the trimmer. The entry raises PropertyChanged when LocalizedStrings is refreshed.
+        return BindingBase.Create(
+            static (LocalizedStringEntry entry) => entry.Value,
+            mode: BindingMode.OneWay,
+            source: LocalizedStringEntry.For(Key));
     }
 
     object IMarkupExtension.ProvideValue(IServiceProvider serviceProvider) =>

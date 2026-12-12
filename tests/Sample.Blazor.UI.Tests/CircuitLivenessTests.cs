@@ -1,4 +1,3 @@
-#pragma warning disable SYSLIB1045 // test-local regexes do not benefit from source generation
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
@@ -21,7 +20,7 @@ namespace Sample.Blazor.UI.Tests;
 /// </para>
 /// </summary>
 [TestClass]
-public class CircuitLivenessTests : SamplePageTest
+public partial class CircuitLivenessTests : SamplePageTest
 {
     /// <summary>How long the re-render is given; a dead circuit never produces one, so this expires.</summary>
     private const int LivenessTimeoutMs = 10_000;
@@ -147,11 +146,14 @@ public class CircuitLivenessTests : SamplePageTest
     private static async Task<int> ReadCounterAsync(ILocator counter, string context)
     {
         var text = (await counter.InnerTextAsync()).Trim();
-        var match = Regex.Match(text, @"Current count:\s*(?<value>-?\d+)");
+        var match = CurrentCountRegex().Match(text);
         Assert.IsTrue(match.Success, $"{context}: could not parse a counter value out of '{text}'.");
 
         return int.Parse(match.Groups["value"].Value, CultureInfo.InvariantCulture);
     }
+
+    [GeneratedRegex(@"Current count:\s*(?<value>-?\d+)")]
+    private static partial Regex CurrentCountRegex();
 
     /// <summary>Records what the page looks like after a failed liveness check without replacing the failure.</summary>
     private async Task TryLogLivenessStateAsync(string context, ILocator counter, int before)

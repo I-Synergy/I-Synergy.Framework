@@ -44,9 +44,12 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 // Configure I-Synergy Framework services
-builder.Services.ConfigureServices<AppContext, CommonServices, SettingsService, Resources>(
-    builder.Configuration,
-    InfoService.Default,
+builder.Services.ConfigureServices<Resources>(builder.Configuration, InfoService.Default)
+    .UseContext<AppContext>()
+    .UseCommonServices<CommonServices>()
+    .UseExceptionHandler<ExceptionHandlerService>()
+    .UseSettings<SettingsService>()
+    .RegisterTypes(
     services =>
     {
         // Register additional services

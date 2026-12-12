@@ -5,6 +5,7 @@ using ISynergy.Framework.Mathematics.Distances;
 using ISynergy.Framework.Mathematics.Distances.Base;
 using ISynergy.Framework.Mathematics.Matrices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.Common;
 [TestClass]
@@ -460,6 +461,7 @@ public class DistanceTest
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void getdistance_test()
     {
         #region doc_getdistance

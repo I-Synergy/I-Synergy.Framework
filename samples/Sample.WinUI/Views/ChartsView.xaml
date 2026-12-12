@@ -23,7 +23,7 @@
             Grid.Column="0"
             Margin="2"
             Header="Categories with the least demand"
-            ItemsSource="{Binding CategoriesWithLeastDemand}"
+            ItemsSource="{x:Bind Vm.CategoriesWithLeastDemand, Mode=OneWay}"
             ShowDataLabels="True"
             XBindingPath="Description"
             YBindingPath="Value">
@@ -54,7 +54,7 @@
             </charts:SfCartesianChart.ZoomPanBehavior>
 
             <charts:ColumnSeries
-                ItemsSource="{Binding OperationBudget}"
+                ItemsSource="{x:Bind Vm.OperationBudget, Mode=OneWay}"
                 ShowDataLabels="True"
                 XBindingPath="Description"
                 YBindingPath="Value">

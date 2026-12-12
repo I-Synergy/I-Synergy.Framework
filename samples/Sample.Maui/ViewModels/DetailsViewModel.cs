@@ -19,13 +19,25 @@ public partial class DetailsViewModel : ViewModelBladeView<TestItem>
     public DetailsViewModel(
         ICommonServices commonServices,
         IBladeService bladeService,
-        ILogger<DetailsViewModel> logger)
-        : base(commonServices, logger)
+        ILogger<ViewModelBladeView<TestItem>> logger)
+        : base(commonServices, logger, CloneItem)
     {
         _bladeService = bladeService;
 
         Title = "Blades";
     }
+
+    /// <summary>
+    /// Copies the selected item for the edit command. Explicit copy instead of reflection-based JSON cloning, so the
+    /// view model trims safely. The data properties are copied; the item's command properties are never set by this
+    /// sample, so a JSON copy would not carry them either.
+    /// </summary>
+    private static TestItem CloneItem(TestItem item) =>
+        new()
+        {
+            Id = item.Id,
+            Description = item.Description
+        };
 
     public override Task AddAsync()
     {

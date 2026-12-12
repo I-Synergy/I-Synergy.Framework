@@ -6,9 +6,7 @@ using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 namespace ISynergy.Framework.UI.Controls;
 
 [Lifetime(Lifetimes.Singleton)]
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 public abstract class View : ContentPage, IView
-#pragma warning restore S3881
 {
     private IServiceScope? _viewModelScope;
 
@@ -46,7 +44,7 @@ public abstract class View : ContentPage, IView
     /// Initializes a new instance of the view class.
     /// </summary>
     /// <param name="viewModelType"></param>
-    protected View(Type viewModelType) // NOSONAR
+    protected View(Type viewModelType)
     : this()
     {
         Argument.IsNotNull(viewModelType);
@@ -124,6 +122,7 @@ public abstract class View : ContentPage, IView
     public void Dispose()
     {
         Dispose(true);
+        GC.SuppressFinalize(this);
     }
 
     // The bulk of the clean-up code is implemented in Dispose(bool)

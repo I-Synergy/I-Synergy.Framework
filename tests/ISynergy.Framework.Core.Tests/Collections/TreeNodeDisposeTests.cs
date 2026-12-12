@@ -10,6 +10,8 @@ namespace ISynergy.Framework.Core.Collections;
 [TestClass]
 public class TreeNodeDisposeTests
 {
+    private static readonly string[] ExpectedRootLog = ["root"];
+
     private static readonly string[] ChildBeforeRoot = ["child", "root"];
     private static readonly string[] RootBeforeChild = ["root", "child"];
     private static readonly string[] ChildrenBeforeRoot = ["child1", "child2", "root"];
@@ -119,9 +121,21 @@ public class TreeNodeDisposeTests
 
         root.Dispose();
 
-        // Children remain (never disposed) because Data is not IDisposable.
-        Assert.HasCount(1, root.Children);
-        Assert.AreSame(child, root.Children[0]);
+        // Data is not IDisposable, so the child is not traversed and is not disposed.
+        Assert.IsFalse(child.IsDisposed);
+        Assert.IsTrue(root.IsDisposed);
     }
 
+
+    [TestMethod]
+    public void Dispose_CalledTwice_DisposesModelOnlyOnce()
+    {
+        var log = new List<string>();
+        var root = new TreeNode<Guid, DisposableModel>(new DisposableModel("root", log));
+
+        root.Dispose();
+        root.Dispose();
+
+        Assert.AreSequenceEqual(ExpectedRootLog, log);
+    }
 }

@@ -23,7 +23,7 @@ public static class ServiceCollectionExtensions
         where TImplementation : class, IPublisherServiceBus<TQueueMessage>
     {
         _self.TryAddSingleton<TImplementation>();
-        _self.TryAddSingleton<IPublisherServiceBus<TQueueMessage>, TImplementation>();
+        _self.TryAddSingleton<IPublisherServiceBus<TQueueMessage>>(sp => sp.GetRequiredService<TImplementation>());
 
         return _self;
     }
@@ -63,12 +63,12 @@ public static class ServiceCollectionExtensions
         if (isScoped)
         {
             _self.TryAddScoped<TImplementation>();
-            _self.TryAddScoped<ISubscriberServiceBus<TQueueMessage>, TImplementation>();
+            _self.TryAddScoped<ISubscriberServiceBus<TQueueMessage>>(sp => sp.GetRequiredService<TImplementation>());
         }
         else
         {
             _self.TryAddSingleton<TImplementation>();
-            _self.TryAddSingleton<ISubscriberServiceBus<TQueueMessage>, TImplementation>();
+            _self.TryAddSingleton<ISubscriberServiceBus<TQueueMessage>>(sp => sp.GetRequiredService<TImplementation>());
         }
 
         return _self;

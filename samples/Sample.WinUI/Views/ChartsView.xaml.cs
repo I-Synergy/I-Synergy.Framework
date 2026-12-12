@@ -1,3 +1,5 @@
+using Sample.ViewModels;
+
 namespace Sample.Views;
 
 /// <summary>
@@ -5,8 +7,14 @@ namespace Sample.Views;
 /// </summary>
 public sealed partial class ChartsView : ISynergy.Framework.UI.Controls.View
 {
+    /// <summary>
+    /// Gets the data context as the type the compiled bindings (x:Bind) read.
+    /// </summary>
+    private ChartsViewModel? Vm => DataContext as ChartsViewModel;
+
     public ChartsView()
     {
         this.InitializeComponent();
+        DataContextChanged += (_, _) => Bindings.Update();
     }
 }

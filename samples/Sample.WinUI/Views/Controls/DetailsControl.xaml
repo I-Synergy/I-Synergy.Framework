@@ -9,6 +9,7 @@
     xmlns:local="using:Sample.Views.Controls"
     xmlns:m="using:ISynergy.Framework.UI.Markup"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:model="using:Sample.Models"
     mc:Ignorable="d">
 
     <RelativePanel x:Name="LayoutRoot">
@@ -20,12 +21,12 @@
             RelativePanel.AlignTopWithPanel="True"
             Style="{StaticResource DefaultCommandBarStyle}">
             <CommandBar.Content>
-                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{Binding Title}" />
+                <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind Vm.Title, Mode=OneWay}" />
             </CommandBar.Content>
             <CommandBar.PrimaryCommands>
                 <AppBarButton
                     Name="Button_Add"
-                    Command="{Binding AddCommand}"
+                    Command="{x:Bind Vm.AddCommand, Mode=OneWay}"
                     Label="{m:LanguageResource Key=Add}"
                     ToolTipService.ToolTip="{m:LanguageResource Key=Add}">
                     <AppBarButton.Icon>
@@ -34,9 +35,9 @@
                 </AppBarButton>
                 <AppBarButton
                     Name="Button_Edit"
-                    Command="{Binding EditCommand}"
-                    CommandParameter="{Binding SelectedItem}"
-                    IsEnabled="{Binding SelectedItem, Converter={StaticResource NullToBooleanConverter}}"
+                    Command="{x:Bind Vm.EditCommand, Mode=OneWay}"
+                    CommandParameter="{x:Bind Vm.SelectedItem, Mode=OneWay}"
+                    IsEnabled="{x:Bind Vm.SelectedItem, Mode=OneWay, Converter={StaticResource NullToBooleanConverter}}"
                     Label="{m:LanguageResource Key=Edit}"
                     ToolTipService.ToolTip="{m:LanguageResource Key=Edit}">
                     <AppBarButton.Icon>
@@ -45,9 +46,9 @@
                 </AppBarButton>
                 <AppBarButton
                     Name="Button_Delete"
-                    Command="{Binding DeleteCommand}"
-                    CommandParameter="{Binding SelectedItem}"
-                    IsEnabled="{Binding SelectedItem, Converter={StaticResource NullToBooleanConverter}}"
+                    Command="{x:Bind Vm.DeleteCommand, Mode=OneWay}"
+                    CommandParameter="{x:Bind Vm.SelectedItem, Mode=OneWay}"
+                    IsEnabled="{x:Bind Vm.SelectedItem, Mode=OneWay, Converter={StaticResource NullToBooleanConverter}}"
                     Label="{m:LanguageResource Key=Delete}"
                     ToolTipService.ToolTip="{m:LanguageResource Key=Delete}">
                     <AppBarButton.Icon>
@@ -56,7 +57,7 @@
                 </AppBarButton>
                 <AppBarButton
                     Name="Button_Refresh"
-                    Command="{Binding RefreshCommand}"
+                    Command="{x:Bind Vm.RefreshCommand, Mode=OneWay}"
                     Label="{m:LanguageResource Key=Refresh}"
                     ToolTipService.ToolTip="{m:LanguageResource Key=Refresh}">
                     <AppBarButton.Icon>
@@ -68,19 +69,15 @@
 
         <ListView
             x:Name="DataSummary"
-            ItemsSource="{Binding Items}"
+            ItemsSource="{x:Bind Vm.Items, Mode=OneWay}"
             RelativePanel.AlignBottomWithPanel="True"
             RelativePanel.AlignLeftWithPanel="True"
             RelativePanel.AlignRightWithPanel="True"
             RelativePanel.Below="MenuLayout"
-            SelectedItem="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-            <i:Interaction.Behaviors>
-                <i:EventTriggerBehavior EventName="DoubleTapped">
-                    <i:InvokeCommandAction Command="{Binding SubmitCommand}" CommandParameter="{Binding SelectedItem}" />
-                </i:EventTriggerBehavior>
-            </i:Interaction.Behaviors>
+            SelectedItem="{x:Bind Vm.SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            DoubleTapped="DataSummary_DoubleTapped">
             <ListView.ItemTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="model:TestItem">
                     <Grid Margin="4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -94,7 +91,7 @@
                             VerticalAlignment="Center"
                             FontSize="32"
                             FontWeight="Bold"
-                            Text="{Binding Description}" />
+                            Text="{x:Bind Description, Mode=OneWay}" />
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
@@ -102,7 +99,7 @@
 
         <!--<c:BladeView
             x:Name="BladeDetails"
-            Blades="{Binding Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            ItemsSource="{x:Bind Vm.Blades, Mode=TwoWay}"
             RelativePanel.AlignBottomWithPanel="True"
             RelativePanel.AlignRightWithPanel="True"
             RelativePanel.Below="MenuLayout" />-->

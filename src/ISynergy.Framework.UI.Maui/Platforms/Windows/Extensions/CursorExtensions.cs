@@ -7,7 +7,6 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Windows.UI.Core;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI.Extensions;
 public static class CursorExtensions

@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Abstractions.Services;
+using ISynergy.Framework.Storage.Abstractions.Models;
 using ISynergy.Framework.Storage.Abstractions.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
@@ -34,13 +35,7 @@ public class StorageServiceTests
         Mock<IStorageService> storageMock = new();
 
         storageMock.Setup(x => x.UploadFileAsync(
-                connectionString,
-                tenantId.ToString(),
-                It.IsAny<byte[]>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<bool>(),
+                It.IsAny<UploadFileRequest>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Uri(@"https://aka.ms/bloburl"));
 
@@ -79,7 +74,7 @@ public class StorageServiceTests
     [TestMethod]
     public async Task UploadBlobAsyncTest()
     {
-        Uri uri = await _storageService.UploadFileAsync(connectionString, tenantId.ToString(), Array.Empty<byte>(), "contentType", "filename", "folder", cancellationToken: TestContext.CancellationToken);
+        Uri uri = await _storageService.UploadFileAsync(new UploadFileRequest(connectionString, tenantId.ToString(), Array.Empty<byte>(), "contentType", "filename", "folder"), TestContext.CancellationToken);
         Assert.IsNotNull(uri);
     }
 

@@ -1,5 +1,6 @@
 using ISynergy.Framework.Core.Exceptions;
 using ISynergy.Framework.Core.Extensions.Base;
+using ISynergy.Framework.Core.Utilities;
 using System.Collections;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
@@ -57,9 +58,7 @@ public static class EnumerableExtensions
         if (pageSize < 1)
             throw new ArgumentOutOfRangeException(nameof(pageSize), "Value must be greater than 0.");
 
-        return source
-            .Skip(pageIndex * pageSize)
-            .Take(pageSize);
+        return ToPageSlice(source, pageIndex, pageSize);
     }
 
     /// <summary>
@@ -86,9 +85,21 @@ public static class EnumerableExtensions
         if (pageSize < 1)
             throw new ArgumentOutOfRangeException(nameof(pageSize), "Value must be greater than 0.");
 
+        return ToPageSlice(source.OrderBy(orderBy), pageIndex, pageSize);
+    }
+
+    /// <summary>
+    /// Skips to the page and takes its items. The offset is computed in 64 bits: an int product overflows
+    /// for large page sizes, and a negative Skip count returned the first page instead of an empty one.
+    /// </summary>
+    private static IEnumerable<TSource> ToPageSlice<TSource>(IEnumerable<TSource> source, int pageIndex, int pageSize)
+    {
+        var offset = (long)pageIndex * pageSize;
+        if (offset > int.MaxValue)
+            return Enumerable.Empty<TSource>();
+
         return source
-            .OrderBy(orderBy)
-            .Skip(pageIndex * pageSize)
+            .Skip((int)offset)
             .Take(pageSize);
     }
 
@@ -99,8 +110,12 @@ public static class EnumerableExtensions
     /// <returns>IEnumerable&lt;Enum&gt;.</returns>
     public static IEnumerable<Enum> GetFlags(this Enum value)
     {
-        return GetFlags(value, Enum.GetValues(value.GetType()).Cast<Enum>().ToArray());
+        return GetFlags(value, ValuesOf(value.GetType()));
     }
+
+    // Enum.GetValues(Type) creates an array of the enum type at run time, which NativeAOT cannot do for a
+    // type it has not generated. EnumUtility.GetValues reads the underlying values instead.
+    private static Enum[] ValuesOf(Type type) => EnumUtility.GetValues(type).ToArray();
 
     /// <summary>
     /// Gets the individual flags.
@@ -150,7 +165,7 @@ public static class EnumerableExtensions
     private static IEnumerable<Enum> GetFlagValues(Type enumType)
     {
         ulong flag = 0x1;
-        foreach (var value in Enum.GetValues(enumType).Cast<Enum>().EnsureNotNull())
+        foreach (var value in ValuesOf(enumType).EnsureNotNull())
         {
             var bits = Convert.ToUInt64(value);
             if (bits == 0L)
@@ -179,7 +194,8 @@ public static class EnumerableExtensions
     /// <param name="collection">The collection.</param>
     /// <param name="tableName">Name of the table.</param>
     /// <returns>DataTable.</returns>
-    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(this IEnumerable<T> collection, string tableName) =>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
+    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(this IEnumerable<T> collection, string tableName) =>
         collection.ToDataTableBase(tableName);
 
     /// <summary>
@@ -189,6 +205,7 @@ public static class EnumerableExtensions
     /// <param name="type">The type.</param>
     /// <param name="tableName">Name of the table.</param>
     /// <returns>DataTable.</returns>
-    public static DataTable ToDataTable(this IEnumerable collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type, string tableName) =>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
+    public static DataTable ToDataTable(this IEnumerable collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] Type type, string tableName) =>
         collection.ToDataTableBase(tableName, type);
 }

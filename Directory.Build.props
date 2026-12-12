@@ -25,10 +25,20 @@
 		<Version>0.0.0</Version>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<NoWarn>1701;1702;CS1591;CS8002;NETSDK1023;UXAML0002;NU5104;NETSDK1057;XC0103;NU1608;XA1023;PRI257;NETSDK1187;S107;MAUIX2005</NoWarn>
+		<NoWarn>CS1591;XA1023</NoWarn>
 		<WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
 		<AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
 		<NuGetAuditMode>all</NuGetAuditMode>
+		<!--
+			Trim and AOT analyzers run for every project so that reflection and dynamic-code usage is
+			reported instead of silently breaking under trimming or Native AOT. This only enables the
+			analyzers; each library opts in to the IsAotCompatible/IsTrimmable contract on its own, so a
+			library that is not certified yet still builds. Disable with -p:EnableAotAnalyzers=false.
+			See docs/AOT-READINESS-REVIEW.md.
+		-->
+		<EnableAotAnalyzers Condition="'$(EnableAotAnalyzers)' == ''">true</EnableAotAnalyzers>
+		<EnableTrimAnalyzer Condition="'$(EnableAotAnalyzers)' == 'true'">true</EnableTrimAnalyzer>
+		<EnableAotAnalyzer Condition="'$(EnableAotAnalyzers)' == 'true'">true</EnableAotAnalyzer>
 		<!-- Target framework the sample apps run on. Override with -p:SampleTargetFramework=net11.0 (or as env var). -->
 		<SampleTargetFramework Condition="'$(SampleTargetFramework)' == ''">net11.0</SampleTargetFramework>
 		<AndroidSdkDirectory Condition="'$(AndroidSdkDirectory)' == '' And '$(ANDROID_HOME)' != ''">$(ANDROID_HOME)</AndroidSdkDirectory>

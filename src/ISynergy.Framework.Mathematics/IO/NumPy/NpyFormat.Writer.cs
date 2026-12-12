@@ -1,3 +1,4 @@
+using ISynergy.Framework.Mathematics.Common;
 using ISynergy.Framework.Mathematics.Matrices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -179,7 +180,7 @@ public static partial class NpyFormat
         }
         else
         {
-            bytes = Marshal.SizeOf(type);
+            bytes = ElementSize.Of(type);
         }
 
         if (type == typeof(bool))

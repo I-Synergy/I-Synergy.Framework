@@ -17,7 +17,6 @@
 			        outer ViewModel type and break at runtime (XC0024/XC0045).
 			Every remaining binding in this project declares its data type, so these two are noise.
 		-->
-		<NoWarn>$(NoWarn);XC0022;XC0023</NoWarn>
 
 		<PackageId>I-Synergy.Framework.UI.Maui</PackageId>
 		<Description>I-Synergy UI Framework for .Net Maui</Description>
@@ -29,6 +28,9 @@
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<IsTrimmable>true</IsTrimmable>
 		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+		<!-- MAUI's build targets switch the trim analyzer off (EnableTrimAnalyzer=false, SuppressTrimAnalysisWarnings=true)
+		     unless TrimMode=full or PublishAot=true, which hid every trim diagnostic in this head. Keep it on. -->
+		<_MauiDoNotConfigureTrimAnalyzer>true</_MauiDoNotConfigureTrimAnalyzer>
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
@@ -121,4 +123,9 @@
 		  <Generator>MSBuild:Compile</Generator>
 		</MauiXaml>
 	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="ISynergy.Framework.UI.Maui.Windows.Tests" />
+	</ItemGroup>
+
 </Project>

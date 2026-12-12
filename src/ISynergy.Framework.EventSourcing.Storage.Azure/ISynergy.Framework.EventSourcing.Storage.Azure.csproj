@@ -7,11 +7,16 @@
     <PackageTags>I-Synergy, Framework, EventSourcing, Azure, BlobStorage, Archive, CQRS</PackageTags>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Azure.Storage.Blobs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ISynergy.Framework.EventSourcing.Storage\ISynergy.Framework.EventSourcing.Storage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ISynergy.Framework.EventSourcing.Storage.Azure.Tests" />
   </ItemGroup>
 </Project>

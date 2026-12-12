@@ -1,6 +1,7 @@
 using ISynergy.Framework.Mathematics.Matrices;
 using ISynergy.Framework.Mathematics.Vectors;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.Tests;
 public partial class MatrixTest
@@ -14,6 +15,7 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void CreateJaggedTest()
     {
         Array jagged = Jagged.Zeros<int>(2, 3, 1);
@@ -34,6 +36,7 @@ public partial class MatrixTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void CreateMatrixTest()
     {
         Array matrix = Matrix.Zeros<int>(2, 3, 1);

@@ -122,9 +122,7 @@ public class JaggedSingularValueDecompositionTest
         };
 
         // V can be different, but for the economy SVD it is often equal
-#pragma warning disable CS0618 // Type or member is obsolete
         Assert.IsTrue(Matrix.IsEqual(target.RightSingularVectors.Get(0, 4, 0, 2), V, 0.0001));
-#pragma warning restore CS0618 // Type or member is obsolete
 
 
         double[][] S =

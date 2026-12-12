@@ -177,6 +177,10 @@ The `Stop` hook runs `dotnet build --nologo --verbosity minimal` once at the end
 - Do not place project-specific config in global dotfile directories
 - Scratch/temporary files go in `.ai/tmp/` (gitignored), never `/tmp` — some runtimes refuse reads outside the workspace root
 
+## Consumer Skills
+
+`skills/` holds the skills for projects that install the packages; they are not agent skills. A change under `src/` that affects package users (public API, registration, configuration, behaviour) updates the matching `skills/{name}/SKILL.md` and its example in `tests/skills/` in the same commit. Internal refactoring and tests do not. A new library goes into `skills/coverage.json`. `python scripts/check-consumer-skills.py` checks both; CI runs it.
+
 ## Reference Appendix
 
 These files contain detailed guidance. Load them when the task type matches — but the rules above are self-contained and sufficient for most work.

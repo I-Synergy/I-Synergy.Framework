@@ -1,3 +1,441 @@
+# Session Handoff - 2026-12-05 (XAML AOT warnings, WinUI and MAUI)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## CI disk space on PR build (2026-12-09, Claude Code)
+- Run 48180015965 (`f01c1430f`) failed in Restore: no space on the runner's `C:`.
+- Fix pushed (`930cfc7a7`): `ci.yml` puts NuGet packages and HTTP cache on `D:`; the AOT job no longer uses the shared NuGet cache. Its run 48182978159 passed Restore and Build, then failed 6 EventSourcing S3 tests.
+- Cause: `AWSSDK.Core` 4.1.2 omits `System.IO.Hashing` from its `net11.0` dependencies. Fixed: `net11.0` reference added to `EventSourcing.Storage.S3` (22 tests pass locally) and `Storage.S3` (28 pass locally). Not run in CI. Remove both once AWS declares the dependency.
+- Committed, not pushed: setup-dotnet cache removed from all jobs; NuGet paths use `${{ github.workspace }}-nuget` because template validation rejects literal drive paths (it failed on `930cfc7a7` and `071af6deb`). Scaffold check passes locally. Push after run 48212735551 finishes.
+- The package update below is now committed (`f01c1430f`).
+
+## Package update and pin cleanup (2026-12-08, Claude Code)
+- Uncommitted: package and SDK 11.0.101 updates (user's), `net10.0` entries on 10.0.16, removed `NU1507` NoWarn, two `WindowsSdkPackageVersion` pins and a legacy `Microsoft.Build.CentralPackageVersions` import.
+- 134 projects restore without NuGet warnings; affected builds and WinUI tests (301 passed, 9 skipped) pass locally. Full solution and CI not run.
+- Keep the `Pkcs` pin (vulnerable 8.0.1 without it) and MediaElement 11 for `net10.0`.
+
+## Push, CI and Sonar on PR 183 (2026-12-08, Claude Code)
+- Pushed through the commit that adds this section; this supersedes "not pushed" and "CI not run" below.
+- On `9d3ea9bed`: build, tests, AOT, trim smoke and template validation passed; Sonar gate OK (82.7%) with 2 findings, fixed in the commit that adds this section (check its analysis).
+- GitGuardian fails on three made-up test values in PR history (one from `6c8f6ed73`). Open for the user: mark them in the dashboard; no history rewrite without their request.
+- Every successful PR build publishes signed `-preview` packages to NuGet.org (`ci.yml`, job `release`). Say so before pushing.
+
+## All consumer skills (2026-12-07, Claude Code)
+- 16 skills as `skills/isynergy-framework-<family>/` with compiled examples; committed, not pushed (`.ai/completed/consumer-skills-all-families.md`).
+- Defect fixes done in 7 batches, committed, not pushed (`.ai/completed/defect-fixes.md`). CI and Sonar not run on any of it. Open owner decisions: `.ai/tmp/defects/owner-decisions.md` (local only).
+
+## Consumer skills storage pilot (2026-12-07, Claude Code)
+- Committed, not pushed: `skills/storage`, compiled examples in `tests/skills/`, `scripts/check-consumer-skills.py`, CI step, AGENTS.md rule. No Claude plugin (user decision) (`.ai/completed/consumer-skills-storage-pilot.md`).
+- Storage defects found while writing the skill are fixed with tests. CI not run yet. Each further skill also gets a defect search.
+- Open: whether Azure treats `\` and `/` in blob names as the same is not verified (CHANGELOG and skill state they differ); whether S3 should support IAM roles (user decision).
+
+## Sonar cleanup on PR 183 (2026-12-07, Claude Code)
+- Pushed up to `50869476d`. On `fa125e49b`: 0 open Sonar issues, gate OK (81.9%). On `50869476d`: all CI checks pass, 0 open issues, gate OK (82.0%) (`.ai/completed/sonar-suppression-removal.md`).
+- User decision: S107 is the only accepted rule (repository-wide, `sonar-project.properties` and `ci.yml`); other findings are fixed, never suppressed.
+- Open for the user: GitGuardian skipped on `50869476d`, but the test password is still in an older commit (history rewrite not done), Android/iOS verification on the Mac. This supersedes "Nothing committed or pushed" in older sections.
+
+## Task Summary
+XAML AOT warnings fixed (progress `.ai/progress/aot-xaml-warnings.md`). This supersedes the "NOT DONE" lines in the next section. Nothing committed or pushed.
+- Sample.WinUI: 150 `WMC1510` fixed with `x:Bind`; 6 Syncfusion warnings remain. Breaking changes in `UI.WinUI` recorded in CHANGELOG.
+- Sample.WinUI AOT: 0/10 with the Syncfusion chart page, 10/10 with `SAMPLE_DIAGNOSTIC_SKIP_PAGES=ChartsViewModel`.
+- MAUI: the 58 XAML warnings came from the configuration name; publish with `-c Release`. 2 third-party warnings, Sample.Maui 10/10. No code change.
+- Smoke script `-Aot`: PASS (WinUI 35/35, MAUI 49/49, 10/10 launches each).
+
+## Rebuild after app restart (2026-12-05)
+Fresh source copy `.ai/tmp/rebuild-a` (harness and props inside). Sample.Maui AOT: 2 third-party warnings, 10/10. Sample.WinUI AOT: 6 Syncfusion warnings; with chart page 0/5 (exit -1073741189), without 8/8. Smoke `-Aot`: PASS (35/35, 49/49, 10/10 each). `SYNCFUSION_LICENSE_KEY` still not visible to the session: chart page with key NOT verified. `.ai/tmp` not emptied (delete denied, left to the user). Item 0 below is done.
+
+## Menu click and chart (2026-12-06)
+- Fixed (uncommitted): Sample.WinUI menu clicks did nothing since `68831ede4` (handler read `DataContext`; now `Tag="{x:Bind}"`). The agent's run of the published app was denied; user ran it from `.ai/tmp/menu-fix/publish`.
+- User: with the Syncfusion key set, the app **still crashes on the chart page** under AOT. The earlier "no crash" run could not navigate (menu bug).
+- After the crash a new start did nothing: likely a leftover `Sample` process plus single instance (user to stop it).
+
+## Syncfusion repro (2026-12-06)
+Minimal app built in `.ai/tmp/syncfusion-repro` (variants jit, aot-main, aot, aot-rootsf, aot-sf35212; `aot-wasdk220` not built). **Not run**: execution denied by the permission system; user asked to run `run.ps1`, logs land in `runs/<timestamp>/`. Bug report draft only in the agent report; write `REPORT.md` after results.
+
+## Syncfusion repro, run 1 (2026-12-06, INVALID)
+User ran it (`runs/20261206-030949`): the test app was published without its own `.pri` (resources missing, XAML scenario failed in JIT too). Fixed with `EnableMsixTooling` in the scratch csproj; republished `jit2` and `aot-main2` (both have `SyncfusionRepro.pri`). Waiting for the user to rerun.
+
+## Syncfusion repro, run 2 (2026-12-06, valid)
+`runs/20261206-031547`: without AOT 6/6 pass; Native AOT only the empty window passes, all 5 chart scenarios crash. Reproduces without our code, with the license key. Draft report: `.ai/tmp/syncfusion-repro/REPORT.md` (not sent). Untested with a valid build: 35.2.12, rooted Syncfusion, newer versions.
+
+## AOT focus MAUI + ASP.NET (2026-12-06)
+Blazor skipped. Sample.WinUI: `PublishAot=false` (still trims in Release; trimmed charts untested). Sample.Api: own IL2026 from `GetUriByName` anonymous objects fixed; not AOT-publishable because of EF Core and NSwag. Sample.EventSourcing.Api: assessed only (55 unique warnings). Record: `.ai/completed/aot-aspnet-focus.md`. **Open decision:** keep samples JIT, add a small separate AOT API sample, or replace EF/NSwag. Nothing committed.
+
+## Sample.Api.Aot and health helper (2026-12-06)
+`samples/Sample.Api.Aot` (AOT API, 0 publish warnings) and `AddDefaultHealthPolicies()` + Produces metadata on `MapDefaultHealthEndpoints` done. User ran `scripts/Invoke-AotApiSmoke.ps1` on `.ai/tmp/aot-sample-api/run3-publish`: PASS 11/11. Progress files for Sample.Api.Aot and the XAML warnings are in `.ai/completed/`. Everything is **uncommitted**; commit split to be proposed to the user.
+
+## Next Actions
+0. User request (2026-12-05): after restarting the Claude Code app, **rebuild and re-run everything** before the new test (Sample.WinUI AOT with the chart page and the key, Sample.Maui AOT with `-c Release`, smoke script `-Aot`). The user wants `.ai/tmp` emptied; the delete was denied by the permission system and left to the user. If `.ai/tmp` is empty, recreate the scratch launch harness and `aot.props` (app-scoped `PublishAot`, `GeneratePackageOnBuild=false`); publish MAUI from a source copy without `obj`. Pass absolute paths to the harness.
+1. Rerun the Sample.WinUI chart page with a valid `SYNCFUSION_LICENSE_KEY` in the process environment.
+2. Commit when the user asks.
+3. Optionally report the MAUI generator behaviour to dotnet/maui.
+4. Phase 2 remaining samples.
+
+## Not Verified
+Android, iOS, Mac Catalyst, arm64 AOT; JIT run of the converted WinUI views; interactive UI; SonarQube. Scratch kept: `.ai/tmp/aotrel`, `.ai/tmp/aot-xaml*`, `obj/aot-release` folders in source projects (from a failed publish attempt).
+
+---
+
+# Session Handoff - 2026-12-05 (Native AOT samples, Phase 2: Sample.WinUI and Sample.Maui)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Follow-up (2026-12-05, WinUI XAML bindings, done)
+- Supersedes the WinUI part of "NOT DONE" below and the "Sample.WinUI: 0/10" cause list. Progress: `.ai/progress/aot-xaml-warnings.md` (WinUI steps ticked; MAUI steps, smoke script and final docs step open). Not committed.
+- Sample.WinUI and the UI.WinUI controls use `x:Bind`. AOT publish warnings: 156 before, 6 after (all Syncfusion). Breaking changes are in the CHANGELOG (`ImageBrowser.FileBytesProperty`, typed data contexts for `BaseMenu`, `BaseDialogButtons`, `NoteWindow`, `ErrorPresenter`).
+- Also fixed: `AllowUnsafeBlocks` for CsWinRT generic collection vtables (sample); `DialogService` releases the dialog's view model before disposing it (x:Bind write on lost focus).
+- Final build (`.ai/tmp/aot-xaml-winui-2026-12-05/aot-5`): default walk 0/10 (Syncfusion chart page, `0xC000027B`); with `SAMPLE_DIAGNOSTIC_SKIP_PAGES=ChartsViewModel` 10/10. Debug build 0 warnings; UI.WinUI arm64 tests 193 passed / 9 skipped; Mvvm tests 310 passed / 2 skipped.
+- Chart crash: vendor (35.2.15); an empty code-created `SfCartesianChart` fails too. Not verified with a Syncfusion key. Evidence in `docs/AOT-READINESS-REVIEW.md`.
+
+## Follow-up (2026-12-05, same session, later)
+- Syncfusion key: `SYNCFUSION_LICENSE_KEY` read from the process environment only and registered (`samples/*/Licensing/SyncfusionLicensing.cs`, called after `StartupDiagnostics.Enable()`). **Not verified with a key**: the variable was not visible to this session; nothing was obtained any other way, no key was written anywhere.
+- Builds: Sample.WinUI (Debug, win-x64) and Sample.Maui (Debug, win TFM): 0 errors, 0 warnings. UI.WinUI arm64 tests: 193 passed, 9 skipped, 0 failed.
+- LoadingView: no unit test (needs Application.Services and a live window); evidence is the AOT run.
+- MAUI cause, partial: the smoke app has **no** MAUI XAML source generation (0 `.sg.cs`), so it could not report the fallback; the sample and UI.Maui have it in every XAML file. Generated code was not written to disk by `EmitCompilerGeneratedFiles`; the cause is **not yet identified**.
+- **NOT DONE** (scope requested by the user, large): ~150 WinUI string-path bindings (WMC1510) and their runtime NotSupportedException; 40 Sample.Maui and 18 UI.Maui `InitializeComponentRuntime` warnings; smoke script re-run; AOT re-publish comparison. Not started in code.
+- Still running: a background `find /` for a generated file, started by this session (harness cannot stop it; it can be killed by the user).
+
+## Task Summary
+Phase 2, first step of `.ai/plans/aot-samples-and-tests.md` (progress `.ai/progress/aot-samples-and-tests.md`, Sample.WinUI and Sample.Maui steps NOT ticked). Both samples published with Native AOT (`ReleaseNativeAotSelf`, win-x64, AOT set app-scoped in a scratch props file) and run; results on the final code, 60 s alive per launch, main window seen, log read.
+- **Sample.Maui: 10/10 launches pass.** 18/18 page openings, 0 failures, blade scenario reports. 60 unique IL warnings: 58 from our generated XAML (`InitializeComponentRuntime` fallback to `LoadFromXaml`, IL2026/IL3050; 40 Sample.Maui, 18 UI.Maui), 1 Syncfusion, 1 MAUI. Not fixed.
+- **Sample.WinUI: 0/10 pass.** Window shown, 12 page openings, then exit `-1073741189` at ~19 s in the chart page. Untrimmed JIT control of the same source: 3/3 pass. 156 unique warnings: 150 WMC1510 (our XAML string-path bindings, not fixed), 6 Syncfusion.
+- **Fixed:** `src/ISynergy.Framework.UI.WinUI/Controls/LoadingView.cs` (string-path binding to BusyService replaced by PropertyChanged; AOT startup stall); Sample.Maui DevFlow agent Debug-only (its WindowsDesktop pack carries C++/CLI that ILC rejects) plus `using` guarded by DEBUG; CS1572/CS1573 doc comments (both samples); NETSDK1198 (`PublishProfile` only for real platforms).
+
+## Decisions Made
+- **Harness, not UI automation:** no UI automation tool is available. Navigation evidence is the samples' own opt-in diagnostics (`SAMPLE_DIAGNOSTIC_LOG`). Stated in the review.
+- **Not fixed, reported:** 150 WMC1510 bindings (sample-only `x:Bind` rewrite, large); Syncfusion chart crash (third-party); MAUI `InitializeComponentRuntime` analysis warnings (cause in generated code not identified). No suppression added anywhere.
+- **Not a contract change:** all edits internal or sample-only.
+
+## Open Questions
+- **OPEN**: Sample.WinUI AOT: convert string-path bindings to `x:Bind` (sample) and decide the Syncfusion chart page (replace, or leave the chart page out of AOT). Needs the user's call on scope.
+- **OPEN**: MAUI `InitializeComponentRuntime` warnings: inspect the generated code (EmitCompilerGeneratedFiles) to find the construct that triggers the fallback.
+- **NOT VERIFIED**: Android, iOS, Mac Catalyst; net10.0; arm64. The WinUI JIT control was run with `-p:PublishTrimmed=false` on the command line (control only).
+
+## Files Modified
+- `src/ISynergy.Framework.UI.WinUI/Controls/LoadingView.cs` - busy text via PropertyChanged, unsubscribed on unload (CRLF kept)
+- `samples/Sample.WinUI/Diagnostics/StartupDiagnostics.cs`, `samples/Sample.Maui/Diagnostics/StartupDiagnostics.cs` - XML doc comments moved / completed
+- `samples/Sample.WinUI/Sample.WinUI.csproj` - `PublishProfile` conditioned on real platform
+- `samples/Sample.Maui/Sample.Maui.csproj` - DevFlow.Agent reference Debug-only; `MauiProgram.cs` - its `using` under `#if DEBUG`
+- `CHANGELOG.md` (Changed, Fixed), `docs/AOT-READINESS-REVIEW.md` (Phase 2 update), `.ai/progress/aot-samples-and-tests.md` (note only)
+- Scratch (kept, not deleted): `.ai/tmp/aot-samples-2026-12-05/` (publish logs, warning lists, run CSVs and per-launch diagnostics, harness `harness/run-launches.ps1`)
+
+## Next Actions (Priority Order)
+1. Decide scope for Sample.WinUI (x:Bind rewrite; Syncfusion chart). Then re-run the 10-launch series.
+2. Find the MAUI `InitializeComponentRuntime` trigger.
+3. Phase 2 remaining samples (console, Monitor/Automation, API samples) per the plan.
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- Task complete (Phase 2 first step; Sample.WinUI not AOT-ready, reported)
+
+## Session Notes
+- Builds: `MSBUILDDISABLENODEREUSE=1`, `-nodeReuse:false -maxcpucount:1`, one publish at a time. Publishes used configurations `ReleaseNativeAotSelf` and `ReleaseJitSelf` (obj not shared with other builds).
+- **Still running:** none started by this session is left running; every launched app was killed through its own process handle by the harness.
+- No commit, no push. Permission settings untouched. Nothing installed. No registry or event log queries.
+
+---
+
+# Session Handoff - 2026-12-05 (Native AOT library compatibility, Phase 1)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Task Summary
+Phase 1 of `.ai/plans/aot-samples-and-tests.md` (progress `.ai/progress/aot-samples-and-tests.md`). New `tests/ISynergy.Framework.AotCompatibility`: a Native AOT console app that references the **35** libraries whose evaluated `IsAotCompatible` is `true` and roots each with `TrimmerRootAssembly`. Four libraries were withdrawn from the claim later the same day (see Decisions Made). A build target fails when a claiming library is not referenced or rooted.
+- Publish (`ReleaseNativeAot`, win-x64, `TrimmerSingleWarn=false`): exit 0; the binary starts and exits 0.
+- IL warnings: 186 at Phase 1, 157 after the withdrawal (re-run: exit 0, binary exits 0), **0 from our code**. The 157 are all ASP.NET Core MVC, reached only through the annotated `AddControllerWithDefaultJsonSerialization`. The 29 that left with the four libraries: 2 SignalR, 2 Components, DYMO.Connect.SDK 17, VaultSharp 8.
+- One fix: Physics `EnumExtensions.GetSymbol` (`GetMember`/`All` to `GetField`/`PublicFields`) removed 3 `IL3050`. Physics tests 62/62 (JIT).
+- Not claimed (12): EntityFramework, EventSourcing.EntityFramework, EventSourcing.Storage (EF Core); Mail.SendGrid, Documents.Syncfusion (vendor SDK); UI.WinUI, UI.Maui (`IsTrimmable` only); UI.WPF (cannot trim); AspNetCore.Monitoring, Printer.Label.Dymo, KeyVault.OpenBao, UI.Blazor (withdrawn 2026-12-05). No head app added: heads do not claim.
+- CI job `aot-compatibility` added to `.github/workflows/ci.yml` (fails on own-code IL warnings, lists others with counts, runs the binary). **Not run on GitHub.** Project excluded from the `dotnet test` loop; added to `I-Synergy.Framework.slnx`.
+- Docs: `docs/AOT-READINESS-REVIEW.md` (Phase 1 update), `CHANGELOG.md` (Added, Fixed), readme in the new project.
+
+## Decisions Made
+- **Withdrew the four claims that the analysis contradicts for dependencies (2026-12-05; supersedes the first Phase 1 decision to keep them).** Claim does not hold for its non-annotated API: `AspNetCore.Monitoring` (SignalR via `UseMonitorSignalR`/`AddMonitorSignalR`), `Printer.Label.Dymo` (DYMO SDK), `KeyVault.OpenBao` (VaultSharp), `UI.Blazor` (Components reflection). `AspNetCore` holds only while the annotated MVC opt-in is not called.
+  - **Rationale**: the plan says to leave what cannot be fixed without a contract change and report it; annotating or withdrawing a claim changes consumer-visible contracts.
+  - **Alternatives considered**: annotate the entry points (warnings move to consumers; a contract change, so a council if the user wants it); withdraw the four claims (chosen 2026-12-05, approved task). None of the four has `IsTrimmable`, so none was added or kept; the four follow the Mail.SendGrid / Documents.Syncfusion convention (property absent, reason in the readme).
+- **Completeness check by text match** on `<IsAotCompatible>true</IsAotCompatible>` in `src/*/*.csproj`, plus explicit `ProjectReference` and `TrimmerRootAssembly` lists. **Alternative**: derive the references automatically; not feasible because item conditions cannot read file contents at evaluation time.
+- **Configuration `ReleaseNativeAot`** for the app and its libraries (no obj sharing with Release/Debug builds), as in the earlier Native AOT runs.
+
+## Open Questions
+- **RESOLVED 2026-12-05**: the claims of Monitoring, Printer.Label.Dymo, KeyVault.OpenBao and UI.Blazor are withdrawn (approved task). AspNetCore keeps its conditional claim. Annotating the entry points instead remains a contract change (council) if it is ever wanted.
+- **OPEN**: `ISynergy.Framework.KeyVault.OpenBao` `ServiceCollectionExtensions.cs:63` uses the obsolete `KeyVaultOptions.Token` (CS0618, not IL). Left alone: removing it changes configuration behaviour.
+- **OPEN**: the existing smoke apps are **not** in `I-Synergy.Framework.slnx`. The request said to add the new project "the way the other smoke apps are handled"; the new project was added anyway (explicit request), so the solution now lists one smoke-style app that the others do not.
+- **ASSUMED**: the completeness check's `Contains` on the claim text is accurate for all 35 (after the withdrawal; 39 at Phase 1) (all carry the literal element; evaluated values match).
+- **NOT VERIFIED**: the completeness check has no negative test (a claiming library left out fails the build). The CI job has not run.
+
+## Files Modified
+- `src/ISynergy.Framework.Physics/Extensions/EnumExtensions.cs` - `GetSymbol`: field lookup, `PublicFields`, remarks
+- `src/ISynergy.Framework.Printer.Label.Dymo/`, `KeyVault.OpenBao/`, `AspNetCore.Monitoring/`, `UI.Blazor/` - `.csproj`: `IsAotCompatible` removed (claim withdrawn)
+- `tests/ISynergy.Framework.AotCompatibility/` - new: `.csproj` (35 references, 35 roots, completeness target), `Program.cs`, `readme.md`
+- `.github/workflows/ci.yml` - new job `aot-compatibility`; project added to the `dotnet test` exclusion list (CRLF kept)
+- `I-Synergy.Framework.slnx` - project entry in the tests list
+- `CHANGELOG.md` - Added and Fixed entries
+- `docs/AOT-READINESS-REVIEW.md` - Phase 1 update section
+- `.ai/progress/aot-samples-and-tests.md` - Phase 1 lines marked, Notes added
+- Scratch (kept, not deleted): `.ai/tmp/aot-compat/` (publish-1, publish-2 with logs, warning lists, run-2)
+
+## Conditional Branches
+- **If a claiming library is added under `src/`**: add its `ProjectReference` and `TrimmerRootAssembly` to the app, or the build fails.
+- **If the user chooses to annotate a non-annotated entry point**: re-run the publish; expect the warnings to disappear from the rooted analysis and appear at consumer call sites.
+
+## Cross-Document Relationships
+- `tests/ISynergy.Framework.AotCompatibility/readme.md` is the source for commands and the claim verdicts; `docs/AOT-READINESS-REVIEW.md` carries the counts.
+- The CI job's gate matches the readme: own-code warnings by namespace or by `src/ISynergy.Framework.*` path.
+
+## Next Actions (Priority Order)
+1. Decide the four non-holding claims (see Open Questions); a contract-changing annotation goes to a council.
+2. Negative test of the completeness check (temporarily drop one reference in a scratch copy; expect the build to fail).
+3. Phase 1 CI job: run on GitHub; check the attribution regex against a real log.
+4. Phase 2 (samples), then Phase 3 pilot.
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- Task complete (Phase 1 only; Phase 2 and 3 not started)
+
+## Session Notes
+- Builds: `MSBUILDDISABLENODEREUSE=1`, `-nodeReuse:false -maxcpucount:1`, foreground. The VS Installer folder was added to `PATH` for the process.
+- Not run: `scripts/Invoke-TrimSmoke.ps1` (not run, not modified, not parsed). Not touched: `eng/common`, git config, permissions, hooks. No commit, no push.
+- Pre-existing CS0618 (above) and the uncommitted WinUI smoke-app changes were left as they were.
+
+---
+
+# Session Handoff - 2026-12-04 (last Core and Mathematics suppressions)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Task Summary
+Implemented the council decision in `.ai/plans/core-math-last-suppressions.md` (progress `.ai/progress/last-core-math-suppressions.md`, status DONE). **No IL suppression of any form remains in `ISynergy.Framework.Core` or `ISynergy.Framework.Mathematics`**, and both carry `IsAotCompatible` again.
+- Release `--no-incremental` rebuild of Core and Mathematics: 0 warnings, 0 IL diagnostics. Release Mvvm, AspNetCore and Globalization: 0 warnings.
+- Tests (JIT): Core 716/716 (6 new serializer tests), Mathematics 977 passed / 1 skipped / 0 failed (new `ElementSizeTest` and `GetNumberOfBytesTest` cases), AspNetCore 19/19.
+- Native AOT: `tests/ISynergy.Framework.TrimSmokeTests` published `PublishAot=true` (win-x64, config `ReleaseNativeAot`), run from an empty folder: 16/16 PASS, exit 0. Run twice, the second time after the claim was restored (`.ai/tmp/aot-core-math-1`, `.ai/tmp/aot-core-math-2`). Library-origin IL warnings in the publish: 0.
+- UI AOT smoke on the final code (`pwsh -NoProfile -File scripts/Invoke-TrimSmoke.ps1 -Aot`, first real run of `-Aot` mode): WinUI 35/35, 0 ILC warnings; MAUI Windows 49/49, 1 ILC warning from MAUI itself (IL2070 in `MauiItemsView.DragDrop`), 0 ours. Output in `.ai/tmp/trim-smoke/aot/{WinUI,Maui}/20261204-210717`. Not covered: Android, iOS, Mac Catalyst, net10.
+- **RESOLVED 2026-12-05** (was open: WinUI Native AOT smoke app intermittent on `c43da655c`, 16 of 40 launches in `.ai/tmp/perf-2/results/`): see "Current state (2026-12-05, WinUI AOT intermittent failure)" below. Earlier single passing runs (35/35) did not prove reliability.
+- Performance (win-x64, host architecture unverified): with ReadyToRun on, trimmed starts about like untrimmed; with it off (the smoke projects' setting) JIT builds start 1.5-2x slower; AOT shows the window about 72-74% sooner than untrimmed without ReadyToRun.
+- Committed on `development` as seven commits (deps, eventsourcing, core, ui, ci, docs, regenerated resource designer files), not pushed. The two `Resources.Designer.cs` files (`samples/Sample.Shared`, `src/ISynergy.Framework.Globalization`) were committed last, on request; no build was run for that commit alone. Only the final tree was verified, not each commit. The trimmed (non-AOT) mode of `scripts/Invoke-TrimSmoke.ps1`, which the CI job uses, was not re-run on the final code.
+
+## Decisions Made
+- **JSON**: `WithContext` adds no enum converter; `CreateDefault` / `CreateWeb` add it (both already `RequiresDynamicCode`). **[BREAKING]**: without `UseStringEnumConverter = true` on the context, enums are numbers and a string read throws `JsonException`. Rationale and alternatives: council record in the plan file.
+- **ElementSize**: `RuntimeHelpers.SizeOf(RuntimeTypeHandle)` for value types (present in the net10.0 and net11.0 reference packs, checked in the reference XML docs); reference types throw `NotSupportedException`. **[BREAKING]**: a struct with one `bool` is 1 byte (was 4).
+- **NpzDictionary**: `RequiresUnreferencedCode` / `RequiresDynamicCode` on the classes, suppressions removed (council decision; the constraint question was settled by the chair as recorded in the plan file).
+
+## Open Questions
+- **ASSUMED**: `NpzDictionary` class-level `Requires*` is not "warning silencing" under the user's constraint (the council's recorded dissent from Rules). If the user reads it as silencing, reconvene: the plan's reopen conditions say to drop the dictionary interfaces and annotate members instead.
+- **OPEN**: the `.ai/progress` file was not moved to `.ai/completed/` (the instructions forbid deleting files); it is marked DONE in place.
+
+## Files Modified
+- `src/ISynergy.Framework.Core/Serializers/DefaultJsonSerializers.cs` - enum converter moved to `CreateDefault` / `CreateWeb`; XML docs
+- `src/ISynergy.Framework.AspNetCore/Extensions/JsonSerializerExtensions.cs` - remarks on the four context overloads
+- `src/ISynergy.Framework.Core/Abstractions/Services/ILanguageService.cs` - doc no longer advises suppressing IL2026
+- `src/ISynergy.Framework.Mathematics/Common/ElementSize.cs` - rewritten with `RuntimeHelpers.SizeOf`; no suppression
+- `src/ISynergy.Framework.Mathematics/IO/NumPy/NpzDictionary`1.cs`, `NpzDictionary.cs` - class-level attributes; `OpenEntry` suppressions and comment replaced
+- `src/ISynergy.Framework.Mathematics/Matrices/Matrix.Common.cs` - `GetNumberOfBytes` remarks (breaking size change)
+- `src/ISynergy.Framework.Core/ISynergy.Framework.Core.csproj`, `src/ISynergy.Framework.Mathematics/ISynergy.Framework.Mathematics.csproj` - `IsAotCompatible` restored, `EnableSingleFileAnalyzer` removed
+- `tests/ISynergy.Framework.Core.Tests/Serializers/` - 5 new files (enum, payload, two contexts, test class)
+- `tests/ISynergy.Framework.Mathematics.Tests/Common/ElementSizeTest.cs`, `Matrices/GetNumberOfBytesTest.cs` (new)
+- `tests/ISynergy.Framework.TrimSmokeTests/Program.cs`, `.csproj` - opt-in context, Mathematics reference, `GetNumberOfBytes` checks
+- `CHANGELOG.md`, `docs/AOT-READINESS-REVIEW.md`, `src/ISynergy.Framework.Core/readme.md`, `docs/libraries/ISynergy.Framework.Core/Serializers/DefaultJsonSerializers.md`, `.ai/progress/last-core-math-suppressions.md`
+
+## Cross-Document Relationships
+- `docs/AOT-READINESS-REVIEW.md` and the CHANGELOG state the same breaking changes; the review's Phase 2 status is the source of truth for counts.
+- The smoke app's `SmokeJsonContext` is the AOT proof for the string enum behaviour; a change to `WithContext` must keep its opt-in check.
+
+## Next Actions (Priority Order)
+1. Decide whether `NpzDictionary` class-level `Requires*` satisfies the user's "nothing hidden by suppression" constraint (see Open Questions).
+2. Run the Mathematics and Core Release test projects (only Debug was run; the acceptance asked for tests, which passed on Debug).
+3. Dependent libraries that still claim `IsAotCompatible` (CQRS, Mvvm, UI, AspNetCore and others) should be re-measured now that Core and Mathematics carry no suppression.
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- Task complete
+
+## Session Notes
+- Builds used `MSBUILDDISABLENODEREUSE=1`, `-nodeReuse:false -maxcpucount:1`. Native AOT publish added `/c/Program Files (x86)/Microsoft Visual Studio/Installer` to PATH for the process only.
+- Deviation: the AOT publish used configuration `ReleaseNativeAot` (not `Release`) so that its obj folder is never shared with the JIT or trimmed builds. The library builds used `Release`.
+- Test counts for the Core and AspNetCore suites are Debug runs (`dotnet test` default for these projects).
+
+---
+
+## Current state (2026-12-05, MVC opt-in removal and Sample.Api minimal APIs)
+
+**Written By:** Claude Code. Committed on `development`, not pushed: `64154423c` (library and sample), `a07b18146` (docs), `ed09fd1a3` (the user's version bumps of AWSSDK.S3 and CommunityToolkit.WinUI.Behaviors; checked before committing: Storage.S3 and UI.WinUI Release builds 0 warnings, EventSourcing.Storage.S3 tests 14/14; UI.WinUI was not run or smoke-tested with the new version). Next: phase 2 of `.ai/plans/aot-samples-and-tests.md`, WinUI and MAUI samples first.
+
+- **Removed (breaking):** `AddControllerWithDefaultJsonSerialization` (both overloads). `ConfigureDefaultJsonSerialization(IServiceCollection, bool includeControllers)` is now `ConfigureDefaultJsonSerialization(IServiceCollection)`, after the user approved removing the ignored parameter. It configures the Minimal API options only. The `ApplyDefaultJsonSerializerOptions(Mvc.JsonOptions)` overloads stay.
+- **samples/Sample.Api:** five controllers removed with `git rm` and replaced by `Endpoints/*Endpoints.cs` with explicit `.Produces`. `Serialization/SampleJsonContext.cs` is passed to `ConfigureDefaultJsonSerialization`: the context overload, because it is trim- and AOT-safe and minimal APIs resolve through it. `AddAuthorization()` is added because `UseAuthorization` needs it without MVC. The NSwag setup is unchanged.
+- **Behaviour (before/after request sets):** routes, verbs, success statuses and success bodies match. The Location header stays absolute. Not preserved: `problem+json` bodies of automatic 400s (Minimal API gives an empty 400; in Development the exception text), a request with no Content-Type and no body (415 becomes 400), OpenAPI operation IDs (`Asynchronous_Get` becomes `GetAsynchronous`). Recorded in the CHANGELOG.
+- **Verification:** AspNetCore builds for net10.0 and net11.0 with 0 warnings. Sample.Api builds with 0 warnings. The performance benchmark project builds. `tests/ISynergy.Framework.AspNetCore.Tests` passes 19/19. AOT compatibility publish exits 0; the binary exits 0; **0 IL warnings in total** (was 157 MVC), so the `ISynergy.Framework.AspNetCore` caveat no longer applies to the publish.
+- **Dymo (documentation only, done):** the `LabelPrinterService.cs` and `ServiceCollectionExtensions.cs` remarks no longer claim AOT or trim compatibility, no longer advise suppressing IL2026/IL3050, and name `AddDymoPrinterLabelIntegration`. The COM and Windows-only claims were dropped as unverified. The library builds with 0 warnings. This closes the "Next" item in the WinUI block below.
+- **Docs:** CHANGELOG (Removed breaking entries, Changed entries), `docs/AOT-READINESS-REVIEW.md` (update paragraph; caveat marked superseded), `tests/ISynergy.Framework.AotCompatibility/readme.md` (0 warnings, caveat removed), `.ai/progress/aot-samples-and-tests.md` (notes only).
+- **Still running, not stopped:** two Sample.Api processes this session started. One serves `https://localhost:7100` (baseline build, unchanged code). The other serves `https://localhost:7400` (converted build, Production). Their recorded PIDs exited while the servers kept answering, so they could not be stopped through the handle. A process listing was denied. Stop them manually.
+- **Not verified:** Sample.AppHost (references the project by path, unchanged) was not built; no Native AOT publish of Sample.Api; the request sets ran once per build.
+
+## Current state (2026-12-05, WinUI AOT intermittent failure)
+
+**Written By:** Claude Code. Progress: `.ai/progress/winui-aot-intermittent-failure.md`. Not committed. `src/` unchanged.
+
+- **Root cause (smoke app):** the live-view scenarios close the only window; default `DispatcherShutdownMode.OnLastWindowClose` ends the message loop once the runner yields in the Preferences storage IO. A continuation that loses the race is thrown from `DispatcherQueueSynchronizationContext.Post` ("Failed to enqueue callback on DispatcherQueue"); `Main` returned first, so exit code 0.
+- **Evidence:** old publish 31/40 bad. Instrumented AOT build: baseline 13/20 pass; forced 1 s await after the windows closed 0/10 pass in default mode, 10/10 with `OnExplicitShutdown`, 10/10 with an extra window kept open. Trimmed instrumented: baseline 20/20, forced await 0/5 default, 5/5 explicit. Final code, fresh AOT publish: 100/100 pass (35/35); an earlier build with the same fix also 100/100. Negative control (fix removed, forced await): 0/5 and 0/3, failure recorded in `result.txt.log`. Fresh copies of the final code: trimmed 50/50 (publish log without warnings), untrimmed 20/20.
+- **Observed:** in the AOT build `AppDomain.UnhandledException` did not appear in any log for that crash; the `FirstChanceException` log line did.
+- **Fix:** `tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests` sets `OnExplicitShutdown`; new `SmokeDiagnostics.cs`, `SmokeOutcome.cs` (log beside the result; exit 0 only after a passing report). `scripts/Invoke-TrimSmoke.ps1`: `-Launches` (default 10) in trimmed, control and AOT runs; per-launch files `result-<run>-<nnn>.txt`; self-test inputs for the series verdict.
+- **Script verified (2026-12-05):** `-SelfTest` passed; `-Aot` passed 10/10 launches for WinUI (35/35) and MAUI (49/49), 0 own ILC warnings, 1 MAUI `IL2070`. **OPEN:** the default trimmed mode (used by CI) has not been run since the change.
+- **Next (user, 2026-12-05):** after committing, remove both `AddControllerWithDefaultJsonSerialization` overloads and move `samples/Sample.Api` from controllers to minimal APIs with `ConfigureDefaultJsonSerialization` (breaking; decided by the user, no council). Keep the ignored `includeControllers` parameter but document it as ignored (recommended removal, awaiting answer). Also correct the AOT remarks in `LabelPrinterService.cs` / DYMO `ServiceCollectionExtensions.cs` (offered, advises suppression and names the wrong method).
+- `Directory.Packages.props` has uncommitted version bumps (AWSSDK.S3, CommunityToolkit.WinUI.Behaviors) that Claude Code did not make; left out of the commits.
+- **NOT VERIFIED:** why failures clustered by session; arm64; host CPU architecture. `.ai/progress/aot-samples-and-tests.md` was waiting for this task.
+
+## Current state (2026-12-05, eventsourcing-reflection-trim)
+
+EventSourcing reflection is removed (breaking, council decision in `.ai/plans/eventsourcing-reflection-trim.md`, progress `.ai/progress/eventsourcing-reflection-trim.md`). Deleted: `DefaultEventTypeResolver`, `JsonReflectionEventSerializer`, `ReflectionAggregateFactory`, and the reflection overloads of `AddEventSourcingEntityFramework(optionsAction)` and `AddEventArchiving(configuration)`. Reflection now lives only in an annotated eager scan over named assemblies (`AddEventSourcingEntityFramework(..., params Assembly[])`) that produces plain maps; interfaces are not annotated. Aggregates are registered explicitly with `DictionaryAggregateFactory.Register<T>`; no aggregate scan (it would need an `IL2072` suppression). `DictionaryEventTypeResolver` has read aliases plus write names; `JsonSourceGeneratedEventSerializer` takes `IJsonTypeInfoResolver` and owns its options. `IEventStore.GetEventsByTypeAsync<TEvent>` added. Golden tests pass: payloads and names as the old reflection path wrote them, also through a camelCase context. Release clean rebuilds of EventSourcing, EntityFramework and Storage: 0 IL, 0 CS. Tests: EventSourcing 45/45, EntityFramework 41/41, Storage 13/13. Sample.EventSourcing.Api builds. **Not claimed `IsAotCompatible`**: EventSourcing.Storage uses `EventSourcingDbContext`, so it follows EF Core's contract. Known cost: event types in assemblies not named at registration are not found, and `AggregateRepository` skips such events silently (unchanged, reported).
+
+## Previous state (2026-12-04, observable-reflection-trim)
+
+Observable model equality is identity-based (breaking, Core major change, `.ai/progress/observable-reflection-trim.md`): `Equals` and `GetHashCode` use the runtime type and a saved `[Identity]` value, otherwise reference; value comparison is the explicit `ObservableClassExtensions.HasEqualValues`. `IObservableClass` carries `DynamicallyAccessedMembers(PublicProperties)`, and the `IL2075` suppressions on `ObservableValidatedClass.Validate` and `ObservableClassExtensions.GetProperties` are removed (Core Release with analyzers: 0 warnings). `SetValue` and `Property<T>` compare observable values by reference, so a different instance with the same identity is stored and raised. Verified: Core 710/710, Mvvm 309 (+2 skipped), UI 131, UI.WinUI (arm64) 193 (+9 skipped), UI.Maui.Windows 213 (+5 skipped), UI.WPF 85, Automations, Mathematics, AspNetCore, EntityFramework all pass; Native AOT WinUI 35/35 and MAUI 49/49 with nested validation and identity scenarios. Not run: `Sample.Blazor.UI.Tests` (Playwright). Still open: DefaultJsonSerializers suppression; no AOT claim restored.
+
+# Session Handoff - 2026-12-02 (Native AOT / trim readiness, Phases 2c-6)
+
+**Written By:** Claude Code
+**Next Session May Use:** Any
+
+## Task Summary
+Continued `.ai/progress/native-aot-readiness.md`. **39 libraries** now carry `IsAotCompatible=true` with 0 own
+diagnostics (was 23). Done this session: Mathematics (92 -> 0), CQRS (18 -> 0), AspNetCore (42 -> 0), UI.Blazor (22 -> 0),
+a configuration-binding sweep (61 diagnostics, 11 libraries), the JSON group (30 diagnostics, 5 libraries certified),
+the one-offs (`EventArchiver`, `GenerateExcelSheetAsync<T>`) and the platform heads (UI.WPF / UI.WinUI / UI.Maui, 0 own
+diagnostics on every TFM buildable on Windows). Remaining analyzer diagnostics: **0**. EntityFramework (18 in Release) and
+EventSourcing.EntityFramework (2) were resolved by annotation after the EF decision (follow EF Core's contract, not certified).
+All affected test projects pass (e.g. Core 668, Mathematics 965, WinUI 184, WPF 85, MAUI-Windows 183).
+
+## Decisions Made
+- **Measure in Release, not Debug**: Mathematics has 44 `#if DEBUG` self-checks that inflate Debug counts; `Mathematics.csproj`
+  suppresses IL2026/IL3050 for Debug only.
+  - **Rationale**: Release is what is trimmed and published; a blind propagation of annotations in Debug produced 383 attributes.
+  - **Alternatives considered**: deleting the debug blocks (not mine to remove), annotating them (cascades into core numerics).
+- **Reflection-free configuration binding**: new `ConfigurationBindingExtensions` in Core (`GetString`, `GetParsable<T>`,
+  `GetEnum<T>`, `GetStringArray`, `ConfigureFromSection`); `Bind` / `GetValue<T>` / `Configure<T>(IConfiguration)` are no longer used in certified libraries.
+  - **Rationale**: 61 of 97 wrapper diagnostics were these calls; the pattern already existed in UI.Maui.
+  - **Alternatives considered**: annotating every `AddXxx` method (pushes the contract to every app).
+- **Additive JSON reshaping**: reflection overloads kept and annotated, `JsonTypeInfo<T>` / `JsonSerializerContext` siblings added.
+- **Mail.SendGrid, Documents.Syncfusion, EventSourcing.Storage are NOT certified** despite 0 own diagnostics
+  (Newtonsoft.Json in the SendGrid SDK; Syncfusion SDK documented as not AOT; EF Core). Mail.SendGrid was certified and then reverted.
+- **Platform heads are not marked `IsAotCompatible`** (WPF cannot be trimmed; WinUI / MAUI-on-Windows support is a platform question).
+
+## Open Questions
+- **DECIDED (2026-12-02)**: EF-backed libraries (EntityFramework, EventSourcing.EntityFramework, EventSourcing.Storage) follow EF Core's contract: annotated, readme says ReadyToRun/JIT without trimming, **not** `IsAotCompatible`. "Trim-safe only" does not exist - EF Core's `DbContext` ctor warns for trimming and Native AOT.
+- **OPEN**: vendor-SDK policy for Mail.SendGrid and Documents.Syncfusion (certify with a caveat, or leave uncertified).
+- **OPEN**: should WinUI / MAUI claim trim support (needs real trimmed publishes on Android/iOS).
+- **ASSUMED**: wrappers around Azure SDK, AWSSDK, RabbitMQ.Client, VaultSharp, Graph and OpenTelemetry exporters are trim-safe - certified on own-code diagnostics only, not verified per SDK.
+- **BLOCKED**: `ios` / `maccatalyst` TFMs cannot be built or measured on this Windows host.
+
+## Files Modified
+- `src/ISynergy.Framework.Core/Extensions/ConfigurationBindingExtensions.cs` - Created, reflection-free configuration binding helpers
+- `src/ISynergy.Framework.Core/Utilities/EnumUtility.cs` - Added `GetValues(Type)` (AOT-safe `Enum.GetValues(Type)`)
+- `src/ISynergy.Framework.Mathematics/Common/ElementSize.cs` - Created, managed element sizes replace `Marshal.SizeOf(Type)`
+- `src/ISynergy.Framework.EventSourcing.Storage/Abstractions/IAggregateFactory.cs` - Created; `ReflectionAggregateFactory` / `DictionaryAggregateFactory` beside it
+- `src/ISynergy.Framework.UI.Maui/Controls/{BusyIndicator,TabbedView,Window}.cs` - string-path `Binding` -> typed `SetBinding` (6 sites)
+- `src/ISynergy.Framework.UI.WinUI/ViewModels/SplashScreenViewModel.cs` - implements `ICommandProvider`
+- `tests/ISynergy.Framework.EventSourcing.Storage.Tests/` - Created (new test project, added to `I-Synergy.Framework.slnx`)
+- `docs/AOT-READINESS-REVIEW.md`, `.ai/plans/native-aot-readiness.md`, `.ai/progress/native-aot-readiness.md` - review, plan, live progress
+- ~125 further files: `IsAotCompatible` markers, annotations, option binders, JSON contexts (see the commit)
+
+## Conditional Branches
+- **If a derived `SplashScreenViewModel` adds commands**: Then it must override `GetCommands()`; reflection no longer finds them.
+- **If a property is added to an options class bound by a `BindOptions` method**: Then bind it there too, or it silently stops being configurable.
+- **If an EF-bound library gains a new runtime model-building helper**: Then annotate it `RequiresUnreferencedCode` / `RequiresDynamicCode` like the existing `ModelBuilderExtensions` helpers.
+
+## Cross-Document Relationships
+- `.ai/progress/native-aot-readiness.md` is the source of truth for counts, held-back libraries and caveats; `docs/AOT-READINESS-REVIEW.md` points to it.
+- Wrappers call `ConfigurationBindingExtensions` (Core); the heads call `EnumUtility.GetValues` (Core).
+- `EventArchiver` resolves aggregates through `IAggregateFactory`; the trim-safe registration is `AddEventArchiving(configuration, factories)`.
+
+## Next Actions (Priority Order)
+1. Decide the vendor-SDK policy for Mail.SendGrid and Documents.Syncfusion; extend `tests/ISynergy.Framework.TrimSmokeTests` to cover more certified wrappers.
+2. Verify the platform heads on real targets (Android release trimmed build, iOS) before claiming trim support.
+
+## Files to Load Next Session
+- `.ai/progress/native-aot-readiness.md` - current state, held-back libraries, caveats
+- `docs/AOT-READINESS-REVIEW.md` - background and verification techniques
+- `.ai/project/preferences.md` - Environment -> Builds (never reuse MSBuild nodes)
+
+## Work Type for Next Session
+Refactoring / trim and AOT compatibility
+
+## Reason for Session End
+- User request (commit)
+
+## Session Notes
+**CORRECTION (2026-12-02, after this entry was written):** the statement above that the platform heads are at "0 own
+diagnostics" is wrong for UI.Maui - MAUI's build targets disable the trim analyzer. A real `TrimMode=full` publish finds 114 own
+ILLink warnings in UI.Maui and 2 in UI.WinUI. Phase 6 is reopened; see `.ai/progress/trim-support-winui-maui.md`.
+**Phase 1 (same day, uncommitted):** both heads now publish fully trimmed with 0 own ILLink warnings on Windows; details are
+in the trim-support progress file. User directive: **fix, never suppress** (trim-safe overloads are fine). Phase 1 is
+complete including all 18 older suppressions. Next: the smoke apps (Phase 2), which should use the new no-scan
+`ConfigureServices` overloads and `BuildWithoutDiagnostics()`. Android / iOS / Mac Catalyst are tested by the user on their Mac. `Directory.Packages.props` has
+three package bumps that Claude did not make.
+**Phase 2a (2026-12-03, uncommitted):** `tests/ISynergy.Framework.UI.WinUI.TrimSmokeTests` passes 23/23 fully trimmed
+(win-x64, 0 ILLink warnings). On the JIT in `UI.WinUI.Tests` only 10 of 23 can run (WinUI activation fails in the MSTest
+host), so that progress line stays open; the untrimmed control app passed 23/23. **OPEN:** `NoteWindow` / `DialogService`
+need `DefaultTextBoxStyle`, `DefaultNoteTextBoxStyle`, `DefaultDialogButtonStyle`, which only the consuming app defines.
+**Phase 2b (2026-12-03, uncommitted, partial):** `tests/ISynergy.Framework.UI.Maui.TrimSmokeTests` exists; 34 of 38
+scenarios pass on the JIT, 4 need a running MAUI app. **NOT RUN:** the trimmed Windows publish (the permission system
+denied the command; it needs the user's approval), the untrimmed control, ILLink counts, and any mobile head build. A
+hung `python3` background task (b3vps2k4j) may still be running.
+**Update 2026-12-04:** the user allowed the MAUI publish: trimmed Windows app 38/38, 0 own ILLink warnings (1 in MAUI),
+untrimmed control 38/38. Phase 2 is open only on the JIT-in-MSTest lines (13 WinUI, 4 MAUI scenarios). Next: Phase 3.
+Later on 2026-12-04: both smoke apps now label results `trimmed` / `untrimmed` (new `SmokeBuild.cs`, verified).
+`Sample.Maui` (win-x64) published untrimmed and fully trimmed both stay alive 30 s. **NOT VERIFIED:** its UI; the
+permission classifier denied a UI automation / screenshot script, so the user is comparing by eye. The sample itself
+raises IL2026 for scanning `ConfigureServices` and `DetailsViewModel`'s reflective `ViewModelBladeView` constructor.
+**Trimmed `Sample.Maui` hangs on the splash screen (user, 2026-12-04).** Metadata comparison of the published
+`Sample.Maui.dll`: `ShellView`, `ShellViewModel` and most views / view models lost their constructors or were removed,
+because only the scanning `ConfigureServices` overload refers to them. Proposed, awaiting the user: explicit
+`RegisterView` / `RegisterViewModel` in the sample (trim annotations on those methods still to be checked), later a
+source generator.
+User chose the source generator. Plan written, **waiting for approval**:
+`.ai/plans/ui-registration-source-generator.md` (note: generators were reverted on 2026-05-20 in `1c99ece41`).
+
+**Update 2026-12-04 (later), supersedes the line above:** the generator is **shelved**; the user approved explicit
+registration (`.ai/progress/trim-sample-explicit-registration.md`, IN PROGRESS) and allows breaking public contracts
+("major upgrade"). Verified: trimmed `Sample.Maui` (win-x64, current code) shows the shell and opens 9 pages, 0 failures;
+trimmed `Sample.WinUI` (x64, self-contained) renders the shell. Open, with a developer subagent: untrimmed WinUI x64
+control exits before its window (possible regression), 5 IL2026 in MAUI sample XAML, one `ObjectDisposedException`
+(`MauiControlsViewModel`), WinUI click-through, docs. Nothing committed.
+
+**Result of that subagent:** MAUI XAML warnings fixed (0 own IL warnings, trimmed r4: 9 pages OK); trimmed and untrimmed
+WinUI x64 open 9 pages and the settings blade; docs done. Untrimmed **ReadyToRun** publishes of both samples exit before
+`Main` on this machine. **Resolved:** stale `obj` output when switching from trimmed to untrimmed; not our code (clean
+untrimmed ReadyToRun WinUI build runs; details in the progress file). Disposal fix
+**done** (`.ai/completed/fix-viewmodel-dispose-ordering.md`): views are detached before their scope is disposed (new
+`protected virtual DetachFrameView`), and a pending view initialization is cancelled per view when detached or
+superseded. Verified trimmed WinUI and MAUI walks (18 openings each, no NRE / ObjectDisposedException / unobserved),
+UI.Tests 128/128. The blade bug (closed during load, then re-added) is also **fixed**
+(`.ai/completed/fix-blade-closed-during-load.md`): trimmed WinUI and MAUI walks confirm no stray blade; UI.Tests 131/131.
+Trade-off: a blade view model is now initialized after the load wait rather than alongside it.
+**2026-12-05:** MAUI settings storage moved into UI.Maui (`PreferencesSettingsService`,
+`.ai/progress/maui-settings-service-in-framework.md`, MAUI Windows tests 213 passed). Measured trimmed vs untrimmed and
+a Native AOT trial (raw results and tools: `.ai/tmp/perf/`). Native AOT builds with VS Build Tools C++ (installed by the
+user) but fails scenarios: WinUI 19/23 (selection view title/command bindings), MAUI 38/39 (`EnumCollection`; IL3050 in
+both `EnumConverters.cs`). Heads must not claim Native AOT.
+**Native AOT fix for UI.WinUI and UI.Maui, state now** (`.ai/progress/fix-native-aot-ui-heads.md`, `.ai/plans/enum-description-trim-annotation.md`). The enum description council decision is implemented: the `IL2075` suppressions on `GetDescription`/`GetLocalizedDescription` are removed, and `System.Enum` values yield attribute text only for types registered with `EnumTypeRegistry.Register<TEnum>()` (Core registers `Themes`). Verified on Windows win-x64, net11 only, on the final code: WinUI Native AOT 30/30 PASS, MAUI Windows Native AOT 44/44 PASS (one MAUI-internal ILC warning, IL2070 in `MauiItemsView.DragDrop`; WinUI publish has three `CsWinRT1028` on the smoke app's own types). Tests: Core 682, Mvvm 309 (2 skipped), UI 131, Physics 62, UI.WinUI arm64 193 (9 skipped), UI.Maui.Windows 213 (5 skipped), UI.WPF 85; Core Release has 0 IL diagnostics. Not run on the final code: the WinUI and MAUI trimmed and untrimmed smoke controls (the last trimmed WinUI run, 29/29, predates the enum change). Not verified at all: Android, iOS, Mac Catalyst, net10.0. The heads are not marked `IsAotCompatible`; no blanket Native AOT claim. **2026-12-04 (drop AOT claim):** the `IsAotCompatible` claim is withdrawn from Core and Mathematics (both reach 0 diagnostics only with suppressions; trim, AOT and single-file analyzers stay on; the claim is restored once the suppressed members are redesigned). The 16 dependent libraries that still claim it were not changed; Mvvm, CQRS and AspNetCore build with 0 warnings. The Sample.WinUI IL2026 suppressions were removed: a trimmed win-x64 publish of a fresh copy reports 0 IL2026. Docs updated: both readmes, `docs/AOT-READINESS-REVIEW.md`, CHANGELOG. **Open:** (1) the `-Aot` mode of `scripts/Invoke-TrimSmoke.ps1` has never been run (`-SelfTest` passed earlier, after a test fix; the script has not changed since); (2) trimmed and untrimmed controls on the final code; (3) suppressions still in place: Core `ObservableValidatedClass.Validate` and `ObservableClassExtensions.GetProperties` (IL2075), `DefaultJsonSerializers` (IL3050, kept, proven by an AOT run), EventSourcing.EntityFramework and EventSourcing.Storage interface members (IL3051), Mathematics `ElementSize` and `NpzDictionary.OpenEntry`, Sample.WinUI `GlobalSuppressions.Trimming.cs` (removed 2026-12-04, see above), and test-project pragmas; "nothing hidden by suppression" is therefore not met; (4) the Core readme and `docs/libraries/ISynergy.Framework.Core/Extensions/EnumExtensions.md` are not yet checked against the enum change (progress file step 5, still open).
+**Trim plan Phases 3/4 implemented** (`scripts/Invoke-TrimSmoke.ps1`, CI job `trim-smoke`, readme support matrices):
+local run WinUI 23/23, MAUI Windows 38/38 trimmed, self-test passes. Open: CI job never run (needs commit/push; `release`
+does not depend on it); decide `IsTrimmable` on unverified Android/iOS/Mac Catalyst targets; WinAppSDK versions differ
+between heads (2.7.0 vs 2.5.1); two Phase 2 JIT lines; WinUI manual click-through.
+Remaining: WinUI settings/details/selection click-through; trim plan Phases 3 (CI) and 4 (support matrix). Nothing committed. Scratch worktree to remove: `git worktree list` shows
+`.../scratchpad/base`.
+Still open: WinUI theme/accent/language/details edit/selection dialog click-through; dispose-ordering exception in
+`MauiControlsViewModel` (framework, not trim-specific). Then trim plan Phases 3 and 4.
+Use `-c Release` and `-nodeReuse:false` (`MSBUILDDISABLENODEREUSE=1`) when measuring. The IL analyzer does not flag string-path MAUI `Binding`
+on MAUI 10/11, so search for `new Binding(nameof(` by hand. 
+
+---
+
 # Session Handoff - 2026-11-14 (removed the MAUI macOS/AppKit head)
 
 **Written By:** Reasonix Code

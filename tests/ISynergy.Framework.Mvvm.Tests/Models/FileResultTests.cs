@@ -1,8 +1,6 @@
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Models.Results;
 
-#pragma warning disable CS0618 // These tests intentionally cover the deprecated synchronous accessors.
-
 namespace ISynergy.Framework.Mvvm.Models.Tests;
 
 [TestClass]
@@ -37,13 +35,13 @@ public class FileResultTests
     }
 
     [TestMethod]
-    public void GetStream_ReturnsValidStream()
+    public async Task GetStreamAsync_ReturnsReadableStream()
     {
         // Arrange
         var fileResult = new FileResult(TestFilePath, () => _testStream);
 
         // Act
-        using var stream = fileResult.GetStream();
+        using var stream = await fileResult.GetStreamAsync();
 
         // Assert
         Assert.IsNotNull(stream);
@@ -51,13 +49,13 @@ public class FileResultTests
     }
 
     [TestMethod]
-    public void File_ReturnsCorrectData()
+    public async Task GetFileAsync_ReturnsAllBytes()
     {
         // Arrange
         var fileResult = new FileResult(TestFilePath, () => new MemoryStream(_testData));
 
         // Act
-        var resultData = fileResult.File;
+        var resultData = await fileResult.GetFileAsync();
 
         // Assert
         Assert.AreSequenceEqual(_testData, resultData);
@@ -91,14 +89,14 @@ public class FileResultTests
     }
 
     [TestMethod]
-    public void GetStream_WhenDisposed_ThrowsObjectDisposedException()
+    public async Task GetStreamAsync_WhenDisposed_ThrowsObjectDisposedException()
     {
         // Arrange
         var fileResult = new FileResult(TestFilePath, () => _testStream);
         fileResult.Dispose();
 
         // Act
-        Assert.Throws<ObjectDisposedException>(() => fileResult.GetStream());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => fileResult.GetStreamAsync());
     }
 
     [TestMethod]
@@ -168,7 +166,7 @@ public class FileResultTests
     }
 
     [TestMethod]
-    public void Dispose_SetsIsDisposedFlag()
+    public async Task Dispose_SetsIsDisposedFlag()
     {
         // Arrange
         var fileResult = new FileResult(TestFilePath, () => _testStream);
@@ -177,8 +175,7 @@ public class FileResultTests
         fileResult.Dispose();
 
         // Assert - verify through property access exceptions
-        Assert.Throws<ObjectDisposedException>(() => fileResult.GetStream());
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => fileResult.GetStreamAsync());
     }
 }
 
-#pragma warning restore CS0618

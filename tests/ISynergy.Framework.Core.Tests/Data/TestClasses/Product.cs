@@ -7,9 +7,9 @@ namespace ISynergy.Framework.Core.Data.TestClasses;
 
 /// <summary>
 /// Class Product.
-/// Implements the <see cref="ObservableValidatedClass" />
+/// Implements the <see cref="ObservableClass" />
 /// </summary>
-/// <seealso cref="ObservableValidatedClass" />
+/// <seealso cref="ObservableClass" />
 public class Product : BaseModel
 {
     /// <summary>

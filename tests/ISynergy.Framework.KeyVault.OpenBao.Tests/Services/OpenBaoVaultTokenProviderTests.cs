@@ -9,9 +9,7 @@ public class OpenBaoVaultTokenProviderTests
 {
     private static OpenBaoVaultTokenProvider CreateProvider(string? token = null, string? stateDirectory = null)
     {
-#pragma warning disable CS0618 // Token property is obsolete in production but set here for testing the backward-compatible code path.
-        var keyVaultOptions = Microsoft.Extensions.Options.Options.Create(new KeyVaultOptions { Token = token ?? string.Empty });
-#pragma warning restore CS0618
+        var keyVaultOptions = Microsoft.Extensions.Options.Options.Create(new KeyVaultOptions { LegacyToken = token ?? string.Empty });
         var vaultStateOptions = Microsoft.Extensions.Options.Options.Create(new VaultStateOptions { StateDirectory = stateDirectory ?? ".secrets/vault-state" });
         return new OpenBaoVaultTokenProvider(keyVaultOptions, vaultStateOptions);
     }
@@ -75,6 +73,29 @@ public class OpenBaoVaultTokenProviderTests
         try
         {
             var provider = CreateProvider(stateDirectory: $"~/{relPath}");
+            var token = provider.GetToken();
+
+            Assert.AreEqual("home-token", token);
+        }
+        finally
+        {
+            Directory.Delete(fullDir, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public async Task GetToken_ExpandsBackslashTildePrefix_InStateDirectory()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var relPath = ".test-vault-state-" + Guid.NewGuid().ToString("N");
+        var fullDir = Path.Combine(home, relPath);
+        Directory.CreateDirectory(fullDir);
+        var stateFile = Path.Combine(fullDir, "vault-state.json");
+        await File.WriteAllTextAsync(stateFile, """{"RootToken":"home-token","Keys":[]}""", TestContext.CancellationToken);
+
+        try
+        {
+            var provider = CreateProvider(stateDirectory: "~\\" + relPath);
             var token = provider.GetToken();
 
             Assert.AreEqual("home-token", token);

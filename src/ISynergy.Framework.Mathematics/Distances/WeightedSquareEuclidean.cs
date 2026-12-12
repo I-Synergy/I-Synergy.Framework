@@ -59,6 +59,9 @@ public struct WeightedSquareEuclidean : IDistance<double[]>, ISimilarity<double[
     /// 
     public double Distance(double[] x, double[] y)
     {
+        if (x.Length != y.Length)
+            throw new ArgumentException("Vectors must have the same length.", nameof(y));
+
         double sum = 0.0;
         for (var i = 0; i < x.Length; i++)
         {

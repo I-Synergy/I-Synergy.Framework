@@ -18,7 +18,7 @@ public interface ILanguageService
     /// <param name="resourceType">
     /// The resource type whose full name is used to locate the manifest resource stream.
     /// The type and its satellite assemblies must be preserved by the linker in AOT-published applications.
-    /// Pass a compile-time <c>typeof(…)</c> expression and suppress IL2026 at the call site, or refactor to pass a
+    /// Pass a compile-time <c>typeof(…)</c> expression that the trimmer can see, or pass a
     /// pre-built <see cref="System.Resources.ResourceManager"/> instance.
     /// </param>
     void AddResourceManager(Type resourceType);

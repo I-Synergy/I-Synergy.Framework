@@ -1,0 +1,128 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		Native AOT library compatibility check. Every library under src/ that evaluates IsAotCompatible=true is
+		referenced here and rooted with TrimmerRootAssembly. Rooting keeps all of a library's code, so the trimmer
+		(ILLink) and the Native AOT compiler analyse the whole library and its dependencies, not only the code this
+		app calls. The gate is the publish output: zero warnings originating in our code, third-party warnings
+		reported per package. See readme.md.
+
+		A new library that claims IsAotCompatible must be added to both item groups below. The
+		VerifyAotClaimCoverage target fails the build when the two lists and the claims disagree.
+
+		Warnings are not suppressed here: no NoWarn, no SuppressMessage, no TrimmerSingleWarn collapsing.
+	-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net11.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<RootNamespace>ISynergy.Framework.AotCompatibility</RootNamespace>
+		<PublishAot>true</PublishAot>
+		<!-- Full detail per warning (not collapsed to one per assembly), so third-party warnings can be counted per package. -->
+		<TrimmerSingleWarn>false</TrimmerSingleWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\ISynergy.Framework.AspNetCore.Authentication\ISynergy.Framework.AspNetCore.Authentication.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.AspNetCore.Globalization\ISynergy.Framework.AspNetCore.Globalization.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.AspNetCore.MultiTenancy\ISynergy.Framework.AspNetCore.MultiTenancy.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.AspNetCore\ISynergy.Framework.AspNetCore.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Automations\ISynergy.Framework.Automations.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.CQRS\ISynergy.Framework.CQRS.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Core\ISynergy.Framework.Core.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Documents\ISynergy.Framework.Documents.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.EventSourcing.Storage.Azure\ISynergy.Framework.EventSourcing.Storage.Azure.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.EventSourcing.Storage.S3\ISynergy.Framework.EventSourcing.Storage.S3.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.EventSourcing\ISynergy.Framework.EventSourcing.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Financial\ISynergy.Framework.Financial.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Geography\ISynergy.Framework.Geography.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Globalization\ISynergy.Framework.Globalization.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.IO\ISynergy.Framework.IO.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.KeyVault.Azure\ISynergy.Framework.KeyVault.Azure.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.KeyVault\ISynergy.Framework.KeyVault.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Mail.Microsoft365\ISynergy.Framework.Mail.Microsoft365.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Mail\ISynergy.Framework.Mail.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Mathematics\ISynergy.Framework.Mathematics.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.MessageBus.Azure\ISynergy.Framework.MessageBus.Azure.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.MessageBus.RabbitMQ\ISynergy.Framework.MessageBus.RabbitMQ.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.MessageBus\ISynergy.Framework.MessageBus.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Monitoring.Client\ISynergy.Framework.Monitoring.Client.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Monitoring\ISynergy.Framework.Monitoring.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Mvvm\ISynergy.Framework.Mvvm.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.OpenTelemetry.ApplicationInsights\ISynergy.Framework.OpenTelemetry.ApplicationInsights.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.OpenTelemetry.Sentry\ISynergy.Framework.OpenTelemetry.Sentry.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.OpenTelemetry\ISynergy.Framework.OpenTelemetry.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Physics\ISynergy.Framework.Physics.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Printer.Label\ISynergy.Framework.Printer.Label.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Storage.Azure\ISynergy.Framework.Storage.Azure.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Storage.S3\ISynergy.Framework.Storage.S3.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Storage\ISynergy.Framework.Storage.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.UI\ISynergy.Framework.UI.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<TrimmerRootAssembly Include="ISynergy.Framework.AspNetCore.Authentication" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.AspNetCore.Globalization" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.AspNetCore.MultiTenancy" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.AspNetCore" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Automations" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.CQRS" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Core" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Documents" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.EventSourcing.Storage.Azure" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.EventSourcing.Storage.S3" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.EventSourcing" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Financial" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Geography" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Globalization" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.IO" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.KeyVault.Azure" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.KeyVault" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Mail.Microsoft365" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Mail" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Mathematics" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.MessageBus.Azure" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.MessageBus.RabbitMQ" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.MessageBus" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Monitoring.Client" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Monitoring" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Mvvm" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.OpenTelemetry.ApplicationInsights" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.OpenTelemetry.Sentry" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.OpenTelemetry" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Physics" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Printer.Label" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Storage.Azure" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Storage.S3" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Storage" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.UI" />
+	</ItemGroup>
+
+	<!--
+		Completeness check. Every src project whose text carries <IsAotCompatible>true</IsAotCompatible> must be
+		referenced and rooted here, and every referenced or rooted project must carry that claim. A library that
+		starts claiming later therefore fails this build instead of being left out silently.
+	-->
+	<Target Name="VerifyAotClaimCoverage" BeforeTargets="BeforeBuild">
+		<ItemGroup>
+			<_AotCandidateProject Include="$(MSBuildThisFileDirectory)..\..\src\*\*.csproj" />
+			<_AotClaimingProject Include="@(_AotCandidateProject)" Condition="$([System.IO.File]::ReadAllText('%(FullPath)').Contains('&lt;IsAotCompatible&gt;true&lt;/IsAotCompatible&gt;'))" />
+		</ItemGroup>
+		<PropertyGroup>
+			<_AotClaimedNames>;@(_AotClaimingProject->'%(Filename)', ';');</_AotClaimedNames>
+			<_AotReferencedNames>;@(ProjectReference->'%(Filename)', ';');</_AotReferencedNames>
+			<_AotRootedNames>;@(TrimmerRootAssembly, ';');</_AotRootedNames>
+		</PropertyGroup>
+		<ItemGroup>
+			<_AotClaimNotReferenced Include="@(_AotClaimingProject->'%(Filename)')" Condition="!$(_AotReferencedNames.Contains(';%(Filename);'))" />
+			<_AotClaimNotRooted Include="@(_AotClaimingProject->'%(Filename)')" Condition="!$(_AotRootedNames.Contains(';%(Filename);'))" />
+			<_AotReferencedNotClaiming Include="@(ProjectReference->'%(Filename)')" Condition="!$(_AotClaimedNames.Contains(';%(Filename);'))" />
+		</ItemGroup>
+		<Error Condition="'@(_AotClaimNotReferenced)' != ''" Text="Library claims IsAotCompatible but is not referenced by ISynergy.Framework.AotCompatibility: @(_AotClaimNotReferenced, ', '). Add a ProjectReference and a TrimmerRootAssembly." />
+		<Error Condition="'@(_AotClaimNotRooted)' != ''" Text="Library claims IsAotCompatible but has no TrimmerRootAssembly in ISynergy.Framework.AotCompatibility: @(_AotClaimNotRooted, ', ')." />
+		<Error Condition="'@(_AotReferencedNotClaiming)' != ''" Text="ISynergy.Framework.AotCompatibility references a library that does not claim IsAotCompatible: @(_AotReferencedNotClaiming, ', ')." />
+		<Message Importance="high" Text="AOT claim coverage: @(_AotClaimingProject->Count()) claiming libraries are all referenced and rooted." />
+	</Target>
+</Project>

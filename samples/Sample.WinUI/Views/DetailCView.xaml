@@ -15,12 +15,12 @@
             Orientation="Vertical"
             Spacing="10">
             <TextBlock Text="Id" />
-            <TextBlock Text="{Binding SelectedItem.Id}" />
+            <TextBlock Text="{x:Bind Vm.SelectedItem.Id, Mode=OneWay}" />
 
             <TextBlock Text="Description" />
-            <TextBlock Text="{Binding SelectedItem.Description}" />
+            <TextBlock Text="{x:Bind Vm.SelectedItem.Description, Mode=OneWay}" />
 
-            <Button Command="{Binding CancelCommand}" Content="Close" />
+            <Button Command="{x:Bind Vm.CancelCommand, Mode=OneWay}" Content="Close" />
         </StackPanel>
     </Grid>
 </c:View>

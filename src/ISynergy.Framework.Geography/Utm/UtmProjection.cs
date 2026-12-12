@@ -8,7 +8,7 @@ namespace ISynergy.Framework.Geography.Utm;
 /// <summary>
 /// The Universal Transverse Mercator Projection
 /// </summary>
-public class UtmProjection : MercatorProjection
+public sealed class UtmProjection : MercatorProjection, IEquatable<UtmProjection>
 {
     /// <summary>
     /// Instantiate an UTM projection with WGS84 as reference
@@ -26,6 +26,28 @@ public class UtmProjection : MercatorProjection
         : base(referenceGlobe)
     {
         _m = new MathConsts(referenceGlobe);
+    }
+
+    /// <summary>
+    /// Two projections are considered equal if they are based on the same reference globe.
+    /// </summary>
+    /// <param name="other">The projection to compare against</param>
+    /// <returns>True if they are equal</returns>
+    public bool Equals(UtmProjection? other)
+    {
+        return IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+    {
+        return obj is MercatorProjection other && IsSameReferenceGlobe(other);
+    }
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return ReferenceGlobe.GetHashCode();
     }
 
     /// <summary>
@@ -107,7 +129,7 @@ public class UtmProjection : MercatorProjection
     /// </summary>
     /// <param name="coordinates">The latitude/longitude coordinates in degrees</param>
     /// <returns>The euclidian coordinates of that point</returns>
-    public override EuclidianCoordinate ToEuclidian(GlobalCoordinates coordinates)
+    public override EuclidianCoordinateBase ToEuclidian(GlobalCoordinates coordinates)
     {
         return ToUtmCoordinates(coordinates, out _, out _);
     }
@@ -120,7 +142,7 @@ public class UtmProjection : MercatorProjection
     /// <param name="meridianConvergence">The meridian convergence.</param>
     /// <returns>GlobalCoordinates.</returns>
     /// <exception cref="ArgumentException"></exception>
-    internal GlobalCoordinates FromEuclidian(EuclidianCoordinate xy, out double scaleFactor, out double meridianConvergence)
+    internal GlobalCoordinates FromEuclidian(EuclidianCoordinateBase xy, out double scaleFactor, out double meridianConvergence)
     {
         if (xy is UtmCoordinate point)
         {
@@ -186,7 +208,7 @@ public class UtmProjection : MercatorProjection
     /// </summary>
     /// <param name="xy">The euclidien coordinates</param>
     /// <returns>The latitude/longitude coordinates of that point</returns>
-    public override GlobalCoordinates FromEuclidian(EuclidianCoordinate xy)
+    public override GlobalCoordinates FromEuclidian(EuclidianCoordinateBase xy)
     {
         return FromEuclidian(xy, out _, out _);
     }

@@ -5,11 +5,11 @@
     xmlns:c="using:ISynergy.Framework.UI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    Title="{Binding Title}"
-    PrimaryButtonCommand="{Binding SubmitCommand}"
-    PrimaryButtonCommandParameter="{Binding SelectedItem}"
+    Title="{x:Bind Note.Title, Mode=OneWay}"
+    PrimaryButtonCommand="{x:Bind Note.SubmitCommand, Mode=OneWay}"
+    PrimaryButtonCommandParameter="{x:Bind Note.SelectedItem, Mode=OneWay}"
     PrimaryButtonStyle="{ThemeResource DefaultDialogButtonStyle}"
-    SecondaryButtonCommand="{Binding CancelCommand}"
+    SecondaryButtonCommand="{x:Bind Note.CancelCommand, Mode=OneWay}"
     SecondaryButtonStyle="{ThemeResource DefaultDialogButtonStyle}"
     mc:Ignorable="d">
 
@@ -18,6 +18,6 @@
             x:Name="TextBox_Memo"
             Height="300"
             Style="{StaticResource DefaultNoteTextBoxStyle}"
-            Text="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            Text="{x:Bind Note.SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
     </Grid>
 </c:Window>

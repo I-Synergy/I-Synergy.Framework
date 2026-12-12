@@ -25,9 +25,14 @@ public static class ServiceCollectionExtensions
         where TClientMonitorService : BaseClientMonitorService, IClientMonitorService
     {
         services.AddOptions();
-        services.Configure<ClientMonitorOptions>(configuration.GetSection($"{prefix}{nameof(ClientMonitorOptions)}").Bind);
+        services.ConfigureFromSection<ClientMonitorOptions>(configuration.GetSection($"{prefix}{nameof(ClientMonitorOptions)}"), BindOptions);
         services.TryAddSingleton<TClientMonitorService>();
         services.TryAddSingleton<IClientMonitorService>(s => s.GetRequiredService<TClientMonitorService>());
         return services;
+    }
+
+    private static void BindOptions(ClientMonitorOptions o, IConfiguration s)
+    {
+        o.EndpointUrl = s.GetString(nameof(ClientMonitorOptions.EndpointUrl), o.EndpointUrl);
     }
 }

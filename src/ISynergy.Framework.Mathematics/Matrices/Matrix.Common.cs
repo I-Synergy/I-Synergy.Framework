@@ -8,6 +8,7 @@ using ISynergy.Framework.Mathematics.Exceptions;
 using ISynergy.Framework.Mathematics.Vectors;
 using System.Collections;
 using System.Runtime.InteropServices;
+using System.Diagnostics.CodeAnalysis;
 
 
 
@@ -73,10 +74,17 @@ public static partial class Matrix
     /// <summary>
     ///     Gets the number of bytes contained in an array.
     /// </summary>
+    /// <remarks>
+    ///     Element sizes are managed sizes (see <see cref="Buffer.BlockCopy"/>): a struct array counts the managed size of
+    ///     each struct, so a struct holding one <see cref="bool"/> is 1 byte per element. Reference-type elements have no
+    ///     element size and throw <see cref="NotSupportedException"/>.
+    ///     Breaking change: earlier versions counted the unmanaged size (<c>Marshal.SizeOf</c>) for struct arrays.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">The innermost element type is a reference type.</exception>
     public static int GetNumberOfBytes(this Array array)
     {
         var elementType = array.GetInnerMostType();
-        var elementSize = Marshal.SizeOf(elementType);
+        var elementSize = ElementSize.Of(elementType);
         var numberOfElements = array.GetTotalLength();
         return elementSize * numberOfElements;
     }
@@ -813,6 +821,7 @@ public static partial class Matrix
     /// </summary>
     /// <param name="array">A tensor.</param>
     /// <returns>The transpose of the given tensor.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Transpose(this Array array)
     {
         return Transpose(array, Vector.Range(array.Rank - 1, -1));
@@ -824,6 +833,7 @@ public static partial class Matrix
     /// <param name="array">A tensor.</param>
     /// <param name="order">The new order for the tensor's dimensions.</param>
     /// <returns>The transpose of the given tensor.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Transpose(this Array array, int[] order)
     {
         return transpose(array, order);
@@ -835,6 +845,7 @@ public static partial class Matrix
     /// <param name="array">A tensor.</param>
     /// <param name="order">The new order for the tensor's dimensions.</param>
     /// <returns>The transpose of the given tensor.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static T Transpose<T>(this T array, int[] order)
         where T : class, IList
     {
@@ -846,6 +857,7 @@ public static partial class Matrix
         return transpose(arr, order) as T;
     }
 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private static Array transpose(Array array, int[] order)
     {
         if (order.Length != array.Rank)
@@ -1656,6 +1668,7 @@ public static partial class Matrix
     ///     Transforms a jagged array matrix into a single vector.
     /// </summary>
     /// <param name="array">A jagged array.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array DeepFlatten(this Array array)
     {
         var totalLength = array.GetTotalLength();

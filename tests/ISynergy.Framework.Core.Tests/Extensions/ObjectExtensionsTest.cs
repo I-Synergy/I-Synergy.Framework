@@ -1,6 +1,7 @@
 using ISynergy.Framework.Core.Data.TestClasses;
 using Microsoft.VisualStudio.TestPlatform.ObjectModel;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -36,6 +37,7 @@ public class ObjectExtensionTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("HasProperty looks up a property by name on the runtime type.")]
     public void HasProperty_ReturnsTrue_WhenPropertyExists()
     {
         var testObject = new Product();
@@ -44,6 +46,7 @@ public class ObjectExtensionTests
     }
 
     [TestMethod]
+    [RequiresUnreferencedCode("HasProperty looks up a property by name on the runtime type.")]
     public void HasProperty_ReturnsFalse_WhenPropertyDoesNotExist()
     {
         var testObject = new Product();

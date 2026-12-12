@@ -17,4 +17,8 @@
     <ItemGroup>
         <ProjectReference Include="..\ISynergy.Framework.Mail\ISynergy.Framework.Mail.csproj" />
     </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="ISynergy.Framework.Mail.SendGrid.Tests" />
+    </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@ using ISynergy.Framework.Automations.Actions;
 using ISynergy.Framework.Automations.Options;
 using ISynergy.Framework.Core.Extensions;
 using Microsoft.Extensions.Logging;
+using System.Collections.Immutable;
 using Microsoft.Extensions.Options;
 
 namespace ISynergy.Framework.Automations.Services;
@@ -18,6 +19,9 @@ public class AutomationService : IAutomationService
     private readonly IAutomationConditionValidator _conditionValidator;
     private readonly IActionQueueBuilder _queueBuilder;
     private readonly List<Automation> _automations;
+
+    // The automations running in the current async flow. A nested run of one of them is a cycle.
+    private static readonly AsyncLocal<ImmutableHashSet<Guid>?> RunningAutomations = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AutomationService"/> class.
@@ -68,28 +72,51 @@ public class AutomationService : IAutomationService
     /// <returns>The result of the automation execution.</returns>
     public async Task<ActionResult> ExecuteAsync(Automation automation, object value, CancellationTokenSource cancellationTokenSource)
     {
-        if (automation.IsActive && await ValidateConditionsAsync(automation, value))
+        if (!automation.IsActive || !await ValidateConditionsAsync(automation, value))
+            return new ActionResult(false, value);
+
+        var running = RunningAutomations.Value ?? ImmutableHashSet<Guid>.Empty;
+
+        if (running.Contains(automation.AutomationId))
         {
-            cancellationTokenSource.CancelAfter(automation.ExecutionTimeout);
-
-            using (var queue = await _queueBuilder.BuildQueueAsync(automation, value, cancellationTokenSource))
-            {
-                while (queue.Count > 0)
-                {
-                    var nextTask = queue.Take(cancellationTokenSource.Token);
-
-                    if (cancellationTokenSource.IsCancellationRequested)
-                        break;
-
-                    await nextTask
-                        .Invoke()
-                        .ContinueWith(_ => _logger.LogInformation("Task completed!"), cancellationTokenSource.Token);
-                }
-
-                return new ActionResult(true, value);
-            }
+            _logger.LogWarning("Automation {AutomationId} runs itself. The nested run is skipped.", automation.AutomationId);
+            return new ActionResult(false, value);
         }
 
-        return new ActionResult(false, value);
+        RunningAutomations.Value = running.Add(automation.AutomationId);
+
+        try
+        {
+            return await RunQueueAsync(automation, value, cancellationTokenSource);
+        }
+        finally
+        {
+            RunningAutomations.Value = running;
+        }
+    }
+
+    private async Task<ActionResult> RunQueueAsync(Automation automation, object value, CancellationTokenSource cancellationTokenSource)
+    {
+        var token = cancellationTokenSource.Token;
+        cancellationTokenSource.CancelAfter(automation.ExecutionTimeout);
+
+        try
+        {
+            using var queue = await _queueBuilder.BuildQueueAsync(automation, value, cancellationTokenSource);
+
+            while (queue.Count > 0)
+            {
+                token.ThrowIfCancellationRequested();
+                var nextTask = queue.Take(token);
+                await nextTask.Invoke().ConfigureAwait(false);
+            }
+
+            return new ActionResult(true, value);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Automation {AutomationId} failed.", automation.AutomationId);
+            return new ActionResult(false, value);
+        }
     }
 }

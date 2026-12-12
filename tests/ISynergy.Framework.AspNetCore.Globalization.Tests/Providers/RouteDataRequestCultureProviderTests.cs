@@ -54,7 +54,7 @@ public class RouteDataRequestCultureProviderTests
     }
 
     [TestMethod]
-    public async Task DetermineProviderCultureResult_WithUnsupportedCulture_ReturnsDefaultCulture()
+    public async Task DetermineProviderCultureResult_WithUnsupportedCulture_ReturnsNull()
     {
         // Arrange
         var httpContext = new DefaultHttpContext();
@@ -64,13 +64,11 @@ public class RouteDataRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(httpContext);
 
         // Assert
-        Assert.IsNotNull(result);
-        Assert.AreEqual("en-US", result.Cultures[0].Value);
-        Assert.AreEqual("en-US", result.UICultures[0].Value);
+        Assert.IsNull(result);
     }
 
     [TestMethod]
-    public async Task DetermineProviderCultureResult_WithEmptyPath_ReturnsDefaultCulture()
+    public async Task DetermineProviderCultureResult_WithEmptyPath_ReturnsNull()
     {
         // Arrange
         var httpContext = new DefaultHttpContext();
@@ -80,13 +78,11 @@ public class RouteDataRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(httpContext);
 
         // Assert
-        Assert.IsNotNull(result);
-        Assert.AreEqual("en-US", result.Cultures[0].Value);
-        Assert.AreEqual("en-US", result.UICultures[0].Value);
+        Assert.IsNull(result);
     }
 
     [TestMethod]
-    public async Task DetermineProviderCultureResult_WithRootPath_ReturnsDefaultCulture()
+    public async Task DetermineProviderCultureResult_WithRootPath_ReturnsNull()
     {
         // Arrange
         var httpContext = new DefaultHttpContext();
@@ -96,13 +92,11 @@ public class RouteDataRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(httpContext);
 
         // Assert
-        Assert.IsNotNull(result);
-        Assert.AreEqual("en-US", result.Cultures[0].Value);
-        Assert.AreEqual("en-US", result.UICultures[0].Value);
+        Assert.IsNull(result);
     }
 
     [TestMethod]
-    public async Task DetermineProviderCultureResult_WithNoSegments_ReturnsDefaultCulture()
+    public async Task DetermineProviderCultureResult_WithNoSegments_ReturnsNull()
     {
         // Arrange
         var httpContext = new DefaultHttpContext();
@@ -112,9 +106,7 @@ public class RouteDataRequestCultureProviderTests
         var result = await _provider.DetermineProviderCultureResult(httpContext);
 
         // Assert
-        Assert.IsNotNull(result);
-        Assert.AreEqual("en-US", result.Cultures[0].Value);
-        Assert.AreEqual("en-US", result.UICultures[0].Value);
+        Assert.IsNull(result);
     }
 
     [TestMethod]
@@ -134,7 +126,7 @@ public class RouteDataRequestCultureProviderTests
     }
 
     [TestMethod]
-    public async Task DetermineProviderCultureResult_WithExceptionThrown_ReturnsDefaultCulture()
+    public async Task DetermineProviderCultureResult_WithNullSupportedCultures_ReturnsNull()
     {
         // Arrange
         var mockOptions = new Mock<IOptions<GlobalizationOptions>>();
@@ -152,9 +144,7 @@ public class RouteDataRequestCultureProviderTests
         var result = await provider.DetermineProviderCultureResult(httpContext);
 
         // Assert
-        Assert.IsNotNull(result);
-        Assert.AreEqual("en-US", result.Cultures[0].Value);
-        Assert.AreEqual("en-US", result.UICultures[0].Value);
+        Assert.IsNull(result);
     }
 
     [TestMethod]

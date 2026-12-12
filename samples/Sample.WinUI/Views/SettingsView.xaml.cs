@@ -1,4 +1,5 @@
 using ISynergy.Framework.Mvvm.Abstractions;
+using ISynergy.Framework.Core.Enumerations;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -9,9 +10,25 @@ namespace Sample.Views;
 
 public partial class SettingsView : IView
 {
+    /// <summary>
+    /// Gets the data context as the type the compiled bindings (x:Bind) read.
+    /// </summary>
+    private SettingsViewModel? Vm => DataContext as SettingsViewModel;
+
+    private object ThemeItem(Themes theme) => theme;
+
+    // The combo box reports no selection while its items are replaced; a compiled two-way binding to the
+    // enumeration itself would unbox that null.
+    private void SelectThemeItem(object? item)
+    {
+        if (item is Themes theme && Vm is { } viewModel)
+            viewModel.SelectedTheme = theme;
+    }
+
     public SettingsView()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => Bindings.Update();
         Loaded += (_, _) => UpdateAccentSelection();
     }
 

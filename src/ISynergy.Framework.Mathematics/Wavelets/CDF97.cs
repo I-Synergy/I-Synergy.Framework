@@ -128,7 +128,7 @@ public class Cdf97 : IWavelet
     /// <summary>
     ///     Forward biorthogonal 9/7 2D wavelet transform
     /// </summary>
-    public static double[,] FWT97(Matrix<double> data, int levels) // NOSONAR
+    public static double[,] FWT97(Matrix<double> data, int levels)
     {
         var dataArray = data.Array;
         var w = dataArray.GetLength(0);
@@ -193,7 +193,7 @@ public class Cdf97 : IWavelet
     /// <summary>
     ///     Inverse biorthogonal 9/7 2D wavelet transform
     /// </summary>
-    public static double[,] IWT97(Matrix<double> data, int levels) // NOSONAR
+    public static double[,] IWT97(Matrix<double> data, int levels)
     {
         var dataArray = data.Array;
         var w = dataArray.GetLength(0);

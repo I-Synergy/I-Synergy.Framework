@@ -27,19 +27,19 @@
                 x:Name="BrowseButton"
                 Clicked="BrowseButton_Clicked"
                 CornerRadius="{DynamicResource DefaultCornerRadius}"
-                HeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumHeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumHeightRequest="{OnPlatform WinUI=32, Default=50}"
+                HeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
                 ToolTipProperties.Text="{m:GetString Browse}"
                 VerticalOptions="End"
-                WidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumWidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumWidthRequest="{OnPlatform WinUI=32, Default=50}"
+                WidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
                 Aspect="Center">
                 <ImageButton.Source>
                     <FontImageSource
                         FontFamily="SegoeMdl2"
-                        Size="{OnPlatform WinUI=18, Default=32}"
+                        Size="{x:Static m:PlatformValues.ImageButtonIconSize}"
                         Glyph="&#xe721;"/>
                 </ImageButton.Source>
             </ImageButton>
@@ -48,19 +48,19 @@
                 x:Name="CameraButton"
                 Clicked="CameraButton_Clicked"
                 CornerRadius="{DynamicResource DefaultCornerRadius}"
-                HeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumHeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumHeightRequest="{OnPlatform WinUI=32, Default=50}"
+                HeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
                 ToolTipProperties.Text="{m:GetString TakePhoto}"
                 VerticalOptions="End"
-                WidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumWidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumWidthRequest="{OnPlatform WinUI=32, Default=50}"
+                WidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
                 Aspect="Center">
                 <ImageButton.Source>
                     <FontImageSource
                         FontFamily="SegoeMdl2"
-                        Size="{OnPlatform WinUI=18, Default=32}"
+                        Size="{x:Static m:PlatformValues.ImageButtonIconSize}"
                         Glyph="&#xe722;"/>
                 </ImageButton.Source>
             </ImageButton>
@@ -69,21 +69,20 @@
                 x:Name="PasteButton"
                 Clicked="PasteButton_Clicked"
                 CornerRadius="{DynamicResource DefaultCornerRadius}"
-                HeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumHeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumHeightRequest="{OnPlatform WinUI=32, Default=50}"
-                IsVisible="{OnPlatform Default=False,
-                                       WinUI=True}"
+                HeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                IsVisible="{x:Static m:PlatformValues.IsWinUI}"
                 ToolTipProperties.Text="{m:GetString Paste}"
                 VerticalOptions="End"
-                WidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumWidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumWidthRequest="{OnPlatform WinUI=32, Default=50}"
+                WidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
                 Aspect="Center">
                 <ImageButton.Source>
                     <FontImageSource
                         FontFamily="SegoeMdl2"
-                        Size="{OnPlatform WinUI=18, Default=32}"
+                        Size="{x:Static m:PlatformValues.ImageButtonIconSize}"
                         Glyph="&#xe77f;"/>
                 </ImageButton.Source>
             </ImageButton>
@@ -92,19 +91,19 @@
                 x:Name="ClearButton"
                 Clicked="ClearButton_Clicked"
                 CornerRadius="{DynamicResource DefaultCornerRadius}"
-                HeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumHeightRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumHeightRequest="{OnPlatform WinUI=32, Default=50}"
+                HeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumHeightRequest="{x:Static m:PlatformValues.ImageButtonSize}"
                 ToolTipProperties.Text="{m:GetString Delete}"
                 VerticalOptions="End"
-                WidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MinimumWidthRequest="{OnPlatform WinUI=32, Default=50}"
-                MaximumWidthRequest="{OnPlatform WinUI=32, Default=50}"
+                WidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MinimumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
+                MaximumWidthRequest="{x:Static m:PlatformValues.ImageButtonSize}"
                 Aspect="Center">
                 <ImageButton.Source>
                     <FontImageSource
                         FontFamily="SegoeMdl2"
-                        Size="{OnPlatform WinUI=18, Default=32}"
+                        Size="{x:Static m:PlatformValues.ImageButtonIconSize}"
                         Glyph="&#xe74d;"/>
                 </ImageButton.Source>
             </ImageButton>

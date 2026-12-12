@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Azure.Core;
 using Azure.Messaging.ServiceBus;
 using ISynergy.Framework.Core.Validation;
@@ -16,7 +17,12 @@ namespace ISynergy.Framework.MessageBus.Azure.Services.Queue;
 /// </summary>
 /// <typeparam name="TEntity">The type of the t entity.</typeparam>
 /// <typeparam name="TOption">The type of the t option.</typeparam>
-internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>
+/// <remarks>
+/// Derive from this class, implement <see cref="ProcessDataAsync(TEntity)"/> and <see cref="ValidateMessage(TEntity)"/>,
+/// and register the derived type with <c>AddAzureMessageBusSubscribeIntegration</c>. The constructors only validate
+/// the options; the connection to Azure Service Bus is opened by <see cref="SubscribeToMessageBusAsync(CancellationToken)"/>.
+/// </remarks>
+public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>
     where TOption : class, IAzureQueueOption, new()
 {
     /// <summary>
@@ -31,6 +37,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// The JSON type info used for AOT-safe deserialization.
     /// </summary>
     protected readonly JsonTypeInfo<TEntity>? _jsonTypeInfo;
+
+    private readonly Func<string, TEntity?> _deserialize;
 
     private readonly TokenCredential? _credential;
 
@@ -75,6 +83,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
 
         _logger = logger;
         _jsonTypeInfo = jsonTypeInfo;
+        _deserialize = body => JsonSerializer.Deserialize(body, jsonTypeInfo);
         _credential = credential;
     }
 
@@ -91,6 +100,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     protected SubscriberServiceBus(
         IOptions<TOption> options,
         ILogger<SubscriberServiceBus<TEntity, TOption>> logger,
@@ -102,6 +113,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         ValidateAuthenticationConfiguration();
 
         _logger = logger;
+        _deserialize = static body => JsonSerializer.Deserialize<TEntity>(body, CachedJsonOptions);
         _credential = credential;
     }
 
@@ -126,7 +138,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// Validates the message.
     /// </summary>
     /// <param name="message">The message.</param>
-    /// <returns><c>true</c> if XXXX, <c>false</c> otherwise.</returns>
+    /// <returns><c>true</c> if the message is valid and should be processed, <c>false</c> otherwise.</returns>
     public abstract bool ValidateMessage(TEntity message);
 
     /// <summary>
@@ -134,8 +146,11 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// </summary>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
     /// <returns>Task.</returns>
-    public virtual Task SubscribeToMessageBusAsync(CancellationToken cancellationToken = default)
+    public virtual async Task SubscribeToMessageBusAsync(CancellationToken cancellationToken = default)
     {
+        // A second subscription replaces the first. Stop the old processor first, or both would receive messages.
+        await StopCurrentSubscriptionAsync(cancellationToken).ConfigureAwait(false);
+
         _serviceBusClient = AzureServiceBusClientFactory.Create(_option, _credential);
 
         // create the options to use for configuring the processor
@@ -151,14 +166,30 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         };
 
         // create a processor that we can use to process the messages
-        _serviceBusProcessor = _serviceBusClient.CreateProcessor(_option.QueueName, options);
+        _serviceBusProcessor = CreateProcessor(_serviceBusClient, options);
 
         // configure the message and error handler to use
         _serviceBusProcessor.ProcessMessageAsync += MessageHandlerAsync;
         _serviceBusProcessor.ProcessErrorAsync += ErrorHandlerAsync;
 
         // start processing
-        return _serviceBusProcessor.StartProcessingAsync(cancellationToken);
+        await _serviceBusProcessor.StartProcessingAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task StopCurrentSubscriptionAsync(CancellationToken cancellationToken)
+    {
+        if (_serviceBusProcessor is not null)
+        {
+            await _serviceBusProcessor.CloseAsync(cancellationToken).ConfigureAwait(false);
+            await _serviceBusProcessor.DisposeAsync().ConfigureAwait(false);
+            _serviceBusProcessor = null;
+        }
+
+        if (_serviceBusClient is not null)
+        {
+            await _serviceBusClient.DisposeAsync().ConfigureAwait(false);
+            _serviceBusClient = null;
+        }
     }
 
     /// <summary>
@@ -169,13 +200,29 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     public virtual async Task UnSubscribeFromMessageBusAsync(CancellationToken cancellationToken = default)
     {
         if (_serviceBusProcessor is not null)
+        {
             await _serviceBusProcessor.DisposeAsync();
+            _serviceBusProcessor = null;
+        }
 
         if (_serviceBusClient is not null)
+        {
             await _serviceBusClient.DisposeAsync();
+            _serviceBusClient = null;
+        }
     }
 
-    private async Task ErrorHandlerAsync(ProcessErrorEventArgs arg)
+    /// <summary>
+    /// Creates the processor for the queue. Internal and virtual so tests can supply a processor without a namespace.
+    /// </summary>
+    internal virtual ServiceBusProcessor CreateProcessor(ServiceBusClient client, ServiceBusProcessorOptions options) =>
+        client.CreateProcessor(_option.QueueName, options);
+
+    /// <summary>
+    /// Logs an error reported by the processor. The processor keeps receiving after an error (a handler exception
+    /// abandons only that message), so the subscription is not closed here.
+    /// </summary>
+    internal Task ErrorHandlerAsync(ProcessErrorEventArgs arg)
     {
         _logger.LogError(arg.Exception, "Message handler encountered an exception");
         // Log structured fields individually to avoid embedding connection strings in the output.
@@ -184,37 +231,52 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         // FullyQualifiedNamespace may contain the SAS connection endpoint; log only the exception type and message.
         _logger.LogDebug("- Exception: {ExceptionType}: {ExceptionMessage}", arg.Exception.GetType().Name, arg.Exception.Message);
 
-        if (_serviceBusProcessor is not null)
-            await _serviceBusProcessor.CloseAsync(arg.CancellationToken);
+        return Task.CompletedTask;
     }
 
-    private async Task MessageHandlerAsync(ProcessMessageEventArgs arg)
+    /// <summary>
+    /// Settles one received message. Messages that can never succeed (unreadable or invalid) and messages the
+    /// processing rejects are dead-lettered. An exception from <see cref="ProcessDataAsync"/> is rethrown, so the
+    /// processor abandons the message and the broker redelivers it until the queue's maximum delivery count.
+    /// </summary>
+    internal async Task MessageHandlerAsync(ProcessMessageEventArgs arg)
     {
         var message = arg.Message;
-        var body = Encoding.UTF8.GetString(message.Body.ToArray());
 
-        var data = _jsonTypeInfo is not null
-            ? JsonSerializer.Deserialize(body, _jsonTypeInfo)
-            : JsonSerializer.Deserialize<TEntity>(body, CachedJsonOptions);
-
-        if (data is not null && ValidateMessage(data))
+        TEntity? data;
+        try
         {
-            if (await ProcessDataAsync(data).ConfigureAwait(false))
-            {
-                // Now that we're done with "processing" the message, we tell the broker about that being the
-                // case. The MessageReceiver.CompleteAsync operation will settle the message transfer with
-                // the broker and remove it from the broker.
-                await arg.CompleteMessageAsync(message, arg.CancellationToken)
-                    .ConfigureAwait(false);
-            }
-            else
-            {
-                // If the message does not meet our processing criteria, we will dead letter it, meaning
-                // it is put into a special queue for handling defective messages. The broker will automatically
-                // dead letter the message, if delivery has been attempted too many times.
-                await arg.DeadLetterMessageAsync(message, cancellationToken: arg.CancellationToken)
-                    .ConfigureAwait(false);
-            }
+            data = _deserialize(Encoding.UTF8.GetString(message.Body.ToArray()));
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Message {MessageId} is not valid JSON; dead-lettering it.", message.MessageId);
+            await arg.DeadLetterMessageAsync(message, "DeserializationFailed", ex.GetType().Name, arg.CancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (data is null || !ValidateMessage(data))
+        {
+            _logger.LogWarning("Message {MessageId} failed validation; dead-lettering it.", message.MessageId);
+            await arg.DeadLetterMessageAsync(message, "ValidationFailed", "The message failed validation.", arg.CancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (await ProcessDataAsync(data).ConfigureAwait(false))
+        {
+            // Now that we're done with "processing" the message, we tell the broker about that being the
+            // case. The MessageReceiver.CompleteAsync operation will settle the message transfer with
+            // the broker and remove it from the broker.
+            await arg.CompleteMessageAsync(message, arg.CancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            // The processing criteria were not met, so the message is put into the dead-letter queue.
+            await arg.DeadLetterMessageAsync(message, "ProcessingRejected", "The message was not processed.", arg.CancellationToken)
+                .ConfigureAwait(false);
         }
     }
 }

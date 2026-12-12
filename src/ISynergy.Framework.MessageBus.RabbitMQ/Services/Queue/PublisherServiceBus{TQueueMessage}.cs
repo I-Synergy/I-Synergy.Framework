@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.MessageBus.Abstractions;
 using ISynergy.Framework.MessageBus.Abstractions.Messages.Base;
@@ -6,6 +7,7 @@ using ISynergy.Framework.MessageBus.RabbitMQ.Options.Queue;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -22,7 +24,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
 {
     private readonly TOption _option;
     private readonly ILogger _logger;
-    private readonly JsonTypeInfo<TQueueMessage>? _jsonTypeInfo;
+    private readonly Func<TQueueMessage, byte[]> _serialize;
 
     private IConnection? _connection;
     private IChannel? _channel;
@@ -49,7 +51,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
 
         _logger = logger;
-        _jsonTypeInfo = jsonTypeInfo;
+        _serialize = message => JsonSerializer.SerializeToUtf8Bytes(message, jsonTypeInfo);
     }
 
     /// <summary>
@@ -62,6 +64,8 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     public PublisherServiceBus(
         IOptions<TOption> options,
         ILogger<PublisherServiceBus<TQueueMessage, TOption>> logger)
@@ -72,6 +76,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         Argument.IsNotNullOrEmpty(_option.QueueName);
 
         _logger = logger;
+        _serialize = static message => JsonSerializer.SerializeToUtf8Bytes(message);
     }
 
     private async Task EnsureConnectionAsync()
@@ -93,7 +98,10 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
 
             var factory = new ConnectionFactory { Uri = new Uri(_option.ConnectionString) };
             _connection = await factory.CreateConnectionAsync().ConfigureAwait(false);
-            _channel = await _connection.CreateChannelAsync().ConfigureAwait(false);
+            // Publisher confirms make a publish wait for the broker, so a rejected or returned message surfaces as an exception.
+            _channel = await _connection.CreateChannelAsync(new CreateChannelOptions(
+                publisherConfirmationsEnabled: true,
+                publisherConfirmationTrackingEnabled: true)).ConfigureAwait(false);
 
             if (!string.IsNullOrEmpty(exchangeName))
                 await _channel.ExchangeDeclareAsync(exchangeName, exchangeType, durable: true).ConfigureAwait(false);
@@ -120,9 +128,7 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
             ? publisherOptions.ExchangeName
             : string.Empty;
 
-        var body = _jsonTypeInfo is not null
-            ? JsonSerializer.SerializeToUtf8Bytes(queueMessage, _jsonTypeInfo)
-            : JsonSerializer.SerializeToUtf8Bytes(queueMessage);
+        var body = _serialize(queueMessage);
 
         var props = new BasicProperties
         {
@@ -136,14 +142,42 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
         if (sessionId != Guid.Empty)
             props.CorrelationId = sessionId.ToString();
 
-        await _channel!.BasicPublishAsync(
-            exchange: exchangeName,
-            routingKey: _option.QueueName,
-            mandatory: false,
-            basicProperties: props,
-            body: body).ConfigureAwait(false);
+        await PublishAsync(_channel!, exchangeName, _option.QueueName, props, body, _option.QueueName, _logger).ConfigureAwait(false);
 
         _logger.LogInformation("Published message to queue {QueueName}", _option.QueueName);
+    }
+
+    /// <summary>
+    /// Publishes one message on <paramref name="channel"/>. Internal so the publish arguments can be tested without a broker.
+    /// </summary>
+    /// <remarks>
+    /// The message is published mandatory: when no queue matches the routing key the broker returns it, and the publish
+    /// fails with a <see cref="PublishException"/> whose <see cref="PublishException.IsReturn"/> is <see langword="true"/>.
+    /// </remarks>
+    /// <exception cref="PublishException">The broker returned the message as unroutable, or did not confirm it.</exception>
+    internal static async Task PublishAsync(
+        IChannel channel,
+        string exchangeName,
+        string routingKey,
+        BasicProperties props,
+        ReadOnlyMemory<byte> body,
+        string queueName,
+        ILogger logger)
+    {
+        try
+        {
+            await channel.BasicPublishAsync(
+                exchange: exchangeName,
+                routingKey: routingKey,
+                mandatory: true,
+                basicProperties: props,
+                body: body).ConfigureAwait(false);
+        }
+        catch (PublishException ex) when (ex.IsReturn)
+        {
+            logger.LogError("Message to queue {QueueName} was returned by the broker as unroutable. The queue may not exist.", queueName);
+            throw;
+        }
     }
 
     /// <inheritdoc />

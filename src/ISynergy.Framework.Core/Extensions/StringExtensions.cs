@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-#pragma warning disable S3267 // foreach loops use early-return or mutation; cannot be safely converted to LINQ
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -52,17 +51,9 @@ public static class StringExtensions
     /// <returns>System.Int32.</returns>
     public static int CovertString2Numeric(this string _self)
     {
-        var result = new StringBuilder();
+        var digits = new string(_self.EnsureNotNull().Where(char.IsDigit).ToArray());
 
-        foreach (var character in _self.EnsureNotNull()) // NOSONAR
-        {
-            if (char.IsDigit(character))
-            {
-                result.Append(character);
-            }
-        }
-
-        return int.TryParse(result.ToString(), out var output) ? output : 0;
+        return int.TryParse(digits, out var output) ? output : 0;
     }
 
     /// <summary>
@@ -171,17 +162,7 @@ public static class StringExtensions
     /// <returns>System.String.</returns>
     public static string ExtractHexDigits(this string self)
     {
-        var result = new StringBuilder();
-
-        foreach (var character in self.EnsureNotNull()) // NOSONAR
-        {
-            if (HexDigitRegex.IsMatch(character.ToString()))
-            {
-                result.Append(character);
-            }
-        }
-
-        return result.ToString();
+        return new string(self.EnsureNotNull().Where(character => HexDigitRegex.IsMatch(character.ToString())).ToArray());
     }
 
     /// <summary>
@@ -598,16 +579,17 @@ public static class StringExtensions
         try
         {
             var cleanQuery = queryString.TrimStart('?');
-            var parameters = cleanQuery.Split('&', StringSplitOptions.RemoveEmptyEntries);
 
-            foreach (var parameter in parameters)
+            foreach (var parameter in cleanQuery.Split('&', StringSplitOptions.RemoveEmptyEntries))
             {
-                var keyValue = parameter.Split('=', StringSplitOptions.RemoveEmptyEntries);
+                // Split on the first '=' only, so padding ("abc==") and '=' inside the value are kept.
+                var separator = parameter.IndexOf('=');
+                if (separator < 0 || !parameter[..separator].Equals(parameterName, StringComparison.OrdinalIgnoreCase))
+                    continue;
 
-                if (keyValue.Length == 2 && keyValue[0].Equals(parameterName, StringComparison.OrdinalIgnoreCase))
-                {
-                    return Uri.UnescapeDataString(keyValue[1]);
-                }
+                var value = parameter[(separator + 1)..];
+                if (value.Length > 0)
+                    return Uri.UnescapeDataString(value);
             }
 
             return null;

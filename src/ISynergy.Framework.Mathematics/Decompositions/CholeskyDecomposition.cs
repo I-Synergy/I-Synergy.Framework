@@ -248,7 +248,6 @@ public sealed class CholeskyDecomposition : ICloneable, ISolverMatrixDecompositi
     /// <param name="value">Right hand side matrix with as many rows as <c>A</c> and any number of columns.</param>
     /// <returns>Matrix <c>X</c> so that <c>L * L' * X = B</c>.</returns>
     /// <exception cref="T:System.ArgumentException">Matrix dimensions do not match.</exception>
-    /// <exception cref="T:System.NonSymmetricMatrixException">Matrix is not symmetric.</exception>
     /// <exception cref="T:System.NonPositiveDefiniteMatrixException">Matrix is not positive-definite.</exception>
     public double[,] Solve(Matrix<double> value)
     {
@@ -261,7 +260,6 @@ public sealed class CholeskyDecomposition : ICloneable, ISolverMatrixDecompositi
     /// <param name="value">Right hand side column vector with as many rows as <c>A</c>.</param>
     /// <returns>Vector <c>x</c> so that <c>L * L' * x = b</c>.</returns>
     /// <exception cref="T:System.ArgumentException">Matrix dimensions do not match.</exception>
-    /// <exception cref="T:System.NonSymmetricMatrixException">Matrix is not symmetric.</exception>
     /// <exception cref="T:System.NonPositiveDefiniteMatrixException">Matrix is not positive-definite.</exception>
     public double[] Solve(double[] value)
     {
@@ -274,7 +272,6 @@ public sealed class CholeskyDecomposition : ICloneable, ISolverMatrixDecompositi
     /// <param name="value">Right hand side matrix with as many rows as <c>A</c> and any number of columns.</param>
     /// <returns>Matrix <c>X</c> so that <c>L * L' * X = B</c>.</returns>
     /// <exception cref="T:System.ArgumentException">Matrix dimensions do not match.</exception>
-    /// <exception cref="T:System.NonSymmetricMatrixException">Matrix is not symmetric.</exception>
     /// <exception cref="T:System.NonPositiveDefiniteMatrixException">Matrix is not positive-definite.</exception>
     /// <param name="inPlace">True to compute the solving in place, false otherwise.</param>
     public double[,] Solve(Matrix<double> value, bool inPlace)
@@ -329,7 +326,6 @@ public sealed class CholeskyDecomposition : ICloneable, ISolverMatrixDecompositi
     /// <param name="value">Right hand side column vector with as many rows as <c>A</c>.</param>
     /// <returns>Vector <c>x</c> so that <c>L * L' * x = b</c>.</returns>
     /// <exception cref="T:System.ArgumentException">Matrix dimensions do not match.</exception>
-    /// <exception cref="T:System.NonSymmetricMatrixException">Matrix is not symmetric.</exception>
     /// <exception cref="T:System.NonPositiveDefiniteMatrixException">Matrix is not positive-definite.</exception>
     /// <param name="inPlace">True to compute the solving in place, false otherwise.</param>
     public double[] Solve(double[] value, bool inPlace)

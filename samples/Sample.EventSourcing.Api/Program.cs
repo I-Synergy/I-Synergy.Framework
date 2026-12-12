@@ -2,9 +2,11 @@ using System.Text;
 using ISynergy.Framework.AspNetCore.MultiTenancy.Extensions;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.EventSourcing.EntityFramework;
+using ISynergy.Framework.EventSourcing.Aggregates;
 using ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
 using ISynergy.Framework.EventSourcing.Storage.Azure.Extensions;
 using ISynergy.Framework.EventSourcing.Storage.Extensions;
+using ISynergy.Framework.EventSourcing.Storage.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -64,16 +66,25 @@ builder.Services.AddMultiTenancyIntegration(options =>
 // ── Event Sourcing ───────────────────────────────────────────────────────────
 // Npgsql still pins EF Core Relational to 11.0.0-rc.3 while the net11 graph is on EF Core
 // 11.0.0, so this sample uses the in-memory provider on every target framework.
+// Event types are found by scanning the sample assembly eagerly at startup. Serialization uses the source-generated
+// OrderEventJsonContext. The registration is reflection-based, so this sample is not published trimmed.
 builder.Services
-    .AddEventSourcingEntityFramework(o => o.UseInMemoryDatabase("eventsourcing"))
+    .AddEventSourcingEntityFramework(
+        o => o.UseInMemoryDatabase("eventsourcing"),
+        OrderEventJsonContext.Default,
+        typeof(OrderPlaced).Assembly)
     .AddAggregateRepository<Order, Guid>();
+
+// Aggregates are registered explicitly; the archiver creates them from this map.
+var aggregateFactories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
+DictionaryAggregateFactory.Register<Order>(aggregateFactories);
 
 // ── Archive services (cold-tier blob storage) ─────────────────────────────────
 // BlobServiceClient is injected by Aspire from the "blobs" resource.
 builder.AddAzureBlobServiceClient("blobs");
 builder.Services
     .AddAzureEventArchiveStorage()
-    .AddEventArchiving(builder.Configuration);
+    .AddEventArchiving(builder.Configuration, aggregateFactories);
 
 // ── Service discovery ─────────────────────────────────────────────────────────
 builder.Services.AddServiceDiscovery();

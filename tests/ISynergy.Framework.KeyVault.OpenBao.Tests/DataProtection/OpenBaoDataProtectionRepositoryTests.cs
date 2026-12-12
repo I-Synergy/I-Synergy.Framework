@@ -4,6 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using System.Xml.Linq;
 using VaultSharp;
+using VaultSharp.Core;
 using VaultSharp.V1;
 using VaultSharp.V1.Commons;
 using VaultSharp.V1.SecretsEngines;
@@ -75,7 +76,7 @@ public class OpenBaoDataProtectionRepositoryTests
     }
 
     [TestMethod]
-    public void GetAllElements_SkipsInvalidXml_Gracefully()
+    public void GetAllElements_InvalidXml_ThrowsInsteadOfReturningPartialKeys()
     {
         var listResult = new Secret<ListInfo>
         {
@@ -98,9 +99,71 @@ public class OpenBaoDataProtectionRepositoryTests
                 "isynergy/dataprotection/bad-key", It.IsAny<int?>(), "secret", It.IsAny<string>()))
             .ReturnsAsync(secretResult);
 
-        // Should not throw — invalid XML is logged and skipped
+        Assert.ThrowsExactly<InvalidOperationException>(() => _repository.GetAllElements());
+    }
+
+    [TestMethod]
+    public void GetAllElements_ListFails_Throws()
+    {
+        _mockKvV2
+            .Setup(kv => kv.ReadSecretPathsAsync("isynergy/dataprotection", "secret", It.IsAny<string>()))
+            .ThrowsAsync(new VaultApiException(System.Net.HttpStatusCode.InternalServerError, "vault unavailable"));
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => _repository.GetAllElements());
+    }
+
+    [TestMethod]
+    public void GetAllElements_PathDoesNotExist_ReturnsNoKeys()
+    {
+        _mockKvV2
+            .Setup(kv => kv.ReadSecretPathsAsync("isynergy/dataprotection", "secret", It.IsAny<string>()))
+            .ThrowsAsync(new VaultApiException(System.Net.HttpStatusCode.NotFound, "no secrets"));
+
         var elements = _repository.GetAllElements();
+
         Assert.IsEmpty(elements);
+    }
+
+    [TestMethod]
+    public void GetAllElements_ReadFails_Throws()
+    {
+        var listResult = new Secret<ListInfo>
+        {
+            Data = new ListInfo { Keys = ["key-1"] }
+        };
+
+        _mockKvV2
+            .Setup(kv => kv.ReadSecretPathsAsync("isynergy/dataprotection", "secret", It.IsAny<string>()))
+            .ReturnsAsync(listResult);
+        _mockKvV2
+            .Setup(kv => kv.ReadSecretAsync<Dictionary<string, string>>(
+                "isynergy/dataprotection/key-1", It.IsAny<int?>(), "secret", It.IsAny<string>()))
+            .ThrowsAsync(new VaultApiException(System.Net.HttpStatusCode.InternalServerError, "vault unavailable"));
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => _repository.GetAllElements());
+    }
+
+    [TestMethod]
+    public void GetAllElements_KeyWithoutXml_Throws()
+    {
+        var listResult = new Secret<ListInfo>
+        {
+            Data = new ListInfo { Keys = ["empty-key"] }
+        };
+        var secretResult = new Secret<SecretData<Dictionary<string, string>>>
+        {
+            Data = new SecretData<Dictionary<string, string>> { Data = new Dictionary<string, string>() }
+        };
+
+        _mockKvV2
+            .Setup(kv => kv.ReadSecretPathsAsync("isynergy/dataprotection", "secret", It.IsAny<string>()))
+            .ReturnsAsync(listResult);
+        _mockKvV2
+            .Setup(kv => kv.ReadSecretAsync<Dictionary<string, string>>(
+                "isynergy/dataprotection/empty-key", It.IsAny<int?>(), "secret", It.IsAny<string>()))
+            .ReturnsAsync(secretResult);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => _repository.GetAllElements());
     }
 
     [TestMethod]

@@ -28,17 +28,19 @@ public class AutomationConditionValidator : IAutomationConditionValidator
     /// <returns>True if all conditions are met; otherwise, false.</returns>
     public Task<bool> ValidateConditionsAsync(Automation automation, object value)
     {
-        var areAllConditionsValid = true;
+        // The first condition starts the result; its operator has no earlier result to combine with.
+        bool? result = null;
 
-        // Check if all conditions met.
         foreach (var condition in automation.Conditions.EnsureNotNull())
         {
-            var operatorStrategy = _operatorStrategyFactory.GetStrategy(condition.Operator);
             var conditionResult = condition.ValidateCondition(value);
-            areAllConditionsValid = operatorStrategy.Apply(areAllConditionsValid, conditionResult);
+
+            result = result is null
+                ? conditionResult
+                : _operatorStrategyFactory.GetStrategy(condition.Operator).Apply(result.Value, conditionResult);
         }
 
-        return Task.FromResult(areAllConditionsValid);
+        return Task.FromResult(result ?? true);
     }
 }
 

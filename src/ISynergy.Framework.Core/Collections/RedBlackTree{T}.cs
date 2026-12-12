@@ -1,13 +1,5 @@
 using System.Collections;
 
-#pragma warning disable S907  // goto is required in ported numerical algorithms
-#pragma warning disable S1244 // float equality is intentional in numerical algorithms
-#pragma warning disable S3776 // cognitive complexity is inherent in numerical algorithms
-#pragma warning disable S2368 // object overloads are part of the library API
-#pragma warning disable S1905 // casts may be intentional for type clarity
-#pragma warning disable S1199 // nested blocks required in algorithm implementation
-#pragma warning disable S2589 // null checks after null-forgiving operator are intentional defensive runtime guards
-#pragma warning disable S2589 // null checks after null-forgiving operator are defensive runtime guards
 
 
 namespace ISynergy.Framework.Core.Collections;
@@ -184,42 +176,12 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
         }
 
         // insert (red) node into tree
-        while (true)
-        {
-            int cmp = _compare.Compare(k, p.Value);
+        var parent = AttachLeaf(item, k, p);
 
-            if (!_duplicates && cmp == 0)
-            {
-                p.Value = item.Value;
-                return;
-            }
+        if (parent is null)
+            return;
 
-            if (cmp <= 0)
-            {
-                // k <= p.k
-                if (p.Left is not null)
-                    p = p.Left;
-                else
-                {
-                    p.Left = item;
-                    item.Parent = p;
-                    break;
-                }
-            }
-            else
-            {
-                if (p.Right is not null)
-                    p = p.Right;
-                else
-                {
-                    p.Right = item;
-                    item.Parent = p;
-                    break;
-                }
-            }
-        }
-
-        Balancing.FixAfterInsert(this, item, p);
+        Balancing.FixAfterInsert(this, item, parent);
 
         this._count++;
     }
@@ -298,20 +260,81 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
     {
         var k = node.Value;
 
-        RedBlackTreeNode<T>? m, mp;
-
+        // A node with two children gives its value to its predecessor, which is the node that is removed.
         if (node.Left is not null && node.Right is not null)
+            node = MoveToPredecessor(node, node.Left);
+
+        var m = Unlink(node);
+        var mp = node.Parent;
+
+        if (m is not null)
+            m.Parent = mp;
+
+        if (node.Color == RedBlackTreeNodeTypes.Black)
+            RebalanceAfterRemove(m, mp);
+
+        this._count--;
+        node.Value = k; // n may have changed during remove
+        return node; // the node that was deleted may be different from initial n
+    }
+
+    /// <summary>
+    /// Walks down from <paramref name="p"/> and attaches <paramref name="item"/> as a leaf.
+    /// </summary>
+    /// <returns>The parent the item was attached to, or <c>null</c> when duplicates are not allowed and an equal value was replaced.</returns>
+    private RedBlackTreeNode<T>? AttachLeaf(RedBlackTreeNode<T> item, T? k, RedBlackTreeNode<T> p)
+    {
+        while (true)
         {
-            var lmax = node.Left;
+            int cmp = _compare.Compare(k, p.Value);
 
-            while (lmax.Right is not null)
-                lmax = lmax.Right;
+            if (!_duplicates && cmp == 0)
+            {
+                p.Value = item.Value;
+                return null;
+            }
 
-            node.Value = lmax.Value;
-            node = lmax;
+            // k <= p.k goes left, otherwise right
+            var child = cmp <= 0 ? p.Left : p.Right;
+
+            if (child is not null)
+            {
+                p = child;
+                continue;
+            }
+
+            if (cmp <= 0)
+                p.Left = item;
+            else
+                p.Right = item;
+
+            item.Parent = p;
+            return p;
         }
+    }
 
-        m = node.Left is not null ? node.Left : node.Right;
+    /// <summary>
+    /// Copies the value of the in-order predecessor (the rightmost node of <paramref name="start"/>) into <paramref name="node"/>.
+    /// </summary>
+    /// <returns>The predecessor node, which is the node to remove.</returns>
+    private static RedBlackTreeNode<T> MoveToPredecessor(RedBlackTreeNode<T> node, RedBlackTreeNode<T> start)
+    {
+        var lmax = start;
+
+        while (lmax.Right is not null)
+            lmax = lmax.Right;
+
+        node.Value = lmax.Value;
+        return lmax;
+    }
+
+    /// <summary>
+    /// Splices <paramref name="node"/> out of the tree by linking its only child (or none) to its parent.
+    /// </summary>
+    /// <returns>The child that replaces the node, or <c>null</c>.</returns>
+    private RedBlackTreeNode<T>? Unlink(RedBlackTreeNode<T> node)
+    {
+        var m = node.Left is not null ? node.Left : node.Right;
 
         if (node.Parent is not null)
         {
@@ -324,26 +347,22 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
             _root = m;
         }
 
-        mp = node.Parent;
+        return m;
+    }
 
-        if (m is not null)
-            m.Parent = mp;
-
-        if (node.Color == RedBlackTreeNodeTypes.Black)
+    /// <summary>
+    /// Restores the red-black invariants after a black node was removed.
+    /// </summary>
+    private void RebalanceAfterRemove(RedBlackTreeNode<T>? m, RedBlackTreeNode<T>? mp)
+    {
+        if (m is not null && m.Color == RedBlackTreeNodeTypes.Red)
         {
-            if (m is not null && m.Color == RedBlackTreeNodeTypes.Red)
-            {
-                m.Color = RedBlackTreeNodeTypes.Black;
-            }
-            else
-            {
-                Balancing.FixAfterRemove(this, m, mp);
-            }
+            m.Color = RedBlackTreeNodeTypes.Black;
         }
-
-        this._count--;
-        node.Value = k; // n may have changed during remove
-        return node; // the node that was deleted may be different from initial n
+        else
+        {
+            Balancing.FixAfterRemove(this, m, mp);
+        }
     }
 
     /// <summary>
@@ -874,6 +893,28 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
             return true;
         }
 
+        if (!HasOrderedChildLinks(n))
+            return false;
+
+        if (n.Color == RedBlackTreeNodeTypes.Red && HasRedChild(n))
+            return false;
+
+        if (!(check_node(n.Right, ref nbl) && check_node(n.Left, ref nbr)))
+            return false;
+
+        if (nbl != nbr)
+            return false;
+
+        nblack = nbl + (n.Color == RedBlackTreeNodeTypes.Black ? 1 : 0);
+
+        return true;
+    }
+
+    /// <summary>
+    ///   Checks that both children, when present, point back to <paramref name="n"/> and are ordered correctly relative to it.
+    /// </summary>
+    private bool HasOrderedChildLinks(RedBlackTreeNode<T> n)
+    {
         if (n.Right is not null && n.Right.Parent != n)
             return false;
 
@@ -886,25 +927,15 @@ public partial class RedBlackTree<T> : BinaryTree<RedBlackTreeNode<T>>,
         if (n.Left is not null && _compare.Compare(n.Left.Value, n.Value) > 0)
             return false;
 
-        if (n.Color == RedBlackTreeNodeTypes.Red)
-        {
-            if (n.Right is not null && n.Right.Color == RedBlackTreeNodeTypes.Red)
-                return false;
-
-            if (n.Left is not null && n.Left.Color == RedBlackTreeNodeTypes.Red)
-                return false;
-        }
-
-        if (!(check_node(n.Right, ref nbl) && check_node(n.Left, ref nbr)))
-            return false;
-
-        if (nbl != nbr)
-            return false;
-
-        nblack = nbl + (n.Color == RedBlackTreeNodeTypes.Black ? 1 : 0);
-
         return true;
     }
+
+    /// <summary>
+    ///   Checks whether a child of <paramref name="n"/> is red (a red node may not have a red child).
+    /// </summary>
+    private static bool HasRedChild(RedBlackTreeNode<T> n) =>
+        (n.Right is not null && n.Right.Color == RedBlackTreeNodeTypes.Red)
+        || (n.Left is not null && n.Left.Color == RedBlackTreeNodeTypes.Red);
 
     internal bool check()
     {

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Attributes;
 using ISynergy.Framework.Mvvm.Abstractions;
@@ -58,10 +60,49 @@ public abstract class ViewModelBladeView<TModel> : ViewModelCollection<TModel>, 
     /// </summary>
     /// <param name="commonServices">The common services.</param>
     /// <param name="logger">The logger.</param>
+    [RequiresUnreferencedCode("The edit command clones the selected item with reflection-based JSON serialization; use the constructor that accepts a JsonSerializerContext when trimming.")]
+    [RequiresDynamicCode("The edit command clones the selected item with reflection-based JSON serialization; use the constructor that accepts a JsonSerializerContext when publishing with Native AOT.")]
     protected ViewModelBladeView(
         ICommonServices commonServices,
         ILogger<ViewModelBladeView<TModel>> logger)
         : base(commonServices, logger)
+    {
+        InitializeCommands();
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ViewModelBladeView{TModel}"/> class.
+    /// </summary>
+    /// <param name="commonServices">The common services.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="jsonSerializerContext">The source-generated context that describes <typeparamref name="TModel"/>.</param>
+    /// <remarks>Trim- and AOT-safe.</remarks>
+    protected ViewModelBladeView(
+        ICommonServices commonServices,
+        ILogger<ViewModelBladeView<TModel>> logger,
+        JsonSerializerContext jsonSerializerContext)
+        : base(commonServices, logger, jsonSerializerContext)
+    {
+        InitializeCommands();
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ViewModelBladeView{TModel}"/> class.
+    /// </summary>
+    /// <param name="commonServices">The common services.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="cloneItem">Creates the copy of the selected item that the edit command works on.</param>
+    /// <remarks>Trim- and AOT-safe when <paramref name="cloneItem"/> is.</remarks>
+    protected ViewModelBladeView(
+        ICommonServices commonServices,
+        ILogger<ViewModelBladeView<TModel>> logger,
+        Func<TModel, TModel> cloneItem)
+        : base(commonServices, logger, cloneItem)
+    {
+        InitializeCommands();
+    }
+
+    private void InitializeCommands()
     {
         Blades = new ObservableCollection<IView>();
 

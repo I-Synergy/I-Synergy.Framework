@@ -78,7 +78,7 @@ public class SmokeTests : SamplePageTest
             """);
         Log($"shell: {shell}");
 
-        var state = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(shell);
+        var state = System.Text.Json.JsonSerializer.Deserialize(shell, BrowserJsonContext.Default.JsonElement);
 
         // The shell fills the viewport (100dvh) and is themed through a data attribute.
         Assert.AreEqual(state.GetProperty("viewportHeight").GetInt32(), state.GetProperty("shellHeight").GetInt32(),

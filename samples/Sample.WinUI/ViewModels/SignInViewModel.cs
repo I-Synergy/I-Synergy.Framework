@@ -59,7 +59,7 @@ public partial class SignInViewModel : ViewModel
             if (string.IsNullOrEmpty(Username) || (!string.IsNullOrEmpty(Username) && Username.Length <= 3))
                 AddValidationError(nameof(Username), _commonServices.LanguageService.GetString("WarningUsernameSize"));
 
-            if (string.IsNullOrEmpty(Password) || (!string.IsNullOrEmpty(Password) && !Regex.IsMatch(Password, GenericConstants.PasswordRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100))))
+            if (string.IsNullOrEmpty(Password) || (!string.IsNullOrEmpty(Password) && !Regex.IsMatch(Password, GenericConstants.CredentialStrengthRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100))))
                 AddValidationError(nameof(Password), _commonServices.LanguageService.GetString("WarningPasswordSize"));
         });
     }

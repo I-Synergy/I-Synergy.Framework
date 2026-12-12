@@ -2,6 +2,7 @@ using ISynergy.Framework.Core.Data.TestClasses;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -34,6 +35,7 @@ public class CollectionExtensionsTests
     /// ICollectionTToDataTable Test
     /// </summary>
     [TestMethod]
+    [RequiresUnreferencedCode("ToDataTable reflects over the element type.")]
     public void ICollectionTToDataTableTest()
     {
         List<Product> collection =
@@ -68,6 +70,7 @@ public class CollectionExtensionsTests
     /// ICollectionToDataTable Test
     /// </summary>
     [TestMethod]
+    [RequiresUnreferencedCode("ToDataTable reflects over the element type.")]
     public void ICollectionToDataTableTest()
     {
         List<Product> collection =
@@ -96,5 +99,37 @@ public class CollectionExtensionsTests
         {
             throw new Exception();
         }
+    }
+
+    [TestMethod]
+    public void CanMoveItemUp_ItemAfterFirst_ReturnsTrue()
+    {
+        var list = new List<string> { "a", "b", "c" };
+
+        Assert.IsTrue(list.CanMoveItemUp("b"));
+    }
+
+    [TestMethod]
+    public void CanMoveItemUp_FirstItem_ReturnsFalse()
+    {
+        var list = new List<string> { "a", "b", "c" };
+
+        Assert.IsFalse(list.CanMoveItemUp("a"));
+    }
+
+    [TestMethod]
+    public void CanMoveItemUp_NullItem_ReturnsFalse()
+    {
+        var list = new List<string> { "a", "b" };
+
+        Assert.IsFalse(list.CanMoveItemUp(null));
+    }
+
+    [TestMethod]
+    public void CanMoveItemUp_SingleItemList_ReturnsFalse()
+    {
+        var list = new List<string> { "a" };
+
+        Assert.IsFalse(list.CanMoveItemUp("a"));
     }
 }

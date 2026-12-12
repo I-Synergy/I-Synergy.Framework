@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Extensions;
+using ISynergy.Framework.Core.Utilities;
 using ISynergy.Framework.Globalization.Services;
 using ISynergy.Framework.UI.Extensions;
 using Microsoft.UI.Xaml.Data;
@@ -36,17 +37,15 @@ public partial class EnumToBooleanConverter : IValueConverter
     /// change XAML usages from <c>EnumType="Namespace.MyEnum"</c> to pass the type via a
     /// strongly-typed binding or use a generic alternative.
     /// </remarks>
-    [UnconditionalSuppressMessage("Trimming", "IL2057:TypeGetType",
-        Justification = "The enum type name is a fully-qualified string set in XAML; the consuming application must preserve the enum type. Documented in XML remarks.")]
     public object Convert(object value, Type targetType, object parameter, string language)
     {
         if (parameter is string enumString)
         {
-            var type = Type.GetType(EnumType);
+            var type = EnumTypeRegistry.Resolve(EnumType, value?.GetType());
 
             if (type is not null)
             {
-                if (!Enum.IsDefined(type, value))
+                if (!Enum.IsDefined(type, value ?? throw new ArgumentNullException(nameof(value))))
                 {
                     throw new ArgumentException("ExceptionEnumToBooleanConverterValueMustBeAnEnum".GetLocalized());
                 }
@@ -73,13 +72,14 @@ public partial class EnumToBooleanConverter : IValueConverter
     /// This method uses <see cref="Type.GetType(string)"/> to resolve the enum type at runtime.
     /// Not trim-safe — see <see cref="Convert"/> remarks.
     /// </remarks>
-    [UnconditionalSuppressMessage("Trimming", "IL2057:TypeGetType",
-        Justification = "The enum type name is a fully-qualified string set in XAML; the consuming application must preserve the enum type. Documented in XML remarks.")]
     public object ConvertBack(object value, Type targetType, object parameter, string language)
     {
         if (parameter is string enumString)
         {
-            return Enum.Parse(Type.GetType(EnumType)!, enumString);
+            var type = EnumTypeRegistry.Resolve(EnumType, Nullable.GetUnderlyingType(targetType) ?? targetType)
+                ?? throw new ArgumentException($"The enum type '{EnumType}' is not known. Register it with EnumTypeRegistry.Register<TEnum>().", nameof(parameter));
+
+            return Enum.Parse(type, enumString);
         }
 
         throw new ArgumentException("ExceptionEnumToBooleanConverterParameterMustBeAnEnumName".GetLocalized());
@@ -102,9 +102,9 @@ public partial class EnumToArrayConverter : IValueConverter
     /// <param name="language">The language.</param>
     /// <returns>A list of <see cref="KeyValuePair{TKey,TValue}"/> with the enum values and their descriptions.</returns>
     /// <remarks>
-    /// Uses <see cref="Enum.GetValues(Type)"/> with a runtime type argument, which requires enum type
-    /// metadata to be preserved by the trimmer. For NativeAOT compatibility, prefer
-    /// <c>Enum.GetValues&lt;TEnum&gt;()</c> in ViewModel code instead of this converter.
+    /// Reads the values with <see cref="EnumUtility.GetValues(Type)"/>, which does not create an array of the enum
+    /// type at run time, so it is safe for trimmed and NativeAOT applications. The enum type itself must be
+    /// referenced by the application.
     /// </remarks>
     public object Convert(object value, Type targetType, object parameter, string language)
     {
@@ -112,7 +112,7 @@ public partial class EnumToArrayConverter : IValueConverter
 
         if (value is Enum)
         {
-            list.AddRange(from Enum item in Enum.GetValues(value.GetType()) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), GetDescription(item)));
+            list.AddRange(from item in EnumUtility.GetValues(value.GetType()) select new KeyValuePair<int, string>(System.Convert.ToInt32(item), GetDescription(item)));
         }
 
         return list;
@@ -172,11 +172,11 @@ public partial class EnumToStringConverter : IValueConverter
     /// trim-unsafe. Prefer passing the enum value directly (without a string parameter) to avoid
     /// the trim-unsafe code path.
     /// </remarks>
-    [UnconditionalSuppressMessage("Trimming", "IL2057:TypeGetType",
-        Justification = "The enum type name is a fully-qualified string set in XAML; the consuming application must preserve the enum type. Documented in XML remarks.")]
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        if (!string.IsNullOrEmpty(parameter.ToString()) && Type.GetType(parameter.ToString()!) is { } type && type.IsEnum)
+        var type = parameter as Type ?? EnumTypeRegistry.Resolve(parameter?.ToString(), value.GetType());
+
+        if (type is { IsEnum: true })
             return (Enum.Parse(type, value.ToString()!) as Enum)!.GetLocalizedDescription();
 
         return (Enum.Parse(value.GetType(), value.ToString()!) as Enum)!.GetLocalizedDescription();

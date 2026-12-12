@@ -37,9 +37,12 @@ var infoService = new InfoService();
 infoService.LoadAssembly(mainAssembly);
 
 builder.Services
-    .ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(
-        builder.Configuration,
-        infoService,
+    .ConfigureServices<Properties.Resources>(builder.Configuration, infoService)
+    .UseContext<Context>()
+    .UseCommonServices<CommonServices>()
+    .UseExceptionHandler<ExceptionHandlerService>()
+    .UseSettings<SettingsService>()
+    .RegisterTypes(
         services =>
         {
             builder.Services.AddSingleton(_ => DefaultJsonSerializers.Web);

@@ -5,6 +5,7 @@
 		<PackageId>I-Synergy.Framework.Mail</PackageId>
 		<Description>I-Synergy Framework Mail</Description>
 		<PackageTags>I-Synergy, Framework, Mail</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 		<GenerateLibraryLayout>true</GenerateLibraryLayout>
   </PropertyGroup>
 

@@ -21,7 +21,7 @@ public sealed partial class SignInControl : UserControl
     /// Gets the view model.
     /// </summary>
     /// <value>The view model.</value>
-    private AuthenticationViewModel? ViewModel => DataContext as AuthenticationViewModel;
+    private AuthenticationViewModel? Vm => DataContext as AuthenticationViewModel;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SignInControl"/> class.
@@ -29,6 +29,7 @@ public sealed partial class SignInControl : UserControl
     public SignInControl()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => Bindings.Update();
 
         Loaded += LoginScreen_Loaded;
         PreviewKeyDown += LoginScreen_PreviewKeyDown;
@@ -83,9 +84,9 @@ public sealed partial class SignInControl : UserControl
     /// <param name="e">The <see cref="KeyRoutedEventArgs"/> instance containing the event data.</param>
     private void TextBox_Password_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && ViewModel?.SignInCommand.CanExecute(null) == true)
+        if (e.Key == VirtualKey.Enter && Vm?.SignInCommand.CanExecute(null) == true)
         {
-            ViewModel?.SignInCommand?.Execute(null);
+            Vm?.SignInCommand?.Execute(null);
         }
     }
 

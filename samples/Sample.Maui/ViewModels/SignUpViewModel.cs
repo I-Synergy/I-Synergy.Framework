@@ -188,7 +188,7 @@ public partial class SignUpViewModel : ViewModel
             AddValidationError(nameof(Password), _commonServices.LanguageService.GetString("WarningPasswordSize"));
         }
 
-        if (string.IsNullOrEmpty(Password) || !Regex.IsMatch(Password, GenericConstants.PasswordRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
+        if (string.IsNullOrEmpty(Password) || !Regex.IsMatch(Password, GenericConstants.CredentialStrengthRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
         {
             AddValidationError(nameof(Password), _commonServices.LanguageService.GetString("WarningPasswordSize"));
         }
@@ -262,7 +262,7 @@ public partial class SignUpViewModel : ViewModel
     private async Task SignUpAsync()
     {
         if (Validate() && !HasErrors && PasswordCheck is not null && Password is not null && PasswordCheck.Equals(Password) &&
-            Regex.IsMatch(Password, GenericConstants.PasswordRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
+            Regex.IsMatch(Password, GenericConstants.CredentialStrengthRegEx, RegexOptions.None, TimeSpan.FromMilliseconds(100)))
         {
             _ = new RegistrationData()
             {

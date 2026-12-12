@@ -74,13 +74,25 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
         if (inputStream.CanSeek)
             inputStream.Position = 0;
 
-        byte[] byteBuffer = new byte[inputStream.Length];
-        _ = inputStream.Read(byteBuffer, 0, byteBuffer.Length);
+        // Read until the end of the stream: a non-seekable stream has no Length, and one Read call may return fewer
+        // bytes than requested. The size limit is enforced while reading.
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = inputStream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            if (buffer.Length + read > MaxStreamSize)
+                throw new ArgumentException(
+                    $"Stream exceeds the maximum allowed size of {MaxStreamSize:N0} bytes.",
+                    nameof(inputStream));
+
+            buffer.Write(chunk, 0, read);
+        }
 
         if (inputStream.CanSeek)
             inputStream.Position = 0;
 
-        return DetectType(byteBuffer, extension);
+        return DetectType(buffer.ToArray(), extension);
     }
 
     /// <summary>
@@ -100,9 +112,7 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
 
         // iterate over each type and determine if we have a match based on file signature.
         var matchedType = AvailableTypes
-            .Where(q =>
-                q.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase) ||
-                !string.IsNullOrEmpty(q.Alias) && q.Alias.IndexOf(extension, 0, StringComparison.OrdinalIgnoreCase) != -1)
+            .Where(q => MatchesExtension(q, extension))
             .ToList()
             .EnsureNotNull()
             .FirstOrDefault(fileTypeInfo => IsMatchingType(fileContent, fileTypeInfo));
@@ -140,9 +150,7 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
     /// <returns>System.String.</returns>
     public string? GetMimeTypeByExtension(string extension) =>
         AvailableTypes
-            .Where(q =>
-                q.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase) ||
-                q.Alias.IndexOf(extension, 0, StringComparison.OrdinalIgnoreCase) != -1)
+            .Where(q => MatchesExtension(q, extension))
             .Select(s => s.MimeType)
             .FirstOrDefault();
 
@@ -170,6 +178,18 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
     }
 
     /// <summary>
+    /// Determines whether the extension or one of the aliases of a file type equals <paramref name="extension"/>.
+    /// Comparison is exact and case-insensitive; a partial extension does not match.
+    /// </summary>
+    /// <param name="type">The file type.</param>
+    /// <param name="extension">The extension.</param>
+    /// <returns><c>true</c> if the file type is known by that extension; otherwise, <c>false</c>.</returns>
+    private static bool MatchesExtension(FileTypeInfo type, string extension) =>
+        !string.IsNullOrEmpty(extension) &&
+        (type.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase) ||
+         type.Aliases is { } aliases && aliases.Contains(extension, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>
     /// Determines whether [is matching type] [the specified input].
     /// </summary>
     /// <param name="input">The input.</param>
@@ -177,6 +197,10 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
     /// <returns><c>true</c> if [is matching type] [the specified input]; otherwise, <c>false</c>.</returns>
     private static bool IsMatchingType(byte[] input, FileTypeInfo type)
     {
+        // A definition without a signature cannot identify a file; it must not match every file.
+        if (type.Header.Length == 0)
+            return false;
+
         // find an initial match based on the header and offset
         var isMatch = FindMatch(input, type.Header, type.Offset);
 

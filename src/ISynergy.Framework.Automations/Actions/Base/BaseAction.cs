@@ -14,7 +14,7 @@ public abstract class BaseAction : AutomationModel, IAction
     public Guid ActionId
     {
         get { return GetValue<Guid>(); }
-        private set { SetValue(value); } // NOSONAR - set via constructor
+        private set { SetValue(value); }
     }
 
     /// <summary>

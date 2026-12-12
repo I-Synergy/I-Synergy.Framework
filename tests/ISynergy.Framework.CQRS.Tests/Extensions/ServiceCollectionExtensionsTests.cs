@@ -4,10 +4,13 @@ using ISynergy.Framework.CQRS.Commands;
 using ISynergy.Framework.CQRS.Queries;
 using ISynergy.Framework.CQRS.TestImplementations;
 using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.CQRS.Extensions;
 
 [TestClass]
+[RequiresUnreferencedCode("The reflection based query dispatch and handler registration paths are the subject of these tests.")]
+[RequiresDynamicCode("The reflection based query dispatch and handler registration paths are the subject of these tests.")]
 public class ServiceCollectionExtensionsTests
 {
     [TestMethod]

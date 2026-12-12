@@ -4,6 +4,7 @@ using ISynergy.Framework.Mathematics.Common;
 using ISynergy.Framework.Mathematics.Random;
 using ISynergy.Framework.Mathematics.Abstractions;
 using ISynergy.Framework.Mathematics.Vectors;
+using System.Diagnostics.CodeAnalysis;
 
 
 
@@ -470,6 +471,7 @@ public static partial class Matrix
     /// <summary>
     ///     Creates a new multidimensional matrix with the same shape as another matrix.
     /// </summary>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array CreateAs(Array matrix, Type type)
     {
         var outputShape = GetShape(matrix, type);
@@ -972,6 +974,7 @@ public static partial class Matrix
     ///     Trims the specified array, removing zero and empty entries from arrays.
     /// </summary>
     /// <param name="array">The array to be trimmed.</param>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Trim(this Array array)
     {
         if (array.IsMatrix())

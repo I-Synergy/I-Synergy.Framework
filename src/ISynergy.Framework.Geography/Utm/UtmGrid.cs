@@ -309,7 +309,7 @@ public struct UtmGrid : IEquatable<UtmGrid>
     /// </summary>
     /// <value>The band.</value>
     /// <exception cref="ArgumentOutOfRangeException">If the band character is out of its limits</exception>
-    // NOSONAR - ArgumentOutOfRangeException is the correct exception type for band index out of range
+    // Out-of-range band indexes are rejected by the BandNr setter with ArgumentOutOfRangeException.
     public char Band
     {
         get { return BandChars[_band]; }
@@ -467,7 +467,7 @@ public struct UtmGrid : IEquatable<UtmGrid>
     /// <returns>True if they are equal</returns>
     public bool Equals(UtmGrid other)
     {
-        return other.Projection.Equals(Projection) &&
+        return other.Projection.ReferenceGlobe.Equals(Projection.ReferenceGlobe) &&
                 _band == other._band && _zone == other._zone;
     }
 

@@ -86,6 +86,7 @@
   <Folder Name="/Samples/Services/" />
   <Folder Name="/Samples/Services/AspNetCore/">
     <Project Path="samples/Sample.Api/Sample.Api.csproj" />
+    <Project Path="samples/Sample.Api.Aot/Sample.Api.Aot.csproj" />
     <Project Path="samples/Sample.Automation/Sample.Automation.csproj" />
   </Folder>
   <Folder Name="/Samples/Services/EventSourcing/">
@@ -131,6 +132,7 @@
     <File Path="README.md" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="tests/ISynergy.Framework.AotCompatibility/ISynergy.Framework.AotCompatibility.csproj" />
     <Project Path="tests/ISynergy.Framework.AspNetCore.Authentication.Tests/ISynergy.Framework.AspNetCore.Authentication.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.AspNetCore.Globalization.Tests/ISynergy.Framework.AspNetCore.Globalization.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.AspNetCore.Monitoring.Tests/ISynergy.Framework.AspNetCore.Monitoring.Tests.csproj" />
@@ -139,21 +141,28 @@
     <Project Path="tests/ISynergy.Framework.Automations.Tests/ISynergy.Framework.Automations.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Core.Tests/ISynergy.Framework.Core.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.CQRS.Tests/ISynergy.Framework.CQRS.Tests.csproj" Id="b84f3f8e-a874-4f99-9d3e-8fb2f96c9b7a" />
+    <Project Path="tests/ISynergy.Framework.Documents.Syncfusion.Tests/ISynergy.Framework.Documents.Syncfusion.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EntityFramework.Tests/ISynergy.Framework.EntityFramework.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EventSourcing.EntityFramework.Tests/ISynergy.Framework.EventSourcing.EntityFramework.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EventSourcing.Storage.Azure.Tests/ISynergy.Framework.EventSourcing.Storage.Azure.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EventSourcing.Storage.S3.Tests/ISynergy.Framework.EventSourcing.Storage.S3.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.EventSourcing.Storage.Tests/ISynergy.Framework.EventSourcing.Storage.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EventSourcing.Tests/ISynergy.Framework.EventSourcing.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Financial.Tests/ISynergy.Framework.Financial.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Geography.Tests/ISynergy.Framework.Geography.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Globalization.Tests/ISynergy.Framework.Globalization.Tests.csproj" Id="58151af4-6381-4298-8e3a-3645b5e027f1" />
     <Project Path="tests/ISynergy.Framework.IO.Tests/ISynergy.Framework.IO.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.KeyVault.Azure.Tests/ISynergy.Framework.KeyVault.Azure.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.KeyVault.OpenBao.Tests/ISynergy.Framework.KeyVault.OpenBao.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Printer.Label.Dymo.Tests/ISynergy.Framework.Printer.Label.Dymo.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Mail.Tests/ISynergy.Framework.Mail.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Mail.Microsoft365.Tests/ISynergy.Framework.Mail.Microsoft365.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Mail.SendGrid.Tests/ISynergy.Framework.Mail.SendGrid.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Mathematics.Tests/ISynergy.Framework.Mathematics.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.MessageBus.RabbitMQ.Tests/ISynergy.Framework.MessageBus.RabbitMQ.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.MessageBus.Azure.Tests/ISynergy.Framework.MessageBus.Azure.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.MessageBus.Tests/ISynergy.Framework.MessageBus.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Monitoring.Client.Tests/ISynergy.Framework.Monitoring.Client.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Mvvm.Tests/ISynergy.Framework.Mvvm.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.OpenTelemetry.Tests/ISynergy.Framework.OpenTelemetry.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Physics.Tests/ISynergy.Framework.Physics.Tests.csproj" />
@@ -162,9 +171,29 @@
     <Project Path="tests/ISynergy.Framework.Storage.Tests/ISynergy.Framework.Storage.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.UI.Maui.Mac.Tests/ISynergy.Framework.UI.Maui.Mac.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.UI.Maui.Windows.Tests/ISynergy.Framework.UI.Maui.Windows.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.UI.Blazor.Tests/ISynergy.Framework.UI.Blazor.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.UI.Tests/ISynergy.Framework.UI.Tests.csproj" Id="3bb92e9d-ffb1-4adc-9a85-7ac32bb6dec6" />
     <Project Path="tests/ISynergy.Framework.UI.WinUI.Tests/ISynergy.Framework.UI.WinUI.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.UI.WPF.Tests/ISynergy.Framework.UI.WPF.Tests.csproj" />
     <Project Path="tests/Sample.Blazor.UI.Tests/Sample.Blazor.UI.Tests.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Storage.Examples/ISynergy.Framework.Skills.Storage.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Aspnetcore.Examples/ISynergy.Framework.Skills.Aspnetcore.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Automations.Examples/ISynergy.Framework.Skills.Automations.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Calculations.Examples/ISynergy.Framework.Skills.Calculations.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Core.Examples/ISynergy.Framework.Skills.Core.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Cqrs.Examples/ISynergy.Framework.Skills.Cqrs.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Documents.Examples/ISynergy.Framework.Skills.Documents.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.EntityFramework.Examples/ISynergy.Framework.Skills.EntityFramework.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.EventSourcing.Examples/ISynergy.Framework.Skills.EventSourcing.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.KeyVault.Examples/ISynergy.Framework.Skills.KeyVault.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Mail.Examples/ISynergy.Framework.Skills.Mail.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.MessageBus.Examples/ISynergy.Framework.Skills.MessageBus.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Mvvm.Examples/ISynergy.Framework.Skills.Mvvm.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Observability.Examples/ISynergy.Framework.Skills.Observability.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Examples/ISynergy.Framework.Skills.Ui.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Maui.Examples/ISynergy.Framework.Skills.Ui.Maui.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.WinUI.Examples/ISynergy.Framework.Skills.Ui.WinUI.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Wpf.Examples/ISynergy.Framework.Skills.Ui.Wpf.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.UiBlazor.Examples/ISynergy.Framework.Skills.UiBlazor.Examples.csproj" />
   </Folder>
 </Solution>

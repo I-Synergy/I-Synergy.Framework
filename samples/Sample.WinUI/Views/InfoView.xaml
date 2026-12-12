@@ -12,23 +12,23 @@
             <TextBox
                 Header="Company name"
                 IsReadOnly="True"
-                Text="{Binding CompanyName}" />
+                Text="{x:Bind Vm.CompanyName, Mode=OneWay}" />
             <TextBox
                 Header="Product name"
                 IsReadOnly="True"
-                Text="{Binding ProductName}" />
+                Text="{x:Bind Vm.ProductName, Mode=OneWay}" />
             <TextBox
                 Header="Version"
                 IsReadOnly="True"
-                Text="{Binding Version}" />
+                Text="{x:Bind Vm.Version, Mode=OneWay}" />
             <TextBox
                 Header="Copyrights"
                 IsReadOnly="True"
-                Text="{Binding Copyrights}" />
+                Text="{x:Bind Vm.Copyrights, Mode=OneWay}" />
             <TextBox
                 Header="Activation"
                 IsReadOnly="True"
-                Text="{Binding Startup}" />
+                Text="{x:Bind Vm.Startup, Mode=OneWay}" />
         </StackPanel>
     </Grid>
 </c:View>

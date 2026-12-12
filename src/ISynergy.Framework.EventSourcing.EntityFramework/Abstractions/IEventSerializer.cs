@@ -7,11 +7,8 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 /// in the event store.
 /// </summary>
 /// <remarks>
-/// Two implementations are provided:
-/// <list type="bullet">
-/// <item><see cref="ISynergy.Framework.EventSourcing.EntityFramework.Services.JsonReflectionEventSerializer"/> — reflection-based, suitable for non-AOT scenarios.</item>
-/// <item><see cref="ISynergy.Framework.EventSourcing.EntityFramework.Services.JsonSourceGeneratedEventSerializer"/> — AOT/trim-safe, requires a consumer-supplied <see cref="System.Text.Json.Serialization.JsonSerializerContext"/>.</item>
-/// </list>
+/// <see cref="ISynergy.Framework.EventSourcing.EntityFramework.Services.JsonSourceGeneratedEventSerializer"/> is the
+/// implementation. It is trim- and AOT-safe and takes consumer-supplied source-generated JSON metadata.
 /// </remarks>
 public interface IEventSerializer
 {

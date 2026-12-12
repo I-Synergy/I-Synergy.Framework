@@ -5,6 +5,7 @@
         <PackageId>I-Synergy.Framework.Geography</PackageId>
         <Description>I-Synergy Framework Geography</Description>
         <PackageTags>I-Synergy, Framework, Geography</PackageTags>
+        <IsAotCompatible>true</IsAotCompatible>
     </PropertyGroup>
 
     <ItemGroup>

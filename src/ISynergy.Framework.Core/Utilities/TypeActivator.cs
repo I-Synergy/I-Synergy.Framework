@@ -29,7 +29,7 @@ public static class TypeActivator
     /// </summary>
     /// <typeparam name="T"></typeparam>
     /// <returns>T.</returns>
-    public static T CreateInstance<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T>() => (T)CreateInstance(typeof(T));
+    public static T CreateInstance<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>() => (T)CreateInstance(typeof(T));
 
     /// <summary>
     /// general object creation

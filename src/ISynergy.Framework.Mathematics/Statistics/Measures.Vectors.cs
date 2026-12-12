@@ -842,7 +842,7 @@ public static partial class Measures
 
         var set = new Dictionary<T, int>();
 
-        foreach (var v in values) // NOSONAR
+        foreach (var v in values)
         {
             int count;
             if (!set.TryGetValue(v, out count))
@@ -1227,12 +1227,9 @@ public static partial class Measures
     /// 
     /// <returns>The calculated entropy for the given values.</returns>
     /// 
-    public static double Entropy(this double[] values) // NOSONAR
+    public static double Entropy(this double[] values)
     {
-        double sum = 0;
-        foreach (double v in values) // NOSONAR
-            sum += v * Math.Log(v);
-        return -sum;
+        return -values.Sum(v => v * Math.Log(v));
     }
 
     /// <summary>
@@ -1247,10 +1244,7 @@ public static partial class Measures
     ///
     public static double Entropy(this double[] values, double eps)
     {
-        double sum = 0;
-        foreach (double v in values) // NOSONAR
-            sum += v * Math.Log(v + eps);
-        return -sum;
+        return -values.Sum(v => v * Math.Log(v + eps));
     }
 
     /// <summary>
@@ -1265,10 +1259,7 @@ public static partial class Measures
     ///
     public static double Entropy(this double[,] values, double eps)
     {
-        double sum = 0;
-        foreach (double v in values) // NOSONAR
-            sum += v * Math.Log(v + eps);
-        return -sum;
+        return -values.Cast<double>().Sum(v => v * Math.Log(v + eps));
     }
 
     /// <summary>
@@ -1279,12 +1270,9 @@ public static partial class Measures
     ///
     /// <returns>The calculated entropy for the given values.</returns>
     ///
-    public static double Entropy(this double[,] values) // NOSONAR
+    public static double Entropy(this double[,] values)
     {
-        double sum = 0;
-        foreach (double v in values) // NOSONAR
-            sum += v * Math.Log(v);
-        return -sum;
+        return -values.Cast<double>().Sum(v => v * Math.Log(v));
     }
 
     /// <summary>

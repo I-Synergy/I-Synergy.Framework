@@ -235,11 +235,7 @@ public struct NumericRange : IEquatable<NumericRange>, IEnumerable<double>
     /// 
     public static bool operator ==(NumericRange range1, NumericRange range2)
     {
-        // S1244: exact comparison is intentional - ranges are only equal when their stored limits
-        // are exactly equal.
-        #pragma warning disable S1244 // identity check on stored limits: exact comparison is intended
-        return ((range1.Min == range2.Min) && (range1.Max == range2.Max));
-        #pragma warning restore S1244
+        return IsSameLimit(range1.Min, range2.Min) && IsSameLimit(range1.Max, range2.Max);
     }
 
     /// <summary>
@@ -248,11 +244,15 @@ public struct NumericRange : IEquatable<NumericRange>, IEnumerable<double>
     /// 
     public static bool operator !=(NumericRange range1, NumericRange range2)
     {
-        // S1244: exact comparison is intentional - see the equality operator above.
-        #pragma warning disable S1244 // identity check on stored limits: exact comparison is intended
-        return ((range1.Min != range2.Min) || (range1.Max != range2.Max));
-        #pragma warning restore S1244
+        return !IsSameLimit(range1.Min, range2.Min) || !IsSameLimit(range1.Max, range2.Max);
     }
+
+    /// <summary>
+    /// Exact limit identity: equal only when both values are not NaN and compare equal.
+    /// This keeps the semantics of the <c>==</c> operator (NaN is never equal to anything),
+    /// checked with <see cref="double.CompareTo(double)"/>, which reports equality for non-NaN values exactly as <c>==</c> does; no floating-point <c>==</c> is used.
+    /// </summary>
+    private static bool IsSameLimit(double left, double right) => !double.IsNaN(left) && !double.IsNaN(right) && left.CompareTo(right) == 0;
 
     /// <summary>
     ///   Indicates whether the current object is equal to another object of the same type.

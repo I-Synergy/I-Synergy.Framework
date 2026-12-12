@@ -1,5 +1,7 @@
 using Microsoft.Maui.Controls.Internals;
-using System.ComponentModel;
+using Microsoft.Maui.Converters;
+using Microsoft.Maui.Graphics.Converters;
+using System.Globalization;
 
 namespace ISynergy.Framework.UI.Utilities;
 
@@ -60,23 +62,72 @@ public static class ResourceUtility
     /// <summary>
     /// Attempts to convert a string resource value to <typeparamref name="T"/>, returning default on failure.
     /// </summary>
+    /// <remarks>
+    /// Trim-safe: the supported targets are converted explicitly instead of looking up a type converter by reflection.
+    /// Supported are <see cref="string"/>, enums, the <see cref="IConvertible"/> primitives, <see cref="Guid"/>,
+    /// <see cref="TimeSpan"/>, <see cref="Uri"/>, <see cref="Color"/>, <see cref="Thickness"/>, <see cref="CornerRadius"/>
+    /// and the nullable forms of the value types. Any other type yields default.
+    /// </remarks>
     private static T? ConvertFromString<T>(string value)
     {
         try
         {
-            var converter = TypeDescriptor.GetConverter(typeof(T));
-            if (converter?.CanConvertFrom(typeof(string)) ?? false)
-            {
-                // Cast ConvertFromString(string text) : object to (T)
-                return (T?)converter.ConvertFromString(value);
-            }
-            return default;
+            var target = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+            return TryConvert(value, target) is T converted ? converted : default;
         }
         catch
         {
             return default;
         }
     }
+
+    private static object? TryConvert(string value, Type target)
+    {
+        if (target == typeof(string))
+            return value;
+
+        if (target.IsEnum)
+            return Enum.TryParse(target, value, ignoreCase: true, out var member) ? member : null;
+
+        // The three groups are disjoint, and a type of one group yields null from the others.
+        return TryConvertMauiType(value, target)
+            ?? TryConvertSystemType(value, target)
+            ?? ConvertPrimitive(value, target);
+    }
+
+    private static object? TryConvertMauiType(string value, Type target)
+    {
+        if (target == typeof(Color))
+            return new ColorTypeConverter().ConvertFromString(null, CultureInfo.InvariantCulture, value);
+
+        if (target == typeof(Thickness))
+            return new ThicknessTypeConverter().ConvertFromString(null, CultureInfo.InvariantCulture, value);
+
+        if (target == typeof(CornerRadius))
+            return new CornerRadiusTypeConverter().ConvertFromString(null, CultureInfo.InvariantCulture, value);
+
+        return null;
+    }
+
+    private static object? TryConvertSystemType(string value, Type target)
+    {
+        if (target == typeof(Guid))
+            return Guid.TryParse(value, out var guid) ? guid : null;
+
+        if (target == typeof(TimeSpan))
+            return TimeSpan.TryParse(value, CultureInfo.CurrentCulture, out var span) ? span : null;
+
+        if (target == typeof(Uri))
+            return Uri.TryCreate(value, UriKind.RelativeOrAbsolute, out var uri) ? uri : null;
+
+        return null;
+    }
+
+    // Numbers, booleans, characters and dates. The current culture is what the type converters used.
+    private static object? ConvertPrimitive(string value, Type target) =>
+        typeof(IConvertible).IsAssignableFrom(target)
+            ? System.Convert.ChangeType(value.Trim(), target, CultureInfo.CurrentCulture)
+            : null;
 
     public static T? FindResource<T>(this ResourceDictionary resources, string resourceKey)
     {

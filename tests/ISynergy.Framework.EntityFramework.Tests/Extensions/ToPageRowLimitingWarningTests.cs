@@ -2,6 +2,7 @@ using ISynergy.Framework.EntityFramework.Entities;
 using ISynergy.Framework.EntityFramework.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 
 namespace ISynergy.Framework.EntityFramework.Extensions;
@@ -14,6 +15,8 @@ namespace ISynergy.Framework.EntityFramework.Extensions;
 /// overload places an <c>OrderBy</c> ahead of <c>Skip</c>/<c>Take</c>.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
+[RequiresDynamicCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
 public class ToPageRowLimitingWarningTests
 {
     private static readonly string[] expected = new[] { "Take", "Skip", "OrderBy" };

@@ -1,6 +1,8 @@
 using ISynergy.Framework.Automations.Abstractions;
+using ISynergy.Framework.Automations.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace ISynergy.Framework.Automations.BackgroundServices;
 
@@ -16,17 +18,28 @@ public class AutomationBackgroundService : IHostedService, IDisposable
 {
     private readonly ILogger _logger;
     private readonly IAutomationService _service;
+    private readonly AutomationOptions _options;
+    private readonly TimeProvider _timeProvider;
+    private ITimer? _refreshTimer;
 
 
     /// <summary>
     /// Default constructor for all automations.
     /// </summary>
+    /// <param name="automationService">The automation service.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="options">The options; <see cref="AutomationOptions.DefaultRefreshRate"/> sets the refresh interval.</param>
+    /// <param name="timeProvider">The clock used for the refresh timer. Defaults to <see cref="TimeProvider.System"/>.</param>
     public AutomationBackgroundService(
         IAutomationService automationService,
-        ILogger<AutomationBackgroundService> logger)
+        ILogger<AutomationBackgroundService> logger,
+        IOptions<AutomationOptions>? options = null,
+        TimeProvider? timeProvider = null)
     {
         _service = automationService;
         _logger = logger;
+        _options = options?.Value ?? new AutomationOptions();
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -38,6 +51,24 @@ public class AutomationBackgroundService : IHostedService, IDisposable
     {
         _logger.LogInformation("Starting automation service.");
         await _service.RefreshAutomationsAsync(cancellationToken);
+
+        // A zero rate disables the periodic refresh.
+        if (_options.DefaultRefreshRate > TimeSpan.Zero)
+            _refreshTimer = _timeProvider.CreateTimer(
+                _ => RunRefreshInBackground(),
+                null,
+                _options.DefaultRefreshRate,
+                _options.DefaultRefreshRate);
+    }
+
+    private void RunRefreshInBackground()
+    {
+        // Fire-and-forget timer callback: the fault is logged here, not lost.
+        _service.RefreshAutomationsAsync().ContinueWith(
+            task => _logger.LogError(task.Exception, "Error refreshing automations"),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
     }
 
     /// <summary>
@@ -48,6 +79,7 @@ public class AutomationBackgroundService : IHostedService, IDisposable
     public Task StopAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Automation service is stopping.");
+        _refreshTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         return Task.CompletedTask;
     }
 
@@ -66,6 +98,7 @@ public class AutomationBackgroundService : IHostedService, IDisposable
     /// <param name="disposing"><c>true</c> to release both managed and unmanaged resources; <c>false</c> to release only unmanaged resources.</param>
     protected virtual void Dispose(bool disposing)
     {
-        // No unmanaged resources to release
+        if (disposing)
+            _refreshTimer?.Dispose();
     }
 }

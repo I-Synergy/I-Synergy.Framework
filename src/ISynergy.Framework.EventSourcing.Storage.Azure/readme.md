@@ -26,5 +26,7 @@ or directly).
 ```csharp
 builder.AddAzureBlobServiceClient("blobs");
 services.AddAzureEventArchiveStorage();   // registers IEventArchiveStorage
-services.AddEventArchiving(configuration); // registers IEventArchiver + IEventArchiveReader
+var aggregateFactories = new Dictionary<string, Func<AggregateRoot<Guid>>>();
+DictionaryAggregateFactory.Register<OrderAggregate>(aggregateFactories);
+services.AddEventArchiving(configuration, aggregateFactories); // registers IEventArchiver + IEventArchiveReader
 ```

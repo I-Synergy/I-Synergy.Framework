@@ -1,0 +1,93 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		MAUI trim smoke app. Not an MSTest project: the app is published fully trimmed, started, and runs the shared
+		scenarios in Scenarios/ (also linked into ISynergy.Framework.UI.Maui.Windows.Tests, which runs them on the JIT).
+		Windows runs here (unpackaged, self-contained). The Android, iOS and Mac Catalyst heads are declared for the
+		user's Mac and are NOT verified by this repository. See readme.md for the exact commands.
+
+		Exit codes on Windows: 0 all scenarios passed, 1 a scenario failed, 2 no result before the timeout.
+	-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<IsPackable>false</IsPackable>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<WindowsPackageType>None</WindowsPackageType>
+		<RootNamespace>ISynergy.Framework.UI.Maui.TrimSmokeTests</RootNamespace>
+		<AssemblyName>ISynergy.Framework.UI.Maui.TrimSmokeTests</AssemblyName>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+
+		<!-- Android is always listed; the Apple heads need Xcode, so they are listed on macOS only; Windows on Windows only. -->
+		<TargetFrameworks>net11.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.26100.0</TargetFrameworks>
+
+		<!-- App-only trimming. Never pass these on the command line: they reach the referenced libraries. -->
+		<TrimMode>full</TrimMode>
+		<PublishTrimmed>true</PublishTrimmed>
+		<TrimmerSingleWarn>false</TrimmerSingleWarn>
+		<PublishReadyToRun>false</PublishReadyToRun>
+		<MauiXamlInflator>SourceGen</MauiXamlInflator>
+		<MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+
+		<ApplicationTitle>Trim Smoke</ApplicationTitle>
+		<ApplicationId>com.isynergy.framework.uitrimsmoke</ApplicationId>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+	</PropertyGroup>
+
+	<Choose>
+		<When Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+			<PropertyGroup>
+				<SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
+			</PropertyGroup>
+		</When>
+		<When Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+			<PropertyGroup>
+				<SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+			</PropertyGroup>
+		</When>
+		<When Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+			<PropertyGroup>
+				<SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
+				<CodesignEntitlements Condition="'$(Configuration)' == 'Debug'">Platforms/MacCatalyst/Entitlements.Debug.plist</CodesignEntitlements>
+			</PropertyGroup>
+		</When>
+		<When Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+			<PropertyGroup>
+				<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+				<SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+				<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+				<SelfContained>true</SelfContained>
+				<WindowsAppSdkSelfContained>true</WindowsAppSdkSelfContained>
+				<!-- Generated WinRT code for the generic collection interfaces of the types the scenarios pass around (CsWinRT1030 requires it). -->
+				<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+			</PropertyGroup>
+		</When>
+	</Choose>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\ISynergy.Framework.UI.Maui\ISynergy.Framework.UI.Maui.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- The framework looks up TResource (SmokeResources) by its full name, so its resource must carry that logical name. -->
+		<EmbeddedResource Update="Scenarios\Doubles\SmokeResources.resx" LogicalName="ISynergy.Framework.UI.Maui.TrimSmokeTests.Doubles.SmokeResources.resources" />
+	</ItemGroup>
+	<!-- Records whether this output is a trimmed publish, so the result file can say so. A plain build is never trimmed. -->
+	<PropertyGroup>
+		<_SmokeBuildKind>untrimmed</_SmokeBuildKind>
+		<_SmokeBuildKind Condition="'$(_IsPublishing)' == 'true' And '$(PublishTrimmed)' == 'true'">trimmed</_SmokeBuildKind>
+			<_SmokeBuildKind Condition="'$(_IsPublishing)' == 'true' And '$(PublishAot)' == 'true'">aot</_SmokeBuildKind>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>SmokeBuildKind</_Parameter1>
+			<_Parameter2>$(_SmokeBuildKind)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+</Project>

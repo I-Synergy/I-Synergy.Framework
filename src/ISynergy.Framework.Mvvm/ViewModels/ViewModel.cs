@@ -8,18 +8,19 @@ using ISynergy.Framework.Mvvm.Extensions;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mvvm.ViewModels;
 
 /// <summary>
 /// Class ViewModel.
-/// Implements the <see cref="ObservableValidatedClass" />
+/// Implements the <see cref="ObservableClass" />
 /// Implements the <see cref="IViewModel" />
 /// </summary>
-/// <seealso cref="ObservableValidatedClass" />
+/// <seealso cref="ObservableClass" />
 /// <seealso cref="IViewModel" />
 [Bindable(true)]
-public abstract class ViewModel : ObservableValidatedClass, IViewModel
+public abstract class ViewModel : ObservableClass, IViewModel
 {
     protected readonly ICommonServices _commonServices;
     protected readonly ILogger _logger;
@@ -120,11 +121,19 @@ public abstract class ViewModel : ObservableValidatedClass, IViewModel
 
     private async Task OnUserSignedInAsync()
     {
-        IsInitialized = false;
-        Cleanup();
+        try
+        {
+            IsInitialized = false;
+            Cleanup();
 
-        if (!IsDisposed)
-            await InitializeAsync();
+            if (!IsDisposed)
+                await InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            // The caller discards this task; log here so a failed reinitialization is not left unobserved.
+            _logger.LogError(ex, "{ViewModelName} could not be reinitialized after sign-in.", GetType().Name);
+        }
     }
 
     /// <summary>
@@ -281,6 +290,8 @@ public abstract class ViewModel : ObservableValidatedClass, IViewModel
     /// <summary>
     /// Cancels all running commands in this ViewModel.
     /// </summary>
+    // The reflection runs over this instance's own properties, which the application instantiates and the
+    // trimmer therefore preserves; the contract does not need to reach OnNavigatedFrom callers.
     protected virtual void CancelRunningCommands() => this.CancelAllCommands();
 
     /// <summary>

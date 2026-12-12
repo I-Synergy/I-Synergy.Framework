@@ -23,14 +23,19 @@ The bootstrap has four parts, in this order:
 
 1. **Configuration.** The base `appsettings.json` and the environment file (`appsettings.Development.json` or `appsettings.Production.json`) are embedded resources. `MauiProgram` reads them by name. The environment comes from the launch arguments, then the `Environment` variable, then defaults to Production.
 2. **Telemetry.** `builder.Logging.AddTelemetry(...)` with the framework's OpenTelemetry extension. Development exports over OTLP; other environments export to Application Insights.
-3. **Head and framework.** `UseMauiAppForCurrentHead<App>()`, `UseFonts(...)`, `UseThemeColors(...)`, and `ConfigureServices<...>(...)` (six type arguments, see `maui-blazor`).
+3. **Head and framework.** `UseMauiAppForCurrentHead<App>()`, `UseFonts(...)`, `UseThemeColors(...)`, and `ConfigureServices<App, Resources>()` followed by `UseContext`, `UseCommonServices`, `UseExceptionHandler`, `UseSettings` and `RegisterTypes` (see `maui-blazor`).
 4. **Debug-only tooling.** `builder.AddMauiDevFlowAgent()` under `#if DEBUG`. The package is referenced for Debug builds only.
 
 ```csharp
 // Correct: the application's services are added in the callback; the framework's are left to ConfigureServices.
 builder
     .UseMauiAppForCurrentHead<App>()
-    .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, global::{ApplicationName}.Resources.Properties.Resources>(
+    .ConfigureServices<App, global::{ApplicationName}.Resources.Properties.Resources>()
+    .UseContext<Context>()
+    .UseCommonServices<CommonServices>()
+    .UseExceptionHandler<ExceptionHandlerService>()
+    .UseSettings<SettingsService>()
+    .RegisterTypes(
         appBuilder => appBuilder.Add{ApplicationName}ApiServices(),
         mainAssembly,
         assemblyName => assemblyName.Name!.StartsWith(typeof(App).Namespace!, StringComparison.Ordinal));

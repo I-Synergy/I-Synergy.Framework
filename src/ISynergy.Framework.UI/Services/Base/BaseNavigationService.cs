@@ -18,9 +18,7 @@ namespace ISynergy.Framework.UI.Services.Base;
 /// platform-specific window/frame access, view creation, and UI threading operations.
 /// </summary>
 /// <seealso cref="INavigationService" />
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 public abstract class BaseNavigationService : INavigationService, IDisposable
-#pragma warning restore S3881
 {
     /// <summary>
     /// The exception handler service for handling exceptions during navigation.
@@ -58,15 +56,17 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
     /// When the frame is evicted, the scope is disposed, which cascades
     /// to the ViewModel and all scoped dependencies resolved within that frame.
     /// </summary>
-    #pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
     protected class NavigationFrame : IDisposable
-    #pragma warning restore S3881
     {
         public IServiceScope Scope { get; init; } = null!;
         public Type ViewModelType { get; init; } = null!;
         public object? Parameter { get; set; }
 
-        public void Dispose() => Dispose(true);
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
 
         protected virtual void Dispose(bool disposing)
         {
@@ -130,6 +130,20 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
     /// <param name="frame">The platform-specific Frame object.</param>
     /// <param name="page">The view to set as frame content.</param>
     protected abstract void SetFrameContent(object frame, IView page);
+
+    /// <summary>
+    /// Detaches a view that is leaving a navigation frame from its view model, before the frame's
+    /// scope (which owns the view model) is disposed.
+    /// </summary>
+    /// <remarks>
+    /// Hosts that reuse view instances (singleton views) must override this and clear the view's
+    /// binding context or data context. Two-way bindings that are still attached would otherwise
+    /// write into the view model after it has been disposed. The default implementation does nothing.
+    /// </remarks>
+    /// <param name="view">The view that is leaving the frame.</param>
+    protected virtual void DetachFrameView(IView view)
+    {
+    }
 
     /// <summary>
     /// Gets the main window content directly (used for modal navigation).
@@ -299,6 +313,8 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
     /// <item><description>Back navigation: disposes the current frame (scope + ViewModel + scoped dependencies).</description></item>
     /// </list>
     /// </summary>
+    // The ViewModel is resolved from the frame's scope, so the application instantiates it and the
+    // trimmer preserves its command properties.
     protected virtual void HandleCurrentFrame(bool backNavigation)
     {
         if (_currentFrame is null)
@@ -329,12 +345,24 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
         }
         else
         {
-            // Back navigation: the current frame is being permanently evicted
+            // Back navigation: the current frame is being permanently evicted. Its view is still bound to
+            // the view model that the frame's scope is about to dispose, so detach it first.
+            DetachDisplayedView();
+
             try { _currentFrame.Dispose(); }
             catch (Exception ex) { _logger.LogError(ex, "Error disposing frame during back navigation"); }
         }
 
         _currentFrame = null;
+    }
+
+    /// <summary>
+    /// Detaches the view currently shown in the navigation frame from its view model.
+    /// </summary>
+    private void DetachDisplayedView()
+    {
+        if (GetNavigationFrame() is { } host && GetFrameContent(host) is IView displayed)
+            DetachFrameView(displayed);
     }
 
     /// <summary>
@@ -345,26 +373,43 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
     /// </summary>
     protected virtual async Task InitializeViewAndViewModel(IView page, bool backNavigation)
     {
-        if (page.ViewModel is not null)
+        // Each initialization of a view takes a new ticket for that view. A continuation left over from an
+        // earlier initialization of the same view (still waiting for its load) is superseded by this one.
+        // Initializations of other views do not supersede it.
+        var ticket = new object();
+        _viewInitializationTickets.AddOrUpdate(page, ticket);
+
+        var viewModel = page.ViewModel;
+        if (viewModel is null)
+            return;
+
+        if (viewModel.IsInitialized)
         {
-            if (!page.ViewModel.IsInitialized)
-            {
-                // Wait for the view to finish loading before initializing the ViewModel.
-                // This ensures InitializeAsync runs on the UI thread, avoiding
-                // COMExceptions from data-bound ObservableCollection changes.
-                await MonitorViewLoadAsync(page);
-
-                await page.ViewModel.InitializeAsync();
-
-                page.ViewModel.OnNavigatedTo();
-            }
-            else
-            {
-                // ViewModel already initialized, still notify it's being navigated to
-                SafeOnNavigatedTo(page.ViewModel);
-            }
+            // ViewModel already initialized, still notify it's being navigated to
+            SafeOnNavigatedTo(viewModel);
+            return;
         }
+
+        // Wait for the view to finish loading before initializing the ViewModel.
+        // This ensures InitializeAsync runs on the UI thread, avoiding
+        // COMExceptions from data-bound ObservableCollection changes.
+        await MonitorViewLoadAsync(page);
+
+        // While the load was pending the view may have been detached from its view model (DetachFrameView
+        // on back navigation), bound to another view model by a later navigation, or its view model may
+        // have been disposed with its scope. None of these may be initialized or notified.
+        if (!_viewInitializationTickets.TryGetValue(page, out var currentTicket)
+            || !ReferenceEquals(currentTicket, ticket)
+            || !ReferenceEquals(page.ViewModel, viewModel)
+            || viewModel.IsDisposed)
+            return;
+
+        await viewModel.InitializeAsync();
+
+        viewModel.OnNavigatedTo();
     }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<IView, object> _viewInitializationTickets = new();
 
     #endregion
 
@@ -625,12 +670,25 @@ public abstract class BaseNavigationService : INavigationService, IDisposable
     /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
     /// </summary>
-    public virtual void Dispose()
+    public void Dispose()
+    {
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Releases the current frame, the back-stack and the modal scope owned by this service.
+    /// </summary>
+    /// <param name="disposing"><c>true</c> to release managed resources.</param>
+    protected virtual void Dispose(bool disposing)
     {
         if (_isDisposed)
             return;
 
         _isDisposed = true;
+
+        if (!disposing)
+            return;
 
         // Dispose the current frame (scope + ViewModel + scoped dependencies)
         try { _currentFrame?.Dispose(); }

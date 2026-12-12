@@ -1,3 +1,4 @@
+using ISynergy.Framework.Core.Base;
 using ISynergy.Framework.Core.Data.TestClasses;
 using ISynergy.Framework.Core.Extensions;
 
@@ -105,5 +106,40 @@ public class ObservableClassExtensionsTests
 
         foreach (var name in _alwaysExcluded)
             Assert.DoesNotContain(p => p.Name == name, result, $"{name} should always be excluded");
+    }
+
+    private sealed class NamedModel : ObservableClass
+    {
+        public string? Name
+        {
+            get => GetValue<string?>();
+            set => SetValue(value);
+        }
+    }
+
+    private sealed class TitledModel : ObservableClass
+    {
+        public string? Title
+        {
+            get => GetValue<string?>();
+            set => SetValue(value);
+        }
+    }
+
+    [TestMethod]
+    public void HasEqualValues_SameReference_IsTrue()
+    {
+        var model = new NamedModel { Name = "same" };
+
+        Assert.IsTrue(model.HasEqualValues(model));
+    }
+
+    [TestMethod]
+    public void HasEqualValues_OtherLacksAProperty_IsFalse()
+    {
+        var named = new NamedModel { Name = "value" };
+        var titled = new TitledModel { Title = "value" };
+
+        Assert.IsFalse(named.HasEqualValues(titled));
     }
 }

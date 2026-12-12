@@ -3,7 +3,7 @@ using ISynergy.Framework.Core.Base;
 
 namespace NugetUnlister.Models;
 
-public class PackageVersion : ObservableValidatedClass
+public class PackageVersion : ObservableClass
 {
 
     /// <summary>

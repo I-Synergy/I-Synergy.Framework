@@ -5,9 +5,7 @@ using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 namespace ISynergy.Framework.UI.Controls;
 
 [Lifetime(Lifetimes.Scoped)]
-#pragma warning disable S3881 // finalizer-free: GC.SuppressFinalize is omitted per S3971
 public partial class Window : ContentPage, IWindow
-#pragma warning restore S3881
 {
     public IViewModel ViewModel
     {
@@ -28,7 +26,7 @@ public partial class Window : ContentPage, IWindow
             if (value is not null)
                 value.Closed += OnViewModelClosed;
 
-            SetBinding(View.TitleProperty, new Binding(nameof(value.Title)));
+            this.SetBinding(View.TitleProperty, static (IViewModel viewModel) => viewModel.Title, BindingMode.OneWay);
         }
     }
 
@@ -104,6 +102,7 @@ public partial class Window : ContentPage, IWindow
     public void Dispose()
     {
         Dispose(true);
+        GC.SuppressFinalize(this);
     }
 
     // The bulk of the clean-up code is implemented in Dispose(bool)

@@ -5,9 +5,14 @@
         <PackageId>I-Synergy.Framework.Mathematics</PackageId>
         <Description>I-Synergy Mathematics Framework</Description>
         <PackageTags>I-Synergy, Framework, Mathematics</PackageTags>
-        <NoWarn>CS8981;CS1591</NoWarn>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <Nullable>disable</Nullable>
+        <!--
+            Certified trim and Native AOT compatible: no IL suppression of any kind remains in this library
+            (checked in Release, 0 IL diagnostics). The NumPy dictionaries are reflection-scoped through
+            RequiresUnreferencedCode / RequiresDynamicCode on the class. See docs/AOT-READINESS-REVIEW.md.
+        -->
+        <IsAotCompatible>true</IsAotCompatible>
     </PropertyGroup>
 
     <ItemGroup>

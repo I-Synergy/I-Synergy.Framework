@@ -3,6 +3,7 @@ using ISynergy.Framework.MessageBus.Azure.Services.Queue;
 using ISynergy.Framework.MessageBus.Azure.Tests.Fixtures;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 using OptionsX = Microsoft.Extensions.Options.Options;
 
 namespace ISynergy.Framework.MessageBus.Azure.Services;
@@ -58,9 +59,10 @@ public class ServiceBusConstructorTests
             FullyQualifiedNamespace = "identity.servicebus.windows.net"
         };
 
-        var subscriber = new TestSubscriberServiceBus(
+        var subscriber = new TestSubscriberServiceBusAot(
             OptionsX.Create(options),
-            NullLogger<SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>.Instance);
+            NullLogger<SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>.Instance,
+            TestJsonContext.Default.TestMessage);
 
         Assert.IsNotNull(subscriber);
     }
@@ -74,9 +76,10 @@ public class ServiceBusConstructorTests
             ConnectionString = "Endpoint=sb://fallback.servicebus.windows.net/;SharedAccessKeyName=key;SharedAccessKey=dmFsdWU="
         };
 
-        var subscriber = new TestSubscriberServiceBus(
+        var subscriber = new TestSubscriberServiceBusAot(
             OptionsX.Create(options),
-            NullLogger<SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>.Instance);
+            NullLogger<SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>.Instance,
+            TestJsonContext.Default.TestMessage);
 
         Assert.IsNotNull(subscriber);
     }
@@ -86,9 +89,10 @@ public class ServiceBusConstructorTests
     {
         var options = new AzureSubscriberOptions { QueueName = "queue" };
 
-        Assert.ThrowsExactly<InvalidOperationException>(() => new TestSubscriberServiceBus(
+        Assert.ThrowsExactly<InvalidOperationException>(() => new TestSubscriberServiceBusAot(
             OptionsX.Create(options),
-            NullLogger<SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>.Instance));
+            NullLogger<SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>.Instance,
+            TestJsonContext.Default.TestMessage));
     }
 
     [TestMethod]
@@ -135,10 +139,26 @@ public class ServiceBusConstructorTests
         Assert.IsNotNull(subscriber);
     }
 
-    private static PublisherServiceBus<TestMessage, AzurePublisherOptions> CreatePublisher(AzurePublisherOptions options)
-#pragma warning disable IL2026, IL3050 // Reflection-based serialization path used in tests; AOT is not a test concern.
-        => new(
+    private static PublisherServiceBus<TestMessage, AzurePublisherOptions> CreatePublisher(AzurePublisherOptions options) =>
+        new(
+            OptionsX.Create(options),
+            TestJsonContext.Default.TestMessage);
+
+    [TestMethod]
+    [RequiresUnreferencedCode("Calls the reflection-based PublisherServiceBus constructor.")]
+    [RequiresDynamicCode("Calls the reflection-based PublisherServiceBus constructor.")]
+    public void Publisher_ReflectionConstructor_AllowsNamespaceOnlyConfiguration()
+    {
+        var options = new AzurePublisherOptions
+        {
+            QueueName = "queue",
+            FullyQualifiedNamespace = "identity.servicebus.windows.net"
+        };
+
+        var publisher = new PublisherServiceBus<TestMessage, AzurePublisherOptions>(
             OptionsX.Create(options),
             NullLogger<PublisherServiceBus<TestMessage, AzurePublisherOptions>>.Instance);
-#pragma warning restore IL2026, IL3050
+
+        Assert.IsNotNull(publisher);
+    }
 }

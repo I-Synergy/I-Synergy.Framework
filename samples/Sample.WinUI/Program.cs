@@ -8,6 +8,9 @@ using ISynergy.Framework.UI.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Sample.Abstractions.Services;
+using Sample.Diagnostics;
+using Sample.Licensing;
+using Sample.Extensions;
 using Sample.OpenTelemetry;
 using Sample.Services;
 using System.Diagnostics;
@@ -20,6 +23,15 @@ public static class Program
     [STAThread] // Required for WinUI apps
     public static Task Main(string[] args)
     {
+        // Opt-in: logs only when SAMPLE_DIAGNOSTIC_LOG names a file (Diagnostics/StartupDiagnostics.cs).
+        StartupDiagnostics.Enable();
+
+        // Syncfusion license key from the process environment only; registered before any Syncfusion control exists.
+        // Only the outcome is logged, never the key.
+        StartupDiagnostics.Milestone(SyncfusionLicensing.RegisterFromEnvironment()
+            ? "syncfusion license key registered"
+            : "syncfusion license key not set");
+
         var builder = new WindowsAppSdkHostBuilder<App>();
         var mainAssembly = Assembly.GetAssembly(typeof(App)) ?? throw new InvalidOperationException("Unable to load main assembly");
         var infoService = new InfoService();
@@ -48,14 +60,21 @@ public static class Program
             .AddOtlpExporter();
 
         builder
-            .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(appBuilder =>
+            .ConfigureServices<App, Properties.Resources>()
+            .UseContext<Context>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes(appBuilder =>
             {
                 appBuilder.Services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
                 appBuilder.Services.TryAddSingleton<ICameraService, CameraService>();
                 appBuilder.Services.TryAddSingleton<ApplicationMonitor>();
-            },
-                mainAssembly,
-                f => f.Name!.StartsWith(typeof(App).Namespace!))
+
+                // Views, windows and view models are registered explicitly, not by assembly scanning, so the
+                // trimmer keeps them. Extensions/SampleServiceCollectionExtensions.cs lists them all.
+                appBuilder.Services.RegisterSampleTypes();
+            })
             .ConfigureSupportedCultures(cultures =>
             {
                 cultures.AddCulture("nl");
@@ -79,7 +98,9 @@ public static class Program
                     Debug.WriteLine(string.Format("Launch: {0}", l.Arguments));
             });
 
-        var app = builder.Build();
+        // BuildWithoutDiagnostics: Build() emits HostBuilding/HostBuilt, whose listeners read payloads by reflection
+        // (not trim-safe). Nothing in this app listens to them.
+        var app = builder.BuildWithoutDiagnostics();
 
         return app.StartAsync();
     }

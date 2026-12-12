@@ -17,12 +17,12 @@ public sealed partial class ImageBrowser : UserControl
     /// <value>The file.</value>
     public byte[]? FileBytes
     {
-        get { return (byte[])GetValue(FileProperty); }
-        set { SetValue(FileProperty, value); }
+        get { return (byte[])GetValue(FileBytesProperty); }
+        set { SetValue(FileBytesProperty, value); }
     }
 
     // Using a DependencyProperty as the backing store for File.  This enables animation, styling, binding, etc...
-    public static readonly DependencyProperty FileProperty = DependencyProperty.Register(nameof(FileBytes), typeof(byte[]), typeof(ImageBrowser), new PropertyMetadata(Array.Empty<byte>()));
+    public static readonly DependencyProperty FileBytesProperty = DependencyProperty.Register(nameof(FileBytes), typeof(byte[]), typeof(ImageBrowser), new PropertyMetadata(Array.Empty<byte>()));
 
     /// <summary>
     /// Gets or sets the ContentType property value.

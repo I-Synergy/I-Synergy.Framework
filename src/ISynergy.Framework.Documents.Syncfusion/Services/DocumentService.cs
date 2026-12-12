@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.Documents.Abstractions.Services;
@@ -43,17 +44,19 @@ internal class DocumentService : IDocumentService
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
     /// <returns>Task.</returns>
     /// <exception cref="Exception"></exception>
-    public Task<Stream> GenerateExcelSheetAsync<T>(SpreadsheetRequest<T> spreadsheetRequest, CancellationToken cancellationToken = default)
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
+    public Task<Stream> GenerateExcelSheetAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(SpreadsheetRequest<T> spreadsheetRequest, CancellationToken cancellationToken = default)
     {
         Argument.IsNotNull(spreadsheetRequest);
+        cancellationToken.ThrowIfCancellationRequested();
 
         Stream result = new MemoryStream();
         IWorkbook? workbook = null;
 
-        var table = spreadsheetRequest.DataSet.ToDataTable(spreadsheetRequest.FileName);
-
         try
         {
+            var table = spreadsheetRequest.DataSet.ToDataTable(spreadsheetRequest.FileName);
+
             using var engine = new ExcelEngine();
             workbook = engine.Excel.Workbooks.Create(1);
 
@@ -64,14 +67,18 @@ internal class DocumentService : IDocumentService
             workbook.Version = ExcelVersion.Xlsx;
             workbook.SaveAs(result);
         }
+        catch
+        {
+            result.Dispose();
+            throw;
+        }
         finally
         {
             if (workbook is not null)
                 workbook.Close();
-
-            result.Position = 0;
         }
 
+        result.Position = 0;
         return Task.FromResult(result);
     }
 
@@ -86,30 +93,43 @@ internal class DocumentService : IDocumentService
     {
         Argument.IsNotNull(documentRequest);
 
+        // A template is required: an empty template used to return an empty stream without an error.
+        if (documentRequest.Template is not { Length: > 0 } templateBytes)
+            throw new ArgumentException("A template is required to generate a document.", nameof(documentRequest));
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var templateStream = templateBytes.ToMemoryStream()
+            ?? throw new ArgumentException("The template could not be read.", nameof(documentRequest));
+
         Stream result = new MemoryStream();
         WordDocument? document = null;
 
         try
         {
-            if (documentRequest.Template is { } templateBytes && templateBytes.ToMemoryStream() is { } stream)
-            {
-                using (document = new WordDocument(stream, global::Syncfusion.DocIO.FormatType.Docx))
-                {
-                    AddStationeryWatermark(document, documentRequest.Stationery);
-                    MergeDocument(document, documentRequest);
-                    ScaleMailMergeImages();
-                    ExportDocument(document, result, exportAsPdf);
-                }
-            }
+            // The image paragraphs belong to this merge only, so a later merge never rescales them again.
+            var mailMergeImageParagraphs = new List<WParagraph>();
+
+            document = new WordDocument(templateStream, global::Syncfusion.DocIO.FormatType.Docx);
+
+            AddStationeryWatermark(document, documentRequest.Stationery);
+            MergeDocument(document, documentRequest, mailMergeImageParagraphs);
+            ScaleMailMergeImages(mailMergeImageParagraphs);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            ExportDocument(document, result, exportAsPdf);
+        }
+        catch
+        {
+            result.Dispose();
+            throw;
         }
         finally
         {
-            result.Position = 0;
-
-            if (document is not null)
-                document.Close();
+            document?.Dispose();
         }
 
+        result.Position = 0;
         return Task.FromResult(result);
     }
 
@@ -141,7 +161,8 @@ internal class DocumentService : IDocumentService
     /// <typeparam name="TDetails">The type of the document details.</typeparam>
     /// <param name="document">The document to merge into.</param>
     /// <param name="documentRequest">The document request containing the merge data.</param>
-    private void MergeDocument<TDocument, TDetails>(WordDocument document, DocumentRequest<TDocument, TDetails> documentRequest)
+    /// <param name="mailMergeImageParagraphs">Receives the paragraphs of the image fields, for scaling after the merge.</param>
+    private static void MergeDocument<TDocument, TDetails>(WordDocument document, DocumentRequest<TDocument, TDetails> documentRequest, List<WParagraph> mailMergeImageParagraphs)
     {
         var dataSet = new MailMergeDataSet();
         var commands = new List<DictionaryEntry>();
@@ -162,7 +183,7 @@ internal class DocumentService : IDocumentService
         {
             // Get the image from disk during Merge.
             if (args.FieldName == "Image")
-                mailMergeImageParagraph.Add(args.CurrentMergeField.OwnerParagraph);
+                mailMergeImageParagraphs.Add(args.CurrentMergeField.OwnerParagraph);
         };
 
         document.MailMerge.RemoveEmptyParagraphs = true;
@@ -172,9 +193,9 @@ internal class DocumentService : IDocumentService
     /// <summary>
     /// Scales the merged images down to the width of the table cell that contains them.
     /// </summary>
-    private void ScaleMailMergeImages()
+    private static void ScaleMailMergeImages(IEnumerable<WParagraph> mailMergeImageParagraphs)
     {
-        foreach (var paragraph in mailMergeImageParagraph.EnsureNotNull())
+        foreach (var paragraph in mailMergeImageParagraphs)
         {
             if (paragraph.OwnerTextBody is not WTableCell cell)
                 continue;
@@ -196,7 +217,7 @@ internal class DocumentService : IDocumentService
                 var nPercentH = newWidth / originalWidth;
 
                 //Scaling the image to the cell width.
-                picture.Height = Math.Max((int)Math.Round(originalHeight * nPercentH), 1) - 10; // Just in case;
+                picture.Height = Math.Max((int)Math.Round(originalHeight * nPercentH) - 10, 1);
                 picture.Width = newWidth;
             }
         }
@@ -228,8 +249,4 @@ internal class DocumentService : IDocumentService
         }
     }
 
-    /// <summary>
-    /// The mail merge imgae paragraph
-    /// </summary>
-    private readonly List<WParagraph> mailMergeImageParagraph = new List<WParagraph>();
 }

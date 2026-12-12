@@ -108,7 +108,7 @@ public static class CursorBehavior
         }
     }
 
-    private static void ApplyCursorBasedOnState(VisualElement visualElement, CursorIcons cursor) // NOSONAR
+    private static void ApplyCursorBasedOnState(VisualElement visualElement, CursorIcons cursor)
     {
         // Use Arrow cursor if element is disabled, otherwise use the specified cursor
         var cursorToApply = visualElement.IsEnabled ? cursor : CursorIcons.Arrow;
@@ -117,33 +117,7 @@ public static class CursorBehavior
         if (visualElement.Handler is null)
             return;
 
-        // Try to get MauiContext from the element's handler first (most reliable)
-        var mauiContext = visualElement.Handler.MauiContext;
-
-        // If not available, try to find it from the element's parent hierarchy
-        if (mauiContext is null)
-        {
-            mauiContext = FindMauiContextFromParent(visualElement);
-        }
-
-        // If still not available, try to get it from the parent page
-        if (mauiContext is null)
-        {
-            var parentPage = FindParentPage(visualElement);
-            if (parentPage is not null)
-            {
-                mauiContext = parentPage.Handler?.MauiContext;
-            }
-        }
-
-        // Fallback: try to get it from any available window
-        if (mauiContext is null && Application.Current is not null)
-        {
-            // Try all windows, starting with the last one (most likely to be the active dialog)
-            mauiContext = Application.Current.Windows.Reverse()
-                .Select(window => window.Page?.Handler?.MauiContext)
-                .FirstOrDefault(ctx => ctx is not null);
-        }
+        var mauiContext = ResolveMauiContext(visualElement);
 
         // Only set cursor if we have a valid MauiContext
         if (mauiContext is not null)
@@ -158,6 +132,31 @@ public static class CursorBehavior
                 System.Diagnostics.Debug.WriteLine($"Failed to set cursor: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>
+    /// Resolves the MAUI context used to apply a cursor: the element's own handler first, then its
+    /// parent hierarchy, then its parent page, and finally the most recent window.
+    /// </summary>
+    private static IMauiContext? ResolveMauiContext(VisualElement visualElement)
+    {
+        var mauiContext = visualElement.Handler?.MauiContext;
+
+        // If not available, try to find it from the element's parent hierarchy
+        mauiContext ??= FindMauiContextFromParent(visualElement);
+
+        // If still not available, try to get it from the parent page
+        mauiContext ??= FindParentPage(visualElement)?.Handler?.MauiContext;
+
+        // Fallback: try all windows, starting with the last one (most likely to be the active dialog)
+        if (mauiContext is null && Application.Current is not null)
+        {
+            mauiContext = Application.Current.Windows.Reverse()
+                .Select(window => window.Page?.Handler?.MauiContext)
+                .FirstOrDefault(ctx => ctx is not null);
+        }
+
+        return mauiContext;
     }
 
     private static IMauiContext? FindMauiContextFromParent(VisualElement element)

@@ -1,6 +1,7 @@
 using ISynergy.Framework.Core.Data.TestClasses;
 using ISynergy.Framework.Core.Utilities;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -20,7 +21,7 @@ public class TypeExtensionsTests
     [DataRow(typeof(object))]
     [DataRow(typeof(Guid))]
     [DataRow(typeof(Product))]
-    public void BasicTypeActivatorTest(Type type)
+    public void BasicTypeActivatorTest([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type type)
     {
         object result = TypeActivator.CreateInstance(type);
         Assert.IsNotNull(result);

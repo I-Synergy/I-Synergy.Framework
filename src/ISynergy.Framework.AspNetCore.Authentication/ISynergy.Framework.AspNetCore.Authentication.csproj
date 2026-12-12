@@ -5,6 +5,7 @@
 		<PackageId>I-Synergy.Framework.AspNetCore.Authentication</PackageId>
 		<Description>I-Synergy Framework Authentication</Description>
 		<PackageTags>I-Synergy, Framework, AspNetCore, Authentication, OAuth</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
 		<GenerateLibraryLayout>true</GenerateLibraryLayout>
   </PropertyGroup>
 	

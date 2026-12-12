@@ -42,6 +42,39 @@ public interface IEventStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Appends several events to one aggregate stream and returns the resulting aggregate version.
+    /// The events receive consecutive versions starting at <paramref name="expectedVersion"/> + 1.
+    /// </summary>
+    /// <remarks>
+    /// Implementations should persist the whole batch atomically: either every event is stored or none is.
+    /// The default implementation appends the events one at a time through <see cref="AppendEventAsync"/>, so a
+    /// failure part way leaves the earlier events stored. Implementations that can write atomically, such as
+    /// <c>EventStore</c>, override it.
+    /// </remarks>
+    /// <param name="tenantId">The tenant that owns this event stream.</param>
+    /// <param name="aggregateType">The aggregate type name (e.g. "Order").</param>
+    /// <param name="aggregateId">The aggregate instance identifier.</param>
+    /// <param name="expectedVersion">The version the stream is at before the batch is written.</param>
+    /// <param name="events">The events to persist, in order. An empty list returns <paramref name="expectedVersion"/>.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The aggregate version after the last event was appended.</returns>
+    async Task<long> AppendEventsAsync(
+        Guid tenantId,
+        string aggregateType,
+        Guid aggregateId,
+        long expectedVersion,
+        IReadOnlyList<IDomainEvent> events,
+        CancellationToken cancellationToken = default)
+    {
+        var version = expectedVersion;
+        foreach (var @event in events)
+            version = await AppendEventAsync(tenantId, aggregateType, aggregateId, version, @event, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+
+        return version;
+    }
+
+    /// <summary>
     /// Returns all events for a specific aggregate, optionally starting from a given version.
     /// Results are automatically scoped to the current tenant.
     /// </summary>
@@ -60,6 +93,18 @@ public interface IEventStore
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Returns events of the type <typeparamref name="TEvent"/> within an optional date range, matching every
+    /// name under which that type can be stored (for example its full name and, where unambiguous, its short name).
+    /// Results are automatically scoped to the current tenant.
+    /// </summary>
+    /// <typeparam name="TEvent">The domain event type to query.</typeparam>
+    Task<List<EventRecord>> GetEventsByTypeAsync<TEvent>(
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default)
+        where TEvent : IDomainEvent;
 
     /// <summary>
     /// Returns all events recorded on or after the specified timestamp.

@@ -55,7 +55,7 @@ public static class TypeExtensions
     ///
     /// <param name="type">The type whose default value should be retrieved.</param>
     ///
-    public static object? GetDefaultValue(this Type type)
+    public static object? GetDefaultValue([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] this Type type)
     {
         if (type.GetTypeInfo().IsValueType)
             return Activator.CreateInstance(type);
@@ -70,6 +70,7 @@ public static class TypeExtensions
     /// <param name="jagged">Whether to return a type for a jagged array of the given rank, or a 
     /// multdimensional array. Default is false (default is to return multidimensional array types).</param>
     /// 
+    [RequiresDynamicCode("Builds an array type at runtime; the array type is not known at compile time.")]
     public static Type MakeArrayType(this Type elementType, int rank, bool jagged)
     {
         if (!jagged)

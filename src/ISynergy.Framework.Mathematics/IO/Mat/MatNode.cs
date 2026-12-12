@@ -1,3 +1,4 @@
+using ISynergy.Framework.Mathematics.Common;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Mathematics.Matrices;
 using System.Collections;
@@ -5,6 +6,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Diagnostics.CodeAnalysis;
 
 
 namespace ISynergy.Framework.Mathematics.IO.Mat;
@@ -31,6 +33,7 @@ public class MatNode : IEnumerable<MatNode>
     private readonly Type type;
     private object value;
 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     internal MatNode(MatReader matReader, BinaryReader reader, long offset, MatDataTag tag, bool lazy)
     {
         // Reads one MAT data item per storage class inline, which keeps the binary layout in order.
@@ -148,7 +151,7 @@ public class MatNode : IEnumerable<MatNode>
 
             matType = valuesTag.DataType;
             type = MatReader.Translate(matType);
-            var typeSize = Marshal.SizeOf(type);
+            var typeSize = ElementSize.Of(type);
             var length = valuesTag.NumberOfBytes / typeSize;
             bytes = valuesTag.NumberOfBytes;
 
@@ -302,6 +305,7 @@ public class MatNode : IEnumerable<MatNode>
             matrixOffset = reader.BaseStream.Position;
     }
 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private byte[] GetBytes(BinaryReader reader)
     {
         var rawData = reader.ReadBytes(bytes);
@@ -339,6 +343,7 @@ public class MatNode : IEnumerable<MatNode>
     /// </summary>
     public object Value
     {
+        [RequiresDynamicCode("Reading the value creates an array whose element type is only known at run time; not supported under Native AOT.")]
         get
         {
             if (value is null && type is not null)
@@ -350,7 +355,11 @@ public class MatNode : IEnumerable<MatNode>
     /// <summary>
     ///     Gets the type of the object value contained in this node.
     /// </summary>
-    public Type ValueType => Value.GetType();
+    public Type ValueType
+    {
+        [RequiresDynamicCode("Reading the value creates an array whose element type is only known at run time; not supported under Native AOT.")]
+        get => Value.GetType();
+    }
 
     /// <summary>
     ///     Gets the number of child objects contained in this node.
@@ -397,6 +406,7 @@ public class MatNode : IEnumerable<MatNode>
     /// </summary>
     /// <typeparam name="T">The object type, if known.</typeparam>
     /// <returns>The object stored at this node.</returns>
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public T GetValue<T>()
     {
         if (Value is T typedValue)
@@ -427,6 +437,7 @@ public class MatNode : IEnumerable<MatNode>
             reader.ReadBytes(8 - mod);
     }
 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private Array read()
     {
         var dataReader = this.reader;
@@ -448,6 +459,7 @@ public class MatNode : IEnumerable<MatNode>
         return array;
     }
 
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private Array read(BinaryReader reader)
     {
         var rawData = GetBytes(reader);

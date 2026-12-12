@@ -78,7 +78,12 @@ public partial class App : Application
                             options.Debug = context.HostingEnvironment.IsDevelopment();
                         });
             })
-            .ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(infoService, (configuration, environment, services) =>
+            .ConfigureServices<Properties.Resources>(infoService)
+            .UseContext<Context>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes((configuration, environment, services) =>
             {
                 services.TryAddSingleton<ApplicationMonitor>();
                 services.TryAddSingleton<Abstractions.Services.IAuthenticationService, AuthenticationService>();

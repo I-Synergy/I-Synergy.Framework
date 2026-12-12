@@ -5,6 +5,7 @@ using ISynergy.Framework.Mvvm.Messages;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OpenTelemetry;
+using Sample.Diagnostics;
 using Sample.ViewModels;
 using System.Globalization;
 
@@ -97,12 +98,14 @@ public sealed partial class App : Application
         // Signal to the framework that initialization is complete.
         // This will trigger ApplicationLoaded event if UI is also ready.
         _logger?.LogTrace("Application initialization complete, signaling framework");
+        StartupDiagnostics.Milestone("application initialized");
         _lifecycleService?.SignalApplicationInitialized();
     }
 
     protected override async void OnApplicationLoaded(object? sender, EventArgs e)
     {
         base.OnApplicationLoaded(sender, e);
+        StartupDiagnostics.Milestone("application loaded");
 
         try
         {
@@ -165,11 +168,14 @@ public sealed partial class App : Application
             if (_navigationService != null)
             {
                 await _navigationService.NavigateModalAsync<IShellViewModel>();
+                StartupDiagnostics.Milestone("shell presented");
+                await StartupDiagnostics.NavigateEachPageAsync(_navigationService, Services);
             }
         }
         catch (Exception ex)
         {
             _logger?.LogError(ex, "Error in OnUserSignedIn");
+            StartupDiagnostics.Milestone($"sign-in handling failed: {ex}");
 
             if (_dialogService != null)
             {

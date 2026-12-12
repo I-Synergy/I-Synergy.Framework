@@ -3,7 +3,9 @@ using Amazon.S3.Model;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
+using ISynergy.Framework.EventSourcing.Storage.S3.Serialization;
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 
@@ -20,12 +22,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
     private readonly AmazonS3Client _client;
     private readonly string _bucketNamePrefix;
     private readonly ILogger<S3EventArchiveStorage> _logger;
-
-    private static readonly JsonSerializerOptions s_jsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = false
-    };
+    private readonly ConcurrentDictionary<string, bool> _ensuredBuckets = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance of <see cref="S3EventArchiveStorage"/>.</summary>
     /// <param name="client">
@@ -69,7 +66,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         // Tenant identity is already encoded in the bucket name, so the object key
         // only needs stream coordinates.
         var key = $"{streamType}/{streamId}/{versionFrom}-{versionTo}.json";
-        var json = JsonSerializer.Serialize(events, s_jsonOptions);
+        var json = JsonSerializer.Serialize(events, EventArchiveJsonContext.Default.IReadOnlyListEventRecord);
 
         var request = new PutObjectRequest
         {
@@ -109,7 +106,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         await response.ResponseStream.CopyToAsync(stream, ct).ConfigureAwait(false);
 
         var json = Encoding.UTF8.GetString(stream.ToArray());
-        var events = JsonSerializer.Deserialize<List<EventRecord>>(json, s_jsonOptions);
+        var events = JsonSerializer.Deserialize(json, EventArchiveJsonContext.Default.ListEventRecord);
 
         _logger.LogDebug(
             "Downloaded {Count} events from S3 {Bucket}/{Key}",
@@ -128,6 +125,10 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
 
     private async Task EnsureBucketExistsAsync(string bucketName, CancellationToken ct)
     {
+        // Each bucket is requested once per storage instance; later uploads skip the round trip.
+        if (_ensuredBuckets.ContainsKey(bucketName))
+            return;
+
         try
         {
             await _client.PutBucketAsync(
@@ -138,5 +139,13 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         {
             // Bucket already exists and belongs to this account — safe to continue.
         }
+        catch (AmazonS3Exception ex) when (ex.ErrorCode is "AccessDenied")
+        {
+            // The credentials may not create buckets, so the bucket is expected to be provisioned. A missing
+            // bucket still fails the PutObject call that follows.
+            _logger.LogDebug(ex, "Bucket {Bucket} could not be created by these credentials; assuming it is provisioned.", bucketName);
+        }
+
+        _ensuredBuckets.TryAdd(bucketName, true);
     }
 }

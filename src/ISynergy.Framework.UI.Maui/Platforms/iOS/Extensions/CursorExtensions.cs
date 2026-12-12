@@ -4,7 +4,6 @@ using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Platform;
 using UIKit;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI.Extensions;
 public static class CursorExtensions
@@ -38,7 +37,7 @@ public static class CursorExtensions
     {
         private readonly VisualElement _visualElement;
 
-        public PointerInteractionDelegate(VisualElement visualElement, CursorIcons cursor) // NOSONAR
+        public PointerInteractionDelegate(VisualElement visualElement, CursorIcons cursor)
         {
             _visualElement = visualElement;
             _ = cursor;

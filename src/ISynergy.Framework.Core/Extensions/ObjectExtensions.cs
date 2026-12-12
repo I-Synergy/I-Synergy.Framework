@@ -80,6 +80,7 @@ public static class ObjectExtensions
     /// <typeparam name="T">The destination type.</typeparam>
     /// <param name="value">The value to be converted.</param>
     /// <returns>The result of the conversion or null if conversion fails.</returns>
+    [RequiresUnreferencedCode("Converts through conversion operators discovered on the runtime input type; they may be trimmed.")]
     public static T? To<T>(this object? value) =>
         (T?)To(value, typeof(T));
 
@@ -90,7 +91,12 @@ public static class ObjectExtensions
     /// <param name="value">The value to be converted.</param>
     /// <param name="type">The type that the value should be converted to.</param>
     /// <returns>The result of the conversion or null if conversion fails.</returns>
-    public static object? To(this object? value, Type type)
+    [RequiresUnreferencedCode("Converts through conversion operators discovered on the runtime input type; they may be trimmed.")]
+    public static object? To(
+        this object? value,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor
+            | DynamicallyAccessedMemberTypes.PublicMethods
+            | DynamicallyAccessedMemberTypes.PublicFields)] Type type)
     {
         if (value is null)
             return type.IsValueType ? Activator.CreateInstance(type) : null;
@@ -116,7 +122,7 @@ public static class ObjectExtensions
         }
 
         // Look for explicit/implicit conversion operators
-        var conversionMethod = FindConversionMethod(inputType, type, value);
+        var conversionMethod = FindConversionMethod(value, inputType, type);
         if (conversionMethod is not null)
             return conversionMethod.Invoke(null, [value]);
 
@@ -130,6 +136,7 @@ public static class ObjectExtensions
     /// <param name="obj">The object to check.</param>
     /// <param name="methodName">The name of the method.</param>
     /// <returns><c>true</c> if the method exists; otherwise, <c>false</c>.</returns>
+    [RequiresUnreferencedCode("Looks up a method by name on the runtime type; the method may be trimmed.")]
     public static bool HasMethod(this object? obj, string methodName)
     {
         if (obj is null)
@@ -152,6 +159,7 @@ public static class ObjectExtensions
     /// <param name="obj">The object.</param>
     /// <param name="propertyName">Name of the property.</param>
     /// <returns><c>true</c> if the property exists; otherwise, <c>false</c>.</returns>
+    [RequiresUnreferencedCode("Looks up a property by name on the runtime type; the property may be trimmed.")]
     public static bool HasProperty(this object? obj, string propertyName)
     {
         if (obj is null)
@@ -234,7 +242,11 @@ public static class ObjectExtensions
     /// <summary>
     /// Finds an explicit or implicit conversion method between types.
     /// </summary>
-    private static MethodInfo? FindConversionMethod(Type inputType, Type outputType, object value)
+    [RequiresUnreferencedCode("Enumerates conversion operators on the runtime input type; they may be trimmed.")]
+    private static MethodInfo? FindConversionMethod(
+        object value,
+        Type inputType,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] Type outputType)
     {
         var methods = new List<MethodInfo>();
         methods.AddRange(inputType.GetMethods(BindingFlags.Public | BindingFlags.Static));

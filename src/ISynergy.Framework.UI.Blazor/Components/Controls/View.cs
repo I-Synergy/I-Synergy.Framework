@@ -5,6 +5,7 @@ using ISynergy.Framework.Mvvm.Abstractions.Commands;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using Microsoft.AspNetCore.Components;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Windows.Input;
 
@@ -54,7 +55,8 @@ public partial class View<TViewModel> : ComponentBase, IView
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        StateHasChanged();
+        // View models can raise change notifications from background work; rendering must run on the renderer's dispatcher.
+        _ = InvokeAsync(StateHasChanged);
     }
 
     /// <summary>
@@ -88,10 +90,11 @@ public partial class View<TViewModel> : ComponentBase, IView
 
     /// <summary>
     /// Reflection-based fallback for command subscription.
-    /// This path is not trim-safe; implement <see cref="ICommandProvider"/> on the ViewModel instead.
+    /// Trim-safe because IViewModel preserves the public properties of every implementation;
+    /// implementing <see cref="ICommandProvider"/> still avoids the reflection.
     /// </summary>
     /// <param name="viewModel">The ViewModel instance to scan for command properties.</param>
-    private void SubscribeToViewModelCommandsViaReflection(TViewModel viewModel)
+    private void SubscribeToViewModelCommandsViaReflection(ISynergy.Framework.Mvvm.Abstractions.ViewModels.IViewModel viewModel)
     {
         var commandProperties = viewModel.GetType()
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -126,7 +129,8 @@ public partial class View<TViewModel> : ComponentBase, IView
     /// </summary>
     private void OnCommandCanExecuteChanged(object? sender, EventArgs e)
     {
-        StateHasChanged();
+        // Commands can report CanExecute changes from background work; switch to the renderer's dispatcher first.
+        _ = InvokeAsync(StateHasChanged);
     }
 
     #region IDisposable

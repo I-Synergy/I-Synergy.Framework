@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Windows.ApplicationModel.Activation;
 
-#pragma warning disable IDE0130, S1200
 #nullable enable
 
 namespace ISynergy.Framework.UI.Extensions;
@@ -184,7 +183,8 @@ public static partial class MauiWinUIApplicationExtensions
         // externally via windows.OnAppInstanceActivated (outside of ConfigureActivationHandlers).
         try
         {
-            var lifecycleService = IPlatformApplication.Current!.Services.GetRequiredService<ILifecycleEventService>(); // NOSONAR - removing the operator produces CS8602 (verified)
+            var platformApplication = IPlatformApplication.Current ?? throw new InvalidOperationException("Platform application is not available.");
+            var lifecycleService = platformApplication.Services.GetRequiredService<ILifecycleEventService>();
             lifecycleService.OnAppInstanceActivated(sender, e);
             Debug.WriteLine("[SingleInstance] MAUI lifecycle dispatch completed.");
         }

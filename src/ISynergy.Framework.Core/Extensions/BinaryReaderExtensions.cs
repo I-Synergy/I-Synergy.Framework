@@ -66,13 +66,24 @@ public static class BinaryReaderExtensions
     public static T[,] ReadMatrix<T>(this BinaryReader stream, int rows, int columns)
         where T : struct
     {
-        return (T[,])ReadMatrix(stream, typeof(T), rows, columns);
+        // The element type is a type parameter, so the array is created with the compile-time type and no
+        // runtime type factory is needed (the Type overload below cannot make that guarantee).
+        int size = Marshal.SizeOf<T>();
+        var buffer = new byte[size * rows * columns];
+        var matrix = new T[rows, columns];
+
+        stream.Read(buffer, 0, buffer.Length);
+        Buffer.BlockCopy(buffer, 0, matrix, 0, buffer.Length);
+
+        return matrix;
     }
 
     /// <summary>
     ///   Reads a <c>struct</c> from a stream.
     /// </summary>
     /// 
+    [RequiresDynamicCode("Creates an array of a runtime type and computes its marshalled size; the element type is not known at compile time.")]
+    [RequiresUnreferencedCode("Creates an array of a runtime type; the element type's members may be trimmed.")]
     public static Array ReadMatrix(this BinaryReader stream, Type type, params int[] lengths)
     {
         int size = Marshal.SizeOf(type);

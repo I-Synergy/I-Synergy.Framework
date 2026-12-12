@@ -87,10 +87,15 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
     /// </summary>
     private static ObservableCollection<MediaItem> CreateItemsFromConfiguration()
     {
+        // Reads the array entries directly: Get<string[]>() binds through reflection and is not trim-safe.
         var imageUris = Application.Services
             .GetRequiredService<IConfiguration>()
             .GetSection("SlideShow:Images")
-            .Get<string[]>() ?? [];
+            .GetChildren()
+            .Select(child => child.Value)
+            .Where(value => value is not null)
+            .Select(value => value!)
+            .ToArray();
 
         return new ObservableCollection<MediaItem>(
             imageUris.Select((imageUri, index) => new MediaItem { Index = index, ImageUri = imageUri }));

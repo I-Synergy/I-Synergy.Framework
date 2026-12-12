@@ -1,7 +1,12 @@
 using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
+using ISynergy.Framework.EventSourcing.Abstractions.Events;
+using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
+using ISynergy.Framework.EventSourcing.Models;
+using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 
@@ -11,23 +16,117 @@ public class AggregateRepositoryTests
     private TestTenantService _tenantService = null!;
     private EventSourcingDbContext _context = null!;
     private EventStore _store = null!;
-    private DefaultEventTypeResolver _resolver = null!;
-    private JsonReflectionEventSerializer _serializer = null!;
+    private DictionaryEventTypeResolver _resolver = null!;
+    private JsonSourceGeneratedEventSerializer _serializer = null!;
     private AggregateRepository<OrderAggregate, Guid> _repository = null!;
 
     [TestInitialize]
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
     public void Setup()
     {
         _tenantService = new TestTenantService();
         _context = EventSourcingDbContextFactory.Create(_tenantService);
-        _resolver = new DefaultEventTypeResolver();
-        _serializer = new JsonReflectionEventSerializer();
+        _resolver = new DictionaryEventTypeResolver(new Dictionary<string, Type>
+        {
+            [nameof(OrderPlaced)] = typeof(OrderPlaced),
+            [nameof(OrderShipped)] = typeof(OrderShipped),
+            [nameof(OrderCancelled)] = typeof(OrderCancelled),
+        });
+        _serializer = new JsonSourceGeneratedEventSerializer(TestEventJsonContext.Default);
         _store = new EventStore(_context, _tenantService, _resolver, _serializer);
         _repository = new AggregateRepository<OrderAggregate, Guid>(_store, _tenantService, _resolver, _serializer);
     }
 
     [TestCleanup]
     public void Cleanup() => _context.Dispose();
+
+    /// <summary>Delegates to the real store and counts single-event appends, so a batch save can be told apart.</summary>
+    private sealed class CountingEventStore(IEventStore inner) : IEventStore
+    {
+        public int SingleAppends { get; private set; }
+        public int BatchAppends { get; private set; }
+
+        public Task<long> AppendEventAsync(Guid tenantId, string aggregateType, Guid aggregateId, long expectedVersion, IDomainEvent @event, string? metadataJson = null, CancellationToken cancellationToken = default)
+        {
+            SingleAppends++;
+            return inner.AppendEventAsync(tenantId, aggregateType, aggregateId, expectedVersion, @event, metadataJson, cancellationToken);
+        }
+
+        public Task<long> AppendEventsAsync(Guid tenantId, string aggregateType, Guid aggregateId, long expectedVersion, IReadOnlyList<IDomainEvent> events, CancellationToken cancellationToken = default)
+        {
+            BatchAppends++;
+            return inner.AppendEventsAsync(tenantId, aggregateType, aggregateId, expectedVersion, events, cancellationToken);
+        }
+
+        public Task<List<EventRecord>> GetEventsForAggregateAsync(string aggregateType, Guid aggregateId, long? fromVersion = null, CancellationToken cancellationToken = default) =>
+            inner.GetEventsForAggregateAsync(aggregateType, aggregateId, fromVersion, cancellationToken);
+
+        public Task<List<EventRecord>> GetEventsByTypeAsync(string eventType, DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default) =>
+            inner.GetEventsByTypeAsync(eventType, from, to, cancellationToken);
+
+        public Task<List<EventRecord>> GetEventsByTypeAsync<TEvent>(DateTimeOffset? from = null, DateTimeOffset? to = null, CancellationToken cancellationToken = default)
+            where TEvent : IDomainEvent =>
+            inner.GetEventsByTypeAsync<TEvent>(from, to, cancellationToken);
+
+        public Task<List<EventRecord>> GetEventsSinceAsync(DateTimeOffset since, CancellationToken cancellationToken = default) =>
+            inner.GetEventsSinceAsync(since, cancellationToken);
+
+        public Task<Snapshot?> GetSnapshotAsync(Guid aggregateId, CancellationToken cancellationToken = default) =>
+            inner.GetSnapshotAsync(aggregateId, cancellationToken);
+
+        public Task SaveSnapshotAsync(Snapshot snapshot, CancellationToken cancellationToken = default) =>
+            inner.SaveSnapshotAsync(snapshot, cancellationToken);
+    }
+
+    /// <summary>Records every log entry so a test can assert on the level and that a message was written.</summary>
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Levels.Add(logLevel);
+    }
+
+    [TestMethod]
+    public async Task SaveAsync_SeveralEvents_AppendsThemInOneBatch()
+    {
+        var counting = new CountingEventStore(_store);
+        var repository = new AggregateRepository<OrderAggregate, Guid>(counting, _tenantService, _resolver, _serializer);
+        var order = new OrderAggregate();
+        var orderId = Guid.NewGuid();
+        order.Place(orderId, "Alice", 10m);
+        order.Ship("TRACK-1");
+
+        await repository.SaveAsync(order, TestContext.CancellationToken);
+
+        Assert.AreEqual(1, counting.BatchAppends);
+        Assert.AreEqual(0, counting.SingleAppends);
+        var loaded = await _repository.LoadAsync(orderId, TestContext.CancellationToken);
+        Assert.AreEqual("TRACK-1", loaded!.TrackingNumber);
+    }
+
+    [TestMethod]
+    public async Task LoadAsync_UnknownEventType_SkipsTheEventAndLogsAWarning()
+    {
+        var orderId = Guid.NewGuid();
+        _context.Events.Add(new EventRecord(
+            Guid.NewGuid(), _tenantService.TenantId, "OrderAggregate", orderId, 1, "Removed.Event", "{}", null,
+            DateTimeOffset.UtcNow, null, EventRecordTypes.DomainEvent));
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+        var logger = new RecordingLogger<AggregateRepository<OrderAggregate, Guid>>();
+        var repository = new AggregateRepository<OrderAggregate, Guid>(_store, _tenantService, _resolver, _serializer, logger);
+
+        var loaded = await repository.LoadAsync(orderId, TestContext.CancellationToken);
+
+        Assert.IsNotNull(loaded);
+        Assert.AreEqual(0L, loaded.Version);
+        Assert.Contains(LogLevel.Warning, logger.Levels);
+    }
 
     // ── LoadAsync ─────────────────────────────────────────────────────────────
 

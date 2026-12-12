@@ -8,8 +8,6 @@ using ISynergy.Framework.EventSourcing.Storage.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
-using System.Reflection;
 
 namespace ISynergy.Framework.EventSourcing.Storage.Services;
 
@@ -31,6 +29,7 @@ public sealed class EventArchiver : IEventArchiver
     private readonly IEventTypeResolver _typeResolver;
     private readonly IEventSerializer _serializer;
     private readonly EventArchiveSettings _settings;
+    private readonly IAggregateFactory _aggregateFactory;
     private readonly ILogger<EventArchiver> _logger;
 
     /// <summary>Initializes a new instance of <see cref="EventArchiver"/>.</summary>
@@ -40,6 +39,7 @@ public sealed class EventArchiver : IEventArchiver
         IEventTypeResolver typeResolver,
         IEventSerializer serializer,
         IOptions<EventArchiveSettings> settings,
+        IAggregateFactory aggregateFactory,
         ILogger<EventArchiver> logger)
     {
         _context = context;
@@ -47,10 +47,10 @@ public sealed class EventArchiver : IEventArchiver
         _typeResolver = typeResolver;
         _serializer = serializer;
         _settings = settings.Value;
+        _aggregateFactory = aggregateFactory;
         _logger = logger;
     }
 
-    /// <inheritdoc />
     public async Task<EventArchiveResult> ArchiveOldEventsAsync(CancellationToken ct = default)
     {
         var cutoff = DateTimeOffset.UtcNow.AddDays(-_settings.RetentionDays);
@@ -94,12 +94,24 @@ public sealed class EventArchiver : IEventArchiver
                     stream.TenantId, stream.AggregateType, stream.AggregateId, cutoff, ct)
                     .ConfigureAwait(false);
 
-                streamsArchived++;
+                // A stream that was skipped (no snapshot could be guaranteed) archived nothing and is not counted.
+                if (archived > 0)
+                    streamsArchived++;
+
                 eventsArchived += archived;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
                 errors++;
+
+                // Discard the failed stream's staged changes (its snapshot and index row) so the next
+                // stream's SaveChanges cannot commit them without the matching archive.
+                _context.ChangeTracker.Clear();
+
                 _logger.LogError(ex,
                     "Failed to archive stream {AggregateType}/{AggregateId} for tenant {TenantId}",
                     stream.AggregateType, stream.AggregateId, stream.TenantId);
@@ -120,17 +132,19 @@ public sealed class EventArchiver : IEventArchiver
         DateTimeOffset cutoff,
         CancellationToken ct)
     {
-        // Query only the events eligible for archiving (before the cutoff).
-        // Events after the cutoff remain as hot-tier data and do not need to be loaded.
-        var toArchive = await _context.Events
+        // Load the hot events in version order. Timestamps are not guaranteed to increase with the version
+        // (writers on different clocks), so only the leading run of old events is archived: archiving a later
+        // old event past a recent one would leave a gap that a snapshot hides from aggregate loads.
+        var hotEvents = await _context.Events
             .IgnoreQueryFilters()
             .Where(e => e.TenantId == tenantId
                      && e.AggregateType == aggregateType
-                     && e.AggregateId == aggregateId
-                     && e.Timestamp < cutoff)
+                     && e.AggregateId == aggregateId)
             .OrderBy(e => e.AggregateVersion)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+
+        var toArchive = hotEvents.TakeWhile(e => e.Timestamp < cutoff).ToList();
 
         if (toArchive.Count == 0)
             return 0;
@@ -215,12 +229,12 @@ public sealed class EventArchiver : IEventArchiver
             return true; // Snapshot already covers all events we are about to archive.
 
         // Instantiate a fresh aggregate.
-        var aggregate = CreateAggregate(aggregateType);
+        var aggregate = _aggregateFactory.Create(aggregateType);
         if (aggregate is null)
         {
             _logger.LogWarning(
-                "Cannot create snapshot: aggregate type '{AggregateType}' could not be instantiated. " +
-                "Ensure the assembly is loaded and the type name matches.",
+                "Cannot create snapshot: aggregate type '{AggregateType}' is not registered with the aggregate factory. " +
+                "Register it with DictionaryAggregateFactory.Register<TAggregate>.",
                 aggregateType);
             return false;
         }
@@ -262,7 +276,30 @@ public sealed class EventArchiver : IEventArchiver
             aggregate.LoadFromHistory([domainEvent]);
         }
 
-        var snapshotData = aggregate.GetSnapshotData();
+        string snapshotData;
+        try
+        {
+            snapshotData = aggregate.GetSnapshotData();
+        }
+        catch (NotSupportedException ex)
+        {
+            _logger.LogError(ex,
+                "Cannot archive {AggregateType}/{AggregateId}: the aggregate does not override GetSnapshotData and RestoreState. " +
+                "Its events are kept in the hot tier.",
+                aggregateType, aggregateId);
+            return false;
+        }
+
+        // The events are deleted after this point, so the snapshot must restore the state it was taken from.
+        if (!SnapshotRoundTrips(aggregateType, snapshotData))
+        {
+            _logger.LogError(
+                "Cannot archive {AggregateType}/{AggregateId}: the snapshot does not restore its own state " +
+                "(RestoreState does not read what GetSnapshotData writes). Its events are kept in the hot tier.",
+                aggregateType, aggregateId);
+            return false;
+        }
+
         var snapshot = new Snapshot(
             AggregateId: aggregateId,
             TenantId: tenantId,
@@ -280,64 +317,16 @@ public sealed class EventArchiver : IEventArchiver
     }
 
     /// <summary>
-    /// Caches the aggregate type resolved from a stream type name. Resolution scans the loaded
-    /// assemblies, so the outcome (including a not-found <c>null</c>) is cached to avoid repeating the
-    /// scan for every archived stream.
+    /// Restores a fresh aggregate from <paramref name="snapshotData"/> and checks that it writes the same data back.
+    /// A mismatch means the aggregate's state is not captured by its snapshot, so archiving would lose it.
     /// </summary>
-    private static readonly ConcurrentDictionary<string, Type?> _aggregateTypeCache = new();
-
-    private static AggregateRoot<Guid>? CreateAggregate(string aggregateTypeName)
+    private bool SnapshotRoundTrips(string aggregateType, string snapshotData)
     {
-        var type = _aggregateTypeCache.GetOrAdd(aggregateTypeName, static name => ResolveAggregateType(name));
+        var probe = _aggregateFactory.Create(aggregateType);
+        if (probe is null)
+            return false;
 
-        if (type is null)
-            return null;
-
-        return Activator.CreateInstance(type) as AggregateRoot<Guid>;
-    }
-
-    /// <summary>
-    /// Resolves a concrete <see cref="AggregateRoot{TId}"/> type from a stream type name by scanning the
-    /// loaded assemblies. When several aggregates share the short name the match is chosen
-    /// deterministically (ordinal order of the full name) and the ambiguity is surfaced via trace,
-    /// rather than depending on assembly load order.
-    /// </summary>
-    private static Type? ResolveAggregateType(string aggregateTypeName)
-    {
-        var matches = AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(GetLoadableTypes)
-            .Where(t => t.Name == aggregateTypeName
-                && !t.IsAbstract
-                && typeof(AggregateRoot<Guid>).IsAssignableFrom(t))
-            .OrderBy(t => t.FullName, StringComparer.Ordinal)
-            .ToList();
-
-        if (matches.Count == 0)
-            return null;
-
-        if (matches.Count > 1)
-        {
-            System.Diagnostics.Trace.WriteLine(
-                $"EventArchiver: aggregate type name '{aggregateTypeName}' is ambiguous ({matches.Count} matches); " +
-                $"using '{matches[0].FullName}'.");
-        }
-
-        return matches[0];
-    }
-
-    /// <summary>
-    /// Gets the loadable types of an assembly, tolerating assemblies whose types cannot all be loaded.
-    /// </summary>
-    private static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
-    {
-        try
-        {
-            return assembly.GetTypes();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Trace.WriteLine($"EventArchiver.CreateAggregate could not enumerate types in '{assembly.FullName}': {ex}");
-            return [];
-        }
+        probe.RestoreState(snapshotData);
+        return string.Equals(probe.GetSnapshotData(), snapshotData, StringComparison.Ordinal);
     }
 }

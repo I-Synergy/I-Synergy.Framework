@@ -61,6 +61,7 @@ builder.Logging.AddTelemetry(
 
 // Add controllers and services
 builder.Services.AddControllers();
+builder.Services.AddDefaultHealthPolicies();
 builder.Services.AddHealthChecks()
     .AddCheck("api", () => HealthCheckResult.Healthy());
 
@@ -151,7 +152,7 @@ public class OrdersController : ControllerBase
     }
 
     [HttpGet("local-only")]
-    [RequestShouldBeLocalFilter] // Only allows requests from localhost
+    [RequestShouldBeLocalFilter] // Only allows direct requests from the local machine; relayed requests are refused
     public IActionResult GetSensitiveData()
     {
         return Ok(new { Secret = "This is sensitive" });
@@ -215,7 +216,7 @@ ISynergy.Framework.AspNetCore/
 │   └── IJwtTokenService
 │
 └── Options/                   # Configuration options
-    ├── CORSOptions
+    ├── CorsOptions
     └── TelemetryOptions
 ```
 
@@ -276,6 +277,7 @@ Configure detailed health checks with JSON responses:
 using ISynergy.Framework.AspNetCore.Extensions;
 
 // Configure health checks
+builder.Services.AddDefaultHealthPolicies();
 builder.Services.AddHealthChecks()
     .AddCheck("database", () => HealthCheckResult.Healthy(), tags: ["live"])
     .AddCheck("external-api", () => HealthCheckResult.Healthy())
@@ -392,8 +394,8 @@ public class MyMiddleware
         // Get client IP address
         var ipAddress = context.GetClientIpAddress();
 
-        // Check if request is from localhost
-        if (context.IsLocalRequest())
+        // True only for a direct local request; a request relayed by a proxy is not local
+        if (context.Request.IsLocal())
         {
             // Handle local request
         }
@@ -572,7 +574,7 @@ using ISynergy.Framework.AspNetCore.Options;
 // In Program.cs
 var corsOptions = builder.Configuration
     .GetSection("CORS")
-    .Get<CORSOptions>();
+    .Get<CorsOptions>();
 
 builder.Services.AddCors(options =>
 {
@@ -768,6 +770,7 @@ builder.Services.AddSingleton<IInfoService>(infoService);
 builder.Logging.AddTelemetry(builder, infoService);
 
 // Add health checks
+builder.Services.AddDefaultHealthPolicies();
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy(), tags: ["live"]);
 

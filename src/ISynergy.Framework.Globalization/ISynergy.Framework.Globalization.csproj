@@ -5,6 +5,7 @@
     <PackageId>I-Synergy.Framework.Globalization</PackageId>
     <Description>I-Synergy Framework Resources for Globalization</Description>
     <PackageTags>I-Synergy, Framework, Globalization, Resources</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

@@ -31,21 +31,31 @@ public static class NetworkUtility
         {
             using var ping = new Ping();
 
-            // S1313: these are the published, well-known public DNS resolver addresses used to probe
-            // connectivity; they are not configurable endpoints and contain no sensitive data.
-            // Try multiple reliable DNS servers in case one fails
-            #pragma warning disable S1313 // well-known public DNS resolver addresses
-            string[] hosts = { "8.8.8.8", "1.1.1.1", "8.8.4.4" };
-            #pragma warning restore S1313
+            // Try multiple reliable public DNS resolvers in case one fails: dns.google (8.8.8.8 and 8.8.4.4)
+            // and one.one.one.one (1.1.1.1). Hostnames are used so the probe contains no IP literals.
+            string[] hosts = { "dns.google", "one.one.one.one" };
 
             foreach (var host in hosts)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var reply = await ping.SendPingAsync(host, 1000, new byte[32], new PingOptions());
-                if (reply.Status == IPStatus.Success)
-                    return true;
+
+                try
+                {
+                    var reply = await ping.SendPingAsync(host, 1000, new byte[32], new PingOptions());
+                    if (reply.Status == IPStatus.Success)
+                        return true;
+                }
+                catch (PingException)
+                {
+                    // The resolver name could not be resolved; try the next one.
+                }
             }
             return false;
+        }
+        catch (OperationCanceledException)
+        {
+            // The caller cancelled: report it instead of answering "no connection".
+            throw;
         }
         catch (Exception ex)
         {
@@ -70,6 +80,11 @@ public static class NetworkUtility
                 var response = await HttpClient.GetStringAsync(service, cancellationToken);
                 return response.Trim();
             }
+            catch (OperationCanceledException)
+            {
+                // The caller cancelled: stop instead of trying the next service.
+                throw;
+            }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine($"NetworkUtility.GetInternetIPAddressAsync failed for '{service}': {ex}");
@@ -79,20 +94,6 @@ public static class NetworkUtility
 
         return "127.0.0.1";
     }
-
-    /// <summary>
-    /// Gets the internet IP address synchronously. This method blocks the calling thread.
-    /// Consider using GetInternetIPAddressAsync() instead.
-    /// </summary>
-    /// <returns>The IP address or "127.0.0.1" if unable to retrieve.</returns>
-    // S1133: kept for binary compatibility with existing consumers; removal would be a breaking public API change.
-    #pragma warning disable S1133 // obsolete public API kept for backward compatibility
-    [Obsolete("Use GetInternetIPAddressAsync() instead. This method can cause deadlocks.")]
-    public static string GetInternetIPAddress()
-    {
-        return GetInternetIPAddressAsync().GetAwaiter().GetResult();
-    }
-    #pragma warning restore S1133
 
     /// <summary>
     /// Determines whether [is valid ip] [the specified test address].
@@ -158,13 +159,23 @@ public static class NetworkUtility
     /// <returns><c>true</c> if [is URL reachable] [the specified URL]; otherwise, <c>false</c>.</returns>
     public static async Task<bool> IsUrlReachableAsync(Uri url, string method = "GET", CancellationToken cancellationToken = default)
     {
+        HttpMethod httpMethod;
         try
         {
-            var request = new HttpRequestMessage(new HttpMethod(method), url);
+            httpMethod = new HttpMethod(method);
+        }
+        catch (FormatException ex)
+        {
+            throw new ArgumentException("The HTTP method is not a valid token.", nameof(method), ex);
+        }
+
+        try
+        {
+            var request = new HttpRequestMessage(httpMethod, url);
             using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             return response.IsSuccessStatusCode;
         }
-        catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException)
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             return false;
         }

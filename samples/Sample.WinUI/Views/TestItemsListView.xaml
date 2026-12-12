@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:base_controls="using:Sample.Views.Controls"
     xmlns:c="using:ISynergy.Framework.UI.Controls"
+    xmlns:core_models="using:ISynergy.Framework.Core.Models"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
@@ -15,7 +16,7 @@
             <RowDefinition />
         </Grid.RowDefinitions>
 
-        <c:BaseMenu x:Name="MenuLayout" IsEnabled="{Binding IsPaneVisible, Converter={StaticResource InverseBooleanConverter}}" />
+        <c:BaseMenu x:Name="MenuLayout" IsEnabled="{x:Bind Vm.IsPaneVisible, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}" />
 
         <ComboBox
             x:Name="ComboBoxYear"
@@ -23,14 +24,19 @@
             Width="150"
             Margin="2"
             VerticalAlignment="Bottom"
-            DisplayMemberPath="Description"
-            ItemsSource="{Binding Years}"
-            SelectedItem="{Binding SelectedYear, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+            ItemsSource="{x:Bind Vm.Years, Mode=OneWay}"
+            SelectedItem="{x:Bind Vm.SelectedYear, Mode=TwoWay}">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="core_models:Year">
+                    <TextBlock Text="{x:Bind Description}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
 
         <ScrollViewer
             Grid.Row="2"
             HorizontalScrollBarVisibility="Auto"
-            IsEnabled="{Binding IsPaneVisible, Converter={StaticResource InverseBooleanConverter}}"
+            IsEnabled="{x:Bind Vm.IsPaneVisible, Mode=OneWay, Converter={StaticResource InverseBooleanConverter}}"
             VerticalScrollBarVisibility="Disabled">
             <base_controls:BaseList x:Name="DataSummary" />
         </ScrollViewer>
@@ -39,6 +45,6 @@
             x:Name="BladeDetails"
             Grid.RowSpan="3"
             Margin="-8"
-            ItemsSource="{Binding Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            ItemsSource="{x:Bind Vm.Blades, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
     </Grid>
 </c:View>

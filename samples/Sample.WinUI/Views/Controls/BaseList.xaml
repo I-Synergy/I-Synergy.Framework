@@ -21,40 +21,30 @@
             Spacing="4">
             <ComboBox
                 x:Name="SearchOptions"
-                DisplayMemberPath="Value"
                 Header="{m:LanguageResource Key=SearchIn}"
-                ItemsSource="{Binding QueryTypes, Converter={StaticResource EnumToArrayConverter}}"
-                SelectedValue="{Binding SelectedQueryType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                SelectedValuePath="Key" />
+                ItemsSource="{x:Bind QueryTypeNames}"
+                SelectedIndex="{x:Bind QueryTypeIndex(Vm.SelectedQueryType), Mode=TwoWay, BindBack=SelectQueryType}" />
             <AutoSuggestBox
                 x:Name="SearchQuery"
                 Header="{m:LanguageResource Key=SearchValue}"
                 IsTabStop="True"
                 PlaceholderText="{m:LanguageResource Key=Search}"
-                QueryIcon="Find">
-                <i:Interaction.Behaviors>
-                    <i:EventTriggerBehavior EventName="QuerySubmitted">
-                        <i:InvokeCommandAction Command="{Binding SearchCommand}" CommandParameter="{Binding Text, ElementName=SearchQuery}" />
-                    </i:EventTriggerBehavior>
-                </i:Interaction.Behaviors>
-            </AutoSuggestBox>
+                QueryIcon="Find"
+                QuerySubmitted="SearchQuery_QuerySubmitted" />
+
         </StackPanel>
 
         <ListView
             x:Name="DataSummary"
             Margin="1,4"
-            ItemsSource="{Binding Items}"
+            ItemsSource="{x:Bind Vm.Items, Mode=OneWay}"
             RelativePanel.AlignBottomWithPanel="True"
             RelativePanel.AlignLeftWithPanel="True"
             RelativePanel.AlignRightWithPanel="True"
             RelativePanel.Below="TopLayout"
-            SelectedItem="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-            SelectionMode="Single">
-            <i:Interaction.Behaviors>
-                <i:EventTriggerBehavior EventName="DoubleTapped">
-                    <i:InvokeCommandAction Command="{Binding SubmitCommand}" CommandParameter="{Binding SelectedItem}" />
-                </i:EventTriggerBehavior>
-            </i:Interaction.Behaviors>
+            SelectedItem="{x:Bind Vm.SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            SelectionMode="Single"
+            DoubleTapped="DataSummary_DoubleTapped">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="model:TestItem">
                     <Grid Margin="4">
@@ -70,7 +60,7 @@
                             Margin="6"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Top"
-                            DisplayName="{x:Bind Description}" />
+                            DisplayName="{x:Bind Description, Mode=OneTime}" />
 
                         <StackPanel Grid.Column="2" VerticalAlignment="Top">
                             <TextBlock Margin="4" FontSize="18">

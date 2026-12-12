@@ -1,28 +1,99 @@
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Serializers;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ISynergy.Framework.AspNetCore.Extensions;
 
 /// <summary>
 /// Extension methods for JSON serialization configuration
 /// </summary>
-/// <summary>
-/// Extension methods for JSON serialization configuration
-/// </summary>
 public static class JsonSerializerExtensions
 {
     /// <summary>
-    /// Applies the default JSON serializer options from DefaultJsonSerializers.Web() to the provided JsonSerializerOptions
+    /// Applies the default JSON serializer options from <see cref="DefaultJsonSerializers.CreateWeb"/> to the provided JsonSerializerOptions
     /// </summary>
     /// <param name="options">The JsonSerializerOptions to configure</param>
-    public static void ApplyDefaultJsonSerializerOptions(this JsonSerializerOptions options)
-    {
-        // Get the default serializer options
-        var defaultOptions = DefaultJsonSerializers.Web;
+    [RequiresUnreferencedCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when trimming.")]
+    [RequiresDynamicCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when publishing with Native AOT.")]
+    public static void ApplyDefaultJsonSerializerOptions(this JsonSerializerOptions options) =>
+        CopySettings(options, DefaultJsonSerializers.CreateWeb());
 
+    /// <summary>
+    /// Applies the default web JSON serializer settings to the provided JsonSerializerOptions and resolves type
+    /// metadata from a source-generated context. Trim- and AOT-safe.
+    /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c> (or registers a
+    /// <c>JsonStringEnumConverter&lt;TEnum&gt;</c> per enum type). Without the opt-in an enum is written as a number and
+    /// reading a string into it throws <see cref="System.Text.Json.JsonException"/>. See
+    /// <see cref="DefaultJsonSerializers.WithContext(JsonSerializerContext, bool)"/>.
+    /// </remarks>
+    /// <param name="options">The JsonSerializerOptions to configure</param>
+    /// <param name="context">The source-generated context that resolves type metadata.</param>
+    public static void ApplyDefaultJsonSerializerOptions(this JsonSerializerOptions options, JsonSerializerContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        CopySettings(options, DefaultJsonSerializers.WithContext(context, web: true));
+        options.TypeInfoResolver = context;
+    }
+
+    /// <summary>
+    /// Applies the default JSON serializer options to MVC JsonOptions
+    /// </summary>
+    /// <param name="options">The MVC JsonOptions to configure</param>
+    [RequiresUnreferencedCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when trimming.")]
+    [RequiresDynamicCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when publishing with Native AOT.")]
+    public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Mvc.JsonOptions options)
+    {
+        options.JsonSerializerOptions.ApplyDefaultJsonSerializerOptions();
+    }
+
+    /// <summary>
+    /// Applies the default JSON serializer options to MVC JsonOptions, resolving type metadata from a source-generated context. Trim- and AOT-safe.
+    /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c>. Without it an enum is written as a number.
+    /// </remarks>
+    /// <param name="options">The MVC JsonOptions to configure</param>
+    /// <param name="context">The source-generated context that resolves type metadata.</param>
+    public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Mvc.JsonOptions options, JsonSerializerContext context)
+    {
+        options.JsonSerializerOptions.ApplyDefaultJsonSerializerOptions(context);
+    }
+
+    /// <summary>
+    /// Applies the default JSON serializer options to Minimal API JsonOptions
+    /// </summary>
+    /// <param name="options">The Minimal API JsonOptions to configure</param>
+    [RequiresUnreferencedCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when trimming.")]
+    [RequiresDynamicCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when publishing with Native AOT.")]
+    public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Http.Json.JsonOptions options)
+    {
+        options.SerializerOptions.ApplyDefaultJsonSerializerOptions();
+    }
+
+    /// <summary>
+    /// Applies the default JSON serializer options to Minimal API JsonOptions, resolving type metadata from a source-generated context. Trim- and AOT-safe.
+    /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c>. Without it an enum is written as a number.
+    /// </remarks>
+    /// <param name="options">The Minimal API JsonOptions to configure</param>
+    /// <param name="context">The source-generated context that resolves type metadata.</param>
+    public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Http.Json.JsonOptions options, JsonSerializerContext context)
+    {
+        options.SerializerOptions.ApplyDefaultJsonSerializerOptions(context);
+    }
+
+    private static void CopySettings(JsonSerializerOptions options, JsonSerializerOptions defaultOptions)
+    {
         // Copy all properties and settings from the default options
         options.PropertyNamingPolicy = defaultOptions.PropertyNamingPolicy;
         options.DefaultIgnoreCondition = defaultOptions.DefaultIgnoreCondition;
@@ -43,30 +114,13 @@ public static class JsonSerializerExtensions
     }
 
     /// <summary>
-    /// Applies the default JSON serializer options to MVC JsonOptions
-    /// </summary>
-    /// <param name="options">The MVC JsonOptions to configure</param>
-    public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Mvc.JsonOptions options)
-    {
-        options.JsonSerializerOptions.ApplyDefaultJsonSerializerOptions();
-    }
-
-    /// <summary>
-    /// Applies the default JSON serializer options to Minimal API JsonOptions
-    /// </summary>
-    /// <param name="options">The Minimal API JsonOptions to configure</param>
-    public static void ApplyDefaultJsonSerializerOptions(this Microsoft.AspNetCore.Http.Json.JsonOptions options)
-    {
-        options.SerializerOptions.ApplyDefaultJsonSerializerOptions();
-    }
-
-    /// <summary>
-    /// Configures all JSON serialization options in the service collection to use the default settings
+    /// Configures the Minimal API JSON options to use the default web settings. Only Minimal API options are configured; MVC controllers are not supported and the MVC JSON options are not touched
     /// </summary>
     /// <param name="services">The service collection to configure</param>
-    /// <param name="includeControllers">Include registrations for mvc and controllers</param>
     /// <returns>The service collection for chaining</returns>
-    public static IServiceCollection ConfigureDefaultJsonSerialization(this IServiceCollection services, bool includeControllers = false)
+    [RequiresUnreferencedCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when trimming.")]
+    [RequiresDynamicCode("Uses DefaultJsonSerializers.CreateWeb(), which relies on the reflection-based JSON resolver; use the JsonSerializerContext overload when publishing with Native AOT.")]
+    public static IServiceCollection ConfigureDefaultJsonSerialization(this IServiceCollection services)
     {
         services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
                 options.ApplyDefaultJsonSerializerOptions());
@@ -75,26 +129,22 @@ public static class JsonSerializerExtensions
     }
 
     /// <summary>
-    /// Configures all JSON serialization options in the service collection to use the default settings
+    /// Configures the Minimal API JSON options to use the default settings and a source-generated context. Trim- and AOT-safe.
     /// </summary>
+    /// <remarks>
+    /// Enums are written as strings only when <paramref name="context"/> opts in with
+    /// <c>[JsonSourceGenerationOptions(UseStringEnumConverter = true)]</c>. Without it an enum is written as a number.
+    /// </remarks>
     /// <param name="services">The service collection to configure</param>
+    /// <param name="context">The source-generated context that resolves type metadata.</param>
     /// <returns>The service collection for chaining</returns>
-    public static IMvcBuilder AddControllerWithDefaultJsonSerialization(this IServiceCollection services) =>
-        AddControllerWithDefaultJsonSerialization(services, null);
-
-    /// <summary>
-    /// Configures all JSON serialization options in the service collection to use the default settings
-    /// </summary>
-    /// <param name="services">The service collection to configure</param>
-    /// <param name="configure"></param>
-    /// <returns>The service collection for chaining</returns>
-    public static IMvcBuilder AddControllerWithDefaultJsonSerialization(this IServiceCollection services, Action<MvcOptions>? configure)
+    public static IServiceCollection ConfigureDefaultJsonSerialization(this IServiceCollection services, JsonSerializerContext context)
     {
-        services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(options => options.ApplyDefaultJsonSerializerOptions());
+        ArgumentNullException.ThrowIfNull(context);
 
-        var mvcBuilder = services.AddControllers(configure)
-            .AddJsonOptions(options => options.ApplyDefaultJsonSerializerOptions());
+        services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
+                options.ApplyDefaultJsonSerializerOptions(context));
 
-        return mvcBuilder;
+        return services;
     }
 }

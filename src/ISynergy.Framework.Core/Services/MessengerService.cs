@@ -1,5 +1,6 @@
 using ISynergy.Framework.Core.Abstractions.Events;
 using ISynergy.Framework.Core.Abstractions.Services;
+using ISynergy.Framework.Core.Events;
 using Microsoft.Extensions.Logging;
 
 namespace ISynergy.Framework.Core.Services;
@@ -213,7 +214,7 @@ public sealed class MessengerService : IMessengerService
     /// <param name="message">The message to send to registered recipients.</param>
     /// <param name="targetType">The type of recipients that will receive the message, or <see langword="null"/> for any.</param>
     /// <param name="token">A token for a messaging channel, or <see langword="null"/>.</param>
-    public void SendToTargetOrType<TMessage>( // NOSONAR
+    public void SendToTargetOrType<TMessage>(
         TMessage message,
         Type? targetType,
         object? token)
@@ -258,6 +259,27 @@ public sealed class MessengerService : IMessengerService
     private void Cleanup() => _registry.Cleanup();
 
     /// <summary>
+    /// Determines whether a recipient action is alive, matches the requested target type, and matches the channel token.
+    /// </summary>
+    private static bool IsRecipientMatch(WeakAction action, object? recipientToken, Type? targetType, object? token) =>
+        action.IsAlive
+        && action.Target is { } target
+        && IsTargetTypeMatch(target, targetType)
+        && IsTokenMatch(recipientToken, token);
+
+    /// <summary>
+    /// Determines whether the recipient target is an instance of the requested target type, or whether no target type was requested.
+    /// </summary>
+    private static bool IsTargetTypeMatch(object target, Type? targetType) =>
+        targetType is null || targetType.IsInstanceOfType(target);
+
+    /// <summary>
+    /// Determines whether the recipient token equals the requested token, where two null tokens match.
+    /// </summary>
+    private static bool IsTokenMatch(object? recipientToken, object? token) =>
+        recipientToken is null ? token is null : recipientToken.Equals(token);
+
+    /// <summary>
     /// Invokes every live, matching recipient action in <paramref name="list"/>.
     /// </summary>
     private void SendToList<TMessage>(
@@ -273,12 +295,7 @@ public sealed class MessengerService : IMessengerService
         {
             // Enhanced null safety and exception handling
             if (item?.Action is IExecuteWithObject executeAction
-                && item.Action.IsAlive
-                && item.Action.Target is not null
-                && (targetType is null
-                    || targetType.IsInstanceOfType(item.Action.Target))
-                && ((item.Token is null && token is null)
-                    || item.Token is not null && item.Token.Equals(token))) // NOSONAR - item.Token can be null or non-null; both branches are reachable
+                && IsRecipientMatch(item.Action, item.Token, targetType, token))
             {
                 try
                 {

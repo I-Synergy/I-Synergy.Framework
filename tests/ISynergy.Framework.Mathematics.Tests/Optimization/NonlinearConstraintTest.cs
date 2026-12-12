@@ -1,5 +1,6 @@
 using ISynergy.Framework.Mathematics.Optimization.Constrained.Constraints;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.Optimization;
 [TestClass]
@@ -24,6 +25,7 @@ public class NonlinearConstraintTest
 
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void ConstructorTest6()
     {
         NonlinearConstraint[] constraints =
@@ -58,6 +60,7 @@ public class NonlinearConstraintTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void GetViolationTest1()
     {
         NonlinearConstraint[] targets =
@@ -88,6 +91,7 @@ public class NonlinearConstraintTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void GetViolationTest2()
     {
         NonlinearConstraint[] targets =

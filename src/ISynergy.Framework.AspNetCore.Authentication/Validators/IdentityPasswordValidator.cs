@@ -41,6 +41,12 @@ public class IdentityPasswordValidator<TUser> : PasswordValidator<TUser>
         if (!result.Succeeded)
             return result;
 
+        // The base validator reads the password rules of the UserManager's IdentityOptions only. Enforce the rules
+        // configured on this validator as well, so the stricter of the two applies.
+        var policyErrors = ValidatePolicy(password ?? string.Empty);
+        if (policyErrors.Count > 0)
+            return IdentityResult.Failed([.. policyErrors]);
+
         if (options.RequiredRegexMatch is null || (password is not null && options.RequiredRegexMatch.IsMatch(password)))
             return IdentityResult.Success;
 
@@ -53,5 +59,36 @@ public class IdentityPasswordValidator<TUser> : PasswordValidator<TUser>
         };
 
         return IdentityResult.Failed(error);
+    }
+
+    /// <summary>
+    /// Checks the password against the rules of <see cref="IdentityPasswordOptions"/> (the <see cref="PasswordOptions"/> base).
+    /// The error codes match the ones <see cref="PasswordValidator{TUser}"/> uses.
+    /// </summary>
+    /// <param name="password">The password to check.</param>
+    /// <returns>The errors found; empty when the password meets every configured rule.</returns>
+    private List<IdentityError> ValidatePolicy(string password)
+    {
+        var errors = new List<IdentityError>();
+
+        if (password.Length < options.RequiredLength)
+            errors.Add(new IdentityError { Code = "PasswordTooShort", Description = $"Passwords must be at least {options.RequiredLength} characters." });
+
+        if (options.RequiredUniqueChars > 1 && password.Distinct().Count() < options.RequiredUniqueChars)
+            errors.Add(new IdentityError { Code = "PasswordRequiresUniqueChars", Description = $"Passwords must use at least {options.RequiredUniqueChars} different characters." });
+
+        if (options.RequireNonAlphanumeric && password.All(char.IsLetterOrDigit))
+            errors.Add(new IdentityError { Code = "PasswordRequiresNonAlphanumeric", Description = "Passwords must have at least one non alphanumeric character." });
+
+        if (options.RequireLowercase && !password.Any(char.IsLower))
+            errors.Add(new IdentityError { Code = "PasswordRequiresLower", Description = "Passwords must have at least one lowercase ('a'-'z')." });
+
+        if (options.RequireUppercase && !password.Any(char.IsUpper))
+            errors.Add(new IdentityError { Code = "PasswordRequiresUpper", Description = "Passwords must have at least one uppercase ('A'-'Z')." });
+
+        if (options.RequireDigit && !password.Any(char.IsDigit))
+            errors.Add(new IdentityError { Code = "PasswordRequiresDigit", Description = "Passwords must have at least one digit ('0'-'9')." });
+
+        return errors;
     }
 }

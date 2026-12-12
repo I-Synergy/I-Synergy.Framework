@@ -19,4 +19,8 @@
 		<PackageReference Include="Microsoft.Extensions.Options" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
 	</ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ISynergy.Framework.Documents.Syncfusion.Tests" />
+  </ItemGroup>
+
 </Project>

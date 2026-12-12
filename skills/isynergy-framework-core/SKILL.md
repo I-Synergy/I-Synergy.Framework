@@ -1,0 +1,224 @@
+---
+name: isynergy-framework-core
+description: "I-Synergy Framework: Use when a project uses the general-purpose ISynergy.Framework.Core, ISynergy.Framework.IO or ISynergy.Framework.Globalization packages. Typical requests - Result and IResult responses, Argument checks, ObservableClass models, configuration binding without reflection (ConfigureFromSection, GetParsable), JSON defaults (DefaultJsonSerializers, Clone), enum descriptions (EnumTypeRegistry, GetDescription), paging (ToPage, CountPages), query string and URL helpers, GenerateSecret, network probes, file type detection (FileTypeAnalyzer), drive and file watchers, LocalizedStrings, LanguageService, ApplyCulture, date helpers, currency formatting. Key type names - Result, Result<T>, Argument, ObservableClass, DefaultJsonSerializers, FileTypeAnalyzer, LanguageService, LocalizedStrings, CultureInfoExtensions."
+---
+
+# Core, IO and Globalization
+
+## Packages
+
+- `ISynergy.Framework.Core`: shared types and extensions. It registers no services; its only registration helper is `ConfigureFromSection` on `IServiceCollection`.
+- `ISynergy.Framework.IO`: file type detection, file system watchers, drive helpers. It registers nothing.
+- `ISynergy.Framework.Globalization`: `LanguageService`, `LocalizedStrings`, culture and date helpers, formatters. It registers nothing; the services are created directly, with `Default` singletons.
+
+Each package targets net10.0 and net11.0; IO and Globalization reference Core.
+
+## Version
+
+No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`, for example `2026.11207.11459`). Check the installed package's CHANGELOG before relying on a detail below.
+
+Breaking changes in the `Unreleased` section of CHANGELOG.md:
+
+- Core: `ObservableValidatedClass` is removed (`ObservableClass` carries validation); `FileResult.File` and `GetStream()` are removed; the sync `NetworkUtility.GetInternetIPAddress` is removed; `PasswordRegEx` is renamed `CredentialStrengthRegEx`.
+- Core no longer references Globalization. Projects that got it only through Core must reference it.
+- Core: `NetworkUtility.GetInternetIPAddressAsync`, `IsInternetConnectionAvailable` and `IsUrlReachableAsync` throw `OperationCanceledException` when the caller cancels; `IsUrlReachableAsync` throws `ArgumentException` for an invalid method.
+- Core: `ToDataTable` carries `RequiresUnreferencedCode`; `DefaultJsonSerializers.WithContext` no longer adds a string enum converter.
+- Globalization: the `ToStartOf*`, `ToEndOf*` and `ToStartOfDay` helpers keep the `DateTimeKind` of the input; a UTC value stays UTC.
+- IO: `DetectType` and `GetMimeTypeByExtension` match an extension or alias exactly; a partial one no longer matches.
+
+## Register
+
+Namespaces used below: `ISynergy.Framework.Core` (`Abstractions`, `Attributes`, `Base`, `Extensions`, `Models.Results`, `Serializers`, `Utilities`, `Validation`), `ISynergy.Framework.Globalization` (`Extensions`, `Formatters`, `Services`), `ISynergy.Framework.IO` (`Analyzers`, `Models`), plus `Microsoft.Extensions.Configuration`, `Microsoft.Extensions.DependencyInjection` and `System.Text.Json`.
+
+### Configuration without reflection
+
+`ConfigureFromSection` registers `IOptions<T>` and fills it with a hand-written binder. Use it when the application is trimmed or published with Native AOT, where `Bind` silently leaves properties at their defaults.
+
+<!-- example: core.configuration -->
+```csharp
+services.ConfigureFromSection<ExportOptions>(
+    configuration.GetSection("Export"),
+    (options, section) =>
+    {
+        options.Folder = section.GetString("Folder", options.Folder);
+        options.MaxFiles = section.GetParsable("MaxFiles", options.MaxFiles);
+    },
+    watchChanges: true);
+```
+
+```json
+{
+  "Export": {
+    "Folder": "exports",
+    "MaxFiles": 20
+  }
+}
+```
+
+- Helpers: `GetString`, `GetNullableString`, `GetParsable<T>` (any `IParsable<T>`, invariant culture), `GetNullableParsable<T>`, `GetEnum<TEnum>` (name or number, case-insensitive), `GetStringArray` (indexed keys `Key:0`, `Key:1`).
+- Pass the property's current value as the fallback. An absent key keeps it; an empty value for a non-string type also keeps it.
+- A value that cannot be converted throws `InvalidOperationException` when the options are resolved, not at registration.
+- `watchChanges: true` makes `IOptionsMonitor<T>` observe reloads. Arrays are replaced, not appended.
+
+### Results
+
+<!-- example: core.result -->
+```csharp
+Result.Success("Saved");
+Result<Customer>.Success(customer);
+Result.NotFound("Customer not found");
+```
+
+`Result` and `Result<T>` carry `Succeeded`, `Messages` and an optional `HttpStatusCode`, with `Fail`, `Success`, `NotFound` and similar factories. `Result<T>.Data` is `null` on failure.
+
+### Argument checks
+
+<!-- example: core.argument -->
+```csharp
+return Argument.IsNotNullOrWhitespace(name);
+```
+
+`Argument` checks (`IsNotNull`, `IsNotNullOrWhitespace`, `IsNotOutOfRange`, `Condition` and others) return the checked value; the parameter name comes from `CallerArgumentExpression`.
+
+### Models and observable classes
+
+`ObservableClass` is the base for view models and observable models. Its `GetValue<T>` and `SetValue<T>` raise `PropertyChanged` and track dirty state. Equality is by reference; a type with an `[Identity]` value compares by that value.
+
+<!-- example: core.observable -->
+```csharp
+public string Name
+{
+    get => GetValue<string>();
+    set => SetValue(value);
+}
+```
+
+### Cloning and JSON
+
+Use the overload with a source-generated context. The parameterless `Clone<T>()` is a reflection round trip and is marked `RequiresUnreferencedCode`/`RequiresDynamicCode`.
+
+<!-- example: core.clone -->
+```csharp
+return customer.Clone(CoreJsonContext.Default);
+```
+
+<!-- example: core.json -->
+```csharp
+JsonTypeInfo<Customer> typeInfo = CoreJsonContext.Default.Customer;
+string json = JsonSerializer.Serialize(customer, typeInfo);
+return JsonSerializer.Deserialize(json, typeInfo);
+```
+
+- `DefaultJsonSerializers.CreateDefault()` and `CreateWeb()` use reflection and add a string enum converter. Use `WithContext(context, web)` for trimmed or AOT apps. Enums are then written as numbers unless the context opts in to string enums.
+- The context must be `partial` and list each type in `[JsonSerializable(typeof(...))]`.
+- The generic `JsonSerializer.Serialize<T>(value, options)` and `Deserialize<T>(json, options)` overloads are marked `RequiresUnreferencedCode` even with a context. Pass the `JsonTypeInfo<T>` that the context generates (`CoreJsonContext.Default.Customer`), as in the example, to stay trim- and AOT-safe.
+
+### Enum descriptions
+
+<!-- example: core.enum -->
+```csharp
+EnumTypeRegistry.Register<OrderStatus>();
+return OrderStatus.Shipped.GetDescription();
+```
+
+`GetDescription()` and `GetLocalizedDescription()` read `ISynergy.Framework.Core.Attributes.DescriptionAttribute`. On a value typed as `Enum` (or boxed), the text comes only for enum types registered with `EnumTypeRegistry.Register<TEnum>()`; otherwise the member name is returned. Calls typed with the enum itself need no registration. Give persisted enums explicit values.
+
+### Paging
+
+<!-- example: core.paging -->
+```csharp
+int pages = customers.CountPages(pageSize);
+return (customers.ToPage(customer => customer.Name, pageIndex, pageSize), pages);
+```
+
+`pageIndex` is zero-based. Pass an `orderBy` selector so that paging is stable. A page past the end is empty.
+
+### Secrets and network
+
+<!-- example: core.secret -->
+```csharp
+return SecretUtility.GenerateSecret();
+```
+
+`GenerateSecret()` returns 64 uppercase hex characters (256 bits) from `RandomNumberGenerator`. It is suitable for keys and API keys.
+
+<!-- example: core.network -->
+```csharp
+return await NetworkUtility.IsInternetConnectionAvailable(cancellationToken);
+```
+
+- The probe pings `dns.google` and `one.one.one.one`; it returns `false` when ICMP is blocked, even if the network works.
+- `GetInternetIPAddressAsync` returns `"127.0.0.1"` when every service fails. Treat that as "unknown".
+- The three methods throw `OperationCanceledException` when the caller cancels. `IsUrlReachableAsync` returns `false` when the request fails or times out.
+
+### URLs and query strings
+
+<!-- example: core.uri -->
+```csharp
+return uri.AddQueryParameter("page", "2");
+```
+
+<!-- example: core.query -->
+```csharp
+Dictionary<string, string> parameters = query.ParseQueryString();
+return parameters.TryGetValue("page", out var page) ? page : null;
+```
+
+- `AddQueryParameter` replaces every value of the key with the new one and keeps the other parameters, including their repeated values.
+- `ParseQueryString` keys are case-insensitive, a later duplicate replaces an earlier one, and a value keeps any `=` after the first. `+` is not decoded to a space.
+- `ExtractQueryParameter` returns the text after the first `=`, so base64 padding and `=` inside the value are kept. An empty value returns `null`.
+
+### Files
+
+<!-- example: core.file-type -->
+```csharp
+FileTypeAnalyzer analyzer = new();
+FileTypeInfo? type = analyzer.DetectType(content, "pdf");
+return type is not null && analyzer.IsType(content, "pdf");
+```
+
+- `FileTypeAnalyzer` loads the embedded definitions. `CustomFileTypeAnalyzer` takes the JSON definitions as a `string` or `Stream`, or a file path with an `Encoding`. A custom definition with an empty signature never matches.
+- `DetectType(byte[], extension)` checks the signature of matching types, then falls back to ASCII or UTF-8 text, and returns `null` when nothing matches. An empty array throws `ArgumentException`.
+- `DetectType(Stream, ...)` accepts non-seekable streams. It reads the stream to its end and refuses more than 50 MB; a seekable stream is rewound before and after.
+- `IsType` accepts an extension, an alias or a MIME type. `DetectType` and `GetMimeTypeByExtension` accept an extension or an alias; all three compare exactly, ignoring case.
+
+- `DriveInformation.IsFreeSpaceAvailable(path, size)` compares the space available to the user. It returns `true` for any UNC path without measuring it.
+- `Watcher` and `WatcherEx` wrap `FileSystemWatcher`; call `Start()` and `Dispose()`. `FileSystemWatcherEx.StartFolderMonitor()` starts the monitor thread, and calling it again while the monitor runs has no effect. `StopFolderMonitor()` or `Dispose()` stops it.
+
+### Culture and localized strings
+
+<!-- example: core.globalization -->
+```csharp
+CultureInfo.GetCultureInfo("nl-NL").ApplyCulture();
+return LocalizedStrings.Default["PleaseWait"];
+```
+
+- `ApplyCulture` clones the culture, sets `DefaultThreadCurrentCulture` and `DefaultThreadCurrentUICulture`, and refreshes `LocalizedStrings`. Threads that already exist keep their current culture.
+- `LanguageService.Default` is the process singleton. Its `GetString(key)` returns `"[key]"` for a missing key, never `null`. `AddResourceManager(type)` adds resources; the most recently added set is searched first.
+- Creating a `LanguageService` sets `LanguageServiceProvider.Default`, the ambient provider that Core uses. Create it once, before services that read the provider are constructed.
+
+### Dates and formatting
+
+<!-- example: core.dates -->
+```csharp
+DateTime start = DateTime.Today.ToStartOfMonth();
+return (start, start.ToEndOfMonth());
+```
+
+<!-- example: core.currency -->
+```csharp
+return new CurrencyFormatter(CultureInfo.GetCultureInfo("nl-NL")).FormatValue(amount);
+```
+
+- The `ToStartOf*`, `ToEndOf*` and `ToStartOfDay` helpers keep the `DateTimeKind` of the input. `ToJsonString` converts an Unspecified value as local time, so give such values a kind before converting.
+- `Age()` uses `DateTime.Now`, so the result depends on the machine clock and time zone.
+- `CurrencyFormatter`, `DecimalFormatter` and `IntegerFormatter` take a `CultureInfo`; `LocalizedStrings` raises `Changed` on `Refresh()`.
+
+## Behavior that surprises
+
+- `Result` reports failure through `Succeeded` and `Messages`, not an exception.
+- The reflection JSON factories can miss members in a trimmed or AOT app; use `WithContext`.
+- `NumericRange.Intersection` of two disjoint ranges returns a range whose `Min` is greater than its `Max`; check the result before using it.
+- `DelayTimer.StartAsync` stops its loop when the step throws; the exception is only traced.
+
+Not exhaustive: see the installed package's XML documentation for collections, weak events, timers, messenger and busy services.

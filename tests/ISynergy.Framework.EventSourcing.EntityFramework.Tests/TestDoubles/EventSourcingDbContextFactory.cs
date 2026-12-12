@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
 
@@ -8,6 +9,8 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
 /// </summary>
 internal static class EventSourcingDbContextFactory
 {
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
     public static EventSourcingDbContext Create(TestTenantService tenantService)
     {
         var options = new DbContextOptionsBuilder<EventSourcingDbContext>()

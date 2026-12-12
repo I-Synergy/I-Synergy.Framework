@@ -9,10 +9,7 @@ namespace ISynergy.Framework.Core.Collections;
 /// <typeparam name="TNode">The class type for the nodes of the tree.</typeparam>
 /// 
 [Serializable]
-// S4035: this is a public base class that cannot be sealed without breaking derived node types such as
-// RedBlackTreeNode<T>; the equality members are inherited by those extensible node types by design.
-#pragma warning disable S4035 // public base class designed for inheritance
-public class BinaryNode<TNode> : IEquatable<TNode>, IBinaryTreeNode<TNode>
+public class BinaryNode<TNode> : IBinaryTreeNode<TNode>
     where TNode : BinaryNode<TNode>
 {
     /// <summary>
@@ -37,19 +34,6 @@ public class BinaryNode<TNode> : IEquatable<TNode>, IBinaryTreeNode<TNode>
     }
 
     /// <summary>
-    /// Indicates whether the current object is equal to another object of the same type.
-    /// </summary>
-    /// <param name="other">An object to compare with this object.</param>
-    /// <returns>
-    /// true if the current object is equal to the <paramref name="other" /> parameter; otherwise, false.
-    /// </returns>
-    /// 
-    public bool Equals(TNode? other)
-    {
-        return this == other;
-    }
-
-    /// <summary>
     ///   Gets or sets the collection of child nodes
     ///   under this node.
     /// </summary>
@@ -67,4 +51,3 @@ public class BinaryNode<TNode> : IEquatable<TNode>, IBinaryTreeNode<TNode>
     }
 
 }
-#pragma warning restore S4035

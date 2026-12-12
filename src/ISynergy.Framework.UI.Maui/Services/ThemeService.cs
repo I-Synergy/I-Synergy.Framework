@@ -113,7 +113,7 @@ public partial class ThemeService : BaseThemeService
     /// Updates platform-specific color resources.
     /// </summary>
     /// <param name="application">An application instance whose resources are updated.</param>
-    private void UpdatePlatformColors(Application application) // NOSONAR
+    private void UpdatePlatformColors(Application application)
     {
         if (Application.AccentColor is not null)
         {

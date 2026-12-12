@@ -6,6 +6,8 @@
     xmlns:c="clr-namespace:ISynergy.Framework.UI.Controls;assembly=ISynergy.Framework.UI.Maui"
     xmlns:m="clr-namespace:ISynergy.Framework.UI.Markup;assembly=ISynergy.Framework.UI.Maui"
     xmlns:viewmodels="clr-namespace:Sample.ViewModels"
+    xmlns:core_enums="clr-namespace:ISynergy.Framework.Core.Enumerations;assembly=ISynergy.Framework.Core"
+    xmlns:sg="clr-namespace:System.Globalization;assembly=System.Runtime"
     x:DataType="viewmodels:SettingsViewModel"
     Title="{m:GetString Settings}">
 
@@ -39,7 +41,7 @@
                             x:Name="LanguagePicker"
                             ItemsSource="{Binding LanguageOptions}"
                             SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"
-                            ItemDisplayBinding="{Binding DisplayName}" />
+                            ItemDisplayBinding="{Binding DisplayName, x:DataType=sg:CultureInfo}" />
                     </VerticalStackLayout>
 
                     <!-- Theme -->
@@ -53,7 +55,7 @@
                             x:Name="ThemePicker"
                             ItemsSource="{Binding ThemeOptions}"
                             SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
-                            ItemDisplayBinding="{Binding Converter={StaticResource EnumToDescriptionConverter}}" />
+                            ItemDisplayBinding="{Binding Path=., Converter={StaticResource EnumToDescriptionConverter}, x:DataType=core_enums:Themes}" />
                     </VerticalStackLayout>
 
                     <!-- Accent Color -->

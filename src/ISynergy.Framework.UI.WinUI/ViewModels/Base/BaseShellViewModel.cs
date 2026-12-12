@@ -10,9 +10,7 @@ using System.Collections.ObjectModel;
 
 namespace ISynergy.Framework.UI.ViewModels.Base
 {
-#pragma warning disable S110 // Public view-model: the six-level inheritance depth is fixed by the shared ViewModelBladeView contract.
     public abstract class BaseShellViewModel : ViewModelBladeView<NavigationItem>, IShellViewModel
-    #pragma warning restore S110
     {
         protected readonly INavigationService _navigationService;
         protected readonly IDialogService _dialogService;
@@ -48,7 +46,8 @@ namespace ISynergy.Framework.UI.ViewModels.Base
         }
 
         protected BaseShellViewModel(ICommonServices commonServices, IDialogService dialogService, INavigationService navigationService, ISettingsService settingsService, IThemeService themeService, ILogger<BaseShellViewModel> logger)
-        : base(commonServices, logger)
+        // The shell never edits navigation items, so it needs no cloning (and no reflection-based serialization).
+        : base(commonServices, logger, static item => item)
         {
             _dialogService = dialogService;
             _navigationService = navigationService;

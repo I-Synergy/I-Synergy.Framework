@@ -6,6 +6,12 @@
 		<Description>I-Synergy Framework Core</Description>
 		<PackageTags>I-Synergy, Framework, Core</PackageTags>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<!--
+			Certified trim and Native AOT compatible: no IL suppression of any kind remains in this library
+			(checked in Release, 0 IL diagnostics). Reflection-scoped members carry RequiresUnreferencedCode /
+			RequiresDynamicCode and are documented as such. See docs/AOT-READINESS-REVIEW.md.
+		-->
+		<IsAotCompatible>true</IsAotCompatible>
 	</PropertyGroup>
 
 	<ItemGroup>

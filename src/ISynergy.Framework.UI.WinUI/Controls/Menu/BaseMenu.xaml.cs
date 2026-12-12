@@ -1,3 +1,4 @@
+using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
@@ -30,10 +31,21 @@ public sealed partial class BaseMenu : CommandBar
     }
 
     /// <summary>
+    /// Gets the data context as a view model, for the title.
+    /// </summary>
+    private IViewModel? Model => DataContext as IViewModel;
+
+    /// <summary>
+    /// Gets the data context as a collection view model, for the commands.
+    /// </summary>
+    private ICollectionViewModel? Collection => DataContext as ICollectionViewModel;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="BaseMenu"/> class.
     /// </summary>
     public BaseMenu()
     {
         InitializeComponent();
+        DataContextChanged += (_, _) => Bindings.Update();
     }
 }

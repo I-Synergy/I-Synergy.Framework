@@ -1,6 +1,7 @@
 using ISynergy.Framework.Mathematics.Optimization.Constrained;
 using ISynergy.Framework.Mathematics.Optimization.Constrained.Constraints;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mathematics.Optimization;
 [TestClass]
@@ -97,6 +98,7 @@ public class CobylaTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void ConstructorTest2_2()
     {
         NonlinearObjectiveFunction function = new(2, x => x[0] * x[1]);
@@ -130,6 +132,7 @@ public class CobylaTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void cobyla_should_accept_variable_values_gh688()
     {
         // https://github.com/accord-net/framework/issues/688
@@ -153,6 +156,7 @@ public class CobylaTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void cobyla_should_accept_property_values_gh688()
     {
         // https://github.com/accord-net/framework/issues/688
@@ -168,6 +172,7 @@ public class CobylaTest
 
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void cobyla_should_accept_parameter_values_gh688()
     {
         // https://github.com/accord-net/framework/issues/688
@@ -180,6 +185,7 @@ public class CobylaTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void cobyla_should_not_accept_lambdas()
     {
         // https://github.com/accord-net/framework/issues/688
@@ -190,6 +196,7 @@ public class CobylaTest
         Assert.Throws<ArgumentException>(() => new NonlinearConstraint(2, x => x[0] * x[0] + x[1] * x[1] <= func()));
     }
 
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     private static NonlinearConstraint[] create_constraints(double a)
     {
         return
@@ -309,6 +316,7 @@ public class CobylaTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void ConstructorTest6_0()
     {
         // This problem is taken from Fletcher's book Practical Methods of
@@ -339,6 +347,7 @@ public class CobylaTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void ConstructorTest6_1()
     {
         // This problem is taken from Fletcher's book Practical Methods of
@@ -367,6 +376,7 @@ public class CobylaTest
     }
 
     [TestMethod]
+    [RequiresDynamicCode("The test exercises the reflection-based, dynamic-code Array and Matrix helpers.")]
     public void ConstructorTest6_2()
     {
         // This problem is taken from Fletcher's book Practical Methods of

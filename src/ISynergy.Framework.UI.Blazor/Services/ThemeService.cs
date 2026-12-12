@@ -144,9 +144,14 @@ public class ThemeService : IThemeService, IDisposable
             if (systemThemeChanged)
                 ThemeChanged?.Invoke(this, EventArgs.Empty);
         }
-        catch (Exception ex) when (ex.GetType().Name.Contains("JSException") || ex.GetType().Name.Contains("JSDisabled"))
+        catch (JSException ex)
         {
             _logger.LogDebug(ex, "JavaScript interop error; theme application may not have succeeded");
+        }
+        catch (Exception ex)
+        {
+            // This runs as a discarded task, so anything not handled above must be logged here instead of left unobserved.
+            _logger.LogError(ex, "Failed to apply the application theme");
         }
     }
 

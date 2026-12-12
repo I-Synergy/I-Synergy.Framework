@@ -1,5 +1,3 @@
-#pragma warning disable S3776 // cognitive complexity is inherent in recursive jagged-array dimension calculation
-
 namespace ISynergy.Framework.Core.Extensions;
 
 /// <summary>
@@ -87,7 +85,7 @@ public static class ArrayExtensions
     ///     Gets the maximum length possible for each dimension (in case
     ///     the jagged matrices has different lengths).
     /// </param>
-    public static int[] GetLength(this Array? array, bool deep = true, bool max = false) // NOSONAR
+    public static int[] GetLength(this Array? array, bool deep = true, bool max = false)
     {
         if (array is null)
             return [-1];
@@ -96,32 +94,49 @@ public static class ArrayExtensions
             return Array.Empty<int>();
 
         if (deep && IsJagged(array))
+            return GetJaggedLength(array, deep, max);
+
+        return GetRectangularLength(array);
+    }
+
+    /// <summary>
+    ///     Gets the length of each dimension of a jagged array, prefixed with its outer length.
+    /// </summary>
+    private static int[] GetJaggedLength(Array array, bool deep, bool max)
+    {
+        if (array.Length == 0)
+            return Array.Empty<int>();
+
+        var rest = max
+            ? GetMaximumInnerLength(array, deep)
+            : GetLength(array.GetValue(0) as Array, deep);
+
+        return array.Length.Concatenate(rest);
+    }
+
+    /// <summary>
+    ///     Gets, for every dimension, the largest length found among the inner arrays of a jagged array.
+    /// </summary>
+    private static int[] GetMaximumInnerLength(Array array, bool deep)
+    {
+        var rest = GetLength(array.GetValue(0) as Array, deep);
+        for (var i = 1; i < array.Length; i++)
         {
-            if (array.Length == 0)
-                return Array.Empty<int>();
+            var r = GetLength(array.GetValue(i) as Array, deep);
 
-            int[] rest;
-            if (!max)
-            {
-                rest = GetLength(array.GetValue(0) as Array, deep);
-            }
-            else
-            {
-                // find the max
-                rest = GetLength(array.GetValue(0) as Array, deep);
-                for (var i = 1; i < array.Length; i++)
-                {
-                    var r = GetLength(array.GetValue(i) as Array, deep);
-
-                    for (var j = 0; j < r.Length; j++)
-                        if (r[j] > rest[j])
-                            rest[j] = r[j];
-                }
-            }
-
-            return array.Length.Concatenate(rest);
+            for (var j = 0; j < r.Length; j++)
+                if (r[j] > rest[j])
+                    rest[j] = r[j];
         }
 
+        return rest;
+    }
+
+    /// <summary>
+    ///     Gets the length of each dimension of a rectangular (non-jagged) array.
+    /// </summary>
+    private static int[] GetRectangularLength(Array array)
+    {
         var vector = new int[array.Rank];
         for (var i = 0; i < vector.Length; i++)
             vector[i] = array.GetUpperBound(i) + 1;

@@ -14,7 +14,6 @@ using Microsoft.Extensions.Options;
 using System.Diagnostics;
 using System.Globalization;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI;
 
@@ -47,23 +46,22 @@ public abstract class Application : ComponentBase, IDisposable
     /// </summary>
     protected Application(
         ICommonServices commonServices,
-        ISettingsService settingsService,
-        IDialogService dialogService,
-        INavigationService navigationService,
+        ApplicationServices applicationServices,
         IExceptionHandlerService exceptionHandlerService,
-        IApplicationLifecycleService lifecycleService,
         IMessengerService messengerService,
         IOptions<ApplicationFeatures> features,
         IConfiguration configuration,
         ILogger<Application> logger)
         : base()
     {
+        ArgumentNullException.ThrowIfNull(applicationServices);
+
         _commonServices = commonServices;
-        _settingsService = settingsService;
-        _dialogService = dialogService;
-        _navigationService = navigationService;
+        _settingsService = applicationServices.SettingsService;
+        _dialogService = applicationServices.DialogService;
+        _navigationService = applicationServices.NavigationService;
         _exceptionHandlerService = exceptionHandlerService;
-        _lifecycleService = lifecycleService;
+        _lifecycleService = applicationServices.LifecycleService;
         _messengerService = messengerService;
         _features = features?.Value;
         _configuration = configuration;
@@ -87,7 +85,7 @@ public abstract class Application : ComponentBase, IDisposable
             if (_settingsService.LocalSettings is not null && !string.IsNullOrEmpty(_settingsService.LocalSettings.Language))
                 _settingsService.LocalSettings.Language.SetLocalizationLanguage();
 
-            _lifecycleService.ApplicationLoaded += OnApplicationLoaded; // NOSONAR - virtual member subscription is intentional
+            _lifecycleService.ApplicationLoaded += LifecycleService_ApplicationLoaded;
 
             _messengerService.Register<ShowInformationMessage>(this, async m =>
             {
@@ -125,6 +123,12 @@ public abstract class Application : ComponentBase, IDisposable
     }
 
     /// <summary>
+    /// Forwards the lifecycle event to <see cref="OnApplicationLoaded"/>. The constructor subscribes to this
+    /// non-virtual forwarder so no virtual member is registered while the instance is being constructed.
+    /// </summary>
+    private void LifecycleService_ApplicationLoaded(object? sender, EventArgs e) => OnApplicationLoaded(sender, e);
+
+    /// <summary>
     /// Initializes environment variables from appsettings.json with command-line parameter override.
     /// </summary>
     protected void InitializeEnvironmentVariables()
@@ -135,7 +139,7 @@ public abstract class Application : ComponentBase, IDisposable
 
             // Prefer constructor-injected configuration (DIP compliance)
             // Fall back to ServiceLocator only if not provided via constructor
-            var environmentFromConfig = _configuration.GetValue<string?>(nameof(Environment), null);
+            var environmentFromConfig = _configuration[nameof(Environment)];
 
             if (!string.IsNullOrEmpty(environmentFromConfig))
             {
@@ -397,6 +401,8 @@ public abstract class Application : ComponentBase, IDisposable
                 _messengerService.Unregister<ShowInformationMessage>(this);
                 _messengerService.Unregister<ShowWarningMessage>(this);
                 _messengerService.Unregister<ShowErrorMessage>(this);
+
+                _lifecycleService.ApplicationLoaded -= LifecycleService_ApplicationLoaded;
 
                 AppDomain.CurrentDomain.FirstChanceException -= CurrentDomain_FirstChanceException;
                 AppDomain.CurrentDomain.UnhandledException -= CurrentDomain_UnhandledException;

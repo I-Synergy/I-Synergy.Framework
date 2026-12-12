@@ -3,6 +3,7 @@ using ISynergy.Framework.Core.Extensions;
 
 
 using ISynergy.Framework.Mathematics.Abstractions;
+using System.Diagnostics.CodeAnalysis;
 namespace ISynergy.Framework.Mathematics.Matrices;
 
 public static partial class Jagged
@@ -74,6 +75,8 @@ public static partial class Jagged
     /// </summary>
     /// <typeparam name="TOutput">The type of the output.</typeparam>
     /// <param name="array">The tensor to be converted.</param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Convert<TOutput>(this Array array)
     {
         return Convert(array, typeof(TOutput));
@@ -84,6 +87,8 @@ public static partial class Jagged
     /// </summary>
     /// <param name="type">The type of the output.</param>
     /// <param name="array">The tensor to be converted.</param>
+    [RequiresUnreferencedCode("Converts values through runtime type information (conversion operators / column types); not trim-compatible.")]
+    [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     public static Array Convert(this Array array, Type type)
     {
         var r = Zeros(type, array.GetLength(true));

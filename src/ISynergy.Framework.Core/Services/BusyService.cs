@@ -12,7 +12,7 @@ namespace ISynergy.Framework.Core.Services;
 /// <seealso cref="IBusyService" />
 public sealed class BusyService : ObservableClass, IBusyService
 {
-    private readonly ILanguageService _languageService;
+    private readonly ILanguageService? _languageService;
     private readonly Lock _syncRoot = new();
     private static readonly Lock _creationLock = new();
     private static IBusyService? _defaultInstance;
@@ -30,7 +30,7 @@ public sealed class BusyService : ObservableClass, IBusyService
                 {
                     if (_defaultInstance is null)
                     {
-                        _defaultInstance = new BusyService(LanguageServiceProvider.Default);
+                        _defaultInstance = new BusyService();
                     }
                 }
             }
@@ -46,6 +46,15 @@ public sealed class BusyService : ObservableClass, IBusyService
     public BusyService(ILanguageService languageService)
     {
         _languageService = languageService ?? throw new ArgumentNullException(nameof(languageService));
+    }
+
+    /// <summary>
+    /// Initializes the shared default instance. It resolves <see cref="LanguageServiceProvider.Default"/> each time a
+    /// message is needed, so a language service registered after the first access is used.
+    /// </summary>
+    private BusyService()
+    {
+        _languageService = null;
     }
 
     /// <summary>
@@ -93,7 +102,7 @@ public sealed class BusyService : ObservableClass, IBusyService
             if (!string.IsNullOrEmpty(message))
                 BusyMessage = message;
             else
-                BusyMessage = _languageService.GetString("PleaseWait");
+                BusyMessage = (_languageService ?? LanguageServiceProvider.Default).GetString("PleaseWait");
 
             IsBusy = true;
         }

@@ -3,7 +3,7 @@ namespace ISynergy.Framework.Core.Base;
 [TestClass]
 public class ObservableValidatedClassDisposeTests
 {
-    private class TestObservableValidatedClass : ObservableValidatedClass
+    private class TestObservableValidatedClass : ObservableClass
     {
         public string TestProperty
         {

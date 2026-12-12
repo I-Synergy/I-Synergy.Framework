@@ -10,6 +10,6 @@ The main logic this base class provides is the setup for coordinate conversion m
 
 An important concept in this class is the handling of the reference meridian. The class ensures that the reference meridian is always normalized to be within the valid range of longitudes (-180 to 180 degrees). This is done through the NormalizeLongitude method, which is called whenever the ReferenceMeridian property is set.
 
-The class also implements the IEquatable interface, allowing two MercatorProjection objects to be compared for equality based on their reference globes.
+The class declares no equality members: it is abstract, and an abstract base that carried equality could not satisfy both Sonar S3897 (implement IEquatable) and S4035 (seal the class). Equality based on the reference globe is provided by each sealed projection (EllipticalMercatorProjection, SphericalMercatorProjection, UtmProjection), which implements `IEquatable<TSelf>` and shares the comparison through the protected `IsSameReferenceGlobe` helper. On a variable typed as `MercatorProjection`, `Equals` is reference equality; use the concrete type for value equality.
 
 In summary, this MercatorProjection class serves as a blueprint for creating specific Mercator projection implementations. It provides the basic structure and common functionality that all Mercator projections would need, while leaving the specific projection algorithms to be implemented by derived classes.

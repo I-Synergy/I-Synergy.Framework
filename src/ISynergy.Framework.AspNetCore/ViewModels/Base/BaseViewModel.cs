@@ -33,7 +33,13 @@ public abstract class BaseViewModel : PageModel, IBaseViewModel
     /// Gets a value indicating whether this instance is initialized.
     /// </summary>
     /// <value><c>true</c> if this instance is initialized; otherwise, <c>false</c>.</value>
-    public bool IsInitialized { get; private set; }
+    public bool IsInitialized { get; protected set; }
+
+    /// <summary>
+    /// Gets the currency symbol used by the view model.
+    /// </summary>
+    /// <value>The currency symbol.</value>
+    public string CurrencySymbol { get; }
 
     #region Constructors
     /// <summary>
@@ -48,6 +54,7 @@ public abstract class BaseViewModel : PageModel, IBaseViewModel
         Environment = environment;
         Cache = cache;
         Title = title;
+        CurrencySymbol = currencySymbol;
         IsInitialized = false;
     }
 

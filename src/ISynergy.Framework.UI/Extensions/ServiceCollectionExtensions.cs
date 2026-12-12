@@ -1,3 +1,6 @@
+using ISynergy.Framework.Mvvm.ViewModels;
+using ISynergy.Framework.UI.ViewModels;
+using ISynergy.Framework.Mvvm.Extensions;
 using ISynergy.Framework.Core.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics.CodeAnalysis;
@@ -10,6 +13,23 @@ namespace ISynergy.Framework.UI.Extensions;
 /// </summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers the view models of the framework's own Mvvm and UI assemblies without scanning them. Trim- and
+    /// AOT-safe counterpart of what <c>RegisterAssemblies</c> always includes for those assemblies.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    public static void RegisterFrameworkViewModels(this IServiceCollection services)
+    {
+        services.RegisterViewModel(typeof(MapsViewModel));
+        services.RegisterViewModel(typeof(NoteViewModel));
+        services.RegisterViewModel(typeof(ViewModelMultipleSelectionBlade<>));
+        services.RegisterViewModel(typeof(ViewModelMultipleSelectionDialog<>));
+        services.RegisterViewModel(typeof(ViewModelSingleSelectionBlade<>));
+        services.RegisterViewModel(typeof(ViewModelSingleSelectionDialog<>));
+        services.RegisterViewModel(typeof(BladeHostViewModel));
+        services.RegisterViewModel(typeof(LoadingViewModel));
+    }
+
     /// <summary>
     /// Registers the assemblies by scanning them at runtime for <c>IView</c>, <c>IWindow</c>,
     /// and <c>IViewModel</c> implementors.
@@ -55,6 +75,9 @@ public static class ServiceCollectionExtensions
     [RequiresUnreferencedCode("Scans the supplied assemblies for IView/IWindow/IViewModel implementors; not trim-compatible.")]
     public static void RegisterAssemblies(this IServiceCollection services, IEnumerable<Assembly> assemblies)
     {
+        // Scanning registration may navigate to views it did not register itself, so keep name-based lookup working.
+        ViewModelExtensions.EnableReflectionViewResolution();
+
         var viewTypes = assemblies.ToViewTypes();
         var windowTypes = assemblies.ToWindowTypes();
         var viewModelTypes = assemblies.ToViewModelTypes();

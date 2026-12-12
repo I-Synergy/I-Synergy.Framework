@@ -5,6 +5,7 @@
     <PackageId>I-Synergy.Framework.EventSourcing</PackageId>
     <Description>I-Synergy Framework Event Sourcing — aggregate roots, domain events, projections</Description>
     <PackageTags>I-Synergy, Framework, EventSourcing, DDD, CQRS</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ISynergy.Framework.Core\ISynergy.Framework.Core.csproj" />

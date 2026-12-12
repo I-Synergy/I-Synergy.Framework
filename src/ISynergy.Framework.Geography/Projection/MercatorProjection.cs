@@ -9,10 +9,7 @@ namespace ISynergy.Framework.Geography.Projection;
 /// Base class for Mercator projections tranlating longitude/longitude values on the globe
 /// into X/Y coordinates on a flat map.
 /// </summary>
-// S4035: abstract base type - it cannot be sealed, projections are extended by design
-// (GlobalMercatorProjection and UtmProjection derive from it).
-#pragma warning disable S4035 // public type designed for inheritance
-public abstract class MercatorProjection : IEquatable<MercatorProjection>
+public abstract class MercatorProjection
 {
     /// <summary>
     /// The typical reference Meridian
@@ -61,36 +58,24 @@ public abstract class MercatorProjection : IEquatable<MercatorProjection>
     /// </summary>
     /// <param name="coordinates">The latitude/longitude coordinates in degrees</param>
     /// <returns>The euclidian coordinates of that point</returns>
-    public abstract EuclidianCoordinate ToEuclidian(GlobalCoordinates coordinates);
+    public abstract EuclidianCoordinateBase ToEuclidian(GlobalCoordinates coordinates);
 
     /// <summary>
     /// Get the latitude/longitude coordinates from the euclidian coordinates
     /// </summary>
     /// <param name="xy">The euclidien coordinates</param>
     /// <returns>The latitude/longitude coordinates of that point</returns>
-    public abstract GlobalCoordinates FromEuclidian(EuclidianCoordinate xy);
+    public abstract GlobalCoordinates FromEuclidian(EuclidianCoordinateBase xy);
 
     /// <summary>
-    /// Two projections are considered Equal if they are based on
-    /// the same Reference-Globe
+    /// Check whether another projection is based on the same reference globe.
+    /// The sealed projections use this to implement value equality; the base type declares no equality itself.
     /// </summary>
     /// <param name="other">The projection to compare against</param>
-    /// <returns>True if they are equal</returns>
-    public bool Equals(MercatorProjection? other)
+    /// <returns>True if both projections use the same reference globe</returns>
+    protected bool IsSameReferenceGlobe(MercatorProjection? other)
     {
         return null != other && other.ReferenceGlobe.Equals(ReferenceGlobe);
-    }
-
-    /// <inheritdoc />
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as MercatorProjection);
-    }
-
-    /// <inheritdoc />
-    public override int GetHashCode()
-    {
-        return ReferenceGlobe.GetHashCode();
     }
 
     #region Latitude/Longitude limits
@@ -155,13 +140,13 @@ public abstract class MercatorProjection : IEquatable<MercatorProjection>
     /// <returns>The distance between the points</returns>
     /// <exception cref="ArgumentNullException"></exception>
     /// <exception cref="ArgumentException"></exception>
-    public double EuclidianDistance(EuclidianCoordinate point1, EuclidianCoordinate point2)
+    public double EuclidianDistance(EuclidianCoordinateBase point1, EuclidianCoordinateBase point2)
     {
         ArgumentNullException.ThrowIfNull(point1);
 
         ArgumentNullException.ThrowIfNull(point2);
 
-        if (!(point1.Projection.Equals(this) && point2.Projection.Equals(this)))
+        if (!(point1.Projection.IsSameReferenceGlobe(this) && point2.Projection.IsSameReferenceGlobe(this)))
             throw new ArgumentException(LanguageService.Default.GetString("POINT_NOT_OWNED"), nameof(point1));
 
         return point1.DistanceTo(point2);
@@ -232,4 +217,3 @@ public abstract class MercatorProjection : IEquatable<MercatorProjection>
     }
     #endregion
 }
-#pragma warning restore S4035

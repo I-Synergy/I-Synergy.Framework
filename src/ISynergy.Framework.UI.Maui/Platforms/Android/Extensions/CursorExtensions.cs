@@ -2,7 +2,6 @@ using Android.Views;
 using ISynergy.Framework.UI.Enumerations;
 using Microsoft.Maui.Platform;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI.Extensions;
 

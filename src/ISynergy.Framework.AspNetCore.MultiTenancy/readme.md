@@ -45,10 +45,13 @@ var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMultiTenancyMiddleware();
 
 app.MapControllers();
 app.Run();
 ```
+
+The tenant middleware must run after `UseAuthentication()`. With `RequireTenant` (the default) it throws for any request that reaches it earlier, so a wrong order fails instead of passing without a tenant. Set `RequireTenant` to `false` only when the application does not use tenant resolution.
 
 ### 2. Using the Tenant Service
 
@@ -453,6 +456,7 @@ var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMultiTenancyMiddleware();
 
 app.MapControllers();
 app.Run();

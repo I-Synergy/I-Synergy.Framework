@@ -10,9 +10,7 @@ namespace ISynergy.Framework.UI.ViewModels;
 /// blade service, which is what makes the pane independent of the current page.
 /// </summary>
 /// <seealso cref="ViewModelBladeView{TModel}" />
-#pragma warning disable S110 // Public view-model: the six-level inheritance depth is fixed by the shared ViewModelBladeView contract.
 public sealed class BladeHostViewModel : ViewModelBladeView<object>
-#pragma warning restore S110
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="BladeHostViewModel"/> class.
@@ -22,7 +20,8 @@ public sealed class BladeHostViewModel : ViewModelBladeView<object>
     public BladeHostViewModel(
         ICommonServices commonServices,
         ILogger<BladeHostViewModel> logger)
-        : base(commonServices, logger)
+        // The host never edits its items, so it needs no cloning (and no reflection-based serialization).
+        : base(commonServices, logger, static item => item)
     {
     }
 

@@ -33,7 +33,14 @@ public partial class BladeView : ContentView, IDisposable
         typeof(ObservableCollection<IView>),
         typeof(BladeView),
         defaultValue: null,
-        propertyChanged: OnItemsSourceChanged);
+        propertyChanged: static (bindable, _, _) =>
+        {
+            if (bindable is BladeView bladePane && !bladePane._isDisposed)
+            {
+                bladePane.AttachCollection();
+                bladePane.RebuildBlades();
+            }
+        });
 
     /// <summary>
     /// Identifies the <see cref="Anchor"/> bindable property.
@@ -43,7 +50,11 @@ public partial class BladeView : ContentView, IDisposable
         typeof(BladeViewAnchor),
         typeof(BladeView),
         defaultValue: BladeViewAnchor.Auto,
-        propertyChanged: OnAnchorChanged);
+        propertyChanged: static (bindable, _, _) =>
+        {
+            if (bindable is BladeView bladePane && !bladePane._isDisposed)
+                bladePane.ApplyAnchor();
+        });
 
     /// <summary>
     /// Identifies the <see cref="DisabledOpacity"/> bindable property.
@@ -53,7 +64,11 @@ public partial class BladeView : ContentView, IDisposable
         typeof(double),
         typeof(BladeView),
         defaultValue: 0.75d,
-        propertyChanged: OnBladeStateChanged);
+        propertyChanged: static (bindable, _, _) =>
+        {
+            if (bindable is BladeView bladePane && !bladePane._isDisposed)
+                bladePane.UpdateBladeStates();
+        });
 
     /// <summary>
     /// Identifies the <see cref="BladeSpacing"/> bindable property.
@@ -63,7 +78,11 @@ public partial class BladeView : ContentView, IDisposable
         typeof(double),
         typeof(BladeView),
         defaultValue: 10d,
-        propertyChanged: OnCardLayoutChanged);
+        propertyChanged: static (bindable, _, _) =>
+        {
+            if (bindable is BladeView bladePane && !bladePane._isDisposed)
+                bladePane.ApplyCardLayout();
+        });
 
     /// <summary>
     /// Identifies the <see cref="BladeMaxWidth"/> bindable property.
@@ -73,7 +92,11 @@ public partial class BladeView : ContentView, IDisposable
         typeof(double),
         typeof(BladeView),
         defaultValue: 480d,
-        propertyChanged: OnCardLayoutChanged);
+        propertyChanged: static (bindable, _, _) =>
+        {
+            if (bindable is BladeView bladePane && !bladePane._isDisposed)
+                bladePane.ApplyCardLayout();
+        });
 
     /// <summary>
     /// Identifies the <see cref="InnerPadding"/> bindable property.
@@ -83,14 +106,18 @@ public partial class BladeView : ContentView, IDisposable
         typeof(Thickness),
         typeof(BladeView),
         defaultValue: new Thickness(8d),
-        propertyChanged: OnInnerPaddingChanged);
+        propertyChanged: static (bindable, _, _) =>
+        {
+            if (bindable is BladeView bladePane && !bladePane._isDisposed)
+                bladePane.ApplyInnerPadding();
+        });
 
     /// <summary>
     /// Gets or sets the blades to host. When <see langword="null"/>, the blades of the
     /// <see cref="IViewModelBladeView"/> carried by the binding context are used instead.
     /// </summary>
     /// <value>The blade views, in opening order.</value>
-    public ObservableCollection<IView>? ItemsSource // NOSONAR - XAML binds to an instance property; a static one cannot be a bindable target
+    public ObservableCollection<IView>? ItemsSource
     {
         get => (ObservableCollection<IView>?)GetValue(ItemsSourceProperty);
         set => SetValue(ItemsSourceProperty, value);
@@ -100,7 +127,7 @@ public partial class BladeView : ContentView, IDisposable
     /// Gets or sets the logical edge the blade pane is anchored to.
     /// </summary>
     /// <value>The logical anchor; <see cref="BladeViewAnchor.Auto"/> by default.</value>
-    public BladeViewAnchor Anchor // NOSONAR - XAML binds to an instance property; a static one cannot be a bindable target
+    public BladeViewAnchor Anchor
     {
         get => (BladeViewAnchor)GetValue(AnchorProperty);
         set => SetValue(AnchorProperty, value);
@@ -110,7 +137,7 @@ public partial class BladeView : ContentView, IDisposable
     /// Gets or sets the opacity applied to every blade that is not the newest one.
     /// </summary>
     /// <value>The dimmed opacity; <c>0.75</c> by default.</value>
-    public double DisabledOpacity // NOSONAR - XAML binds to an instance property; a static one cannot be a bindable target
+    public double DisabledOpacity
     {
         get => (double)GetValue(DisabledOpacityProperty);
         set => SetValue(DisabledOpacityProperty, value);
@@ -120,7 +147,7 @@ public partial class BladeView : ContentView, IDisposable
     /// Gets or sets the spacing between two adjacent blades.
     /// </summary>
     /// <value>The spacing in device-independent pixels; <c>10</c> by default.</value>
-    public double BladeSpacing // NOSONAR - XAML binds to an instance property; a static one cannot be a bindable target
+    public double BladeSpacing
     {
         get => (double)GetValue(BladeSpacingProperty);
         set => SetValue(BladeSpacingProperty, value);
@@ -132,7 +159,7 @@ public partial class BladeView : ContentView, IDisposable
     /// controls inside the blade measure.
     /// </summary>
     /// <value>The blade width; <c>480</c> by default.</value>
-    public double BladeMaxWidth // NOSONAR - XAML binds to an instance property; a static one cannot be a bindable target
+    public double BladeMaxWidth
     {
         get => (double)GetValue(BladeMaxWidthProperty);
         set => SetValue(BladeMaxWidthProperty, value);
@@ -142,7 +169,7 @@ public partial class BladeView : ContentView, IDisposable
     /// Gets or sets the padding between the blade stack and the host edges.
     /// </summary>
     /// <value>The inner padding; <c>8</c> on every side by default.</value>
-    public Thickness InnerPadding // NOSONAR - XAML binds to an instance property; a static one cannot be a bindable target
+    public Thickness InnerPadding
     {
         get => (Thickness)GetValue(InnerPaddingProperty);
         set => SetValue(InnerPaddingProperty, value);
@@ -248,43 +275,6 @@ public partial class BladeView : ContentView, IDisposable
         AttachCollection();
         RebuildBlades();
     }
-
-    #region Property changed callbacks
-
-    private static void OnItemsSourceChanged(BindableObject bindable, object oldValue, object newValue) // NOSONAR - BindingPropertyChangedDelegate signature
-    {
-        if (bindable is BladeView bladePane && !bladePane._isDisposed)
-        {
-            bladePane.AttachCollection();
-            bladePane.RebuildBlades();
-        }
-    }
-
-    private static void OnAnchorChanged(BindableObject bindable, object oldValue, object newValue) // NOSONAR - BindingPropertyChangedDelegate signature
-    {
-        if (bindable is BladeView bladePane && !bladePane._isDisposed)
-            bladePane.ApplyAnchor();
-    }
-
-    private static void OnBladeStateChanged(BindableObject bindable, object oldValue, object newValue) // NOSONAR - BindingPropertyChangedDelegate signature
-    {
-        if (bindable is BladeView bladePane && !bladePane._isDisposed)
-            bladePane.UpdateBladeStates();
-    }
-
-    private static void OnCardLayoutChanged(BindableObject bindable, object oldValue, object newValue) // NOSONAR - BindingPropertyChangedDelegate signature
-    {
-        if (bindable is BladeView bladePane && !bladePane._isDisposed)
-            bladePane.ApplyCardLayout();
-    }
-
-    private static void OnInnerPaddingChanged(BindableObject bindable, object oldValue, object newValue) // NOSONAR - BindingPropertyChangedDelegate signature
-    {
-        if (bindable is BladeView bladePane && !bladePane._isDisposed)
-            bladePane.ApplyInnerPadding();
-    }
-
-    #endregion
 
     #region Visual-tree registration
 
@@ -509,9 +499,6 @@ public partial class BladeView : ContentView, IDisposable
             Trace.TraceError($"BladeView failed to release a blade card: {ex}");
         }
 
-        // Drop the card's content; the card itself is being discarded, so clearing its shadow is
-        // unnecessary. Border.Content is non-nullable in the MAUI API, so the suppression is required.
-        card.Card.Content = null!; // NOSONAR - Border.Content is non-nullable in the MAUI API
     }
 
     private void ApplyCardLayout()

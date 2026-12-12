@@ -3,6 +3,7 @@ using ISynergy.Framework.Globalization.Extensions;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Messages;
 using Microsoft.Extensions.Logging;
+using Sample.Diagnostics;
 using Sample.Services;
 using Sample.ViewModels;
 using Sample.Views;
@@ -117,6 +118,7 @@ public partial class App : Application
         // Signal to the framework that initialization is complete.
         // This will trigger ApplicationLoaded event if UI is also ready.
         _logger?.LogTrace("Application initialization complete, signaling framework");
+        StartupDiagnostics.Milestone("application initialized");
         _lifecycleService?.SignalApplicationInitialized();
     }
 
@@ -171,6 +173,7 @@ public partial class App : Application
     protected override async void OnApplicationLoaded(object? sender, EventArgs e)
     {
         base.OnApplicationLoaded(sender, e);
+        StartupDiagnostics.Milestone("application loaded");
 
         try
         {
@@ -191,6 +194,11 @@ public partial class App : Application
             // uses. The navigation service installs an IShellView as the window root and avoids
             // MAUI's modal-shell flyout/layout crash.
             await _navigationService.NavigateModalAsync<ShellViewModel>();
+            StartupDiagnostics.Milestone("shell presented");
+
+            // Opt-in (SAMPLE_DIAGNOSTIC_LOG): open every page and log the outcome.
+            await StartupDiagnostics.NavigateEachPageAsync(_navigationService);
+            await StartupDiagnostics.OpenBladeCloseAndReopenAsync(IPlatformApplication.Current!.Services);
 
             // Local regression hook for the framework shell-root navigation path:
             // SAMPLE_TEST_SHELL_REBUILD=1 re-presents the shell through the navigation service.

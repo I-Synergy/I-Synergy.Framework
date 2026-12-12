@@ -1,9 +1,13 @@
+using System.Text.Json.Serialization;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Extensions;
+using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Commands;
 using ISynergy.Framework.Mvvm.Events;
 using Microsoft.Extensions.Logging;
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
+using System.Windows.Input;
 
 namespace ISynergy.Framework.Mvvm.ViewModels;
 
@@ -13,7 +17,7 @@ namespace ISynergy.Framework.Mvvm.ViewModels;
 /// </summary>
 /// <typeparam name="TModel">The type of the items in the collection.</typeparam>
 /// <seealso cref="ViewModelSelectable{TModel}" />
-public abstract class ViewModelCollection<TModel> : ViewModelSelectable<TModel>
+public abstract class ViewModelCollection<TModel> : ViewModelSelectable<TModel>, ICollectionViewModel
 {
     /// <summary>
     /// Gets or sets the items.
@@ -54,23 +58,79 @@ public abstract class ViewModelCollection<TModel> : ViewModelSelectable<TModel>
     /// </summary>
     public AsyncRelayCommand<object> SearchCommand { get; private set; }
 
+    ICommand? ICollectionViewModel.AddCommand => AddCommand;
+
+    ICommand? ICollectionViewModel.EditCommand => EditCommand;
+
+    ICommand? ICollectionViewModel.DeleteCommand => DeleteCommand;
+
+    ICommand? ICollectionViewModel.RefreshCommand => RefreshCommand;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="ViewModelCollection{TModel}"/> class.
     /// </summary>
     /// <param name="commonServices">The common services.</param>
     /// <param name="logger">The logger.</param>
+    /// <remarks>
+    /// The edit command clones the selected item through reflection-based JSON, which does not work in a trimmed
+    /// application. Use the overload that accepts a <see cref="JsonSerializerContext"/> there.
+    /// </remarks>
+    [RequiresUnreferencedCode("The edit command clones the selected item with reflection-based JSON serialization; use the constructor that accepts a JsonSerializerContext when trimming.")]
+    [RequiresDynamicCode("The edit command clones the selected item with reflection-based JSON serialization; use the constructor that accepts a JsonSerializerContext when publishing with Native AOT.")]
     protected ViewModelCollection(
         ICommonServices commonServices,
         ILogger<ViewModelCollection<TModel>> logger)
+        : this(commonServices, logger, (Func<TModel, TModel>)CloneByReflection)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ViewModelCollection{TModel}"/> class.
+    /// </summary>
+    /// <param name="commonServices">The common services.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="jsonSerializerContext">The source-generated context that describes <typeparamref name="TModel"/>.</param>
+    /// <remarks>Trim- and AOT-safe: the edit command clones the selected item with source-generated metadata.</remarks>
+    protected ViewModelCollection(
+        ICommonServices commonServices,
+        ILogger<ViewModelCollection<TModel>> logger,
+        JsonSerializerContext jsonSerializerContext)
+        : this(commonServices, logger, CloneWith(jsonSerializerContext))
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ViewModelCollection{TModel}"/> class.
+    /// </summary>
+    /// <param name="commonServices">The common services.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="cloneItem">Creates the copy of the selected item that the edit command works on.</param>
+    /// <remarks>Trim- and AOT-safe when <paramref name="cloneItem"/> is.</remarks>
+    protected ViewModelCollection(
+        ICommonServices commonServices,
+        ILogger<ViewModelCollection<TModel>> logger,
+        Func<TModel, TModel> cloneItem)
         : base(commonServices, logger)
     {
+        ArgumentNullException.ThrowIfNull(cloneItem);
+
         Items = new ObservableCollection<TModel>();
 
         AddCommand = new AsyncRelayCommand(AddAsync);
-        EditCommand = new AsyncRelayCommand<TModel>(async (e) => await EditAsync(e.Clone()), e => e is not null);
+        EditCommand = new AsyncRelayCommand<TModel>(async (e) => await EditAsync(cloneItem(e)), e => e is not null);
         DeleteCommand = new AsyncRelayCommand<TModel>(RemoveAsync, e => e is not null);
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
         SearchCommand = new AsyncRelayCommand<object>(SearchAsync);
+    }
+
+    [RequiresUnreferencedCode("The edit command clones the selected item with reflection-based JSON serialization; use the constructor that accepts a JsonSerializerContext when trimming.")]
+    [RequiresDynamicCode("The edit command clones the selected item with reflection-based JSON serialization; use the constructor that accepts a JsonSerializerContext when publishing with Native AOT.")]
+    private static TModel CloneByReflection(TModel item) => item.Clone();
+
+    private static Func<TModel, TModel> CloneWith(JsonSerializerContext jsonSerializerContext)
+    {
+        ArgumentNullException.ThrowIfNull(jsonSerializerContext);
+        return item => item.Clone(jsonSerializerContext);
     }
 
     /// <inheritdoc />

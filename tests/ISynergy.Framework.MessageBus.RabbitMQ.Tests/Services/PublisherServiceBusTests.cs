@@ -13,7 +13,7 @@ public class PublisherServiceBusTests
     // Helpers
     // ------------------------------------------------------------------ //
 
-    private static TestPublisherServiceBus CreatePublisher(
+    private static TestPublisherServiceBusAot CreatePublisher(
         string connectionString = "amqp://localhost",
         string queueName = "test-queue")
     {
@@ -23,7 +23,7 @@ public class PublisherServiceBusTests
             QueueName = queueName
         });
         var logger = NullLogger<PublisherServiceBus<TestMessage, RabbitMQPublisherOptions>>.Instance;
-        return new TestPublisherServiceBus(options, logger);
+        return new TestPublisherServiceBusAot(options, logger, TestJsonContext.Default.TestMessage);
     }
 
     // ------------------------------------------------------------------ //
@@ -41,7 +41,7 @@ public class PublisherServiceBusTests
         var logger = NullLogger<PublisherServiceBus<TestMessage, RabbitMQPublisherOptions>>.Instance;
 
         Assert.Throws<ArgumentNullException>(() =>
-            new TestPublisherServiceBus(options, logger));
+            new TestPublisherServiceBusAot(options, logger, TestJsonContext.Default.TestMessage));
     }
 
     [TestMethod]
@@ -55,7 +55,7 @@ public class PublisherServiceBusTests
         var logger = NullLogger<PublisherServiceBus<TestMessage, RabbitMQPublisherOptions>>.Instance;
 
         Assert.Throws<ArgumentNullException>(() =>
-            new TestPublisherServiceBus(options, logger));
+            new TestPublisherServiceBusAot(options, logger, TestJsonContext.Default.TestMessage));
     }
 
     [TestMethod]

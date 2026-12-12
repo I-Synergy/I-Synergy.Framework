@@ -13,7 +13,7 @@ The filter achieves its purpose by overriding the OnActionExecuting method, whic
 The main logic flow in this code is quite simple:
 
 - The filter intercepts an incoming request.
-- It checks if the request is local.
+- It checks if the request is local. A request that carries a forwarding header (for example X-Forwarded-For) was relayed by a proxy and is not local.
 - If the request is local, it does nothing, allowing the request to proceed.
 - If the request is not local, it sets the result to "Forbidden," preventing further execution.
 

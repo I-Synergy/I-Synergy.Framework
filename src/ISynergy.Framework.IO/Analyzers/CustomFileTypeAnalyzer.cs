@@ -14,17 +14,8 @@ public class CustomFileTypeAnalyzer : BaseFileTypeAnalyzer
     /// Initializes a <see cref="CustomFileTypeAnalyzer" /> with the provided definitions file contents.
     /// </summary>
     /// <param name="definitionsFile">The json object representing the definitions file.</param>
-    public CustomFileTypeAnalyzer(string definitionsFile) // NOSONAR
+    public CustomFileTypeAnalyzer(string definitionsFile)
         : base(definitionsFile)
-    {
-    }
-
-    /// <summary>
-    /// Initializes a <see cref="CustomFileTypeAnalyzer" /> with the definitions from the provided stream.
-    /// </summary>
-    /// <param name="definitionStream">Definitions stream.</param>
-    public CustomFileTypeAnalyzer(Stream definitionStream)
-        : base(new StreamReader(definitionStream).ReadToEnd())
     {
     }
 
@@ -37,6 +28,15 @@ public class CustomFileTypeAnalyzer : BaseFileTypeAnalyzer
     /// <exception cref="FileNotFoundException">Thrown when the resolved file path does not exist.</exception>
     public CustomFileTypeAnalyzer(string filePath, Encoding encoding)
         : base(ReadDefinitionsFile(filePath, encoding))
+    {
+    }
+
+    /// <summary>
+    /// Initializes a <see cref="CustomFileTypeAnalyzer" /> with the definitions from the provided stream.
+    /// </summary>
+    /// <param name="definitionStream">Definitions stream.</param>
+    public CustomFileTypeAnalyzer(Stream definitionStream)
+        : base(new StreamReader(definitionStream).ReadToEnd())
     {
     }
 

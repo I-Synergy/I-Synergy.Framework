@@ -1,12 +1,16 @@
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Base;
 using ISynergy.Framework.Globalization.Abstractions.Services;
+using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using Microsoft.Extensions.Logging;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Mvvm.ViewModels.Tests;
 
 [TestClass]
+[RequiresUnreferencedCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
+[RequiresDynamicCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
 public class ViewModelBladeViewTests
 {
     private Mock<ICommonServices> _mockCommonServices;
@@ -23,6 +27,8 @@ public class ViewModelBladeViewTests
 
     public class TestBladeViewModel : ViewModelBladeView<TestEntity>
     {
+        [RequiresUnreferencedCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
+        [RequiresDynamicCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
         public TestBladeViewModel(ICommonServices commonServices, ILogger<TestBladeViewModel> logger)
             : base(commonServices, logger)
         {
@@ -59,6 +65,8 @@ public class ViewModelBladeViewTests
     {
         public int PropertyChangedCallCount { get; private set; }
 
+        [RequiresUnreferencedCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
+        [RequiresDynamicCode("The view models use the default constructor, whose edit command clones items with reflection-based JSON serialization.")]
         public TestObservableBladeViewViewModel(ICommonServices commonServices, ILogger<TestObservableBladeViewViewModel> logger)
   : base(commonServices, logger)
         {
@@ -320,5 +328,126 @@ public class ViewModelBladeViewTests
     }
 
     #endregion
+
+    public class JsonContextBladeViewModel : ViewModelBladeView<CloneItem>
+    {
+        public JsonContextBladeViewModel(ICommonServices commonServices, ILogger<JsonContextBladeViewModel> logger)
+            : base(commonServices, logger, CloneItemJsonContext.Default)
+        {
+        }
+
+        public CloneItem? Edited { get; private set; }
+
+        public override Task AddAsync() => Task.CompletedTask;
+
+        public override Task EditAsync(CloneItem e)
+        {
+            Edited = e;
+            return Task.CompletedTask;
+        }
+
+        public override Task RemoveAsync(CloneItem e) => Task.CompletedTask;
+
+        public override Task SearchAsync(object e) => Task.CompletedTask;
+    }
+
+    private TestBladeViewModel CreateBlade() =>
+        new(_mockCommonServices.Object, new Mock<ILogger<TestBladeViewModel>>().Object);
+
+    [TestMethod]
+    public void Owner_Set_ReturnsOwnerAndRaisesPropertyChanged()
+    {
+        var viewModel = CreateBlade();
+        var owner = new Mock<IViewModelBladeView>().Object;
+        var raised = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        viewModel.Owner = owner;
+
+        Assert.AreSame(owner, viewModel.Owner);
+        Assert.Contains(nameof(viewModel.Owner), raised);
+    }
+
+    [TestMethod]
+    public void IsDisabled_Set_ReturnsValueAndRaisesPropertyChanged()
+    {
+        var viewModel = CreateBlade();
+        var raised = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        Assert.IsFalse(viewModel.IsDisabled);
+        viewModel.IsDisabled = true;
+
+        Assert.IsTrue(viewModel.IsDisabled);
+        Assert.Contains(nameof(viewModel.IsDisabled), raised);
+    }
+
+    [TestMethod]
+    public void IsPaneVisible_Set_ReturnsValueAndRaisesPropertyChanged()
+    {
+        var viewModel = CreateBlade();
+        var raised = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        viewModel.IsPaneVisible = true;
+
+        Assert.IsTrue(viewModel.IsPaneVisible);
+        Assert.Contains(nameof(viewModel.IsPaneVisible), raised);
+    }
+
+    [TestMethod]
+    public void SubmitCommand_CanExecute_UsesParameterOrFallsBackToSelectedItem()
+    {
+        var viewModel = CreateBlade();
+
+        Assert.IsFalse(viewModel.SubmitCommand.CanExecute(null));
+        Assert.IsTrue(viewModel.SubmitCommand.CanExecute(new TestEntity()));
+
+        viewModel.SetSelectedItem(new TestEntity { Id = 1 });
+
+        Assert.IsTrue(viewModel.SubmitCommand.CanExecute(null));
+    }
+
+    [TestMethod]
+    public async Task SubmitCommand_WithoutParameter_SubmitsTheSelectedItem()
+    {
+        var viewModel = CreateBlade();
+        var selected = new TestEntity { Id = 4, Name = "selected" };
+        viewModel.SetSelectedItem(selected);
+        TestEntity? submitted = null;
+        viewModel.Submitted += (_, e) => submitted = e.Result;
+
+        await viewModel.SubmitCommand.ExecuteAsync(null);
+
+        Assert.AreSame(selected, submitted);
+    }
+
+    [TestMethod]
+    public async Task SubmitCommand_WithParameter_SubmitsTheParameterInsteadOfTheSelection()
+    {
+        var viewModel = CreateBlade();
+        viewModel.SetSelectedItem(new TestEntity { Id = 1 });
+        var other = new TestEntity { Id = 2 };
+        TestEntity? submitted = null;
+        viewModel.Submitted += (_, e) => submitted = e.Result;
+
+        await viewModel.SubmitCommand.ExecuteAsync(other);
+
+        Assert.AreSame(other, submitted);
+    }
+
+    [TestMethod]
+    public async Task EditCommand_JsonContextConstructor_EditsAnIndependentCopy()
+    {
+        var viewModel = new JsonContextBladeViewModel(_mockCommonServices.Object, new Mock<ILogger<JsonContextBladeViewModel>>().Object);
+        var original = new CloneItem { Name = "blade" };
+
+        await viewModel.EditCommand.ExecuteAsync(original);
+
+        Assert.IsNotNull(viewModel.Edited);
+        Assert.AreNotSame(original, viewModel.Edited);
+        Assert.AreEqual("blade", viewModel.Edited.Name);
+        Assert.IsNotNull(viewModel.Blades);
+    }
 }
 

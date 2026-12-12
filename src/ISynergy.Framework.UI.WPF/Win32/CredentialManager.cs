@@ -1,4 +1,3 @@
-#pragma warning disable SYSLIB1054 // manual marshalling is required for the credential structs
 using ISynergy.Framework.UI.Enumerations;
 using ISynergy.Framework.UI.Models;
 using Microsoft.Win32.SafeHandles;
@@ -7,7 +6,7 @@ using System.Text;
 
 namespace ISynergy.Framework.UI.Win32;
 
-public static class CredentialManager
+public static partial class CredentialManager
 {
     public static Credential? ReadCredential(string resource)
     {
@@ -16,7 +15,7 @@ public static class CredentialManager
         {
             using (CriticalCredentialHandle critCred = new CriticalCredentialHandle(nCredPtr))
             {
-                CREDENTIAL cred = critCred.GetCredential();
+                NativeCredential cred = critCred.GetCredential();
                 return ReadCredential(cred);
             }
         }
@@ -31,7 +30,7 @@ public static class CredentialManager
         {
             using (CriticalCredentialHandle critCred = new CriticalCredentialHandle(nCredPtr))
             {
-                CREDENTIAL cred = critCred.GetCredential();
+                NativeCredential cred = critCred.GetCredential();
 
                 if (Marshal.PtrToStringUni(cred.UserName) == username)
                     return ReadCredential(cred);
@@ -41,7 +40,7 @@ public static class CredentialManager
         return null;
     }
 
-    private static Credential? ReadCredential(CREDENTIAL credential)
+    private static Credential? ReadCredential(NativeCredential credential)
     {
         var resource = Marshal.PtrToStringUni(credential.TargetName);
         var username = Marshal.PtrToStringUni(credential.UserName);
@@ -67,7 +66,7 @@ public static class CredentialManager
         if (byteArray is not null && byteArray.Length > 512)
             throw new ArgumentOutOfRangeException(nameof(password), "The password message has exceeded 512 bytes.");
 
-        var credential = new CREDENTIAL();
+        var credential = new NativeCredential();
         credential.AttributeCount = 0;
         credential.Attributes = IntPtr.Zero;
         credential.Comment = IntPtr.Zero;
@@ -102,7 +101,7 @@ public static class CredentialManager
             for (int n = 0; n < count; n++)
             {
                 var credentialPtr = Marshal.ReadIntPtr(pCredentials, n * Marshal.SizeOf<nint>());
-                var credential = ReadCredential(Marshal.PtrToStructure<CREDENTIAL>(credentialPtr));
+                var credential = ReadCredential(Marshal.PtrToStructure<NativeCredential>(credentialPtr));
 
                 if (credential is not null)
                     result.Add(credential);
@@ -112,28 +111,32 @@ public static class CredentialManager
         return result;
     }
 
-    [DllImport("Advapi32.dll", EntryPoint = "CredReadW", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool CredRead(string target, CredentialTypes type, int reservedFlag, out IntPtr credentialPtr);
+    [LibraryImport("Advapi32.dll", EntryPoint = "CredReadW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredRead(string target, CredentialTypes type, int reservedFlag, out IntPtr credentialPtr);
 
-    [DllImport("Advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool CredWrite([In] ref CREDENTIAL userCredential, [In] UInt32 flags);
+    [LibraryImport("Advapi32.dll", EntryPoint = "CredWriteW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredWrite(ref NativeCredential userCredential, UInt32 flags);
 
-    [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern bool CredEnumerate(string? filter, int flag, out int count, out IntPtr pCredentials);
+    [LibraryImport("advapi32", EntryPoint = "CredEnumerateW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredEnumerate(string? filter, int flag, out int count, out IntPtr pCredentials);
 
-    [DllImport("Advapi32.dll", EntryPoint = "CredDeleteW", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool CredDelete(string target, CredentialTypes type, int reservedFlag);
+    [LibraryImport("Advapi32.dll", EntryPoint = "CredDeleteW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CredDelete(string target, CredentialTypes type, int reservedFlag);
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-#pragma warning disable S101 // Win32 P/Invoke interop struct name must match the native type.
-    private struct CREDENTIAL
-#pragma warning restore S101
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeCredential
     {
         public UInt32 Flags;
         public CredentialTypes Type;
         public IntPtr TargetName;
         public IntPtr Comment;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+        // FILETIME (two DWORDs), flattened so the struct contains only unmanaged fields.
+        public UInt32 LastWrittenLow;
+        public UInt32 LastWrittenHigh;
         public UInt32 CredentialBlobSize;
         public IntPtr CredentialBlob;
         public UInt32 Persist;
@@ -143,21 +146,22 @@ public static class CredentialManager
         public IntPtr UserName;
     }
 
-    sealed class CriticalCredentialHandle : CriticalHandleZeroOrMinusOneIsInvalid
+    sealed partial class CriticalCredentialHandle : CriticalHandleZeroOrMinusOneIsInvalid
     {
-        [DllImport("Advapi32.dll", EntryPoint = "CredFree", SetLastError = true)]
-        static extern bool CredFree([In] IntPtr cred);
+        [LibraryImport("Advapi32.dll", EntryPoint = "CredFree", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CredFree(IntPtr cred);
 
         public CriticalCredentialHandle(IntPtr preexistingHandle)
         {
             SetHandle(preexistingHandle);
         }
 
-        public CREDENTIAL GetCredential()
+        public NativeCredential GetCredential()
         {
             if (!IsInvalid)
             {
-                var credential = Marshal.PtrToStructure<CREDENTIAL>(handle);
+                var credential = Marshal.PtrToStructure<NativeCredential>(handle);
                 return credential;
             }
 

@@ -20,7 +20,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
 
-#pragma warning disable IDE0130, S1200
 
 namespace ISynergy.Framework.UI;
 
@@ -151,7 +150,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
 
                 initialCulture.ApplyCulture(ConfigureNumberFormat);
 
-                _lifecycleService.ApplicationLoaded += OnApplicationLoaded; // NOSONAR - virtual member subscription is intentional
+                _lifecycleService.ApplicationLoaded += LifecycleService_ApplicationLoaded;
 
                 _messengerService.Register<ShowInformationMessage>(this, async m =>
                 {
@@ -202,6 +201,12 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
     {
         _logger?.LogTrace("Application lifecycle event: ApplicationLoaded raised");
     }
+
+    /// <summary>
+    /// Forwards the lifecycle event to <see cref="OnApplicationLoaded"/>. The constructor subscribes to this
+    /// non-virtual forwarder so no virtual member is registered while the instance is being constructed.
+    /// </summary>
+    private void LifecycleService_ApplicationLoaded(object? sender, EventArgs e) => OnApplicationLoaded(sender, e);
 
     /// <summary>
     /// Creates a loading view page and stores a reference for completion tracking.
@@ -326,7 +331,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
 
             var configuration = (IPlatformApplication.Current ?? throw new InvalidOperationException("Platform application is not available.")).Services.GetRequiredService<IConfiguration>();
 
-            var environmentFromConfig = configuration.GetValue<string?>(nameof(Environment), null);
+            var environmentFromConfig = configuration[nameof(Environment)];
 
             if (!string.IsNullOrEmpty(environmentFromConfig))
             {
@@ -504,7 +509,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
             CommandExceptionDispatcher.UnhandledCommandException -= CommandExceptionDispatcher_UnhandledCommandException;
 
             if (_lifecycleService is not null)
-                _lifecycleService.ApplicationLoaded -= OnApplicationLoaded;
+                _lifecycleService.ApplicationLoaded -= LifecycleService_ApplicationLoaded;
         }
     }
     #endregion

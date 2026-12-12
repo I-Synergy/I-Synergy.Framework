@@ -46,30 +46,30 @@
             Header="NumberBox with integer binding"
             NumberFormatter="{StaticResource 0DecimalFormatter}"
             SpinButtonPlacementMode="Compact"
-            Value="{Binding IntegerValue, Mode=TwoWay, Converter={StaticResource IntegerToDoubleConverter}}" />
+            Value="{x:Bind Vm.IntegerValue, Mode=TwoWay, Converter={StaticResource IntegerToDoubleConverter}}" />
 
         <NumberBox
             HorizontalAlignment="Left"
             Header="NumberBox with decimal binding"
             NumberFormatter="{StaticResource 1DecimalFormatter}"
             SpinButtonPlacementMode="Compact"
-            Value="{Binding DecimalValue, Mode=TwoWay, Converter={StaticResource DecimalToDoubleConverter}}" />
+            Value="{x:Bind Vm.DecimalValue, Mode=TwoWay, Converter={StaticResource DecimalToDoubleConverter}}" />
 
-        <TextBlock HorizontalAlignment="Left" Text="{Binding DecimalValue, Converter={StaticResource CurrencyConverter}}" />
+        <TextBlock HorizontalAlignment="Left" Text="{x:Bind Vm.DecimalValue, Mode=OneWay, Converter={StaticResource CurrencyConverter}}" />
 
         <StackPanel Orientation="Vertical" Spacing="4">
             <TextBlock Text="Master-Detail" />
-            <Button Command="{Binding NavigateToDetailCommand}" Content="Navigate to details" />
+            <Button Command="{x:Bind Vm.NavigateToDetailCommand, Mode=OneWay}" Content="Navigate to details" />
         </StackPanel>
 
         <StackPanel Orientation="Vertical" Spacing="4">
             <TextBlock Text="Pivot Master-Detail" />
-            <Button Command="{Binding NavigateToPivotCommand}" Content="Navigate to pivot" />
+            <Button Command="{x:Bind Vm.NavigateToPivotCommand, Mode=OneWay}" Content="Navigate to pivot" />
         </StackPanel>
 
         <c:ImageBrowser
             MaxHeight="500"
-            ContentType="{Binding ContentType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-            FileBytes="{Binding FileBytes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            ContentType="{x:Bind Vm.ContentType, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+            FileBytes="{x:Bind Vm.FileBytes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
     </StackPanel>
 </c:View>

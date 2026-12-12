@@ -67,7 +67,12 @@ public static class MauiProgram
                 colors.Add("#0078D7");
                 colors.Add("#107C10");
             })
-            .ConfigureServices<App, Context, CommonServices, ExceptionHandlerService, SettingsService, global::{ApplicationName}.Resources.Properties.Resources>(
+            .ConfigureServices<App, global::{ApplicationName}.Resources.Properties.Resources>()
+            .UseContext<Context>()
+            .UseCommonServices<CommonServices>()
+            .UseExceptionHandler<ExceptionHandlerService>()
+            .UseSettings<SettingsService>()
+            .RegisterTypes(
                 appBuilder =>
                 {
                     appBuilder.Add{ApplicationName}ApiServices();

@@ -1,5 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
-using System.Runtime.Serialization;
+using System.Runtime.CompilerServices;
 using ISynergy.Framework.UI.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Windows.AppLifecycle;
@@ -30,6 +31,7 @@ namespace ISynergy.Framework.UI.WinUI.Extensions;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresUnreferencedCode("The internal AppActivationExtensions type is reached by name and its members by reflection.")]
 public class AppActivationExtensionsTests
 {
     private static readonly Type? s_targetType;
@@ -292,8 +294,6 @@ public class AppActivationExtensionsTests
         method.Invoke(null, args);
     }
 
-#pragma warning disable SYSLIB0050 // FormatterServices is obsolete but still the only way to probe WinRT activation types
-
     /// <summary>
     /// Attempts to create a functional <see cref="AppActivationArguments"/> instance.
     /// The only public constructor takes a <c>WinRT.IObjectReference</c> which is
@@ -305,7 +305,7 @@ public class AppActivationExtensionsTests
         args = null;
         try
         {
-            var raw = FormatterServices.GetUninitializedObject(typeof(AppActivationArguments));
+            var raw = RuntimeHelpers.GetUninitializedObject(typeof(AppActivationArguments));
 
             // Verify the instance is backed by a native WinRT object by reading a
             // property.  GUSO shells without an _inner reference will throw TIE.
@@ -322,5 +322,4 @@ public class AppActivationExtensionsTests
             return false;
         }
     }
-#pragma warning restore SYSLIB0050
 }

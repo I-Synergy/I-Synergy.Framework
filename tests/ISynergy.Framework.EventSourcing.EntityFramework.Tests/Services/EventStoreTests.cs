@@ -1,6 +1,10 @@
+using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
+using ISynergy.Framework.EventSourcing.Models;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 
@@ -10,16 +14,23 @@ public class EventStoreTests
     private TestTenantService _tenantService = null!;
     private EventSourcingDbContext _context = null!;
     private EventStore _store = null!;
-    private DefaultEventTypeResolver _resolver = null!;
-    private JsonReflectionEventSerializer _serializer = null!;
+    private DictionaryEventTypeResolver _resolver = null!;
+    private JsonSourceGeneratedEventSerializer _serializer = null!;
 
     [TestInitialize]
+    [RequiresUnreferencedCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
+    [RequiresDynamicCode("EF Core's DbContext constructor is not trim compatible and requires dynamic code.")]
     public void Setup()
     {
         _tenantService = new TestTenantService();
         _context = EventSourcingDbContextFactory.Create(_tenantService);
-        _resolver = new DefaultEventTypeResolver();
-        _serializer = new JsonReflectionEventSerializer();
+        _resolver = new DictionaryEventTypeResolver(new Dictionary<string, Type>
+        {
+            [nameof(OrderPlaced)] = typeof(OrderPlaced),
+            [nameof(OrderShipped)] = typeof(OrderShipped),
+            [nameof(OrderCancelled)] = typeof(OrderCancelled),
+        });
+        _serializer = new JsonSourceGeneratedEventSerializer(TestEventJsonContext.Default);
         _store = new EventStore(_context, _tenantService, _resolver, _serializer);
     }
 
@@ -162,6 +173,22 @@ public class EventStoreTests
     // ── GetEventsByTypeAsync ──────────────────────────────────────────────────
 
     [TestMethod]
+    public async Task GetEventsByTypeAsync_Typed_ReturnsOnlyEventsOfThatType()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(tenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 99.99m), cancellationToken: TestContext.CancellationToken);
+        await _store.AppendEventAsync(tenantId, "OrderAggregate", aggregateId, 1,
+            new OrderShipped(aggregateId, "TRACK-001"), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(cancellationToken: TestContext.CancellationToken);
+
+        Assert.HasCount(1, records);
+        Assert.AreEqual(nameof(OrderPlaced), records[0].EventType);
+    }
+
+    [TestMethod]
     public async Task GetEventsByTypeAsync_ReturnsMatchingEventType()
     {
         var tenantId = _tenantService.TenantId;
@@ -193,6 +220,76 @@ public class EventStoreTests
         var records = await _store.GetEventsByTypeAsync(placedTypeName, to: DateTimeOffset.UtcNow.AddSeconds(-1), cancellationToken: TestContext.CancellationToken);
 
         Assert.IsEmpty(records, "Event after 'to' cutoff should be excluded.");
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithFromInThePast_ReturnsTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            from: DateTimeOffset.UtcNow.AddHours(-1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.HasCount(1, records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithFromInTheFuture_ExcludesTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            from: DateTimeOffset.UtcNow.AddHours(1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.IsEmpty(records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithToInTheFuture_ReturnsTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            to: DateTimeOffset.UtcNow.AddHours(1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.HasCount(1, records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithToInThePast_ExcludesTheEvent()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderPlaced>(
+            to: DateTimeOffset.UtcNow.AddHours(-1), cancellationToken: TestContext.CancellationToken);
+
+        Assert.IsEmpty(records);
+    }
+
+    [TestMethod]
+    public async Task GetEventsByTypeAsync_TypedWithRangeAroundNow_ReturnsOnlyEventsOfThatType()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 0,
+            new OrderPlaced(aggregateId, "Alice", 50m), cancellationToken: TestContext.CancellationToken);
+        await _store.AppendEventAsync(_tenantService.TenantId, "OrderAggregate", aggregateId, 1,
+            new OrderShipped(aggregateId, "TRACK-001"), cancellationToken: TestContext.CancellationToken);
+
+        var records = await _store.GetEventsByTypeAsync<OrderShipped>(
+            from: DateTimeOffset.UtcNow.AddHours(-1),
+            to: DateTimeOffset.UtcNow.AddHours(1),
+            cancellationToken: TestContext.CancellationToken);
+
+        Assert.HasCount(1, records);
+        Assert.AreEqual(_resolver.GetTypeName(typeof(OrderShipped)), records[0].EventType);
     }
 
     // ── GetEventsSinceAsync ───────────────────────────────────────────────────
@@ -311,6 +408,95 @@ public class EventStoreTests
             _store.AppendEventAsync(
                 tenantId, "OrderAggregate", aggregateId, expectedVersion: 0,
                 new OrderPlaced(aggregateId, "Bob", 50m), cancellationToken: TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task SaveSnapshotAsync_OtherTenantSnapshot_DoesNotReplaceTheCurrentTenantsSnapshot()
+    {
+        var aggregateId = Guid.NewGuid();
+        var otherTenant = Guid.NewGuid();
+        _context.Snapshots.Add(new Models.Snapshot(aggregateId, _tenantService.TenantId, "OrderAggregate", 1L, "current", DateTimeOffset.UtcNow));
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+
+        await _store.SaveSnapshotAsync(
+            new Models.Snapshot(aggregateId, otherTenant, "OrderAggregate", 2L, "other", DateTimeOffset.UtcNow),
+            TestContext.CancellationToken);
+
+        var rows = await _context.Snapshots.IgnoreQueryFilters().Where(s => s.AggregateId == aggregateId).ToListAsync(TestContext.CancellationToken);
+        Assert.HasCount(2, rows);
+        Assert.AreEqual("current", rows.Single(s => s.TenantId == _tenantService.TenantId).Data);
+        Assert.AreEqual("other", rows.Single(s => s.TenantId == otherTenant).Data);
+    }
+
+    [TestMethod]
+    public async Task SaveSnapshotAsync_OlderThanTheStoredSnapshot_ThrowsAndKeepsTheStoredOne()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.SaveSnapshotAsync(
+            new Models.Snapshot(aggregateId, _tenantService.TenantId, "OrderAggregate", 5L, "newer", DateTimeOffset.UtcNow),
+            TestContext.CancellationToken);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            _store.SaveSnapshotAsync(
+                new Models.Snapshot(aggregateId, _tenantService.TenantId, "OrderAggregate", 3L, "older", DateTimeOffset.UtcNow),
+                TestContext.CancellationToken));
+
+        var stored = await _store.GetSnapshotAsync(aggregateId, TestContext.CancellationToken);
+        Assert.AreEqual(5L, stored!.Version);
+        Assert.AreEqual("newer", stored.Data);
+    }
+
+    // ── AppendEventsAsync ─────────────────────────────────────────────────────
+
+    [TestMethod]
+    public async Task AppendEventsAsync_SeveralEvents_WritesAllOfThemAndReturnsTheLastVersion()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+
+        var version = await _store.AppendEventsAsync(
+            tenantId, "OrderAggregate", aggregateId, 0,
+            [new OrderPlaced(aggregateId, "Alice", 10m), new OrderShipped(aggregateId, "TRACK-1")],
+            TestContext.CancellationToken);
+
+        Assert.AreEqual(2L, version);
+        var rows = await _context.Events.IgnoreQueryFilters().OrderBy(e => e.AggregateVersion).ToListAsync(TestContext.CancellationToken);
+        Assert.AreSequenceEqual(new long[] { 1, 2 }, rows.Select(r => r.AggregateVersion));
+    }
+
+    [TestMethod]
+    public async Task AppendEventsAsync_WrongExpectedVersion_ThrowsAndWritesNothing()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            _store.AppendEventsAsync(
+                tenantId, "OrderAggregate", aggregateId, 3,
+                [new OrderPlaced(aggregateId, "Alice", 10m)],
+                TestContext.CancellationToken));
+
+        Assert.IsFalse(await _context.Events.IgnoreQueryFilters().AnyAsync(TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task AppendEventsAsync_SaveFails_DetachesTheRejectedRecords()
+    {
+        var tenantId = _tenantService.TenantId;
+        var aggregateId = Guid.NewGuid();
+        var @event = new OrderPlaced(aggregateId, "Alice", 10m);
+        // A row with the same key is already stored for another aggregate, so the save is rejected.
+        _context.Events.Add(new EventRecord(@event.EventId, tenantId, "OrderAggregate", Guid.NewGuid(), 1,
+            nameof(OrderPlaced), "{}", null, DateTimeOffset.UtcNow, null, EventRecordTypes.DomainEvent));
+        await _context.SaveChangesAsync(TestContext.CancellationToken);
+        _context.ChangeTracker.Clear();
+
+        // The in-memory provider reports a duplicate key as ArgumentException rather than DbUpdateException.
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _store.AppendEventsAsync(tenantId, "OrderAggregate", aggregateId, 0, [@event], TestContext.CancellationToken));
+
+        // The rejected record must not be resent by a later save on the same context.
+        Assert.AreEqual(0, _context.ChangeTracker.Entries<EventRecord>().Count(e => e.State == EntityState.Added));
     }
 
     public TestContext TestContext { get; set; }

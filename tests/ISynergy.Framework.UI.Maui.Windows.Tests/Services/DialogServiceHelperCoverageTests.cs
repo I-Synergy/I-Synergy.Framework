@@ -7,6 +7,7 @@ using ISynergy.Framework.Mvvm.Events;
 using ISynergy.Framework.UI.Services;
 using Microsoft.Extensions.Logging;
 using Moq;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace ISynergy.Framework.UI.Maui.Services;
@@ -30,6 +31,7 @@ namespace ISynergy.Framework.UI.Maui.Services;
 /// </summary>
 [TestClass]
 [OSCondition(OperatingSystems.Windows)]
+[RequiresDynamicCode("The private generic DialogService helper is invoked with MakeGenericMethod.")]
 public class DialogServiceHelperCoverageTests
 {
     public TestContext TestContext { get; set; } = null!;
@@ -251,9 +253,15 @@ public class DialogServiceHelperCoverageTests
             .Single(m => m.Name == "WireDialogHandlers")
             .MakeGenericMethod(typeof(string));
 
+        // The window and view model names travel in the private DialogTypeNames record struct.
+        var namesType = typeof(DialogService).GetNestedType("DialogTypeNames", BindingFlags.NonPublic)!;
+        var names = Activator.CreateInstance(namesType, "TestWindow", "TestViewModel");
+
+        // The dialog window is null here: these tests exercise the handler routing and scope disposal,
+        // not the native window.
         method.Invoke(_service, new object?[]
         {
-            viewModel, scope, "TestWindow", "TestViewModel", submitted, cancelled, closed
+            viewModel, scope, null, names, submitted, cancelled, closed
         });
     }
 

@@ -31,8 +31,18 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddSendGridMailIntegration(this IServiceCollection services, IConfiguration configuration, string prefix = "")
     {
         services.AddOptions();
-        services.Configure<SendGridMailOptions>(configuration.GetSection($"{prefix}{nameof(SendGridMailOptions)}").Bind);
+        services.ConfigureFromSection<SendGridMailOptions>(configuration.GetSection($"{prefix}{nameof(SendGridMailOptions)}"), BindOptions);
         services.TryAddSingleton<IMailService, SendGridMailService>();
         return services;
+    }
+
+    private static void BindOptions(SendGridMailOptions o, IConfiguration s)
+    {
+        o.ClientId = s.GetNullableString(nameof(SendGridMailOptions.ClientId), o.ClientId);
+        o.ClientSecret = s.GetNullableString(nameof(SendGridMailOptions.ClientSecret), o.ClientSecret);
+        o.Endpoint = s.GetNullableString(nameof(SendGridMailOptions.Endpoint), o.Endpoint);
+        o.EmailAddress = s.GetString(nameof(SendGridMailOptions.EmailAddress), o.EmailAddress);
+        o.Sender = s.GetString(nameof(SendGridMailOptions.Sender), o.Sender);
+        o.Key = s.GetString(nameof(SendGridMailOptions.Key), o.Key);
     }
 }

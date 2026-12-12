@@ -15,15 +15,15 @@
             MinHeight="{ThemeResource ContentDialogButtonMinHeight}"
             MaxWidth="{ThemeResource ContentDialogButtonMaxWidth}"
             Margin="{ThemeResource ContentDialogButton1HostMargin}"
-            Command="{Binding SubmitCommand}"
-            CommandParameter="{Binding SelectedItem}"
+            Command="{x:Bind Dialog.SubmitCommand, Mode=OneWay}"
+            CommandParameter="{x:Bind Dialog.SelectedItem, Mode=OneWay}"
             Content="{m:LanguageResource Key=Ok}" />
         <Button
             MinWidth="{ThemeResource ContentDialogButtonMinWidth}"
             MinHeight="{ThemeResource ContentDialogButtonMinHeight}"
             MaxWidth="{ThemeResource ContentDialogButtonMaxWidth}"
             Margin="{ThemeResource ContentDialogButton2HostMargin}"
-            Command="{Binding CancelCommand}"
+            Command="{x:Bind Dialog.CancelCommand, Mode=OneWay}"
             Content="{m:LanguageResource Key=Cancel}" />
     </StackPanel>
 </UserControl>

@@ -317,4 +317,75 @@ public class RedBlackTreeTest
             Assert.AreEqual(sorted[arrayIndex++], node.Value);
     }
 
+
+    [TestMethod]
+    public void Check_ValidTree_ReturnsTrue()
+    {
+        RedBlackTree<int> t = new();
+        t.Add(2);
+        t.Add(1);
+        t.Add(3);
+
+        Assert.IsTrue(t.check());
+    }
+
+    [TestMethod]
+    public void Check_LeftChildWithoutBackLink_ReturnsFalse()
+    {
+        RedBlackTree<int> t = new();
+        RedBlackTreeNode<int> root = t.Add(2);
+        t.Add(1);
+        t.Add(3);
+
+        var left = root.Left;
+        Assert.IsNotNull(left);
+        left.Parent = null;
+
+        Assert.IsFalse(t.check());
+    }
+
+    [TestMethod]
+    public void Check_LeftChildGreaterThanParent_ReturnsFalse()
+    {
+        RedBlackTree<int> t = new();
+        RedBlackTreeNode<int> root = t.Add(2);
+        t.Add(1);
+        t.Add(3);
+
+        var left = root.Left;
+        Assert.IsNotNull(left);
+        left.Value = 5;
+
+        Assert.IsFalse(t.check());
+    }
+
+    [TestMethod]
+    public void Check_RightChildWithoutBackLink_ReturnsFalse()
+    {
+        RedBlackTree<int> t = new();
+        RedBlackTreeNode<int> root = t.Add(2);
+        t.Add(1);
+        t.Add(3);
+
+        var right = root.Right;
+        Assert.IsNotNull(right);
+        right.Parent = null;
+
+        Assert.IsFalse(t.check());
+    }
+
+    [TestMethod]
+    public void Check_RightChildLessThanParent_ReturnsFalse()
+    {
+        RedBlackTree<int> t = new();
+        RedBlackTreeNode<int> root = t.Add(2);
+        t.Add(1);
+        t.Add(3);
+
+        var right = root.Right;
+        Assert.IsNotNull(right);
+        right.Value = 0;
+
+        Assert.IsFalse(t.check());
+    }
 }

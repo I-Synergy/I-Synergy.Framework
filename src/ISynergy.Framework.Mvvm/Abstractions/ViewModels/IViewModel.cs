@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Commands;
@@ -12,6 +13,7 @@ namespace ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 /// </summary>
 /// <seealso cref="IObservableValidatedClass" />
 /// <seealso cref="ICleanup" />
+[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
 public interface IViewModel : IObservableValidatedClass, ICleanup
 {
     AsyncRelayCommand CancelCommand { get; }

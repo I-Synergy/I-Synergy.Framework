@@ -43,17 +43,17 @@ public class TokenStorageService : ITokenStorageService
     }
 
     public Task<string?> GetAccessTokenAsync() =>
-        TokenStorageService.GetSecureValueAsync(AccessTokenKey);
+        GetSecureValueAsync(AccessTokenKey);
 
     public Task<string?> GetRefreshTokenAsync() =>
-        TokenStorageService.GetSecureValueAsync(RefreshTokenKey);
+        GetSecureValueAsync(RefreshTokenKey);
 
     public Task<string?> GetIdTokenAsync() =>
-        TokenStorageService.GetSecureValueAsync(IdTokenKey);
+        GetSecureValueAsync(IdTokenKey);
 
     public async Task<DateTimeOffset?> GetTokenExpiryAsync()
     {
-        var expiryString = await TokenStorageService.GetSecureValueAsync(TokenExpiryKey);
+        var expiryString = await GetSecureValueAsync(TokenExpiryKey);
         if (string.IsNullOrEmpty(expiryString))
             return null;
 
@@ -65,7 +65,7 @@ public class TokenStorageService : ITokenStorageService
 
     public async Task<string?> GetEnvironmentAsync()
     {
-        var environmentString = await TokenStorageService.GetSecureValueAsync(EnvironmentKey);
+        var environmentString = await GetSecureValueAsync(EnvironmentKey);
 
         if (string.IsNullOrEmpty(environmentString))
             return null;
@@ -78,19 +78,19 @@ public class TokenStorageService : ITokenStorageService
         try
         {
             if (!string.IsNullOrEmpty(accessToken))
-                await TokenStorageService.SetSecureValueAsync(AccessTokenKey, accessToken);
+                await SetSecureValueAsync(AccessTokenKey, accessToken);
 
             if (!string.IsNullOrEmpty(refreshToken))
-                await TokenStorageService.SetSecureValueAsync(RefreshTokenKey, refreshToken);
+                await SetSecureValueAsync(RefreshTokenKey, refreshToken);
 
             if (!string.IsNullOrEmpty(idToken))
-                await TokenStorageService.SetSecureValueAsync(IdTokenKey, idToken);
+                await SetSecureValueAsync(IdTokenKey, idToken);
 
             if (expiry.HasValue)
-                await TokenStorageService.SetSecureValueAsync(TokenExpiryKey, expiry.Value.ToString("O"));
+                await SetSecureValueAsync(TokenExpiryKey, expiry.Value.ToString("O"));
 
             if (!string.IsNullOrEmpty(environment))
-                await TokenStorageService.SetSecureValueAsync(EnvironmentKey, environment);
+                await SetSecureValueAsync(EnvironmentKey, environment);
 
 
             _logger.LogDebug("Tokens saved successfully");
@@ -105,11 +105,11 @@ public class TokenStorageService : ITokenStorageService
     {
         try
         {
-            await TokenStorageService.DeleteSecureValueAsync(AccessTokenKey);
-            await TokenStorageService.DeleteSecureValueAsync(RefreshTokenKey);
-            await TokenStorageService.DeleteSecureValueAsync(IdTokenKey);
-            await TokenStorageService.DeleteSecureValueAsync(TokenExpiryKey);
-            await TokenStorageService.DeleteSecureValueAsync(EnvironmentKey);
+            await DeleteSecureValueAsync(AccessTokenKey);
+            await DeleteSecureValueAsync(RefreshTokenKey);
+            await DeleteSecureValueAsync(IdTokenKey);
+            await DeleteSecureValueAsync(TokenExpiryKey);
+            await DeleteSecureValueAsync(EnvironmentKey);
 
             _logger.LogDebug("Tokens cleared successfully");
         }
@@ -139,7 +139,7 @@ public class TokenStorageService : ITokenStorageService
         return false;
     }
 
-    private static Task<string?> GetSecureValueAsync(string key) // NOSONAR - uses platform-specific instance state
+    private Task<string?> GetSecureValueAsync(string key)
     {
 #if WINDOWS
         try
@@ -172,34 +172,27 @@ public class TokenStorageService : ITokenStorageService
         }
         return Task.FromResult<string?>(null);
 #else
-        _ = key;
+        _logger.LogTrace("Secure storage is not available on this platform; no value was read for key {Key}", key);
         return Task.FromResult<string?>(null);
 #endif
     }
 
-    private static Task SetSecureValueAsync(string key, string value) // NOSONAR - uses platform-specific instance state
+    private Task SetSecureValueAsync(string key, string value)
     {
 #if WINDOWS
+        // Failures propagate to SaveTokensAsync, which logs them once through its exception filter.
+        var vault = new PasswordVault();
         try
         {
-            var vault = new PasswordVault();
-            try
-            {
-                var oldCredential = vault.Retrieve(_infoService.ProductName, key);
-                vault.Remove(oldCredential);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug(ex, "No existing credential to remove for key: {Key}", key);
-            }
-
-            vault.Add(new PasswordCredential(_infoService.ProductName, key, value));
+            var oldCredential = vault.Retrieve(_infoService.ProductName, key);
+            vault.Remove(oldCredential);
         }
-        catch (Exception ex) // NOSONAR - log-and-rethrow at the application boundary
+        catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to store value in Windows PasswordVault");
-            throw;
+            _logger.LogDebug(ex, "No existing credential to remove for key: {Key}", key);
         }
+
+        vault.Add(new PasswordCredential(_infoService.ProductName, key, value));
 #elif ANDROID
         var preferences = Android.App.Application.Context.GetSharedPreferences(_infoService.ProductName, Android.Content.FileCreationMode.Private);
         var editor = preferences?.Edit();
@@ -216,13 +209,13 @@ public class TokenStorageService : ITokenStorageService
         SecKeyChain.Remove(record);
         SecKeyChain.Add(record);
 #else
-        _ = key;
+        _logger.LogTrace("Secure storage is not available on this platform; value for key {Key} was not stored", key);
         _ = value;
 #endif
         return Task.CompletedTask;
     }
 
-    private static Task DeleteSecureValueAsync(string key) // NOSONAR - uses platform-specific instance state
+    private Task DeleteSecureValueAsync(string key)
     {
 #if WINDOWS
         try
@@ -248,7 +241,7 @@ public class TokenStorageService : ITokenStorageService
         };
         SecKeyChain.Remove(record);
 #else
-        _ = key;
+        _logger.LogTrace("Secure storage is not available on this platform; no value was deleted for key {Key}", key);
 #endif
         return Task.CompletedTask;
     }

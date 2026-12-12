@@ -53,9 +53,7 @@ public partial class MatrixTest
         actual = Matrix.Get(value, [0, 2], null);
         Assert.IsTrue(Matrix.IsEqual(actual, expected));
 
-#pragma warning disable CS0618 // Type or member is obsolete
         actual = Matrix.Get(value, (int[])null, (int[])null);
-#pragma warning restore CS0618 // Type or member is obsolete
         Assert.IsTrue(Matrix.IsEqual(actual, value));
     }
 
@@ -136,9 +134,7 @@ public partial class MatrixTest
         actual = Matrix.Get(value, null, j0, j1 + 1);
         Assert.IsTrue(Matrix.IsEqual(actual, expected2));
 
-#pragma warning disable CS0618 // Type or member is obsolete
         actual = Matrix.Get(value, (int[])null, (int[])null);
-#pragma warning restore CS0618 // Type or member is obsolete
         Assert.IsTrue(Matrix.IsEqual(actual, value));
     }
 
@@ -149,9 +145,7 @@ public partial class MatrixTest
         int[] idx = [0, 0, 0, 1, 1, 1, 1];
 
 
-#pragma warning disable CS0618 // Type or member is obsolete
         double[][] groups = Classes.Separate(value, idx);
-#pragma warning restore CS0618 // Type or member is obsolete
 
         Assert.HasCount(2, groups);
         Assert.HasCount(3, groups[0]);
@@ -174,9 +168,7 @@ public partial class MatrixTest
         int[] idx = [0, 0, 0, 4, 4, 4, 4];
 
 
-#pragma warning disable CS0618 // Type or member is obsolete
         double[][] groups = Classes.Separate(value, idx, 5);
-#pragma warning restore CS0618 // Type or member is obsolete
 
         Assert.HasCount(5, groups);
 

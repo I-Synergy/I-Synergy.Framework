@@ -22,10 +22,11 @@ public static class HttpContextExtensions
 
         response.StatusCode = (int)responseMessage.StatusCode;
 
-        foreach (var header in responseMessage.Headers.EnsureNotNull())
+        // Hop-by-hop headers describe the connection to the upstream server, not the response to this client.
+        foreach (var header in responseMessage.Headers.EnsureNotNull().Where(h => !HopByHopHeaders.Contains(h.Key)))
             response.Headers[header.Key] = header.Value.ToArray();
 
-        foreach (var header in responseMessage.Content.Headers.EnsureNotNull())
+        foreach (var header in responseMessage.Content.Headers.EnsureNotNull().Where(h => !HopByHopHeaders.Contains(h.Key)))
             response.Headers[header.Key] = header.Value.ToArray();
 
         response.Headers.Remove("transfer-encoding");

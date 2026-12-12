@@ -1,5 +1,5 @@
 using System.Reflection;
-using System.Runtime.Serialization;
+using System.Runtime.CompilerServices;
 using ISynergy.Framework.UI.Extensions;
 using Microsoft.Windows.AppLifecycle;
 using Moq;
@@ -218,8 +218,6 @@ public class SingleInstanceActivationTests
         method.Invoke(null, args);
     }
 
-#pragma warning disable SYSLIB0050 // FormatterServices is obsolete but still the only way to probe WinRT activation types
-
     /// <summary>
     /// Attempts to create a functional <see cref="AppActivationArguments"/> instance.
     /// The only public constructor takes a <c>WinRT.IObjectReference</c> which is
@@ -233,7 +231,7 @@ public class SingleInstanceActivationTests
         args = null;
         try
         {
-            var raw = FormatterServices.GetUninitializedObject(typeof(AppActivationArguments));
+            var raw = RuntimeHelpers.GetUninitializedObject(typeof(AppActivationArguments));
 
             // If reading Kind throws, the object is a dead shell without a native
             // backing — we cannot exercise the dispatch routing.
@@ -250,5 +248,4 @@ public class SingleInstanceActivationTests
             return false;
         }
     }
-#pragma warning restore SYSLIB0050
 }

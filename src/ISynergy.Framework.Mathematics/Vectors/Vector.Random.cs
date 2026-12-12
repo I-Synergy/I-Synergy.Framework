@@ -20,7 +20,7 @@ public static partial class Vector
     ///   Creates a vector with uniformly distributed random data.
     /// </summary>
     /// 
-    public static double[] Random(int size, double min, double max) // NOSONAR
+    public static double[] Random(int size, double min, double max)
     {
         if (size < 0)
             throw new ArgumentOutOfRangeException(nameof(size), size, "Size must be a positive integer.");

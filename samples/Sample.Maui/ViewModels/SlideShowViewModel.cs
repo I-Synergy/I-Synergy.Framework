@@ -19,7 +19,6 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
 
     // Demo gallery images for the sample slideshow. Hardcoded public wallpaper URLs on purpose so
     // the sample runs without any configuration; these are sample data, not service endpoints.
-#pragma warning disable S1075 // hardcoded demo gallery image URLs (sample data, not endpoints)
     private static readonly string[] SampleImageUris =
     [
         "https://3.bp.blogspot.com/-gxIdD54Xngg/UHcjjul0xHI/AAAAAAAAAA8/CkdJsPJ9qlQ/s1600/Microsoft-Windows-7-wallpaper-HD+(6).jpg",
@@ -27,7 +26,6 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
         "https://wallpapercave.com/wp/W4ab0vD.jpg",
         "https://getwallpapers.com/wallpaper/full/c/6/8/100549.jpg"
     ];
-#pragma warning restore S1075
 
     /// <summary>
     /// Gets the title.
@@ -145,10 +143,10 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
 
     protected override void Dispose(bool disposing)
     {
-        base.Dispose(disposing);
-
         if (disposing)
         {
+            // Stop the timers before the base class runs: the base disposes and clears every observable
+            // property, which would make these fields null while the timers can still tick.
             if (SlideshowTimer is not null)
             {
                 SlideshowTimer.Stop();
@@ -163,5 +161,7 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
                 UpdateSourceTimer.Dispose();
             }
         }
+
+        base.Dispose(disposing);
     }
 }

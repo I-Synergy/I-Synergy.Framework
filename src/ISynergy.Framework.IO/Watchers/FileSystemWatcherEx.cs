@@ -33,11 +33,15 @@ public class FileSystemWatcherEx : FileSystemWatcher
     public string Name { get; private set; } = nameof(FileSystemWatcherEx);
 
     /// <summary>
-    /// The thread
+    /// Guards the run flag and the monitor thread state.
     /// </summary>
-    private Thread? _thread = null;
+    private readonly Lock _monitorLock = new();
     /// <summary>
-    /// The run
+    /// True while a monitor thread is running. Guarded by <see cref="_monitorLock"/>.
+    /// </summary>
+    private bool _monitorRunning = false;
+    /// <summary>
+    /// The run. Guarded by <see cref="_monitorLock"/>.
     /// </summary>
     private bool _run = false;
     /// <summary>
@@ -55,7 +59,7 @@ public class FileSystemWatcherEx : FileSystemWatcher
     public FileSystemWatcherEx()
         : base()
     {
-        CreateThread();
+        ClampInterval();
     }
 
     /// <summary>
@@ -65,7 +69,7 @@ public class FileSystemWatcherEx : FileSystemWatcher
     public FileSystemWatcherEx(string path)
         : base(path)
     {
-        CreateThread();
+        ClampInterval();
     }
 
     /// <summary>
@@ -77,7 +81,7 @@ public class FileSystemWatcherEx : FileSystemWatcher
     {
         _interval = interval;
 
-        CreateThread();
+        ClampInterval();
     }
 
     /// <summary>
@@ -90,7 +94,7 @@ public class FileSystemWatcherEx : FileSystemWatcher
     {
         _interval = interval;
 
-        CreateThread();
+        ClampInterval();
     }
 
     /// <summary>
@@ -104,7 +108,7 @@ public class FileSystemWatcherEx : FileSystemWatcher
         _interval = interval;
 
         Name = name;
-        CreateThread();
+        ClampInterval();
     }
 
     /// <summary>
@@ -119,24 +123,15 @@ public class FileSystemWatcherEx : FileSystemWatcher
         _interval = interval;
 
         Name = name;
-        CreateThread();
+        ClampInterval();
     }
 
     /// <summary>
     /// Creates the thread.
     /// </summary>
-    private void CreateThread()
+    private void ClampInterval()
     {
         _interval = Math.Max(0, Math.Min(_interval, _maxInterval));
-
-        if (_interval > 0)
-        {
-            _thread = new Thread(new ThreadStart(MonitorFolderAvailability))
-            {
-                Name = Name,
-                IsBackground = true
-            };
-        }
     }
 
     /// <summary>
@@ -144,25 +139,61 @@ public class FileSystemWatcherEx : FileSystemWatcher
     /// </summary>
     public void StartFolderMonitor()
     {
-        _run = true;
+        lock (_monitorLock)
+        {
+            _run = true;
 
-        if (_thread is not null)
-            _thread.Start();
+            // A thread can be started only once. Start a new one only when no monitor is running.
+            if (_interval <= 0 || _monitorRunning)
+                return;
+
+            _monitorRunning = true;
+            var thread = new Thread(new ThreadStart(MonitorFolderAvailability))
+            {
+                Name = Name,
+                IsBackground = true
+            };
+            thread.Start();
+        }
     }
 
     /// <summary>
     /// Stops the folder monitor.
     /// </summary>
-    public void StopFolderMonitor() =>
-        _run = false;
+    public void StopFolderMonitor()
+    {
+        lock (_monitorLock)
+            _run = false;
+    }
+
+    /// <summary>
+    /// Stops the folder monitor when the watcher is disposed.
+    /// </summary>
+    /// <param name="disposing">True when called from the public Dispose method.</param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            StopFolderMonitor();
+
+        base.Dispose(disposing);
+    }
 
     /// <summary>
     /// Monitors the folder availability.
     /// </summary>
     private void MonitorFolderAvailability()
     {
-        while (_run)
+        while (true)
         {
+            lock (_monitorLock)
+            {
+                if (!_run)
+                {
+                    _monitorRunning = false;
+                    return;
+                }
+            }
+
             if (_isNetworkAvailable)
             {
                 if (!Directory.Exists(Path))

@@ -33,8 +33,6 @@ public abstract class UnitBase : IUnit
     /// <param name="unitTypes"></param>
     protected UnitBase(Units unit, UnitTypes[] unitTypes)
     {
-        Argument.IsNotNull(unit); // NOSONAR
-
         Name = unit.GetDescription();
         Symbol = unit.GetSymbol();
 

@@ -25,6 +25,34 @@ public static class EnumUtility
     }
 
     /// <summary>
+    /// Gets the defined values of an enum type that is only known at run time, in ascending order of their value.
+    /// </summary>
+    /// <remarks>
+    /// Trim- and AOT-safe replacement for <see cref="Enum.GetValues(Type)"/>, which has to create an array of the
+    /// enum type at run time. The values are read as their underlying type and converted back with
+    /// <see cref="Enum.ToObject(Type, object)"/>.
+    /// </remarks>
+    /// <param name="enumType">The enum type.</param>
+    /// <returns>The defined values of <paramref name="enumType"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="enumType"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="enumType"/> is not an enum type.</exception>
+    public static IEnumerable<Enum> GetValues(Type enumType)
+    {
+        ArgumentNullException.ThrowIfNull(enumType);
+
+        if (!enumType.IsEnum)
+            throw new ArgumentException($"Type '{enumType}' is not an enum type.", nameof(enumType));
+
+        return GetEnumValues(enumType);
+    }
+
+    private static IEnumerable<Enum> GetEnumValues(Type enumType)
+    {
+        foreach (var underlying in Enum.GetValuesAsUnderlyingType(enumType))
+            yield return (Enum)Enum.ToObject(enumType, underlying);
+    }
+
+    /// <summary>
     /// Tries to enum.
     /// </summary>
     /// <typeparam name="T"></typeparam>
@@ -60,7 +88,7 @@ public static class EnumUtility
     {
         ulong flag = 1;
 
-        foreach (var value in Enum.GetValues(flags.GetType()).Cast<Enum>().EnsureNotNull())
+        foreach (var value in GetValues(flags.GetType()))
         {
             var bits = Convert.ToUInt64(value);
 

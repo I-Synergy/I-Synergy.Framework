@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.Core.Serializers;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.MessageBus.Abstractions;
@@ -17,7 +18,12 @@ namespace ISynergy.Framework.MessageBus.RabbitMQ.Services.Queue;
 /// </summary>
 /// <typeparam name="TEntity">The type of the entity.</typeparam>
 /// <typeparam name="TOption">The type of the option.</typeparam>
-internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>, IAsyncDisposable
+/// <remarks>
+/// Derive from this class, implement <see cref="ProcessDataAsync(TEntity)"/> and <see cref="ValidateMessage(TEntity)"/>,
+/// and register the derived type with <c>AddRabbitMQMessageBusSubscribeIntegration</c>. The constructors only validate
+/// the options; the connection to RabbitMQ is opened by <see cref="SubscribeToMessageBusAsync(CancellationToken)"/>.
+/// </remarks>
+public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServiceBus<TEntity>, IAsyncDisposable
     where TOption : class, IQueueOption, new()
 {
     /// <summary>
@@ -34,6 +40,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// The JSON type info used for AOT-safe deserialization.
     /// </summary>
     protected readonly JsonTypeInfo<TEntity>? _jsonTypeInfo;
+
+    private readonly Func<byte[], TEntity?> _deserialize;
 
     private IConnection? _connection;
     private IChannel? _channel;
@@ -61,6 +69,7 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
 
         _logger = logger;
         _jsonTypeInfo = jsonTypeInfo;
+        _deserialize = body => JsonSerializer.Deserialize(body, jsonTypeInfo);
     }
 
     /// <summary>
@@ -73,6 +82,8 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
     /// This overload uses the reflection-based <see cref="JsonSerializer"/> path and is not compatible with
     /// Native AOT publishing. Use the overload that accepts a <see cref="JsonTypeInfo{T}"/> for AOT scenarios.
     /// </remarks>
+    [RequiresUnreferencedCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when trimming.")]
+    [RequiresDynamicCode("Uses reflection-based System.Text.Json serialization; use the overload that accepts a JsonTypeInfo<T> when publishing with Native AOT.")]
     protected SubscriberServiceBus(
         IOptions<TOption> options,
         ILogger<SubscriberServiceBus<TEntity, TOption>> logger)
@@ -83,6 +94,9 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         Argument.IsNotNullOrEmpty(_option.QueueName);
 
         _logger = logger;
+
+        var jsonOptions = DefaultJsonSerializers.CreateWeb();
+        _deserialize = body => JsonSerializer.Deserialize<TEntity>(body, jsonOptions);
     }
 
     /// <inheritdoc />
@@ -166,37 +180,68 @@ internal abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServ
         }
     }
 
-    private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs args)
+    private Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs args) =>
+        HandleDeliveryAsync(_channel!, args);
+
+    /// <summary>
+    /// Settles one delivery on <paramref name="channel"/>. Internal so the settlement rules can be tested without a broker.
+    /// </summary>
+    /// <remarks>
+    /// A message that cannot be read or fails validation is rejected at once, because it can never succeed.
+    /// A message whose processing fails is requeued once; if it fails again after the redelivery it is rejected.
+    /// The queue is declared without a dead-letter argument, so rejected messages are dropped unless the broker
+    /// applies a dead-letter policy to the queue.
+    /// </remarks>
+    internal async Task HandleDeliveryAsync(IChannel channel, BasicDeliverEventArgs args)
     {
+        TEntity? data;
         try
         {
-            var body = args.Body.ToArray();
+            data = _deserialize(args.Body.ToArray());
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex, "Message from queue {QueueName} is not valid JSON; rejecting it.", _option.QueueName);
+            await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
+            return;
+        }
 
-            var data = _jsonTypeInfo is not null
-                ? JsonSerializer.Deserialize(body, _jsonTypeInfo)
-                : JsonSerializer.Deserialize<TEntity>(body, DefaultJsonSerializers.Web);
+        if (data is null || !ValidateMessage(data))
+        {
+            _logger.LogWarning("Message validation failed for queue {QueueName}; rejecting it.", _option.QueueName);
+            await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
+            return;
+        }
 
-            if (data is not null && ValidateMessage(data))
+        try
+        {
+            if (await ProcessDataAsync(data).ConfigureAwait(false))
             {
-                if (await ProcessDataAsync(data).ConfigureAwait(false))
-                {
-                    await _channel!.BasicAckAsync(args.DeliveryTag, multiple: false).ConfigureAwait(false);
-                }
-                else
-                {
-                    await _channel!.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
-                }
-            }
-            else
-            {
-                _logger.LogWarning("Message validation failed, dead-lettering message");
-                await _channel!.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
+                await channel.BasicAckAsync(args.DeliveryTag, multiple: false).ConfigureAwait(false);
+                return;
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing RabbitMQ message from queue {QueueName}", _option.QueueName);
-            await _channel!.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
         }
+
+        await RequeueOnceOrRejectAsync(channel, args).ConfigureAwait(false);
+    }
+
+    private async Task RequeueOnceOrRejectAsync(IChannel channel, BasicDeliverEventArgs args)
+    {
+        // The Redelivered flag marks a message that has already failed once, so a poison message cannot loop.
+        if (!args.Redelivered)
+        {
+            _logger.LogWarning("Message from queue {QueueName} was not processed; requeuing it once.", _option.QueueName);
+            await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: true).ConfigureAwait(false);
+            return;
+        }
+
+        _logger.LogError(
+            "Message from queue {QueueName} failed again after a redelivery; rejecting it. It is discarded unless the queue has a dead-letter policy.",
+            _option.QueueName);
+        await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
     }
 }

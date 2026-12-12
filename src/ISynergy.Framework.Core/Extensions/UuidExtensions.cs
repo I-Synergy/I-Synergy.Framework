@@ -6,18 +6,19 @@ namespace ISynergy.Framework.Core.Extensions;
 
 public static class Uuidv7
 {
-    // Time values and sequence counter from the last call
-    private static long _x = 0;
-    private static long _y = 0;
-    private static long _z = 0;
+    // Time tick and sequence counter from the last call
+    private static TimeTick _lastTick;
     private static int _seq = 0;
 
-    // Time values and sequence counter from the last asOfNs call.
+    // Time tick and sequence counter from the last asOfNs call.
     // This ensures real-time operations will stay monotonic.
-    private static long _x_asOf = 0;
-    private static long _y_asOf = 0;
-    private static long _z_asOf = 0;
+    private static TimeTick _lastTickAsOf;
     private static int _seq_asOf = 0;
+
+    /// <summary>
+    /// The timestamp components of a UUID: whole seconds and the two fractional parts.
+    /// </summary>
+    private readonly record struct TimeTick(long X, long Y, long Z);
 
     /// <summary>
     /// The current time in integer nanoseconds, 
@@ -45,7 +46,7 @@ public static class Uuidv7
     /// <returns>
     /// Guid that follows UUID v7 format whose string and integer representations are time-sortable.
     /// </returns>
-    public static Guid NewGuid(long? asOfCurrentTime = null) // NOSONAR
+    public static Guid NewGuid(long? asOfCurrentTime = null)
     {
         /* The time resolution stored here is 24 fractional bits,
          * corresponding to 50ns. This is sufficient for the underlying
@@ -86,9 +87,10 @@ public static class Uuidv7
 
         // Timestamp tick and 14-bit sequence counter: consecutive calls that land on the same tick
         // increment the counter, timestamp changes reset it.
+        var tick = new TimeTick(x, y, z);
         var seq = asOfCurrentTime is not null
-            ? NextSequence(x, y, z, maxSeqValue, ref _x, ref _y, ref _z, ref _seq)
-            : NextSequence(x, y, z, maxSeqValue, ref _x_asOf, ref _y_asOf, ref _z_asOf, ref _seq_asOf);
+            ? NextSequence(tick, maxSeqValue, ref _lastTick, ref _seq)
+            : NextSequence(tick, maxSeqValue, ref _lastTickAsOf, ref _seq_asOf);
 
         // Last 8 bytes of uuid have variant and sequence in first two bytes,
         // then six bytes of randomness.
@@ -131,26 +133,18 @@ public static class Uuidv7
     /// <summary>
     /// Returns the 14-bit sequence counter for this timestamp tick, keeping consecutive UUIDs ordered.
     /// </summary>
-    /// <param name="x">Whole-seconds part of the timestamp.</param>
-    /// <param name="y">First fractional part of the timestamp.</param>
-    /// <param name="z">Second fractional part of the timestamp.</param>
+    /// <param name="tick">The timestamp of the UUID being created.</param>
     /// <param name="maxSeqValue">The maximum value the sequence counter may reach.</param>
-    /// <param name="lastX">The whole-seconds part of the previous call.</param>
-    /// <param name="lastY">The first fractional part of the previous call.</param>
-    /// <param name="lastZ">The second fractional part of the previous call.</param>
+    /// <param name="last">The timestamp of the previous call.</param>
     /// <param name="sequence">The sequence counter of the previous call.</param>
     /// <returns>The sequence value to encode.</returns>
     private static int NextSequence(
-        long x,
-        long y,
-        long z,
+        TimeTick tick,
         int maxSeqValue,
-        ref long lastX,
-        ref long lastY,
-        ref long lastZ,
+        ref TimeTick last,
         ref int sequence)
     {
-        if (x == lastX && y == lastY && z == lastZ)
+        if (tick == last)
         {
             // Shouldn't be possible to call often enough that seq overflows before the next time tick.
             // If that does happen, subsequent uuids with that time tick will be unique (because of the
@@ -161,9 +155,7 @@ public static class Uuidv7
         else
         {
             sequence = 0;
-            lastX = x;
-            lastY = y;
-            lastZ = z;
+            last = tick;
         }
 
         return sequence;

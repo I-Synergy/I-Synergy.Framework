@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		Trim smoke test. This is a console app, not an MSTest project, because the point is to run the
+		library's public surface from a *trimmed* publish: the trimmer removes members that no code
+		references, and reflection over a trimmed member fails at run time even though the analyzer was
+		quiet. `dotnet test` runs on the JIT and cannot observe that.
+
+		Run it with:
+			dotnet run -c Release (project tests/ISynergy.Framework.TrimSmokeTests)
+
+		CI publishes it with PublishTrimmed=true and TrimMode=full and then executes the binary; a
+		non-zero exit code fails the build. Add a check here for every library certified IsAotCompatible.
+	-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net11.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<RootNamespace>ISynergy.Framework.TrimSmokeTests</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Core\ISynergy.Framework.Core.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Mvvm\ISynergy.Framework.Mvvm.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Mathematics\ISynergy.Framework.Mathematics.csproj" />
+	</ItemGroup>
+</Project>

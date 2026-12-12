@@ -5,10 +5,17 @@
 	  <TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
     <PackageId>I-Synergy.Framework.KeyVault</PackageId>
     <Description>Key vault abstractions and options for the I-Synergy Framework.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ISynergy.Framework.Core\ISynergy.Framework.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The OpenBao provider reads the internal backing store of the legacy KeyVaultOptions.Token. -->
+    <InternalsVisibleTo Include="ISynergy.Framework.KeyVault.OpenBao" />
+    <InternalsVisibleTo Include="ISynergy.Framework.KeyVault.OpenBao.Tests" />
   </ItemGroup>
 
 </Project>

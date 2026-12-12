@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EntityFramework.Extensions;
 
@@ -6,6 +7,8 @@ namespace ISynergy.Framework.EntityFramework.Extensions;
 /// Class QueryableExtensionTests.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
+[RequiresDynamicCode("These tests use EF Core DbContext instances and model-builder helpers that are reflection based.")]
 public class QueryableExtensionTests
 {
     /// <summary>

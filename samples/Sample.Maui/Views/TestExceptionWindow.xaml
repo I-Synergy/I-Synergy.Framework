@@ -8,7 +8,12 @@
           x:DataType="viewmodels:TestExceptionViewModel"
           Title="TestExceptionWindow">
 
-    <ContentView ControlTemplate="{StaticResource DefaultDialogTemplate}" MaximumWidthRequest="{OnPlatform WinUI=600, Default=400}">
+    <ContentView ControlTemplate="{StaticResource DefaultDialogTemplate}">
+        <ContentView.MaximumWidthRequest>
+            <OnPlatform x:TypeArguments="x:Double" Default="400">
+                <On Platform="WinUI" Value="600" />
+            </OnPlatform>
+        </ContentView.MaximumWidthRequest>
         <ScrollView>
             <Grid>
                 <Grid.RowDefinitions>

@@ -54,4 +54,14 @@ public class UtmProjectionTests
         UtmProjection utm2 = new();
         Assert.IsNotNull(utm2);
     }
+
+    [TestMethod]
+    public void GetHashCode_SameCoordinateComputedTwice_ReturnsSameHashCode()
+    {
+        var first = (UtmCoordinate)utm.ToEuclidian(Constants.MyHome);
+        var second = (UtmCoordinate)utm.ToEuclidian(Constants.MyHome);
+
+        Assert.IsTrue(first.Equals(second));
+        Assert.AreEqual(first.GetHashCode(), second.GetHashCode());
+    }
 }

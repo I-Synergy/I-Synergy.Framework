@@ -4,10 +4,10 @@ namespace ISynergy.Framework.Core.Data.TestClasses;
 
 /// <summary>
 /// Class ProductGroup.
-/// Implements the <see cref="ObservableValidatedClass" />
+/// Implements the <see cref="ObservableClass" />
 /// </summary>
-/// <seealso cref="ObservableValidatedClass" />
-public class ProductGroup : ObservableValidatedClass
+/// <seealso cref="ObservableClass" />
+public class ProductGroup : ObservableClass
 {
     /// <summary>
     /// Gets or sets the GroupId property value.

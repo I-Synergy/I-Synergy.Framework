@@ -6,7 +6,7 @@ namespace ISynergy.Framework.UI.Windows;
 /// <summary>
 /// Interaction logic for SelectionWindow.xaml
 /// </summary>
-public partial class SingleSelectionWindow : ISingleSelectionWindow // NOSONAR - Dispose is implemented by the framework Window base class
+public partial class SingleSelectionWindow : ISynergy.Framework.UI.Controls.Window, ISingleSelectionWindow
 {
     public SingleSelectionWindow()
     {

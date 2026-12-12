@@ -29,7 +29,7 @@ internal class Program
                 .AddLogging()
                 .AddOptions();
 
-            services.AddAzureMessageBusSubscribeIntegration<TestDataModel>(config);
+            services.AddAzureMessageBusSubscribeIntegration<TestDataModel, TestDataModelSubscriber>(config, SubscriberJsonContext.Default.TestDataModel);
             services.TryAddScoped<Startup>();
 
             var serviceProvider = services.BuildServiceProvider();

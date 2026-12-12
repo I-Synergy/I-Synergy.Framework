@@ -1,8 +1,11 @@
 using ISynergy.Framework.EntityFramework.Extensions;
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.EntityFramework.Fixtures;
 
+[RequiresUnreferencedCode("The model-builder helpers that the fixture applies are reflection based.")]
+[RequiresDynamicCode("The model-builder helpers that the fixture applies are reflection based.")]
 internal class TestDataContextWithSoftDeleteFilter : TestDataContext
 {
     public TestDataContextWithSoftDeleteFilter(DbContextOptions<TestDataContext> options)

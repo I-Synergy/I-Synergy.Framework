@@ -53,13 +53,20 @@ public class BladeService : BaseBladeService
 
         PrepareOwnerForBlade(owner, bladeVm);
 
-        // Wait for the view to finish loading.
-        var loadTask = MonitorViewLoadAsync(view);
+        var ticket = BeginViewOpen(view);
 
+        // Wait for the view to finish loading. The blade may be closed, or the view reopened, while it waits.
+        await MonitorViewLoadAsync(view);
+
+        if (!IsCurrentBladeOpen(view, bladeVm, ticket))
+            return;
+
+        // Only a blade that is still open is initialized, notified and shown.
         if (!bladeVm.IsInitialized)
             await bladeVm.InitializeAsync();
 
-        await loadTask;
+        if (!IsCurrentBladeOpen(view, bladeVm, ticket))
+            return;
 
         SafeOnNavigatedTo(bladeVm);
 
@@ -68,7 +75,7 @@ public class BladeService : BaseBladeService
         // Overlay pane on tablet/desktop when a pane host is present in the current page.
         if (DeviceInfo.Idiom != DeviceIdiom.Phone && hostAttached)
         {
-            AddBladeToOwner(owner, view);
+            ShowBlade(owner, bladeVm, view);
             return;
         }
 
@@ -79,7 +86,7 @@ public class BladeService : BaseBladeService
                 "Blade '{ViewModelType}' view '{ViewType}' is not a Page; falling back to the overlay pane host.",
                 bladeVm.GetType().Name, view.GetType().Name);
 
-            AddBladeToOwner(owner, view);
+            ShowBlade(owner, bladeVm, view);
             return;
         }
 
@@ -91,7 +98,7 @@ public class BladeService : BaseBladeService
                 "No root page is available to present blade '{ViewModelType}' modally; falling back to the overlay pane host.",
                 bladeVm.GetType().Name);
 
-            AddBladeToOwner(owner, view);
+            ShowBlade(owner, bladeVm, view);
             return;
         }
 
@@ -104,6 +111,11 @@ public class BladeService : BaseBladeService
             // This handler is intentionally not detached: the blade VM belongs to a DI scope that is
             // disposed when the blade closes, so the subscription is collected together with it.
             bladeVm.Closed += (_, _) => _ = PopModalAsync(rootPage, page);
+            MarkBladeShown(bladeVm);
+
+            // The blade was closed while the page was being pushed, before the handler above existed.
+            if (IsBladeClosed(bladeVm))
+                await PopModalAsync(rootPage, page);
         }
         catch (Exception ex)
         {
@@ -112,7 +124,7 @@ public class BladeService : BaseBladeService
                 "Failed to present blade '{ViewModelType}' modally; falling back to the overlay pane host.",
                 bladeVm.GetType().Name);
 
-            AddBladeToOwner(owner, view);
+            ShowBlade(owner, bladeVm, view);
         }
     }
 

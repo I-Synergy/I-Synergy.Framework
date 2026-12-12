@@ -19,7 +19,7 @@ public class ZeroDoubleToVisibilityConverter : IValueConverter
     /// <returns>System.Object.</returns>
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is double doubleValue && doubleValue == 0d) // NOSONAR
+        if (value is double doubleValue && doubleValue.Equals(0d))
         {
             return true;
         }
@@ -59,7 +59,7 @@ public class DoubleToVisibilityConverter : IValueConverter
     /// <returns>System.Object.</returns>
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        if (value is double doubleValue && doubleValue != 0) // NOSONAR
+        if (value is double doubleValue && !doubleValue.Equals(0d))
         {
             return true;
         }

@@ -9,6 +9,7 @@ using ISynergy.Framework.Globalization.Services;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.UI.Abstractions.Providers;
 using ISynergy.Framework.UI.Abstractions.Services;
+using CommunityToolkit.Maui;
 using ISynergy.Framework.UI.Options;
 using ISynergy.Framework.UI.Providers;
 using ISynergy.Framework.UI.Services;
@@ -52,40 +53,147 @@ public static class MauiAppBuilderExtensions
     }
 
     /// <summary>
-    /// Returns an instance of the <see cref="IServiceCollection"/> and configures all services.
+    /// Registers the framework services shared by every application. Follow it with
+    /// <see cref="UseContext{TContext}"/>, <see cref="UseCommonServices{TCommonServices}"/>,
+    /// <see cref="UseExceptionHandler{TExceptionHandlerService}"/> and <see cref="UseSettings{TSettingsService}"/>,
+    /// and finish with <see cref="RegisterTypes(MauiAppBuilder, Action{MauiAppBuilder})"/>.
     /// </summary>
     /// <typeparam name="TApplication">The MAUI application type.</typeparam>
-    /// <typeparam name="TContext">The application context type.</typeparam>
-    /// <typeparam name="TCommonServices">The common services type.</typeparam>
-    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
-    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
     /// <typeparam name="TResource">The resource type for localization.</typeparam>
+    /// <param name="appBuilder">The MAUI app builder.</param>
+    /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
+    public static MauiAppBuilder ConfigureServices<TApplication, TResource>(this MauiAppBuilder appBuilder)
+        where TApplication : class, Microsoft.Maui.IApplication
+        where TResource : class
+    {
+        AddFrameworkServices<TApplication, TResource>(appBuilder);
+
+#if WINDOWS
+        // WinUI needs a focus-visual and cursor pass on the shell controls that MAUI cannot express;
+        // registering it here keeps that platform detail out of the applications.
+        ISynergy.Framework.UI.Maui.Platforms.Windows.Extensions.ShellChromeStyler.Register();
+#endif
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the application context as <typeparamref name="TContext"/> and <see cref="IContext"/>.
+    /// </summary>
+    /// <typeparam name="TContext">The application context type.</typeparam>
+    /// <param name="appBuilder">The MAUI app builder.</param>
+    /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
+    public static MauiAppBuilder UseContext<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext>(this MauiAppBuilder appBuilder)
+        where TContext : class, IContext
+    {
+        appBuilder.Services.TryAddSingleton<TContext>();
+        appBuilder.Services.TryAddSingleton<IContext>(s => s.GetRequiredService<TContext>());
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the common services as <typeparamref name="TCommonServices"/> and <see cref="ICommonServices"/>.
+    /// </summary>
+    /// <typeparam name="TCommonServices">The common services type.</typeparam>
+    /// <param name="appBuilder">The MAUI app builder.</param>
+    /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
+    public static MauiAppBuilder UseCommonServices<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices>(this MauiAppBuilder appBuilder)
+        where TCommonServices : class, ICommonServices
+    {
+        appBuilder.Services.TryAddSingleton<TCommonServices>();
+        appBuilder.Services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the exception handler service.
+    /// </summary>
+    /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
+    /// <param name="appBuilder">The MAUI app builder.</param>
+    /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
+    public static MauiAppBuilder UseExceptionHandler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService>(this MauiAppBuilder appBuilder)
+        where TExceptionHandlerService : class, IExceptionHandlerService
+    {
+        appBuilder.Services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the settings service together with its local, roaming and global settings.
+    /// </summary>
+    /// <typeparam name="TSettingsService">The settings service type.</typeparam>
+    /// <param name="appBuilder">The MAUI app builder.</param>
+    /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
+    public static MauiAppBuilder UseSettings<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService>(this MauiAppBuilder appBuilder)
+        where TSettingsService : class, ISettingsService
+    {
+        appBuilder.Services.TryAddSingleton<ISettingsService, TSettingsService>();
+        appBuilder.Services.TryAddSingleton<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
+        appBuilder.Services.TryAddSingleton<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
+        appBuilder.Services.TryAddSingleton<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the framework's own views, windows and view models, then invokes <paramref name="action"/>.
+    /// </summary>
+    /// <param name="appBuilder">The MAUI app builder.</param>
+    /// <param name="action">Additional service configuration action.</param>
+    /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
+    /// <remarks>
+    /// Trim- and AOT-safe: nothing is discovered by scanning. Register views, windows and view models explicitly in
+    /// <paramref name="action"/> with <c>RegisterView</c>, <c>RegisterWindow</c> and <c>RegisterViewModel</c>.
+    /// </remarks>
+    public static MauiAppBuilder RegisterTypes(
+        this MauiAppBuilder appBuilder,
+        Action<MauiAppBuilder> action)
+    {
+        appBuilder.Services.RegisterHeadFrameworkTypes();
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Scans <paramref name="assembly"/> for views, windows and view models, then invokes <paramref name="action"/>.
+    /// </summary>
     /// <param name="appBuilder">The MAUI app builder.</param>
     /// <param name="action">Additional service configuration action.</param>
     /// <param name="assembly">The assembly to scan for ViewModels and Views.</param>
     /// <param name="assemblyFilter">A filter function for assembly names.</param>
     /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
-    [UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-        Justification = "View, ViewModel and Window types are rooted by the application XAML compilation and direct references; RegisterAssemblies only rediscovers types the application already preserves. typeof(TResource) is statically known, so its ResourceManager is preserved at compile time.")]
-#pragma warning disable S2436 // Public DI composition-root extension method: the generic arity is fixed by the public API surface it configures.
-    public static MauiAppBuilder ConfigureServices<
-        TApplication,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TContext,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService,
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TSettingsService,
-        TResource>(
+    [RequiresUnreferencedCode("Scans loaded assemblies for IView/IWindow/IViewModel implementors; not trim-compatible. Use the overload without assembly scanning when trimming.")]
+    public static MauiAppBuilder RegisterTypes(
         this MauiAppBuilder appBuilder,
         Action<MauiAppBuilder> action,
         Assembly assembly,
         Func<AssemblyName, bool> assemblyFilter)
+    {
+        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
+
+        action.Invoke(appBuilder);
+
+        return appBuilder;
+    }
+
+    /// <summary>
+    /// Registers the views, windows and view models that assembly scanning would find in the framework's own
+    /// assemblies, so the built-in dialogs and selection views work without scanning.
+    /// </summary>
+    internal static void RegisterHeadFrameworkTypes(this IServiceCollection services)
+    {
+        services.RegisterFrameworkViewModels();
+        services.RegisterView(typeof(SingleSelectionView));
+        services.RegisterView(typeof(MultipleSelectionView));
+        services.RegisterWindow(typeof(Windows.MultipleSelectionWindow));
+        services.RegisterWindow(typeof(Windows.NoteWindow));
+        services.RegisterWindow(typeof(Windows.SingleSelectionWindow));
+    }
+
+    private static void AddFrameworkServices<TApplication, TResource>(MauiAppBuilder appBuilder)
         where TApplication : class, Microsoft.Maui.IApplication
-        where TContext : class, IContext
-        where TCommonServices : class, ICommonServices
-        where TExceptionHandlerService : class, IExceptionHandlerService
-        where TSettingsService : class, ISettingsService
         where TResource : class
-#pragma warning restore S2436
     {
         appBuilder.Services.AddOptions();
 
@@ -128,18 +236,6 @@ public static class MauiAppBuilderExtensions
         appBuilder.Services.TryAddSingleton<IPreferences>(s => Preferences.Default);
         appBuilder.Services.TryAddSingleton<IMigrationService, MigrationService>();
 
-        appBuilder.Services.TryAddSingleton<TContext>();
-        appBuilder.Services.TryAddSingleton<IContext>(s => s.GetRequiredService<TContext>());
-
-        appBuilder.Services.TryAddSingleton<TCommonServices>();
-        appBuilder.Services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
-
-        appBuilder.Services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
-
-        appBuilder.Services.TryAddSingleton<ISettingsService, TSettingsService>();
-        appBuilder.Services.TryAddSingleton<ILocalSettings>((s) => s.GetRequiredService<ISettingsService>().LocalSettings);
-        appBuilder.Services.TryAddSingleton<IRoamingSettings>((s) => s.GetRequiredService<ISettingsService>().RoamingSettings);
-        appBuilder.Services.TryAddSingleton<IGlobalSettings>((s) => s.GetRequiredService<ISettingsService>().GlobalSettings);
         appBuilder.Services.TryAddSingleton<IAuthenticationProvider, AuthenticationProvider>();
 
         appBuilder.Services.TryAddSingleton<ITokenStorageService, TokenStorageService>();
@@ -155,18 +251,6 @@ public static class MauiAppBuilderExtensions
         appBuilder.Services.TryAddSingleton<IThemeService, ThemeService>();
         appBuilder.Services.TryAddSingleton<IClipboardService, ClipboardService>();
         appBuilder.Services.TryAddSingleton<IFileService<FileResult>, FileService>();
-
-        appBuilder.Services.RegisterAssemblies(assembly, assemblyFilter);
-
-#if WINDOWS
-        // WinUI needs a focus-visual and cursor pass on the shell controls that MAUI cannot express;
-        // registering it here keeps that platform detail out of the applications.
-        ISynergy.Framework.UI.Maui.Platforms.Windows.Extensions.ShellChromeStyler.Register();
-#endif
-
-        action.Invoke(appBuilder);
-
-        return appBuilder;
     }
 
     /// <summary>
@@ -176,21 +260,31 @@ public static class MauiAppBuilderExtensions
     /// Every supported head uses Microsoft.Maui.Controls' own hosting (<c>UseMauiApp</c>); the wrapper
     /// keeps hosting out of the application's startup code, so consumers do not depend on the MAUI
     /// hosting entry point directly.
+    /// <para>
+    /// The wrapper also registers the CommunityToolkit MediaElement handlers (<c>UseMauiCommunityToolkitMediaElement</c>),
+    /// because the framework's <c>LoadingView</c> renders a <c>MediaElement</c> for the splash video. Applications must
+    /// not call <c>UseMauiCommunityToolkitMediaElement</c> themselves. On Android the registration is skipped below API 26,
+    /// the minimum the toolkit supports; the splash video is then not rendered there.
+    /// </para>
     /// </remarks>
     /// <typeparam name="TApplication">The MAUI application type.</typeparam>
     /// <param name="appBuilder">The MAUI app builder.</param>
     /// <returns>The configured <see cref="MauiAppBuilder"/>.</returns>
-    public static MauiAppBuilder UseMauiAppForCurrentHead<TApplication>(this MauiAppBuilder appBuilder)
+    public static MauiAppBuilder UseMauiAppForCurrentHead<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TApplication>(this MauiAppBuilder appBuilder)
         where TApplication : class, IApplication
     {
-        // MCTME001 (CommunityToolkit.Maui) expects UseMauiApp<T>() in the application's own chain; it
-        // cannot see through this wrapper, so the diagnostic is suppressed here instead of pushing the
-        // hosting call back into every application.
-#pragma warning disable MCTME001
-        appBuilder.UseMauiApp<TApplication>();
-#pragma warning restore MCTME001
+        var mauiAppBuilder = appBuilder.UseMauiApp<TApplication>();
 
-        return appBuilder;
+#if ANDROID
+        // UseMauiCommunityToolkitMediaElement is only supported on Android 26.0+ (CA1416).
+        if (OperatingSystem.IsAndroidVersionAtLeast(26))
+            mauiAppBuilder = mauiAppBuilder.UseMauiCommunityToolkitMediaElement(false);
+#else
+        // Every other supported head meets the API's minimum OS version.
+        mauiAppBuilder = mauiAppBuilder.UseMauiCommunityToolkitMediaElement(false);
+#endif
+
+        return mauiAppBuilder;
     }
 
     /// <summary>

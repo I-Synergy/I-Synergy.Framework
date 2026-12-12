@@ -1,3 +1,4 @@
+using ISynergy.Framework.Mvvm.Extensions;
 using ISynergy.Framework.Core.Constants;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Mvvm.Abstractions;
@@ -137,6 +138,8 @@ public static class ReflectionExtensions
     public static void RegisterWindow(this IServiceCollection services,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces | DynamicallyAccessedMemberTypes.PublicConstructors)] Type window)
     {
+        ViewModelExtensions.RegisterViewType(window);
+
         var abstraction = FindAbstraction(window, typeof(IWindow), nameof(IWindow));
 
         services.Register(window, abstraction);
@@ -162,6 +165,8 @@ public static class ReflectionExtensions
     public static void RegisterView(this IServiceCollection services,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces | DynamicallyAccessedMemberTypes.PublicConstructors)] Type view)
     {
+        ViewModelExtensions.RegisterViewType(view);
+
         var abstraction = FindAbstraction(view, typeof(IView), nameof(IView));
 
         services.Register(view, abstraction);
@@ -192,6 +197,13 @@ public static class ReflectionExtensions
         if (abstraction is not null)
             services.TryAddScoped(abstraction, viewmodel);
 
+        // The abstraction named after the type (IShellViewModel for ShellViewModel) is what callers resolve, but
+        // FindAbstraction can return another view model interface first (IDialogViewModel), so register it too.
+        var namedAbstraction = FindNamedAbstraction(viewmodel);
+
+        if (namedAbstraction is not null)
+            services.TryAddScoped(namedAbstraction, viewmodel);
+
         services.TryAddScoped(viewmodel);
     }
 
@@ -210,16 +222,23 @@ public static class ReflectionExtensions
         if (abstraction is not null)
             services.TryAdd(new ServiceDescriptor(abstraction, viewmodel, lifetime));
 
+        var namedAbstraction = FindNamedAbstraction(viewmodel);
+
+        if (namedAbstraction is not null)
+            services.TryAdd(new ServiceDescriptor(namedAbstraction, viewmodel, lifetime));
+
         services.TryAdd(new ServiceDescriptor(viewmodel, viewmodel, lifetime));
     }
 
-    [UnconditionalSuppressMessage("Trimming", "IL2070:UnrecognizedReflectionPattern",
-        Justification = "Interface types returned by GetInterfaces() are preserved together with the implementing type, and the marker interfaces (IView/IWindow/IViewModel) are statically referenced here, so their interface hierarchies survive trimming.")]
+    private static Type? FindNamedAbstraction(
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type type) =>
+        Array.Find(type.GetInterfaces(), q => q.Name == $"I{type.Name}" && typeof(IViewModel).IsAssignableFrom(q));
+
     private static Type? FindAbstraction(
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces)] Type type,
         Type marker,
         string markerName) =>
-        Array.Find(type.GetInterfaces(), q => q.GetInterfaces().Contains(marker) && !q.Name.StartsWith(markerName));
+        Array.Find(type.GetInterfaces(), q => q != marker && marker.IsAssignableFrom(q) && !q.Name.StartsWith(markerName));
 
     private static void Register(
         this IServiceCollection services,

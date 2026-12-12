@@ -5,7 +5,6 @@ using System.Collections.ObjectModel;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
 
-#pragma warning disable S2692 // IndexOf > 0 is intentional: index 0 means first position, which cannot move up
 
 namespace ISynergy.Framework.Core.Extensions;
 
@@ -60,7 +59,7 @@ public static class CollectionExtensions
     public static bool CanMoveItemUp(this IList list, object? item)
     {
         Argument.IsNotNull(list);
-        return item is not null && list.Count > 1 && list.IndexOf(item) > 0; // NOSONAR - intentional: index 0 = first position, cannot move up
+        return item is not null && list.Count > 1 && list.IndexOf(item) is not (-1 or 0); // index 0 is the first position and cannot move up
     }
 
     /// <summary>
@@ -201,7 +200,7 @@ public static class CollectionExtensions
     /// Removes the first entry from the list. Does nothing if the list is empty.
     /// </summary>
     /// <param name="list">The list.</param>
-    public static void RemoveFirst(this IList list) // NOSONAR
+    public static void RemoveFirst(this IList list)
     {
         Argument.IsNotNull(list);
 
@@ -254,6 +253,8 @@ public static class CollectionExtensions
     /// <param name="collection">The collection.</param>
     /// <param name="elementType">Type of the array elements.</param>
     /// <returns>An array containing the collection items.</returns>
+    [RequiresDynamicCode("Creates an array of a runtime element type; the type is not known at compile time.")]
+    [RequiresUnreferencedCode("Creates an array of a runtime element type; the element type's members may be trimmed.")]
     public static Array ToArray(this IEnumerable? collection, Type elementType)
     {
         Argument.IsNotNull(elementType);
@@ -349,7 +350,8 @@ public static class CollectionExtensions
     /// <param name="collection">The collection to convert.</param>
     /// <param name="tableName">The name for the DataTable.</param>
     /// <returns>A DataTable representation of the collection.</returns>
-    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T>(this ICollection<T> collection, string tableName) =>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
+    public static DataTable ToDataTable<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] T>(this ICollection<T> collection, string tableName) =>
         collection.ToDataTableBase<T>(tableName);
 
     /// <summary>
@@ -359,6 +361,7 @@ public static class CollectionExtensions
     /// <param name="type">The type of items in the collection.</param>
     /// <param name="tableName">The name for the DataTable.</param>
     /// <returns>A DataTable representation of the collection.</returns>
-    public static DataTable ToDataTable(this ICollection collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] Type type, string tableName) =>
+    [RequiresUnreferencedCode("Column types come from the public properties of the item type; DataColumnCollection.Add requires their public members to be preserved. Not trim-compatible.")]
+    public static DataTable ToDataTable(this ICollection collection, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties | DynamicallyAccessedMemberTypes.PublicFields)] Type type, string tableName) =>
         collection.ToDataTableBase(tableName, type);
 }

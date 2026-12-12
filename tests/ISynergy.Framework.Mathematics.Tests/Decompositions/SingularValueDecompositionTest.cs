@@ -130,9 +130,7 @@ public class SingularValueDecompositionTest
             { -0.744788648803490, -0.381169081397574,  },
         };
 
-#pragma warning disable CS0618 // Type or member is obsolete
         double[,] matrix = target.RightSingularVectors.Get(0, 4, 0, 2);
-#pragma warning restore CS0618 // Type or member is obsolete
 
         // V can be different, but for the economy SVD it is often equal
         Assert.IsTrue(

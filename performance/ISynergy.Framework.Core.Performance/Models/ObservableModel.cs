@@ -2,7 +2,7 @@ using ISynergy.Framework.Core.Base;
 
 namespace ISynergy.Framework.Core.Performance.Models;
 
-public class ObservableModel : ObservableValidatedClass
+public class ObservableModel : ObservableClass
 {
     /// <summary>
     /// Gets or sets the Id property value.

@@ -1,4 +1,3 @@
-#pragma warning disable CA1861 // expected values in assertions stay inline
 using ISynergy.Framework.Mathematics.Common;
 using ISynergy.Framework.Mathematics.Comparers;
 using ISynergy.Framework.Mathematics.Matrices;
@@ -10,6 +9,12 @@ using ISynergy.Framework.Mathematics.Abstractions;
 namespace ISynergy.Framework.Mathematics.Tests;
 public partial class MatrixTest
 {
+    private static readonly int[] SelectionExpectedI_1_2_6_8 = new[] { 1, 2, 6, 8 };
+    private static readonly int[] SelectionExpectedI_2_6 = new[] { 2, 6 };
+    private static readonly int[] SelectionExpectedI_2_7_3_5 = new[] { 2, 7, 3, 5 };
+    private static readonly int[] SelectionExpectedI_3_5_4 = new[] { 3, 5, 4 };
+    private static readonly int[] SelectionExpectedI_4 = new[] { 4 };
+    private static readonly int[] SelectionExpectedI_7_3 = new[] { 7, 3 };
 
     [TestMethod]
     public void partition_success()
@@ -29,9 +34,7 @@ public partial class MatrixTest
         Assert.IsTrue(a.IsEqual([0, 1, 2, 3, 4, 5, 6, 7]));
 
         a = [2, 7, 3, 4, 5, 6, 1, 8];
-#pragma warning disable CS0618 // Type or member is obsolete
         double expected = (int)Measures.Median(a.Get(4, 8));
-#pragma warning restore CS0618 // Type or member is obsolete
         int actual = Sort.Partition(a, 4, 7);
         Assert.AreEqual(expected, actual);
         //Assert.IsTrue(a.IsEqual(new[] { 2, 7, 3, 4, 5, 1, 6, 8 }));
@@ -474,10 +477,10 @@ public partial class MatrixTest
     {
         int[] a = [2, 7, 3, 5, 4];
 
-        Assert.AreSequenceEqual(new[] { 7, 3 }, a.Get(1, 3));
-        Assert.AreSequenceEqual(new[] { 4 }, a.Get(-1, 0));
-        Assert.AreSequenceEqual(new[] { 3, 5, 4 }, a.Get(-3, 0));
-        Assert.AreSequenceEqual(new[] { 2, 7, 3, 5 }, a.Get(0, -1));
+        Assert.AreSequenceEqual(SelectionExpectedI_7_3, a.Get(1, 3));
+        Assert.AreSequenceEqual(SelectionExpectedI_4, a.Get(-1, 0));
+        Assert.AreSequenceEqual(SelectionExpectedI_3_5_4, a.Get(-3, 0));
+        Assert.AreSequenceEqual(SelectionExpectedI_2_7_3_5, a.Get(0, -1));
     }
 
     [TestMethod]
@@ -517,18 +520,16 @@ public partial class MatrixTest
         int[][] actual;
 
         actual = a.Get(0, 2, 1, 3);
-        Assert.IsTrue(new[] {
-            [7, 3],
-                                new[] { 2, 6 } }.IsEqual(actual));
+        Assert.IsTrue(new[] { SelectionExpectedI_7_3, SelectionExpectedI_2_6 }.IsEqual(actual));
 
         actual = a.Get(0, -1, -1, 0);
-        Assert.IsTrue(new[] { new[] { 4 } }.IsEqual(actual));
+        Assert.IsTrue(new[] { SelectionExpectedI_4 }.IsEqual(actual));
 
         actual = a.Get(0, 1, -3, 0);
-        Assert.IsTrue(new[] { new[] { 3, 5, 4 } }.IsEqual(actual));
+        Assert.IsTrue(new[] { SelectionExpectedI_3_5_4 }.IsEqual(actual));
 
         actual = a.Get(-1, 0, 0, -1);
-        Assert.IsTrue(new[] { new[] { 1, 2, 6, 8 } }.IsEqual(actual));
+        Assert.IsTrue(new[] { SelectionExpectedI_1_2_6_8 }.IsEqual(actual));
     }
 
     [TestMethod]

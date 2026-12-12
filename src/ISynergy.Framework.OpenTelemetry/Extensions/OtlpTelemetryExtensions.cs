@@ -37,34 +37,19 @@ public static class OtlpTelemetryExtensions
         var section = telemetryBuilder.Configuration.GetSection(TelemetryConstants.TelemetrySection);
         var options = new OtlpExporterOptions();
 
-        if (Uri.TryCreate(section[nameof(OtlpExporterOptions.Endpoint)], UriKind.Absolute, out var endpoint))
-            options.Endpoint = endpoint;
-        if (section[nameof(OtlpExporterOptions.Headers)] is { Length: > 0 } headers)
-            options.Headers = headers;
-        if (int.TryParse(section[nameof(OtlpExporterOptions.TimeoutMilliseconds)], out var timeoutMilliseconds))
-            options.TimeoutMilliseconds = timeoutMilliseconds;
-        if (Enum.TryParse<OtlpExportProtocol>(section[nameof(OtlpExporterOptions.Protocol)], ignoreCase: true, out var protocol))
-            options.Protocol = protocol;
-        if (Enum.TryParse<ExportProcessorType>(section[nameof(OtlpExporterOptions.ExportProcessorType)], ignoreCase: true, out var exportProcessorType))
-            options.ExportProcessorType = exportProcessorType;
-
-        var batchSection = section.GetSection(nameof(OtlpExporterOptions.BatchExportProcessorOptions));
-        if (batchSection.Exists())
-        {
-            var batch = options.BatchExportProcessorOptions;
-            if (int.TryParse(batchSection[nameof(batch.MaxQueueSize)], out var maxQueueSize)) batch.MaxQueueSize = maxQueueSize;
-            if (int.TryParse(batchSection[nameof(batch.ScheduledDelayMilliseconds)], out var scheduledDelay)) batch.ScheduledDelayMilliseconds = scheduledDelay;
-            if (int.TryParse(batchSection[nameof(batch.ExporterTimeoutMilliseconds)], out var exporterTimeout)) batch.ExporterTimeoutMilliseconds = exporterTimeout;
-            if (int.TryParse(batchSection[nameof(batch.MaxExportBatchSize)], out var maxExportBatchSize)) batch.MaxExportBatchSize = maxExportBatchSize;
-        }
+        ReadOptions(section, options);
+        ReadBatchOptions(section, options);
 
         telemetryExporterOptions?.Invoke(options);
 
-        if (string.IsNullOrWhiteSpace(options.Endpoint?.ToString()))
-        {
-            System.Diagnostics.Debug.WriteLine("OTLP endpoint is not configured. Skipping OTLP exporter registration.");
+        // No endpoint means OTLP is not used: the exporter is not registered.
+        if (options.Endpoint is null)
             return telemetryBuilder;
-        }
+
+        // A value that is not an absolute http or https URI (for example "localhost:4317") is accepted by the
+        // URI parser as a different scheme and fails only at export. Reject it here, where the configuration is read.
+        if (!options.Endpoint.IsAbsoluteUri || (options.Endpoint.Scheme != Uri.UriSchemeHttp && options.Endpoint.Scheme != Uri.UriSchemeHttps))
+            throw InvalidEndpoint();
 
         telemetryBuilder
             .OpenTelemetryBuilder
@@ -77,6 +62,60 @@ public static class OtlpTelemetryExtensions
 
         return telemetryBuilder;
     }
+
+    /// <summary>
+    /// Reads the exporter settings that are not batch settings from configuration.
+    /// </summary>
+    /// <param name="section">The telemetry configuration section.</param>
+    /// <param name="options">The options to fill.</param>
+    private static void ReadOptions(IConfigurationSection section, OtlpExporterOptions options)
+    {
+        if (section[nameof(OtlpExporterOptions.Endpoint)] is { Length: > 0 } endpointValue)
+            options.Endpoint = ParseEndpoint(endpointValue);
+        if (section[nameof(OtlpExporterOptions.Headers)] is { Length: > 0 } headers)
+            options.Headers = headers;
+        if (int.TryParse(section[nameof(OtlpExporterOptions.TimeoutMilliseconds)], out var timeoutMilliseconds))
+            options.TimeoutMilliseconds = timeoutMilliseconds;
+        if (Enum.TryParse<OtlpExportProtocol>(section[nameof(OtlpExporterOptions.Protocol)], ignoreCase: true, out var protocol))
+            options.Protocol = protocol;
+        if (Enum.TryParse<ExportProcessorType>(section[nameof(OtlpExporterOptions.ExportProcessorType)], ignoreCase: true, out var exportProcessorType))
+            options.ExportProcessorType = exportProcessorType;
+    }
+
+    /// <summary>
+    /// Reads the batch export processor settings from configuration, when the section exists.
+    /// </summary>
+    /// <param name="section">The telemetry configuration section.</param>
+    /// <param name="options">The options to fill.</param>
+    private static void ReadBatchOptions(IConfigurationSection section, OtlpExporterOptions options)
+    {
+        var batchSection = section.GetSection(nameof(OtlpExporterOptions.BatchExportProcessorOptions));
+        if (!batchSection.Exists())
+            return;
+
+        var batch = options.BatchExportProcessorOptions;
+        if (int.TryParse(batchSection[nameof(batch.MaxQueueSize)], out var maxQueueSize)) batch.MaxQueueSize = maxQueueSize;
+        if (int.TryParse(batchSection[nameof(batch.ScheduledDelayMilliseconds)], out var scheduledDelay)) batch.ScheduledDelayMilliseconds = scheduledDelay;
+        if (int.TryParse(batchSection[nameof(batch.ExporterTimeoutMilliseconds)], out var exporterTimeout)) batch.ExporterTimeoutMilliseconds = exporterTimeout;
+        if (int.TryParse(batchSection[nameof(batch.MaxExportBatchSize)], out var maxExportBatchSize)) batch.MaxExportBatchSize = maxExportBatchSize;
+    }
+
+    /// <summary>
+    /// Parses the configured endpoint.
+    /// </summary>
+    /// <param name="endpointValue">The configured endpoint value.</param>
+    /// <returns>The absolute endpoint URI.</returns>
+    /// <exception cref="InvalidOperationException">The value is not an absolute URI.</exception>
+    private static Uri ParseEndpoint(string endpointValue)
+    {
+        if (!Uri.TryCreate(endpointValue, UriKind.Absolute, out var endpoint))
+            throw InvalidEndpoint();
+
+        return endpoint;
+    }
+
+    private static InvalidOperationException InvalidEndpoint() =>
+        new($"{TelemetryConstants.TelemetrySection}:{nameof(OtlpExporterOptions.Endpoint)} must be an absolute http or https URI, for example http://localhost:4317.");
 
     /// <summary>
     /// Copies all public settable properties from <paramref name="source"/> to <paramref name="target"/>.

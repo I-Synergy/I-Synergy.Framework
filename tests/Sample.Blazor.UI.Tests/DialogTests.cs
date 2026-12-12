@@ -1,4 +1,3 @@
-#pragma warning disable SYSLIB1045 // test-local regexes do not benefit from source generation
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -14,7 +13,7 @@ namespace Sample.Blazor.UI.Tests;
 /// binding an input and cancelling all work in a live Blazor Server circuit.
 /// </summary>
 [TestClass]
-public class DialogTests : SamplePageTest
+public partial class DialogTests : SamplePageTest
 {
     private const string DialogTitle = "Open Sample Dialog";
     private const string TypedText = "Migrated dialog text";
@@ -109,7 +108,7 @@ public class DialogTests : SamplePageTest
         await Expect(title).ToContainTextAsync(DialogTitle);
 
         var text = await title.InnerTextAsync();
-        var normalized = Regex.Replace(text, @"\s+", " ").Trim();
+        var normalized = WhitespaceRegex().Replace(text, " ").Trim();
         var headerDom = await title.EvaluateAsync<string>("t => t.innerHTML");
         Log($"dialog title slot text: '{normalized}' (raw: '{text.Replace(Environment.NewLine, "\\n")}')");
         Log($"dialog header dom: {headerDom}");
@@ -153,7 +152,7 @@ public class DialogTests : SamplePageTest
         var measurements = await Page.Locator(SampleDom.Dialog).EvaluateAsync<string>(DialogPanelMetricsScript);
         Log($"dialog panel measurements: {measurements}");
 
-        var state = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(measurements);
+        var state = System.Text.Json.JsonSerializer.Deserialize(measurements, BrowserJsonContext.Default.JsonElement);
         Assert.IsFalse(
             state.TryGetProperty("error", out var probeError),
             $"The dialog panel could not be measured: {probeError}. Measurements: {measurements}");
@@ -331,4 +330,6 @@ public class DialogTests : SamplePageTest
         }
         """;
 
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRegex();
 }

@@ -1,5 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace ISynergy.Framework.Core.Abstractions.Base;
 
+/// <summary>
+/// Interface IObservableClass. Implementations keep their public properties: validation, identity and value
+/// comparison read them through this type, so the trimmer must not remove them.
+/// </summary>
+[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)]
 public interface IObservableClass : IBindable, IDisposable, IAsyncDisposable
 {
     /// <summary>

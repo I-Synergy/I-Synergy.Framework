@@ -647,3 +647,7 @@ Using Microsoft.Xaml.Behaviors.Wpf:
 ## Support
 
 For issues, questions, or contributions, please visit the [GitHub repository](https://github.com/I-Synergy/I-Synergy.Framework).
+
+## Trimming
+
+- `WpfAppBuilderExtensions.ConfigureServices` with an assembly scan (`RegisterAssemblies`) carries `RequiresUnreferencedCode`: views, windows and view models are only found if the application still references them. Register them explicitly (`RegisterView`, `RegisterWindow`, `RegisterViewModel`) when trimming.

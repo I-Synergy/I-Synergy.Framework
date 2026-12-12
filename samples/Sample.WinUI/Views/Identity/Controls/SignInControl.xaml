@@ -20,7 +20,7 @@
             <TextBox
                 x:Name="TextBox_Username"
                 Header="{m:LanguageResource Key=Username}"
-                Text="{Binding Username, Mode=TwoWay}"
+                Text="{x:Bind Vm.Username, Mode=TwoWay}"
                 ToolTipService.ToolTip="{m:LanguageResource Key=Email}" />
             
             <PasswordBox
@@ -29,17 +29,17 @@
                 Header="{m:LanguageResource Key=Password}"
                 InputScope="Password"
                 KeyDown="TextBox_Password_KeyDown"
-                Password="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                Password="{x:Bind Vm.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 PasswordRevealMode="Peek"
                 ToolTipService.ToolTip="{m:LanguageResource Key=Password}" />
 
-            <CheckBox Content="{m:LanguageResource Key=Remember}" IsChecked="{Binding AutoLogin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <CheckBox Content="{m:LanguageResource Key=Remember}" IsChecked="{x:Bind Vm.AutoLogin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <HyperlinkButton
                 x:Name="Hyperlink_ForgotPassword"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Bottom"
                 VerticalContentAlignment="Center"
-                Command="{Binding ForgotPasswordCommand}"
+                Command="{x:Bind Vm.ForgotPasswordCommand, Mode=OneWay}"
                 Content="{m:LanguageResource Key=PasswordForgot}"
                 Foreground="Gray" />
             <TextBlock
@@ -54,9 +54,9 @@
                 x:Name="Button_Submit"
                 Margin="5,25"
                 HorizontalAlignment="Right"
-                Command="{Binding SignInCommand}"
+                Command="{x:Bind Vm.SignInCommand, Mode=OneWay}"
                 Content="{m:LanguageResource Key=SignIn}"
-                IsEnabled="{Binding CommonServices.BusyService.IsEnabled}"
+                IsEnabled="{x:Bind Vm.CommonServices.BusyService.IsEnabled, Mode=OneWay}"
                 Style="{StaticResource DefaultDialogButtonStyle}" />
         </StackPanel>
     </Grid>

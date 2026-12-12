@@ -4,7 +4,7 @@ The UtmCoordinate class is designed to represent coordinates in the Universal Tr
 
 The purpose of this code is to create a structure that can store and manipulate UTM coordinates. It takes inputs such as the UTM grid, easting (X coordinate), and northing (Y coordinate) to define a specific point on a UTM map. The class doesn't produce direct outputs, but it provides methods and properties to access and work with the coordinate information.
 
-This class inherits from EuclidianCoordinate, which likely provides basic functionality for working with two-dimensional coordinates. It also implements the IEquatable interface, allowing instances of this class to be compared for equality.
+This class inherits from EuclidianCoordinateBase, the shared non-equality base of the two-dimensional coordinate types (EuclidianCoordinate is sealed and separate). It also implements the IEquatable interface, allowing instances of this class to be compared for equality.
 
 The class defines several private fields to store important information:
 

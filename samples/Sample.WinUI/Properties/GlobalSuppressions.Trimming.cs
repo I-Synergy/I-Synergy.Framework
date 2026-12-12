@@ -1,17 +1,8 @@
-// Trim-warning suppressions for XAML-compiler-generated code (XamlTypeInfo.g.cs).
-// ILLink does not honor #pragma or .editorconfig; a module-level UnconditionalSuppressMessage
-// with Scope/Target is the only mechanism that reaches the publish-time trimmer.
+// No trim-warning suppressions are needed for this sample.
 //
-// MAINTENANCE NOTE: the numeric member index (120) is assigned by the XAML compiler and can
-// change when XAML content changes. A stale Target is harmless (the warning simply reappears);
-// update the index if these IL2026 warnings resurface in a trimmed publish.
-using System.Diagnostics.CodeAnalysis;
-
-[module: UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-    Scope = "member",
-    Target = "M:Sample.Sample_WinUI_XamlTypeInfo.XamlTypeInfoProvider.Activate_120_EventTriggerBehavior",
-    Justification = "Microsoft.Xaml.Interactivity.EventTriggerBehavior is statically referenced by the generated XAML type table of this assembly and is therefore preserved.")]
-[module: UnconditionalSuppressMessage("Trimming", "IL2026:RequiresUnreferencedCode",
-    Scope = "member",
-    Target = "M:Sample.Sample_WinUI_XamlTypeInfo.XamlTypeInfoProvider.StaticInitializer_120_EventTriggerBehavior",
-    Justification = "RunClassConstructor on a statically referenced type preserved by the generated XAML type table.")]
+// The former IL2026 suppressions for the XAML-generated EventTriggerBehavior entries
+// (XamlTypeInfo.g.cs, Activate_120/StaticInitializer_120) were removed. A trimmed Release
+// publish of this sample with those suppressions removed reports no IL2026 for them.
+// If a future XAML change makes the generated XAML type table produce IL2026 again, add a
+// module-level UnconditionalSuppressMessage here (ILLink ignores #pragma and .editorconfig)
+// and update the numeric member index in its Target.

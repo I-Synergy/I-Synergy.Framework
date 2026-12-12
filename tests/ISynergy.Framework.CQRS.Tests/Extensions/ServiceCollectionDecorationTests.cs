@@ -8,8 +8,7 @@ using ISynergy.Framework.CQRS.Queries;
 using ISynergy.Framework.CQRS.TestImplementations;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
-
-#pragma warning disable IL2026, IL3050 // the decorator registrations are documented as not trim/AOT compatible
+using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.CQRS.Extensions;
 
@@ -20,6 +19,8 @@ namespace ISynergy.Framework.CQRS.Extensions;
 /// service descriptors onto their service types; these tests pin the resulting registrations.
 /// </summary>
 [TestClass]
+[RequiresUnreferencedCode("The decorator registrations are documented as not trim or AOT compatible.")]
+[RequiresDynamicCode("The decorator registrations are documented as not trim or AOT compatible.")]
 public class ServiceCollectionDecorationTests
 {
     public TestContext TestContext { get; set; } = null!;
@@ -159,5 +160,3 @@ public class ServiceCollectionDecorationTests
 
     #endregion
 }
-
-#pragma warning restore IL2026, IL3050
