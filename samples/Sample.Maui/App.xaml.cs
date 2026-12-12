@@ -252,7 +252,7 @@ public partial class App : Application
             // latest GlobalSettings (decimals, etc.). The framework handles
             // both DefaultThreadCurrentCulture and UI-thread CurrentCulture.
             var culture = CultureInfo.DefaultThreadCurrentCulture ?? CultureInfo.CurrentCulture;
-            culture.ApplyCulture(ConfigureNumberFormat);
+            culture.ApplyCulture(_commonServices?.MessengerService, ConfigureNumberFormat);
 
             // Pop all modals to reveal the shell. The shell itself is never replaced
             // (modals are pushed on top via PushModalAsync).

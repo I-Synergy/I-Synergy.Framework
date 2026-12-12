@@ -21,7 +21,6 @@ namespace Sample.ViewModels;
 [Lifetime(Lifetimes.Scoped)]
 public partial class SettingsViewModel : ViewModelBlade<object>
 {
-    private readonly IDialogService _dialogService;
     private readonly ISettingsService _settingsService;
     private readonly IThemeService _themeService;
     private readonly ISupportedCulturesService _supportedCulturesService;
@@ -107,7 +106,7 @@ public partial class SettingsViewModel : ViewModelBlade<object>
 
             _settingsService.SaveLocalSettings();
 
-            value.ApplyCulture();
+            value.ApplyCulture(_commonServices.MessengerService);
         }
     }
 
@@ -146,14 +145,12 @@ public partial class SettingsViewModel : ViewModelBlade<object>
     /// </summary>
     public SettingsViewModel(
         ICommonServices commonServices,
-        IDialogService dialogService,
         ISettingsService settingsService,
         IThemeService themeService,
         ISupportedCulturesService supportedCulturesService,
         ILogger<SettingsViewModel> logger)
         : base(commonServices, logger)
     {
-        _dialogService = dialogService;
         _settingsService = settingsService;
         _themeService = themeService;
         _supportedCulturesService = supportedCulturesService;
@@ -251,17 +248,8 @@ public partial class SettingsViewModel : ViewModelBlade<object>
         {
             _commonServices.BusyService.StartBusy();
 
-            if (_settingsService.LocalSettings is LocalSettings &&
-                _settingsService.SaveLocalSettings() &&
-                await _dialogService.ShowMessageAsync(
-                    _commonServices.LanguageService.GetString("WarningSettingsChange") +
-                    Environment.NewLine +
-                    _commonServices.LanguageService.GetString("WarningDoYouWantToDoItNow"),
-                    _commonServices.LanguageService.GetString("TitleQuestion"),
-                    MessageBoxButtons.YesNo) == MessageBoxResults.Yes)
-            {
-                _commonServices.RestartApplication();
-            }
+            // Language, theme and accent color are applied live, so saving never needs a restart.
+            _settingsService.SaveLocalSettings();
 
             if (_settingsService.GlobalSettings is GlobalSettings globalSetting)
                 await _settingsService.AddOrUpdateGlobalSettingsAsync(globalSetting);

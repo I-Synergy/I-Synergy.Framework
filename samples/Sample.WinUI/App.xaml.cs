@@ -162,7 +162,7 @@ public sealed partial class App : Application
             // latest GlobalSettings. The framework handles both
             // DefaultThreadCurrentCulture and UI-thread CurrentCulture.
             var culture = CultureInfo.DefaultThreadCurrentCulture ?? CultureInfo.CurrentCulture;
-            culture.ApplyCulture(ConfigureNumberFormat);
+            culture.ApplyCulture(_commonServices?.MessengerService, ConfigureNumberFormat);
 
             _logger?.LogTrace("Navigate to Shell");
             if (_navigationService != null)

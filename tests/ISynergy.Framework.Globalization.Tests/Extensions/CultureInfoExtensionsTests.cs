@@ -1,4 +1,7 @@
+using ISynergy.Framework.Core.Abstractions.Services;
+using ISynergy.Framework.Core.Messages;
 using ISynergy.Framework.Globalization.Services;
+using Moq;
 using System.Globalization;
 
 namespace ISynergy.Framework.Globalization.Extensions;
@@ -101,6 +104,55 @@ public class CultureInfoExtensionsTests
 
         // Assert
         Assert.AreEqual(originalSymbol, originalCulture.NumberFormat.CurrencySymbol);
+    }
+
+    [TestMethod]
+    public void ApplyCulture_SetsCallingThreadCulturesBeforeRefreshing()
+    {
+        // Arrange
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+        CultureInfo? uiCultureDuringRefresh = null;
+        void OnChanged(object? s, EventArgs e) => uiCultureDuringRefresh = CultureInfo.CurrentUICulture;
+        LocalizedStrings.Default.Changed += OnChanged;
+
+        try
+        {
+            // Act
+            CultureInfo.GetCultureInfo("nl").ApplyCulture();
+        }
+        finally
+        {
+            LocalizedStrings.Default.Changed -= OnChanged;
+        }
+
+        // Assert
+        Assert.AreEqual("nl", uiCultureDuringRefresh?.TwoLetterISOLanguageName);
+        Assert.AreEqual("nl", CultureInfo.CurrentCulture.TwoLetterISOLanguageName);
+        Assert.AreEqual("nl", CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    }
+
+    [TestMethod]
+    public void ApplyCulture_WithMessenger_SendsLanguageChangedMessageWithEffectiveCulture()
+    {
+        // Arrange
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+        var messenger = new Mock<IMessengerService>();
+        LanguageChangedMessage? sent = null;
+        string? uiCultureAtSend = null;
+        messenger.Setup(m => m.Send(It.IsAny<LanguageChangedMessage>()))
+            .Callback<LanguageChangedMessage>(m =>
+            {
+                sent = m;
+                uiCultureAtSend = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            });
+
+        // Act
+        CultureInfo.GetCultureInfo("nl").ApplyCulture(messenger.Object);
+
+        // Assert
+        Assert.IsNotNull(sent);
+        Assert.AreEqual("nl", sent.Content.TwoLetterISOLanguageName);
+        Assert.AreEqual("nl", uiCultureAtSend);
     }
 
     [TestMethod]

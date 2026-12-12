@@ -3,6 +3,13 @@
 **Written By:** Claude Code
 **Next Session May Use:** Any
 
+## Runtime language change (2026-12-12, Claude Code)
+- `ApplyCulture` now sets `CurrentCulture`/`CurrentUICulture` on the calling thread before refreshing `LocalizedStrings`. New overload `ApplyCulture(IMessengerService?, configure)` sends `LanguageChangedMessage` (Core, `Content` is the new `CultureInfo`). MAUI/WinUI `Application` and the samples pass the messenger.
+- `PickerLanguageRefresh.IsEnabled` (UI.Maui) rebuilds a `Picker`'s item titles on `LocalizedStrings.Changed`.
+- Sample.Maui: Settings, Details, SignIn and SignUp use `{m:LocalizedStrings Key=...}`; saving settings no longer asks to restart. Built for ARM64, not run. `Style.xaml` and the WPF sample still use `GetString`.
+- `GetString` cannot be made live: the MAUI source generator only emits a binding for `IMarkupExtension<BindingBase>`. It is documented as one-time text.
+- Pinned `Microsoft.Bcl.Cryptography` 10.0.16 in `Sample.EventSourcing.Api` (GHSA-jhxf-6qff-p2jg).
+
 ## CI disk space on PR build (2026-12-09, Claude Code)
 - Run 48180015965 (`f01c1430f`) failed in Restore: no space on the runner's `C:`.
 - Fix pushed (`930cfc7a7`): `ci.yml` puts NuGet packages and HTTP cache on `D:`; the AOT job no longer uses the shared NuGet cache. Its run 48182978159 passed Restore and Build, then failed 6 EventSourcing S3 tests.

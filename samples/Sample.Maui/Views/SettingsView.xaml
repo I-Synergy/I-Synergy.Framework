@@ -5,11 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:c="clr-namespace:ISynergy.Framework.UI.Controls;assembly=ISynergy.Framework.UI.Maui"
     xmlns:m="clr-namespace:ISynergy.Framework.UI.Markup;assembly=ISynergy.Framework.UI.Maui"
+    xmlns:behaviors="clr-namespace:ISynergy.Framework.UI.Behaviors;assembly=ISynergy.Framework.UI.Maui"
     xmlns:viewmodels="clr-namespace:Sample.ViewModels"
     xmlns:core_enums="clr-namespace:ISynergy.Framework.Core.Enumerations;assembly=ISynergy.Framework.Core"
     xmlns:sg="clr-namespace:System.Globalization;assembly=System.Runtime"
     x:DataType="viewmodels:SettingsViewModel"
-    Title="{m:GetString Settings}">
+    Title="{m:LocalizedStrings Key=Settings}">
 
     <!-- Settings blade page. Language, theme and accent color are applied live and persisted;
          the single Close button saves everything and closes the blade. -->
@@ -21,7 +22,7 @@
             <!-- Header -->
             <Label
                 Grid.Row="0"
-                Text="{Binding Title}"
+                Text="{m:LocalizedStrings Key=Settings}"
                 FontSize="18"
                 FontAttributes="Bold"
                 TextColor="{AppThemeBinding Light={DynamicResource OffBlack}, Dark={DynamicResource White}}" />
@@ -33,12 +34,13 @@
                     <!-- Language -->
                     <VerticalStackLayout Spacing="4">
                         <Label
-                            Text="{m:GetString Language}"
+                            Text="{m:LocalizedStrings Key=Language}"
                             FontSize="12"
                             FontAttributes="Bold"
                             TextColor="{DynamicResource Gray500}" />
                         <Picker
                             x:Name="LanguagePicker"
+                            behaviors:PickerLanguageRefresh.IsEnabled="True"
                             ItemsSource="{Binding LanguageOptions}"
                             SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"
                             ItemDisplayBinding="{Binding DisplayName, x:DataType=sg:CultureInfo}" />
@@ -47,12 +49,13 @@
                     <!-- Theme -->
                     <VerticalStackLayout Spacing="4">
                         <Label
-                            Text="{m:GetString Theme}"
+                            Text="{m:LocalizedStrings Key=Theme}"
                             FontSize="12"
                             FontAttributes="Bold"
                             TextColor="{DynamicResource Gray500}" />
                         <Picker
                             x:Name="ThemePicker"
+                            behaviors:PickerLanguageRefresh.IsEnabled="True"
                             ItemsSource="{Binding ThemeOptions}"
                             SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
                             ItemDisplayBinding="{Binding Path=., Converter={StaticResource EnumToDescriptionConverter}, x:DataType=core_enums:Themes}" />
@@ -61,7 +64,7 @@
                     <!-- Accent Color -->
                     <VerticalStackLayout Spacing="4">
                         <Label
-                            Text="{m:GetString AccentColor}"
+                            Text="{m:LocalizedStrings Key=AccentColor}"
                             FontSize="12"
                             FontAttributes="Bold"
                             TextColor="{DynamicResource Gray500}" />
@@ -112,7 +115,7 @@
                  them and dismisses the blade (the WinUI and WPF blades have the same single button). -->
             <Button
                 Grid.Row="2"
-                Text="{m:GetString Close}"
+                Text="{m:LocalizedStrings Key=Close}"
                 HorizontalOptions="Fill"
                 BackgroundColor="{DynamicResource Primary}"
                 TextColor="{DynamicResource PrimaryForeground}"

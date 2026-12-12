@@ -9,6 +9,12 @@ namespace ISynergy.Framework.UI.Markup;
 /// Implements the <see cref="IMarkupExtension" />
 /// </summary>
 /// <seealso cref="IMarkupExtension" />
+/// <remarks>
+/// The string is looked up once, when the XAML is loaded, and does not change afterwards. Use it for text that is
+/// set once, or where a plain string is required (converter properties, <c>Setter</c> values). For text that must
+/// follow a runtime language change, use <see cref="LocalizedStringsExtension"/> (<c>{m:LocalizedStrings Key=...}</c>),
+/// which binds to the localized value and refreshes when the culture changes.
+/// </remarks>
 [Bindable(BindableSupport.Yes)]
 [ContentProperty(nameof(Key))]
 [AcceptEmptyServiceProvider]

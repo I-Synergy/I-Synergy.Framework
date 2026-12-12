@@ -40,14 +40,14 @@
                 HorizontalOptions="Center"
                 LineBreakMode="WordWrap"
                 SemanticProperties.HeadingLevel="Level1"
-                Text="{m:GetString LoginTitle}"
+                Text="{m:LocalizedStrings Key=LoginTitle}"
                 TextColor="{DynamicResource Primary}" />
             <Label
                 FontSize="14"
                 HorizontalOptions="Center"
                 LineBreakMode="WordWrap"
                 SemanticProperties.HeadingLevel="Level2"
-                Text="{m:GetString LoginText}"
+                Text="{m:LocalizedStrings Key=LoginText}"
                 TextColor="{DynamicResource Primary}" />
         </VerticalStackLayout>
 
@@ -61,17 +61,17 @@
                 VerticalOptions="Center">
                 <Entry
                     Keyboard="Email"
-                    Placeholder="{m:GetString Username}"
+                    Placeholder="{m:LocalizedStrings Key=Username}"
                     Text="{Binding Username}" />
                 <Entry
                     IsPassword="True"
-                    Placeholder="{m:GetString Password}"
+                    Placeholder="{m:LocalizedStrings Key=Password}"
                     ReturnCommand="{Binding SignInCommand}"
                     Text="{Binding Password}" />
                 <Button
                     Command="{Binding SignInCommand}"
                     HorizontalOptions="Center"
-                    Text="{m:GetString SignIn}" />
+                    Text="{m:LocalizedStrings Key=SignIn}" />
             </VerticalStackLayout>
         </ScrollView>
 
@@ -83,8 +83,8 @@
             Orientation="Horizontal"
             Spacing="5"
             VerticalOptions="End">
-            <Label Text="{m:GetString LoginNoAccount}" TextColor="{DynamicResource Gray600}" />
-            <Label Text="{m:GetString SignupHere}" TextColor="{DynamicResource Primary}">
+            <Label Text="{m:LocalizedStrings Key=LoginNoAccount}" TextColor="{DynamicResource Gray600}" />
+            <Label Text="{m:LocalizedStrings Key=SignupHere}" TextColor="{DynamicResource Primary}">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Command="{Binding SignUpCommand}" />
                 </Label.GestureRecognizers>
