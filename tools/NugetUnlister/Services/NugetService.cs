@@ -23,7 +23,7 @@ internal class NugetService(IHttpClientFactory httpClientFactory, IOptions<Nuget
             if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
                 return default;
 
-            return await response.Content.ReadFromJsonAsync<NugetResponse>(cancellationToken: cancellationToken);
+            return await response.Content.ReadFromJsonAsync(NugetJsonContext.Default.NugetResponse, cancellationToken);
         }
 
         return default;
