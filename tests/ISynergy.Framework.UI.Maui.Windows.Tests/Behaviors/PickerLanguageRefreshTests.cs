@@ -10,6 +10,8 @@ namespace ISynergy.Framework.UI.Maui.Behaviors;
 [OSCondition(OperatingSystems.Windows)]
 public class PickerLanguageRefreshTests
 {
+    private static readonly string[] TwoItems = ["A", "B"];
+
     private static string _language = "en";
     private static int _conversions;
 
@@ -80,7 +82,7 @@ public class PickerLanguageRefreshTests
     [TestMethod]
     public void Refresh_WithoutADisplayBinding_DoesNothing() => WinUiTestHost.Run(() =>
     {
-        var picker = new Picker { ItemsSource = new[] { "A", "B" } };
+        var picker = new Picker { ItemsSource = TwoItems };
         picker.SelectedIndex = 1;
 
         PickerLanguageRefresh.Refresh(picker);
