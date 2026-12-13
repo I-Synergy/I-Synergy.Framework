@@ -140,6 +140,8 @@
     <Project Path="tests/ISynergy.Framework.AspNetCore.Tests/ISynergy.Framework.AspNetCore.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Automations.Tests/ISynergy.Framework.Automations.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Core.Tests/ISynergy.Framework.Core.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.MessageBus.Performance.Tests/ISynergy.Framework.MessageBus.Performance.Tests.csproj" />
+    <Project Path="tests/NugetUnlister.Tests/NugetUnlister.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.CQRS.Tests/ISynergy.Framework.CQRS.Tests.csproj" Id="b84f3f8e-a874-4f99-9d3e-8fb2f96c9b7a" />
     <Project Path="tests/ISynergy.Framework.Documents.Syncfusion.Tests/ISynergy.Framework.Documents.Syncfusion.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.EntityFramework.Tests/ISynergy.Framework.EntityFramework.Tests.csproj" />
