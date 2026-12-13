@@ -9,7 +9,11 @@ public class BenchMarkTests
     public void Json_SerializesAndDeserializesTheModel()
     {
         // Uses the source-generated metadata; throws if the model, including its object-typed exception, cannot be handled.
-        new BenchMark().Json();
+        var benchmark = new BenchMark();
+
+        benchmark.Json();
+
+        Assert.IsNotNull(benchmark);
     }
 
     [TestMethod]
@@ -17,7 +21,7 @@ public class BenchMarkTests
     {
         var model = BenchMark.GetTestObject([1, 2, 3]);
 
-        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, model.Data);
+        Assert.AreSequenceEqual(new byte[] { 1, 2, 3 }, model.Data);
         Assert.IsInstanceOfType<ArgumentException>(model.Exception);
     }
 }

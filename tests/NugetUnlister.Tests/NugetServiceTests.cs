@@ -12,6 +12,10 @@ namespace NugetUnlister;
 [TestClass]
 public class NugetServiceTests
 {
+    private static readonly string[] ExpectedVersions = ["1.0.0", "2.0.0"];
+
+    public TestContext TestContext { get; set; } = null!;
+
     private sealed class StubHandler(HttpStatusCode statusCode, string content) : HttpMessageHandler
     {
         public Uri? RequestUri { get; private set; }
@@ -67,10 +71,10 @@ public class NugetServiceTests
         var handler = new StubHandler(HttpStatusCode.OK, """{"versions":["1.0.0","2.0.0"]}""");
         using var provider = CreateProvider(handler);
 
-        var response = await provider.GetRequiredService<INugetService>().GetIndexAsync("My.Package");
+        var response = await provider.GetRequiredService<INugetService>().GetIndexAsync("My.Package", TestContext.CancellationToken);
 
         Assert.IsNotNull(response);
-        CollectionAssert.AreEqual(new[] { "1.0.0", "2.0.0" }, response.Versions);
+        Assert.AreSequenceEqual(ExpectedVersions, response.Versions);
         Assert.AreEqual("https://api.nuget.org/v3-flatcontainer/my.package/index.json", handler.RequestUri?.ToString());
     }
 
@@ -79,7 +83,7 @@ public class NugetServiceTests
     {
         using var provider = CreateProvider(new StubHandler(HttpStatusCode.NotFound, "{}"));
 
-        Assert.IsNull(await provider.GetRequiredService<INugetService>().GetIndexAsync("Missing"));
+        Assert.IsNull(await provider.GetRequiredService<INugetService>().GetIndexAsync("Missing", TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -87,7 +91,7 @@ public class NugetServiceTests
     {
         using var provider = CreateProvider(new StubHandler(HttpStatusCode.OK, """{"versions":["1.0.0","2.0.0"]}"""));
 
-        var versions = await provider.GetRequiredService<INugetService>().ListVersionAsync("My.Package");
+        var versions = await provider.GetRequiredService<INugetService>().ListVersionAsync("My.Package", TestContext.CancellationToken);
 
         Assert.HasCount(2, versions);
         Assert.AreEqual("2.0.0", versions[1].Version);
@@ -98,6 +102,6 @@ public class NugetServiceTests
     {
         using var provider = CreateProvider(new StubHandler(HttpStatusCode.NotFound, "{}"));
 
-        Assert.IsEmpty(await provider.GetRequiredService<INugetService>().ListVersionAsync("Missing"));
+        Assert.IsEmpty(await provider.GetRequiredService<INugetService>().ListVersionAsync("Missing", TestContext.CancellationToken));
     }
 }
