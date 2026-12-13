@@ -45,15 +45,15 @@ public class BenchMark
     /// <summary>
     /// Jsons this instance.
     /// </summary>
-    private static readonly JsonSerializerOptions CachedJsonOptions = new()
+    private static readonly BenchMarkJsonContext JsonContext = new(new JsonSerializerOptions
     {
         PropertyNameCaseInsensitive = true
-    };
+    });
 
     [Benchmark(Baseline = true)]
     public void Json()
     {
-        string result = JsonSerializer.Serialize(_model);
-        JsonSerializer.Deserialize<TestModel>(result, CachedJsonOptions);
+        string result = JsonSerializer.Serialize(_model, JsonContext.TestModel);
+        JsonSerializer.Deserialize(result, JsonContext.TestModel);
     }
 }
