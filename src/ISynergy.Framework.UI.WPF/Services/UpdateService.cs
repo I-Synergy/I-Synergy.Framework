@@ -6,8 +6,10 @@ using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.UI.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 
 namespace ISynergy.Framework.UI.Services;
 
@@ -61,63 +63,49 @@ internal class UpdateService : IUpdateService
     /// <summary>
     /// download and install update as an asynchronous operation.
     /// </summary>
+    /// <remarks>
+    /// Only the file downloaded by this call is launched. If the download fails, an exception is thrown and
+    /// nothing is executed.
+    /// </remarks>
     public async Task DownloadAndInstallUpdateAsync()
     {
-        if (!string.IsNullOrEmpty(_updateOptions.Filename))
-        {
-            await GetUpdateAsync(_updateOptions.ApplicationId);
+        if (string.IsNullOrEmpty(_updateOptions.Filename))
+            return;
 
-            // Strip any directory components from the configured filename so that a
-            // rooted or relative path cannot escape the system temp directory.
-            var safeFilename = Path.GetFileName(_updateOptions.Filename);
-            var updatePath = Path.Combine(Path.GetTempPath(), safeFilename);
+        var updatePath = await GetUpdateAsync(_updateOptions.ApplicationId);
 
-            // Verify the resolved path still starts with the temp directory to guard
-            // against edge cases such as UNC paths or symbolic links.
-            var normalizedPath = Path.GetFullPath(updatePath);
-            var tempRoot = Path.GetFullPath(Path.GetTempPath());
-
-            if (!normalizedPath.StartsWith(tempRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Resolved update path is outside the system temp directory.");
-
-            if (File.Exists(normalizedPath))
-            {
-                // The update file was downloaded from a configured endpoint and written to the
-                // system temp directory, so using the shell to execute it is expected behavior.
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(normalizedPath) { UseShellExecute = true });
-            }
-            else
-            {
-                await _dialogService.ShowInformationAsync(_languageService.GetString("CannotFindUpdateFile"));
-            }
-        }
+        // The update file was downloaded from a configured HTTPS endpoint, verified against the optional
+        // ExpectedSha256, and written to the system temp directory, so using the shell to execute it is expected behavior.
+        Process.Start(new ProcessStartInfo(updatePath) { UseShellExecute = true });
     }
 
-    private async Task<bool> CheckVersionAsync()
+    private async Task<bool> CheckVersionAsync(CancellationToken cancellationToken = default)
     {
+        var versionEndpoint = ValidateHttpsEndpoint(_updateOptions.VersionEndpoint, nameof(UpdateOptions.VersionEndpoint));
         var version = string.Empty;
 
         using (var client = _httpClientFactory.CreateClient())
+        using (var request = new HttpRequestMessage(HttpMethod.Get, versionEndpoint))
+        using (var response = await client.SendAsync(request, cancellationToken))
         {
-            var request = new HttpRequestMessage(HttpMethod.Get, _updateOptions.VersionEndpoint);
-            var response = await client.SendAsync(request);
-
             if (response.IsSuccessStatusCode)
-                version = await response.Content.ReadAsStringAsync();
+                version = await response.Content.ReadAsStringAsync(cancellationToken);
         }
 
         if (!string.IsNullOrEmpty(version))
         {
+            if (!Version.TryParse(version.Trim(), out var remoteVersion) || remoteVersion.Revision < 0)
+                throw new InvalidOperationException(_languageService.GetString("CouldNotRetrieveVersionInformation"));
+
             int intCurrentMajor = _infoService.ProductVersion.Major;
             int intCurrentMinor = _infoService.ProductVersion.Minor;
             int intCurrentBuild = _infoService.ProductVersion.Build;
             int intCurrentRevision = _infoService.ProductVersion.Revision;
 
-            string[] intUpdate = version.Split('.');
-            int intUpdateMajor = int.Parse(intUpdate[0]);
-            int intUpdateMinor = int.Parse(intUpdate[1]);
-            int intUpdateBuild = int.Parse(intUpdate[2]);
-            int intUpdateRevision = int.Parse(intUpdate[3]);
+            int intUpdateMajor = remoteVersion.Major;
+            int intUpdateMinor = remoteVersion.Minor;
+            int intUpdateBuild = remoteVersion.Build;
+            int intUpdateRevision = remoteVersion.Revision;
 
             if ((intUpdateMajor > intCurrentMajor) ||
                 ((intUpdateMajor == intCurrentMajor) && (intUpdateMinor > intCurrentMinor)) ||
@@ -133,32 +121,150 @@ internal class UpdateService : IUpdateService
         throw new InvalidOperationException(_languageService.GetString("CouldNotRetrieveVersionInformation"));
     }
 
-    protected async Task GetUpdateAsync(int applicationId)
+    /// <summary>
+    /// Downloads the update file and returns its full path in the system temp directory.
+    /// The file is only present at the returned path when this call downloaded it successfully.
+    /// </summary>
+    /// <param name="applicationId">The application identifier.</param>
+    /// <returns>The full path of the downloaded and verified update file.</returns>
+    protected async Task<string> GetUpdateAsync(int applicationId)
     {
-        if (!string.IsNullOrEmpty(_updateOptions.Filename) && await NetworkUtility.IsInternetConnectionAvailable())
+        if (string.IsNullOrEmpty(_updateOptions.Filename))
+            throw CreateCannotInstallUpdateException();
+
+        // All configuration is validated before any network request is made.
+        var targetPath = ResolveUpdatePath(_updateOptions.Filename);
+        var downloadUri = ValidateHttpsEndpoint(_updateOptions.DownloadEndpoint, nameof(UpdateOptions.DownloadEndpoint));
+        var expectedHash = ParseExpectedSha256(_updateOptions.ExpectedSha256);
+
+        if (!await NetworkUtility.IsInternetConnectionAvailable())
+            throw CreateCannotInstallUpdateException();
+
+        return await DownloadFileAsync(downloadUri, targetPath, expectedHash);
+    }
+
+    private async Task<string> DownloadFileAsync(Uri downloadUri, string targetPath, byte[]? expectedHash, CancellationToken cancellationToken = default)
+    {
+        // Download into a uniquely named file in the same directory. The target is only replaced once the
+        // download (and optional hash check) has completed, so a partial or failed download never leaves
+        // a hybrid file behind and a pre-existing file is never executed by mistake.
+        var temporaryPath = Path.Combine(
+            Path.GetDirectoryName(targetPath)!,
+            $"{Path.GetFileName(targetPath)}.{Guid.NewGuid():N}.download");
+
+        try
+        {
+            using (var client = _httpClientFactory.CreateClient())
+            using (var request = new HttpRequestMessage(HttpMethod.Get, downloadUri))
+            using (var response = await client.SendAsync(request, cancellationToken))
             {
-                var updatePath = Path.Combine(Path.GetTempPath(), _updateOptions.Filename);
+                // Throws HttpRequestException for any non-success status, so nothing is launched.
+                response.EnsureSuccessStatusCode();
 
-                using (var client = _httpClientFactory.CreateClient())
-                {
-                    var request = new HttpRequestMessage(HttpMethod.Get, _updateOptions.DownloadEndpoint);
-                    var response = await client.SendAsync(request);
-
-                    if (response.IsSuccessStatusCode)
-                    {
-                        var stream = await response.Content.ReadAsStreamAsync();
-                        var fileInfo = new FileInfo(updatePath);
-
-                        using (var fileStream = fileInfo.OpenWrite())
-                            await stream.CopyToAsync(fileStream);
-                    }
-                }
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var fileStream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                await stream.CopyToAsync(fileStream, cancellationToken);
             }
-            else
-            {
-                throw new NotSupportedException(string.Format("{0}" + System.Environment.NewLine + "{1}",
-                    _languageService.GetString("NoInternetConnectionAvailable"),
-                    _languageService.GetString("CannotInstallUpdate")));
-            }
+
+            if (expectedHash is not null)
+                VerifySha256(temporaryPath, expectedHash);
+
+            File.Move(temporaryPath, targetPath, overwrite: true);
+            return targetPath;
+        }
+        catch
+        {
+            TryDeleteFile(temporaryPath);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Builds the single sanitised path used for both download and execution: a bare file name inside the system temp directory.
+    /// </summary>
+    private static string ResolveUpdatePath(string filename)
+    {
+        // Strip any directory components so that a rooted or relative path cannot escape the temp directory.
+        var safeFilename = Path.GetFileName(filename);
+
+        if (string.IsNullOrWhiteSpace(safeFilename) ||
+            safeFilename is "." or ".." ||
+            safeFilename.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new InvalidOperationException("The configured update file name is invalid.");
+
+        var tempRoot = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var normalizedPath = Path.GetFullPath(Path.Combine(tempRoot, safeFilename));
+
+        // Verify the resolved path still starts with the temp directory to guard against edge cases such as UNC paths or symbolic links.
+        if (!normalizedPath.StartsWith(tempRoot, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Resolved update path is outside the system temp directory.");
+
+        return normalizedPath;
+    }
+
+    private static Uri ValidateHttpsEndpoint(string? endpoint, string name)
+    {
+        if (string.IsNullOrWhiteSpace(endpoint))
+            throw new InvalidOperationException($"{name} is not configured.");
+
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException($"{name} must be an absolute https URI.");
+
+        return uri;
+    }
+
+    private static byte[]? ParseExpectedSha256(string? expectedSha256)
+    {
+        if (string.IsNullOrWhiteSpace(expectedSha256))
+            return null;
+
+        byte[] hash;
+        try
+        {
+            hash = Convert.FromHexString(expectedSha256.Trim());
+        }
+        catch (FormatException)
+        {
+            throw new InvalidOperationException("ExpectedSha256 must be a hexadecimal SHA-256 digest.");
+        }
+
+        if (hash.Length != SHA256.HashSizeInBytes)
+            throw new InvalidOperationException("ExpectedSha256 must be a hexadecimal SHA-256 digest.");
+
+        return hash;
+    }
+
+    private static void VerifySha256(string path, byte[] expectedHash)
+    {
+        byte[] actualHash;
+        using (var stream = File.OpenRead(path))
+            actualHash = SHA256.HashData(stream);
+
+        if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
+            throw new InvalidOperationException("The downloaded update does not match the expected SHA-256 digest.");
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // Best effort cleanup of a partial download.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Best effort cleanup of a partial download.
+        }
+    }
+
+    private NotSupportedException CreateCannotInstallUpdateException()
+    {
+        return new NotSupportedException(string.Format("{0}" + System.Environment.NewLine + "{1}",
+            _languageService.GetString("NoInternetConnectionAvailable"),
+            _languageService.GetString("CannotInstallUpdate")));
     }
 }
