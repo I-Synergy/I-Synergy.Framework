@@ -1,5 +1,6 @@
 using ISynergy.Framework.Mathematics.Matrices;
 using System.Collections;
+using System.Globalization;
 using System.Text;
 using System.Diagnostics.CodeAnalysis;
 
@@ -12,6 +13,34 @@ namespace ISynergy.Framework.Mathematics.IO.NumPy;
 /// <seealso cref="NpzFormat" />
 public static partial class NpyFormat
 {
+    private const long DefaultMaxNonSeekableStreamBytes = 268_435_456;
+
+    private static long maxNonSeekableStreamBytes = DefaultMaxNonSeekableStreamBytes;
+
+    /// <summary>
+    ///     Gets or sets the largest declared data size, in bytes, that is loaded from a stream that cannot seek.
+    /// </summary>
+    /// <value>
+    ///     The limit in bytes. The default is 256 MiB (268,435,456 bytes). A stream that cannot seek, such as a
+    ///     zip entry, has no known length, so the size declared in the header is capped instead of being bounded by
+    ///     the bytes remaining. Seekable streams are still bounded by the bytes remaining.
+    /// </value>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than or equal to zero.</exception>
+    /// <remarks>
+    ///     The limit is process-wide. Raise it only for data from a trusted source.
+    /// </remarks>
+    public static long MaxNonSeekableStreamBytes
+    {
+        get => System.Threading.Volatile.Read(ref maxNonSeekableStreamBytes);
+        set
+        {
+            if (value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The limit must be greater than zero.");
+
+            System.Threading.Volatile.Write(ref maxNonSeekableStreamBytes, value);
+        }
+    }
+
     /// <summary>
     ///     Loads an array of the specified type from a byte array.
     /// </summary>
@@ -170,11 +199,7 @@ public static partial class NpyFormat
             , true
         ))
         {
-            int bytes;
-            Type type;
-            int[] shape;
-            if (!parseReader(reader, out bytes, out type, out shape))
-                throw new FormatException();
+            parseReader(reader, out var bytes, out var type, out var shape);
 
             Array matrix = Matrix.Zeros(type, shape);
 
@@ -228,11 +253,7 @@ public static partial class NpyFormat
             , true
         ))
         {
-            int bytes;
-            Type type;
-            int[] shape;
-            if (!parseReader(reader, out bytes, out type, out shape))
-                throw new FormatException();
+            parseReader(reader, out var bytes, out var type, out var shape);
 
             var matrix = Jagged.Zeros(type, shape);
 
@@ -250,10 +271,7 @@ public static partial class NpyFormat
     }
     private static Array readValueMatrix(BinaryReader reader, Array matrix, int bytes, int[] shape)
     {
-        var total = 1;
-        for (var i = 0; i < shape.Length; i++)
-            total *= shape[i];
-        var buffer = new byte[bytes * total];
+        var buffer = new byte[GetByteCount(bytes, shape)];
 
         ReadExactly(reader, buffer, buffer.Length);
         Buffer.BlockCopy(buffer, 0, matrix, 0, buffer.Length);
@@ -263,8 +281,7 @@ public static partial class NpyFormat
 
     private static Array readValueJagged(BinaryReader reader, Array matrix, int bytes, int[] shape)
     {
-        var last = shape[shape.Length - 1];
-        var buffer = new byte[bytes * last];
+        var buffer = new byte[GetByteCount(bytes, shape[shape.Length - 1])];
 
         var firsts = new int[shape.Length - 1];
         for (var i = 0; i < firsts.Length; i++)
@@ -331,60 +348,113 @@ public static partial class NpyFormat
 
         return matrix;
     }
-    private static bool parseReader(BinaryReader reader, out int bytes, out Type t, out int[] shape)
+    private static void parseReader(BinaryReader reader, out int bytes, out Type t, out int[] shape)
     {
         bytes = 0;
         t = null;
         shape = null;
 
-        // The first 6 bytes are a magic string: exactly "x93NUMPY"
-        if (reader.ReadChar() != 63) return false;
-        if (reader.ReadChar() != 'N') return false;
-        if (reader.ReadChar() != 'U') return false;
-        if (reader.ReadChar() != 'M') return false;
-        if (reader.ReadChar() != 'P') return false;
-        if (reader.ReadChar() != 'Y') return false;
+        // The first 8 bytes are the magic string "\x93NUMPY" followed by the major and minor format version.
+        var prefix = reader.ReadBytes(8);
+        if (prefix.Length != 8)
+            throw new InvalidDataException("The NumPy data ends before its header.");
 
-        var major = reader.ReadByte(); // 1
-        var minor = reader.ReadByte(); // 0
+        if (prefix[0] != 0x93 || prefix[1] != (byte)'N' || prefix[2] != (byte)'U' || prefix[3] != (byte)'M'
+            || prefix[4] != (byte)'P' || prefix[5] != (byte)'Y')
+            throw new InvalidDataException("The data does not start with the NumPy magic string.");
+
+        var major = prefix[6]; // 1
+        var minor = prefix[7]; // 0
 
         if (major != 1 || minor != 0)
             throw new NotSupportedException();
 
         var len = reader.ReadUInt16();
 
-        var header = new string(reader.ReadChars(len));
-        var mark = "'descr': '";
-        var s = header.IndexOf(mark) + mark.Length;
-        var e = header.IndexOf('\'', s + 1);
-        var type = header.Substring(s, e - s);
-        bool? isLittleEndian;
-        t = GetType(type, out bytes, out isLittleEndian);
+        var chars = reader.ReadChars(len);
+        if (chars.Length != len)
+            throw new InvalidDataException("The NumPy header is shorter than its declared length.");
+
+        var header = new string(chars);
+
+        var type = readHeaderValue(header, "'descr': '", '\'');
+        t = GetType(type, out bytes, out var isLittleEndian);
 
         if (isLittleEndian.HasValue && !isLittleEndian.Value)
             throw new NotSupportedException("Big-endian NumPy format is not supported.");
 
-        mark = "'fortran_order': ";
-        s = header.IndexOf(mark) + mark.Length;
-        e = header.IndexOf(',', s + 1);
-        var fortran = bool.Parse(header.AsSpan(s, e - s));
+        var fortranText = readHeaderValue(header, "'fortran_order': ", ',');
+        if (!bool.TryParse(fortranText.Trim(), out var fortran))
+            throw new InvalidDataException($"Invalid NumPy fortran_order value '{fortranText.Trim()}': expected True or False.");
 
         if (fortran)
             throw new NotSupportedException("Fortran-order (column-major) NumPy format is not supported.");
 
-        mark = "'shape': (";
-        s = header.IndexOf(mark) + mark.Length;
-        e = header.IndexOf(')', s + 1);
-        // NumPy writes a one-dimensional shape with a trailing comma, "(2,)"; drop the empty entry.
-        shape = header.Substring(s, e - s).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+        shape = parseShape(readHeaderValue(header, "'shape': (", ')'));
 
         ValidateShape(reader, shape, bytes);
+    }
 
-        return true;
+    /// <summary>
+    /// Returns the text between <paramref name="mark"/> and the next <paramref name="terminator"/>, failing with
+    /// <see cref="InvalidDataException"/> when either is missing from the header.
+    /// </summary>
+    private static string readHeaderValue(string header, string mark, char terminator)
+    {
+        var start = header.IndexOf(mark, StringComparison.Ordinal);
+        if (start < 0)
+            throw new InvalidDataException($"The NumPy header does not contain {mark}.");
+
+        start += mark.Length;
+
+        var end = header.IndexOf(terminator, start);
+        if (end < 0)
+            throw new InvalidDataException($"The NumPy header value after {mark} is not terminated.");
+
+        return header.Substring(start, end - start);
+    }
+
+    /// <summary>
+    /// Parses the comma-separated dimensions of a header shape. NumPy writes a one-dimensional shape with a
+    /// trailing comma, "(2,)"; the empty entry is dropped.
+    /// </summary>
+    private static int[] parseShape(string text)
+    {
+        var parts = text.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var shape = new int[parts.Length];
+
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out shape[i]))
+                throw new InvalidDataException($"Invalid NumPy shape dimension '{parts[i].Trim()}' in the header.");
+        }
+
+        return shape;
+    }
+
+    /// <summary>
+    /// Returns the number of bytes needed for an array of <paramref name="elementSize"/>-byte elements with the given
+    /// shape, failing with <see cref="InvalidDataException"/> when the count overflows.
+    /// </summary>
+    private static int GetByteCount(int elementSize, params int[] dimensions)
+    {
+        try
+        {
+            var total = elementSize;
+            foreach (var dimension in dimensions)
+                total = checked(total * dimension);
+
+            return total;
+        }
+        catch (OverflowException exception)
+        {
+            throw new InvalidDataException("The NumPy shape in the header is too large to be loaded.", exception);
+        }
     }
 
     /// <summary>
     /// Rejects a negative dimension, or a shape that needs more bytes than the stream still holds, before any array is allocated.
+    /// A stream that cannot seek has no known length, so its declared size is capped by <see cref="MaxNonSeekableStreamBytes"/>.
     /// </summary>
     private static void ValidateShape(BinaryReader reader, int[] shape, int elementSize)
     {
@@ -394,21 +464,37 @@ public static partial class NpyFormat
                 throw new InvalidDataException($"Invalid NumPy shape dimension {dimension}: must not be negative.");
         }
 
+        var nonSeekableLimit = MaxNonSeekableStreamBytes;
+
+        // The element width sizes the buffer for string data even when the shape is empty, so it is bounded too.
+        if (elementSize > nonSeekableLimit)
+            throw new InvalidDataException($"The NumPy element size {elementSize} bytes exceeds the {nonSeekableLimit} byte limit.");
+
         // An array with a zero-length dimension holds no elements and needs no data.
         if (shape.Contains(0))
             return;
 
-        var available = reader.BaseStream.CanSeek
+        var seekable = reader.BaseStream.CanSeek;
+        var available = seekable
             ? reader.BaseStream.Length - reader.BaseStream.Position
-            : long.MaxValue;
+            : nonSeekableLimit;
 
+        // Each factor is at least 1 here and at most int.MaxValue, and the running product never exceeds
+        // "available" (a long), so Int128 cannot overflow.
         Int128 needed = elementSize;
         foreach (var dimension in shape)
         {
             needed *= dimension;
 
             if (needed > available)
-                throw new InvalidDataException("The NumPy data is shorter than the shape in its header.");
+            {
+                if (seekable)
+                    throw new InvalidDataException("The NumPy data is shorter than the shape in its header.");
+
+                throw new InvalidDataException(
+                    $"The NumPy header declares at least {needed} bytes, more than the {nonSeekableLimit} byte limit for streams that cannot seek. " +
+                    "Raise NpyFormat.MaxNonSeekableStreamBytes to load it.");
+            }
         }
     }
 
@@ -430,8 +516,14 @@ public static partial class NpyFormat
 
     private static Type GetType(string dtype, out int bytes, out bool? isLittleEndian)
     {
+        // A dtype is a byte-order character, a type code and a size, such as "<f8".
+        if (dtype.Length < 3)
+            throw new InvalidDataException($"Invalid NumPy dtype '{dtype}' in the header.");
+
         isLittleEndian = IsLittleEndian(dtype);
-        bytes = int.Parse(dtype.Substring(2));
+
+        if (!int.TryParse(dtype.AsSpan(2), NumberStyles.None, CultureInfo.InvariantCulture, out bytes))
+            throw new InvalidDataException($"Invalid NumPy element size in dtype '{dtype}'.");
 
         var typeCode = dtype.Substring(1);
 

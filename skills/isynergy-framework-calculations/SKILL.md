@@ -133,7 +133,7 @@ Further behavior that surprises:
 
 - `Generator.Random` is a `System.Random`, not a cryptographic generator; use `SecretUtility` from the Core package for secrets. `Generator.Seed` is process-wide and changes the seed of every thread's generator.
 - `CholeskyDecomposition` reads only the triangle named by its `valueType` argument (upper by default) and does not check symmetry, so a non-symmetric matrix decomposes without an error. Check symmetry yourself.
-- The NumPy readers support only version 1.0 headers, little-endian data and C order. They read a stream of unknown length without checking its size first. An `NpzDictionary` key is the entry name with the extension, so `"arr_0.npy"`, not `"arr_0"`.
+- The NumPy readers support only version 1.0 headers, little-endian data and C order. A seekable stream is bounded by the bytes it still holds; a stream that cannot seek (such as a zip entry) is capped by the process-wide `NpyFormat.MaxNonSeekableStreamBytes` (default 256 MiB), and the setter rejects values of zero or less. An `NpzDictionary` key is the entry name with the extension, so `"arr_0.npy"`, not `"arr_0"`.
 - Load `.npy`, `.npz` and `.mat` files only from sources you trust.
 - The NumPy dictionaries carry trim and Native AOT attributes; do not use them in a trimmed or Native AOT app.
 

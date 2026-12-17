@@ -227,6 +227,12 @@ public class NpzDictionary<T> : IDisposable, IReadOnlyDictionary<string, T>, ICo
         if (arrays.TryGetValue(entry.Name, out array))
             return array;
 
+        // The declared uncompressed size is checked before the entry is opened, so an oversized entry is refused
+        // without decompressing it. Entry streams cannot seek, so they are bounded by the same cap as NpyFormat.
+        var limit = NpyFormat.MaxNonSeekableStreamBytes;
+        if (entry.Length > limit)
+            throw new InvalidDataException($"The NPZ entry '{entry.Name}' declares {entry.Length} bytes, more than the {limit} byte limit. Raise NpyFormat.MaxNonSeekableStreamBytes to load it.");
+
         using var s = entry.Open();
         array = Load(s);
         arrays[entry.Name] = array;
