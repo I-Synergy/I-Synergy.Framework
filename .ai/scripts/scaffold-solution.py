@@ -97,9 +97,13 @@ CSHARP_BRACE_NAMES = frozenset({
     "T",             # generic type parameter in XML doc cref
     "SkipVariable",  # interpolated string in test infrastructure
     "apiServiceName",  # interpolated host name in Program.cs
+    "body",          # interpolated assertion message (paged list and enum tests)
     "createBody",    # interpolated assertion message
     "getBody",       # interpolated assertion message
     "listBody",      # interpolated assertion message
+    "Page",          # structured log placeholder (paged list query)
+    "PageSize",      # structured log placeholder (paged list query)
+    "Total",         # structured log placeholder (paged list query)
     "id",            # route parameter in endpoint tests
     "name",          # interpolated identifier in test infrastructure
     "skipRequested", # interpolated string in test infrastructure

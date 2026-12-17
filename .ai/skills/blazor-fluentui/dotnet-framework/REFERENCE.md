@@ -87,7 +87,7 @@ var app = builder.Build();
 // Middleware order matters!
 app.UseExceptionHandler("/error");        // 1. Error handling
 app.UseHttpsRedirection();                 // 2. HTTPS redirect
-app.UseCors("AllowAll");                   // 3. CORS
+app.UseCors("Frontend");                    // 3. CORS: AddCors policy with explicit origins, never AllowAny*
 app.UseAuthentication();                   // 4. Authentication
 app.UseAuthorization();                    // 5. Authorization
 app.UseResponseCompression();              // 6. Compression
@@ -902,7 +902,7 @@ public class OrderService
 
 ```csharp
 // Connection string with pooling
-"Host=localhost;Database=myapp;Username=postgres;Password=postgres;Pooling=true;MinPoolSize=0;MaxPoolSize=100"
+"Host=localhost;Database=myapp;Username=postgres;Password=<from user secrets>;Pooling=true;MinPoolSize=0;MaxPoolSize=100"
 
 // Configure Marten for performance
 opts.Advanced.DdlRules.TableCreation = CreationStyle.CreateIfNotExists;
@@ -1003,15 +1003,6 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 builder.Logging.AddConsole();
 builder.Logging.AddJsonConsole();  // Structured logging
 
-// Serilog integration
-builder.Host.UseSerilog((context, config) =>
-{
-    config
-        .ReadFrom.Configuration(context.Configuration)
-        .WriteTo.Console()
-        .WriteTo.File("logs/app.log", rollingInterval: RollingInterval.Day)
-        .Enrich.FromLogContext();
-});
 ```
 
 ---

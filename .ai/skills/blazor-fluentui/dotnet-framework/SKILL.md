@@ -65,22 +65,32 @@ public class OrdersController : ControllerBase
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
+// Requires AddAuthentication(...).AddJwtBearer(...) and UseAuthentication() (see examples/web-api.example.cs)
 var orders = app.MapGroup("/api/orders")
     .WithTags("Orders")
-    .WithOpenApi();
+    .WithOpenApi()
+    .RequireAuthorization();
 
-orders.MapGet("/{id}", async (Guid id, IQuerySession session) =>
+orders.MapGet("/{id}", async (Guid id, ClaimsPrincipal user, IQuerySession session) =>
 {
     var order = await session.LoadAsync<Order>(id);
-    return order is not null ? Results.Ok(order) : Results.NotFound();
+    // Not owned by the caller is a 404, so other customers' orders are not revealed
+    return Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId)
+        && order is not null && order.CustomerId == callerId
+        ? Results.Ok(order)
+        : Results.NotFound();
 })
 .WithName("GetOrder")
 .Produces<Order>(StatusCodes.Status200OK)
 .Produces(StatusCodes.Status404NotFound);
 
-orders.MapPost("/", async (CreateOrderCommand cmd, IMessageBus bus) =>
+orders.MapPost("/", async (CreateOrderCommand cmd, ClaimsPrincipal user, IMessageBus bus) =>
 {
-    var orderId = await bus.InvokeAsync<Guid>(cmd);
+    // The customer is the authenticated caller, never a value from the request body
+    if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+        return Results.Unauthorized();
+
+    var orderId = await bus.InvokeAsync<Guid>(cmd with { CustomerId = callerId });
     return Results.Created($"/api/orders/{orderId}", orderId);
 })
 .WithName("CreateOrder")
@@ -97,7 +107,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddOpenApi();
 
 // Marten configuration
 builder.Services.AddMarten(opts =>
@@ -119,8 +129,7 @@ var app = builder.Build();
 // Middleware pipeline
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi();
 }
 
 app.UseHttpsRedirection();
@@ -453,25 +462,28 @@ opts.Projections.Add<OrderSummaryProjection>(ProjectionLifecycle.Inline);
 
 ```csharp
 // Commands are records with required data
-public record CreateOrderCommand(Guid CustomerId, List<OrderItem> Items);
+// Validation: IValidatableObject on the record (attributes on positional parameters are not checked)
+public record CreateOrderCommand(Guid CustomerId, List<OrderItem> Items) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (CustomerId == Guid.Empty)
+            yield return new ValidationResult("CustomerId is required", new[] { nameof(CustomerId) });
+        if (Items.Count == 0)
+            yield return new ValidationResult("Order must have at least one item", new[] { nameof(Items) });
+        foreach (var item in Items)
+        {
+            if (item.Quantity <= 0)
+                yield return new ValidationResult("Quantity must be positive", new[] { nameof(Items) });
+            if (item.Price <= 0)
+                yield return new ValidationResult("Price must be positive", new[] { nameof(Items) });
+        }
+    }
+}
 public record AddItemToOrderCommand(Guid OrderId, OrderItem Item);
 public record ShipOrderCommand(Guid OrderId, string TrackingNumber);
 public record CancelOrderCommand(Guid OrderId, string Reason);
 
-// Command validation
-public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
-{
-    public CreateOrderCommandValidator()
-    {
-        RuleFor(x => x.CustomerId).NotEmpty();
-        RuleFor(x => x.Items).NotEmpty().WithMessage("Order must have at least one item");
-        RuleForEach(x => x.Items).ChildRules(item =>
-        {
-            item.RuleFor(x => x.Quantity).GreaterThan(0);
-            item.RuleFor(x => x.Price).GreaterThan(0);
-        });
-    }
-}
 ```
 
 ### Queries (Read Operations)
@@ -566,12 +578,12 @@ public class OrderService : IOrderService
 
 ## 7. Configuration
 
-### appsettings.json
+### appsettings.json (no passwords here: set the connection string with user secrets or an environment variable)
 
 ```json
 {
   "ConnectionStrings": {
-    "Postgres": "Host=localhost;Database=myapp;Username=postgres;Password=postgres"
+    "Postgres": "Host=localhost;Database=myapp;Username=postgres"
   },
   "Logging": {
     "LogLevel": {
@@ -662,17 +674,52 @@ public class CreateOrderHandlerTests
 
 ### Integration Tests
 
+The orders API requires authentication, so the test host adds a test authentication scheme. A request
+with the `X-Test-Customer` header is authenticated as that customer; a request without it is anonymous.
+Keep this scheme in the test project only.
+
 ```csharp
+public sealed class TestAuthHandler(
+    IOptionsMonitor<AuthenticationSchemeOptions> options,
+    ILoggerFactory logger,
+    UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    public const string SchemeName = "Test";
+    public const string CustomerHeader = "X-Test-Customer";
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        // No test header: report no result, so [Authorize] answers 401
+        if (!Request.Headers.TryGetValue(CustomerHeader, out var customerId))
+            return Task.FromResult(AuthenticateResult.NoResult());
+
+        var identity = new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.NameIdentifier, customerId.ToString()) },
+            SchemeName);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
+        return Task.FromResult(AuthenticateResult.Success(ticket));
+    }
+}
+
 [TestClass]
 public class OrdersApiTests
 {
+    private static readonly Guid TestCustomerId = Guid.NewGuid();
     private static WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
     [ClassInitialize]
     public static void ClassInitialize(TestContext context)
     {
-        _factory = new WebApplicationFactory<Program>();
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddAuthentication(TestAuthHandler.SchemeName)
+                    .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+            });
+        });
     }
 
     [ClassCleanup]
@@ -684,7 +731,9 @@ public class OrdersApiTests
     [TestInitialize]
     public void Setup()
     {
+        // Authenticated test client: every request is made as TestCustomerId
         _client = _factory.CreateClient();
+        _client.DefaultRequestHeaders.Add(TestAuthHandler.CustomerHeader, TestCustomerId.ToString());
     }
 
     [TestCleanup]
@@ -694,9 +743,9 @@ public class OrdersApiTests
     }
 
     [TestMethod]
-    public async Task CreateOrder_ValidRequest_ReturnsCreated()
+    public async Task CreateOrder_AuthenticatedRequest_ReturnsCreated()
     {
-        // Arrange
+        // Arrange: the API takes the customer from the caller's claims, not from the body
         var command = new CreateOrderCommand(
             Guid.NewGuid(),
             new List<OrderItem> { new(Guid.NewGuid(), 1, 10.00m) }
@@ -706,15 +755,28 @@ public class OrdersApiTests
         var response = await _client.PostAsJsonAsync("/api/orders", command);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
 
         var orderId = await response.Content.ReadFromJsonAsync<Guid>();
-        orderId.Should().NotBeEmpty();
+        Assert.AreNotEqual(Guid.Empty, orderId);
+    }
+
+    [TestMethod]
+    public async Task CreateOrder_AnonymousRequest_ReturnsUnauthorized()
+    {
+        // Arrange: a client without the test header is anonymous
+        using var anonymous = _factory.CreateClient();
+        var command = new CreateOrderCommand(Guid.NewGuid(), new List<OrderItem> { new(Guid.NewGuid(), 1, 10.00m) });
+
+        // Act
+        var response = await anonymous.PostAsJsonAsync("/api/orders", command);
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
 ```
 
-### Test Data with Bogus
 
 ```csharp
 public class OrderFaker : Faker<Order>
@@ -810,7 +872,6 @@ dotnet new classlib -n MyApp.Domain
 # Add packages
 dotnet add package Marten
 dotnet add package Wolverine
-dotnet add package FluentValidation
 
 # Run project
 dotnet run

@@ -281,7 +281,7 @@ builder.Services.AddScoped<AppState>();
 
 **Validation Approaches**:
 - Data Annotations (attributes)
-- FluentValidation (custom validators)
+- IValidatableObject (custom validators)
 - Custom validation logic
 
 **Form Events**:
@@ -514,7 +514,8 @@ window.getLocalStorage = (key) => {
 ### Code Patterns
 
 ```csharp
-// Hub
+// Hub (authenticated callers only; requires AddAuthentication)
+[Authorize]
 public class NotificationHub : Hub
 {
     public async Task SendNotification(string message)

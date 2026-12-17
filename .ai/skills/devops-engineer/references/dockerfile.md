@@ -77,10 +77,11 @@ services:
     container_name: {applicationname}-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a git-ignored .env file}
       POSTGRES_DB: ${POSTGRES_DB:-{applicationname}}
     ports:
-      - "5432:5432"
+      # Loopback only: local development, never all interfaces
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -93,7 +94,7 @@ services:
     image: redis:7-alpine
     container_name: {applicationname}-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -110,7 +111,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__DefaultConnection=Host=postgres;Database={applicationname};Username=postgres;Password=postgres
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database={applicationname};Username=postgres;Password=${POSTGRES_PASSWORD}
       - ConnectionStrings__Redis=redis:6379
     ports:
       - "5000:8080"

@@ -9,14 +9,14 @@
  * - MartenDB document storage
  * - JWT authentication and authorization
  * - Request validation and error handling
- * - API versioning and Swagger documentation
+ * - API versioning and OpenAPI documentation
  *
  * Technologies:
  * - ASP.NET Core 8.0+
  * - Wolverine for CQRS
  * - MartenDB for persistence
  * - JWT Bearer authentication
- * - FluentValidation for request validation
+ * - Data Annotations and IValidatableObject for request validation
  *
  * Lines: ~550
  * Complexity: Intermediate
@@ -24,12 +24,15 @@
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using FluentValidation;
+using System.Threading.RateLimiting;
+using System.ComponentModel.DataAnnotations;
 using Marten;
 using Wolverine;
 
@@ -42,36 +45,18 @@ var builder = WebApplication.CreateBuilder(args);
 // Configure services
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(c =>
-{
-    c.SwaggerDoc("v1", new() { Title = "Blog API", Version = "v1" });
-    c.AddSecurityDefinition("Bearer", new()
-    {
-        Description = "JWT Authorization header using Bearer scheme",
-        Name = "Authorization",
-        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
-        Scheme = "Bearer"
-    });
-    c.AddSecurityRequirement(new()
-    {
-        {
-            new()
-            {
-                Reference = new()
-                {
-                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
-            },
-            Array.Empty<string>()
-        }
-    });
-});
+builder.Services.AddOpenApi();
 
-// Configure JWT authentication
+// Configure JWT authentication. Required settings throw at startup; there are no fallback values.
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = Encoding.ASCII.GetBytes(jwtSettings["SecretKey"] ?? "YourSecretKeyHere123456789012345678901234567890");
+var secretKey = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]
+    ?? throw new InvalidOperationException("JwtSettings:SecretKey is required (user secrets or environment variable)."));
+if (secretKey.Length < 32)
+    throw new InvalidOperationException("JwtSettings:SecretKey must be at least 32 bytes (256 bits).");
+var jwtIssuer = jwtSettings["Issuer"]
+    ?? throw new InvalidOperationException("JwtSettings:Issuer is required.");
+var jwtAudience = jwtSettings["Audience"]
+    ?? throw new InvalidOperationException("JwtSettings:Audience is required.");
 
 builder.Services.AddAuthentication(options =>
 {
@@ -80,26 +65,43 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(secretKey),
-        ValidateIssuer = false,
-        ValidateAudience = false,
+        ValidateIssuer = true,
+        ValidIssuer = jwtIssuer,
+        ValidateAudience = true,
+        ValidAudience = jwtAudience,
         ClockSkew = TimeSpan.Zero
     };
 });
 
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
-// Configure MartenDB
+// Rate limit login attempts per client IP to slow brute-force attacks
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
+// Configure MartenDB. The connection string is required; there is no fallback password.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required.");
+
 builder.Services.AddMarten(opts =>
 {
-    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-        ?? "Host=localhost;Database=blog_api;Username=postgres;Password=postgres";
-
     opts.Connection(connectionString);
     opts.AutoCreateSchemaObjects = Marten.Schema.AutoCreate.CreateOrUpdate;
 
@@ -115,19 +117,16 @@ builder.Services.AddMarten(opts =>
 // Configure Wolverine
 builder.Host.UseWolverine();
 
-// Configure FluentValidation
-builder.Services.AddValidatorsFromAssemblyContaining<CreatePostRequestValidator>();
-
 var app = builder.Build();
 
 // Configure middleware pipeline
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi();
 }
 
-app.UseAuthentication();
+app.UseAuthentication();   // identifies the caller, so the limiter can partition by it
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 
@@ -245,54 +244,37 @@ public record PagedResult<T>(
     int PageSize,
     int TotalPages);
 
-public record CreatePostRequest(
-    string Title,
-    string Content,
-    List<string>? Tags);
+public sealed record CreatePostRequest : IValidatableObject
+{
+    [Required, MaxLength(200)]
+    public string Title { get; init; } = string.Empty;
 
-public record UpdatePostRequest(
-    string Title,
-    string Content,
-    List<string>? Tags);
+    [Required, MinLength(10)]
+    public string Content { get; init; } = string.Empty;
+
+    public List<string>? Tags { get; init; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Tags?.Any(tag => tag.Length > 50) == true)
+            yield return new ValidationResult("Each tag cannot exceed 50 characters", new[] { nameof(Tags) });
+    }
+}
+
+public sealed record UpdatePostRequest
+{
+    [Required, MaxLength(200)]
+    public string Title { get; init; } = string.Empty;
+
+    [Required, MinLength(10)]
+    public string Content { get; init; } = string.Empty;
+
+    public List<string>? Tags { get; init; }
+}
 
 public record LoginRequest(string Email, string Password);
 
 public record LoginResponse(string Token, string Email, string Name);
-
-// ============================================================================
-// REQUEST VALIDATORS
-// ============================================================================
-
-public class CreatePostRequestValidator : AbstractValidator<CreatePostRequest>
-{
-    public CreatePostRequestValidator()
-    {
-        RuleFor(x => x.Title)
-            .NotEmpty().WithMessage("Title is required")
-            .MaximumLength(200).WithMessage("Title cannot exceed 200 characters");
-
-        RuleFor(x => x.Content)
-            .NotEmpty().WithMessage("Content is required")
-            .MinimumLength(10).WithMessage("Content must be at least 10 characters");
-
-        RuleForEach(x => x.Tags)
-            .MaximumLength(50).WithMessage("Each tag cannot exceed 50 characters");
-    }
-}
-
-public class UpdatePostRequestValidator : AbstractValidator<UpdatePostRequest>
-{
-    public UpdatePostRequestValidator()
-    {
-        RuleFor(x => x.Title)
-            .NotEmpty().WithMessage("Title is required")
-            .MaximumLength(200).WithMessage("Title cannot exceed 200 characters");
-
-        RuleFor(x => x.Content)
-            .NotEmpty().WithMessage("Content is required")
-            .MinimumLength(10).WithMessage("Content must be at least 10 characters");
-    }
-}
 
 // ============================================================================
 // COMMAND HANDLERS
@@ -424,8 +406,12 @@ public class GetPostsHandler
 
     public async Task<PagedResult<PostResponse>> Handle(GetPostsQuery query)
     {
+        // Bound the page so one anonymous request cannot pull the whole collection
+        var page = Math.Max(query.Page, 1);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+
         _logger.LogInformation("Retrieving posts - Page: {Page}, PageSize: {PageSize}",
-            query.Page, query.PageSize);
+            page, pageSize);
 
         var queryable = _session.Query<Post>();
 
@@ -443,17 +429,17 @@ public class GetPostsHandler
         // Apply pagination and ordering
         var posts = await queryable
             .OrderByDescending(x => x.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
         var responses = posts.Select(p => new PostResponse(
             p.Id, p.Title, p.Content, p.AuthorId, p.AuthorName,
             p.IsPublished, p.CreatedAt, p.UpdatedAt, p.PublishedAt, p.Tags)).ToList();
 
-        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
-        return new PagedResult<PostResponse>(responses, totalCount, query.Page, query.PageSize, totalPages);
+        return new PagedResult<PostResponse>(responses, totalCount, page, pageSize, totalPages);
     }
 }
 
@@ -493,8 +479,12 @@ public class AuthService
     public string GenerateJwtToken(string userId, string email, string name, string role)
     {
         var jwtSettings = _configuration.GetSection("JwtSettings");
-        var secretKey = Encoding.ASCII.GetBytes(
-            jwtSettings["SecretKey"] ?? "YourSecretKeyHere123456789012345678901234567890");
+        var secretKey = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]
+            ?? throw new InvalidOperationException("JwtSettings:SecretKey is required."));
+        var issuer = jwtSettings["Issuer"]
+            ?? throw new InvalidOperationException("JwtSettings:Issuer is required.");
+        var audience = jwtSettings["Audience"]
+            ?? throw new InvalidOperationException("JwtSettings:Audience is required.");
 
         var tokenHandler = new JwtSecurityTokenHandler();
         var tokenDescriptor = new SecurityTokenDescriptor
@@ -506,6 +496,8 @@ public class AuthService
                 new Claim(ClaimTypes.Name, name),
                 new Claim(ClaimTypes.Role, role)
             }),
+            Issuer = issuer,
+            Audience = audience,
             Expires = DateTime.UtcNow.AddHours(8),
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(secretKey),
@@ -539,7 +531,12 @@ public class PostsController : ControllerBase
     public async Task<ActionResult<PagedResult<PostResponse>>> GetAll(
         [FromQuery] GetPostsQuery query)
     {
-        var result = await _messageBus.InvokeAsync<PagedResult<PostResponse>>(query);
+        // Anonymous callers see published posts only; drafts need an authenticated request
+        var scoped = User.Identity?.IsAuthenticated == true
+            ? query
+            : query with { PublishedOnly = true };
+
+        var result = await _messageBus.InvokeAsync<PagedResult<PostResponse>>(scoped);
         return Ok(result);
     }
 
@@ -551,7 +548,9 @@ public class PostsController : ControllerBase
         var query = new GetPostByIdQuery(id);
         var result = await _messageBus.InvokeAsync<PostResponse?>(query);
 
-        if (result == null) return NotFound();
+        // Drafts are not disclosed to anonymous callers
+        if (result == null || (!result.IsPublished && User.Identity?.IsAuthenticated != true))
+            return NotFound();
         return Ok(result);
     }
 
@@ -633,30 +632,47 @@ public class PostsController : ControllerBase
 public class AuthController : ControllerBase
 {
     private readonly AuthService _authService;
+    private readonly IQuerySession _session;
+    private readonly IPasswordHasher<User> _passwordHasher;
 
-    public AuthController(AuthService authService)
+    public AuthController(
+        AuthService authService,
+        IQuerySession session,
+        IPasswordHasher<User> passwordHasher)
     {
         _authService = authService;
+        _session = session;
+        _passwordHasher = passwordHasher;
     }
 
+    [EnableRateLimiting("login")]
     [HttpPost("login")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public ActionResult<LoginResponse> Login([FromBody] LoginRequest request)
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<LoginResponse>> Login(
+        [FromBody] LoginRequest request,
+        CancellationToken cancellationToken = default)
     {
-        // NOTE: In production, validate against database with hashed passwords
-        // This is a simplified example
-        if (request.Email == "admin@example.com" && request.Password == "password123")
-        {
-            var token = _authService.GenerateJwtToken(
-                Guid.NewGuid().ToString(),
-                request.Email,
-                "Admin User",
-                "Admin");
+        // Users are stored with a PasswordHasher<User> hash; no credentials are built in.
+        // Users are created by your registration flow, which calls HashPassword before storing.
+        var user = await _session.Query<User>()
+            .Where(x => x.Email == request.Email)
+            .FirstOrDefaultAsync(cancellationToken);
 
-            return Ok(new LoginResponse(token, request.Email, "Admin User"));
+        if (user == null ||
+            _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password)
+                == PasswordVerificationResult.Failed)
+        {
+            return Unauthorized();
         }
 
-        return Unauthorized();
+        var token = _authService.GenerateJwtToken(
+            user.Id.ToString(),
+            user.Email,
+            user.Name,
+            user.Role);
+
+        return Ok(new LoginResponse(token, user.Email, user.Name));
     }
 }

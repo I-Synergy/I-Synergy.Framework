@@ -73,7 +73,8 @@ public record Update{{EntityName}}Command(
     Guid Id,
     string {{PropertyName}},
     string {{SecondPropertyName}},
-    string UpdatedBy);
+    string UpdatedBy,
+    string OwnerId);
 
 /// <summary>
 /// Handler for updating an existing {{EntityName}}.
@@ -97,9 +98,9 @@ public class Update{{EntityName}}Handler
             "Updating {{EntityName}} with ID: {Id}",
             command.Id);
 
-        // Load entity
+        // Load entity. Not owned by the caller is treated as not found (404)
         var entity = await _session.LoadAsync<{{EntityName}}>(command.Id);
-        if (entity == null)
+        if (entity == null || entity.CreatedBy != command.OwnerId)
         {
             _logger.LogWarning("{{EntityName}} with ID {Id} not found", command.Id);
             return null;
@@ -134,7 +135,8 @@ public class Update{{EntityName}}Handler
 /// </summary>
 public record Delete{{EntityName}}Command(
     Guid Id,
-    string DeletedBy);
+    string DeletedBy,
+    string OwnerId);
 
 /// <summary>
 /// Handler for deleting a {{EntityName}}.
@@ -158,9 +160,9 @@ public class Delete{{EntityName}}Handler
             "Deleting {{EntityName}} with ID: {Id}",
             command.Id);
 
-        // Load entity
+        // Load entity. Not owned by the caller is treated as not found (404)
         var entity = await _session.LoadAsync<{{EntityName}}>(command.Id);
-        if (entity == null)
+        if (entity == null || entity.CreatedBy != command.OwnerId)
         {
             _logger.LogWarning("{{EntityName}} with ID {Id} not found", command.Id);
             return false;
@@ -189,6 +191,7 @@ public class Delete{{EntityName}}Handler
 /// Query to retrieve a paginated list of {{EntityNamePlural}}.
 /// </summary>
 public record Get{{EntityNamePlural}}Query(
+    string OwnerId,
     int Page = 1,
     int PageSize = 20,
     string? Search = null,
@@ -219,8 +222,9 @@ public class Get{{EntityNamePlural}}Handler
             query.PageSize);
 
         // Build query
+        // Only the caller's own entities
         var queryable = _session.Query<{{EntityName}}>()
-            .Where(x => !x.IsDeleted);
+            .Where(x => x.CreatedBy == query.OwnerId && !x.IsDeleted);
 
         // Apply search filter
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -273,7 +277,7 @@ public class Get{{EntityNamePlural}}Handler
 /// <summary>
 /// Query to retrieve a {{EntityName}} by ID.
 /// </summary>
-public record Get{{EntityName}}ByIdQuery(Guid Id);
+public record Get{{EntityName}}ByIdQuery(Guid Id, string OwnerId);
 
 /// <summary>
 /// Handler for retrieving a {{EntityName}} by ID.
@@ -297,8 +301,9 @@ public class Get{{EntityName}}ByIdHandler
             "Retrieving {{EntityName}} with ID: {Id}",
             query.Id);
 
+        // Filter by owner in the query. Not owned by the caller is treated as not found (404)
         var entity = await _session.Query<{{EntityName}}>()
-            .Where(x => x.Id == query.Id && !x.IsDeleted)
+            .Where(x => x.Id == query.Id && x.CreatedBy == query.OwnerId && !x.IsDeleted)
             .SingleOrDefaultAsync();
 
         if (entity == null)

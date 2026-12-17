@@ -37,12 +37,9 @@ var infoService = new InfoService();
 infoService.LoadAssembly(mainAssembly);
 
 builder.Services
-    .ConfigureServices<Properties.Resources>(builder.Configuration, infoService)
-    .UseContext<Context>()
-    .UseCommonServices<CommonServices>()
-    .UseExceptionHandler<ExceptionHandlerService>()
-    .UseSettings<SettingsService>()
-    .RegisterTypes(
+    .ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(
+        builder.Configuration,
+        infoService,
         services =>
         {
             builder.Services.AddSingleton(_ => DefaultJsonSerializers.Web);
@@ -410,7 +407,7 @@ await builder.Build().RunAsync();
     <ErrorContent Context="exception">
         <div class="error-message">
             <h3>Something went wrong</h3>
-            <p>@exception.Message</p>
+            <p>An unexpected error occurred. Please try again.</p>
             <button @onclick="Recover">Try Again</button>
         </div>
     </ErrorContent>
@@ -840,7 +837,7 @@ public class UniqueEmailAttribute : ValidationAttribute
 {
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
-        // Note: For async validation, use FluentValidation instead
+        // Note: keep attribute checks synchronous; run async uniqueness checks in the handler
         if (value is string email)
         {
             var userService = validationContext.GetService<IUserService>();
@@ -856,27 +853,8 @@ public class UniqueEmailAttribute : ValidationAttribute
     }
 }
 
-// FluentValidation (better for async)
-public class UserValidator : AbstractValidator<User>
-{
-    private readonly IUserService userService;
-
-    public UserValidator(IUserService userService)
-    {
-        this.userService = userService;
-
-        RuleFor(x => x.Email)
-            .NotEmpty()
-            .EmailAddress()
-            .MustAsync(BeUniqueEmail)
-            .WithMessage("Email already exists");
-    }
-
-    private async Task<bool> BeUniqueEmail(string email, CancellationToken cancellationToken)
-    {
-        return !await userService.EmailExistsAsync(email);
-    }
-}
+// Async uniqueness checks belong in the command handler, which returns a conflict result.
+// Keep validation attributes synchronous.
 ```
 
 ---

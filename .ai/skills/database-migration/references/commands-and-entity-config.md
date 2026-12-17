@@ -14,6 +14,9 @@ dotnet ef migrations add Add{Entity}Table --project src/{ApplicationName}.Data.{
 ```
 
 ### Apply Migration
+
+> **Confirm first:** `database update` changes a live database. Show the user the exact command and the target connection (password redacted), and wait for an explicit yes before running it.
+
 ```bash
 # Update database to latest migration
 dotnet ef database update --project src/{ApplicationName}.Data.{Provider} --startup-project src/{ApplicationName}.Service.Api
@@ -23,6 +26,9 @@ dotnet ef database update {MigrationName} --project src/{ApplicationName}.Data.{
 ```
 
 ### Rollback Migration
+
+> **Confirm first:** a rollback is a `database update` against a live database, and `database update 0` drops every table the migrations created. Any `database drop`, or a migration that drops a table, column, schema or database, needs the same confirmation. Confirm the command and the target connection with the user, and wait for an explicit yes.
+
 ```bash
 # Rollback to previous migration
 dotnet ef database update {PreviousMigrationName} --project src/{ApplicationName}.Data.{Provider} --startup-project src/{ApplicationName}.Service.Api
@@ -78,9 +84,16 @@ The factory calls the same `MigrationsHistoryTable("__EFMigrationsHistory", Data
 
 ### Startup
 
-`DatabaseInitializer.InitializeAsync` in the provider project applies pending migrations at startup, through the context's execution strategy so a transient failure while the server starts is retried. The API calls it after the endpoints are mapped and skips it while the OpenAPI document is generated. A non-relational test store (InMemory) has no migrations, so the initializer returns before it touches relational members.
+`DatabaseInitializer.InitializeAsync` in the provider project applies pending migrations at startup, through the context's execution strategy so a transient failure while the server starts is retried. The API calls it only in Development (`app.Environment.IsDevelopment()`), and skips it while the OpenAPI document is generated. A non-relational test store (InMemory) has no migrations, so the initializer returns before it touches relational members.
 
-Apply in production through your release pipeline, not only at startup, when the change is destructive. See `.ai/skills/database-migration/SKILL.md` for the review gate.
+Outside Development the API never runs DDL. A deployment step runs a migration bundle under a schema-owner identity, and the API connects with a data-only role (SELECT, INSERT, UPDATE, DELETE) that never receives the DDL credential (critical rule 23):
+
+```bash
+dotnet ef migrations bundle --project src/{ApplicationName}.Data.{Provider} --startup-project src/{ApplicationName}.Service.Api --output migrate.exe --self-contained
+./migrate.exe --connection "$MIGRATOR_CONNECTION_STRING"   # the schema-owner identity, from the secret store
+```
+
+Build the bundle in the release pipeline and run it before the new API version starts. Apply it to a live database only after the user confirms the target (see `.ai/skills/database-migration/SKILL.md` for the review gate).
 
 ## Entity Configuration Pattern
 

@@ -44,7 +44,7 @@ public class ExternalApiClient(
         try
         {
             var response = await httpClient.GetAsync(
-                $"/users/{userId}",
+                $"/users/{Uri.EscapeDataString(userId)}",
                 cancellationToken);
 
             response.EnsureSuccessStatusCode();
@@ -146,11 +146,14 @@ builder.Services.AddHttpClient<IExternalApiClient, ExternalApiClient>(client =>
 
 ## Webhook Implementation
 
+The sender signs `{timestamp}.{raw body}` with HMAC-SHA256, sends the timestamp in `X-Timestamp` and the lowercase hex digest in `X-Signature`. Confirm the provider's exact scheme before relying on it.
+
 ### Webhook Receiver Endpoint
 ```csharp
 // File: {ApplicationName}.Services/Endpoints/WebhookEndpoints.cs
 namespace {ApplicationName}.Services.Endpoints;
 
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 public static class WebhookEndpoints
@@ -161,17 +164,28 @@ public static class WebhookEndpoints
             .WithTags("Webhooks");
 
         group.MapPost("/external-service", async (
-            [FromBody] ExternalServiceWebhookPayload payload,
+            HttpRequest request,
+            [FromHeader(Name = "X-Timestamp")] string timestamp,
             [FromHeader(Name = "X-Signature")] string signature,
             IWebhookProcessor processor,
-            ILogger<Program> logger) =>
+            ILogger<Program> logger,
+            CancellationToken cancellationToken) =>
         {
-            // Validate signature
-            if (!processor.ValidateSignature(payload, signature))
+            // Read the raw bytes first: the signature covers exactly what the sender transmitted
+            using var buffer = new MemoryStream();
+            await request.Body.CopyToAsync(buffer, cancellationToken);
+            var rawBody = buffer.ToArray();
+
+            // Validate the timestamp window and the HMAC over timestamp + raw body
+            if (!processor.ValidateSignature(rawBody, timestamp, signature))
             {
                 logger.LogWarning("Invalid webhook signature received");
                 return Results.Unauthorized();
             }
+
+            var payload = JsonSerializer.Deserialize<ExternalServiceWebhookPayload>(rawBody);
+            if (payload is null)
+                return Results.BadRequest();
 
             // Quick acknowledgment (< 3 seconds)
             _ = Task.Run(async () =>
@@ -206,7 +220,7 @@ using System.Text.Json;
 
 public interface IWebhookProcessor
 {
-    bool ValidateSignature(ExternalServiceWebhookPayload payload, string signature);
+    bool ValidateSignature(byte[] rawBody, string timestamp, string signature);
     Task ProcessWebhookAsync(ExternalServiceWebhookPayload payload);
 }
 
@@ -219,17 +233,29 @@ public class WebhookProcessor(
     private readonly string _webhookSecret = configuration["ExternalService:WebhookSecret"]
         ?? throw new InvalidOperationException("Webhook secret not configured");
 
-    public bool ValidateSignature(ExternalServiceWebhookPayload payload, string signature)
+    public bool ValidateSignature(byte[] rawBody, string timestamp, string signature)
     {
-        var json = JsonSerializer.Serialize(payload);
-        var bytes = Encoding.UTF8.GetBytes(json);
+        // Replay window: reject timestamps more than five minutes away from now
+        if (!long.TryParse(timestamp, out var unixSeconds))
+            return false;
+
+        var age = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeSeconds(unixSeconds);
+        if (age.Duration() > TimeSpan.FromMinutes(5))
+            return false;
+
+        // Signed content: "{timestamp}." followed by the raw body bytes
+        var prefix = Encoding.UTF8.GetBytes($"{timestamp}.");
+        byte[] signedContent = [.. prefix, .. rawBody];
+
         var secretBytes = Encoding.UTF8.GetBytes(_webhookSecret);
+        var expected = HMACSHA256.HashData(secretBytes, signedContent);
 
-        using var hmac = new HMACSHA256(secretBytes);
-        var hash = hmac.ComputeHash(bytes);
-        var computedSignature = Convert.ToHexString(hash).ToLowerInvariant();
+        Span<byte> provided = stackalloc byte[expected.Length];
+        if (!Convert.TryFromHexString(signature, provided, out var written) || written != expected.Length)
+            return false;
 
-        return signature.Equals(computedSignature, StringComparison.OrdinalIgnoreCase);
+        // Constant-time comparison: no early exit on the first differing byte
+        return CryptographicOperations.FixedTimeEquals(expected, provided);
     }
 
     public async Task ProcessWebhookAsync(ExternalServiceWebhookPayload payload)

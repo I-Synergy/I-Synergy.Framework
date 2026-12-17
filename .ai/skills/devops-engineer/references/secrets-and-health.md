@@ -16,7 +16,8 @@ steps:
       scriptType: 'bash'
       scriptLocation: 'inlineScript'
       inlineScript: |
-        echo "Connection String: $(DbConnectionString)"
+        # DB_CONNECTION is in the environment: use it, never echo it
+        echo "Deploying"
     env:
       DB_CONNECTION: $(DbConnectionString)
 ```
@@ -41,16 +42,19 @@ builder.Services.AddHealthChecks()
     .AddRedis(builder.Configuration.GetConnectionString("Redis")!)
     .AddCheck("self", () => HealthCheckResult.Healthy());
 
-app.MapHealthChecks("/health", new HealthCheckOptions
-{
-    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
-});
+// Anonymous probes: status only (the default writer omits entry details)
+app.MapHealthChecks("/health");
 
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
-    Predicate = check => check.Tags.Contains("ready"),
-    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+    Predicate = check => check.Tags.Contains("ready")
 });
+
+// Entry names, durations and errors: authenticated operators only
+app.MapHealthChecks("/health/details", new HealthCheckOptions
+{
+    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+}).RequireAuthorization();
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {

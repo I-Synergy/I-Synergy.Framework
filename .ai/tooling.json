@@ -4,7 +4,7 @@
   "files": [
     {
       "path": ".ai/catalog/categories.json",
-      "sha256": "02cc8255341548a932530dc51c531bd63ab6d186053f4eb3a649c6b15ec29525",
+      "sha256": "1fb001321ece52dabd153057b2bca92672a1142f7c27a2933a3bffe1c9c21e53",
       "origin": "bundled"
     },
     {
@@ -54,7 +54,7 @@
     },
     {
       "path": ".ai/scripts/scaffold-solution.py",
-      "sha256": "9ede18a4fdf58e590a3ac5c0006e81342a300155b59c52a591f1862455f5be0b",
+      "sha256": "c100c94550e44a650cd3e9573c638b49d70b760b0f8984c9335712edfeb0636b",
       "origin": "template"
     },
     {
@@ -69,7 +69,7 @@
     },
     {
       "path": ".ai/scripts/sync-platforms.py",
-      "sha256": "4963e61f3d13365f502b32f6a8d9821503411980f56f478f58e3cb86cfc1962a",
+      "sha256": "655f69a022a9c4e587aa39f77cd85651d8875bfde2e80360f0fc903a5cfab30a",
       "origin": "template"
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       "path": ".ai/scripts/upgrade-template.py",
-      "sha256": "bcef4f929cef56b2273e2f04d525ea92e1dd1402deb2b7655f495d9e6b16d452",
+      "sha256": "ffbb435682dd472c7df37b9fbfd125484cd6a5276e08718df57ada9b4328cc96",
       "origin": "template"
     },
     {
@@ -94,7 +94,7 @@
     },
     {
       "path": ".ai/tests/README.md",
-      "sha256": "5a189f5d846a20cf08ee91d3399fd406666515aa776559e9f299af8388e9c252",
+      "sha256": "a439a3ef9e7ce2b4114fda2d236a2ed37b672c8d5a2743442e48c34baf5b9050",
       "origin": "template"
     },
     {
@@ -124,12 +124,12 @@
     },
     {
       "path": ".ai/tests/test_hooks.py",
-      "sha256": "4596b8aad152c020afaf649eb0f9b5c47c2be72a903b50d4ee11e7cb3fbd28d0",
+      "sha256": "4ba3b4253395ccad824f53b9ddfa710a11f851894075ac52b93ddb3fc22901fd",
       "origin": "template"
     },
     {
       "path": ".ai/tests/test_jsonc_merge.py",
-      "sha256": "1ed26f44b6309bd40a5854f4f98b9fad7981cae35bdcad45e71c59a1d7b02f9a",
+      "sha256": "f4bb6810e58f9b63aa6710f5b7ac40168b36acac139e4852e87d5f0573ac50d6",
       "origin": "template"
     },
     {
@@ -144,7 +144,7 @@
     },
     {
       "path": ".ai/tests/test_sync_platforms.py",
-      "sha256": "356f2428f650a77d41b4961ad62d63fef835ce4b0852cf8bc1e105d8856d540b",
+      "sha256": "c5eb5cf3cabf3118b873e84a6bdbb31fb6fd0ce171cd8b708f0d99221ccf89ea",
       "origin": "template"
     },
     {
@@ -179,7 +179,7 @@
     },
     {
       "path": ".ai/tests/validate-release.py",
-      "sha256": "1af0e91b918ffd6347d37b0211f32ead6ecb2a875ca262c8aa08cdb7d67bb903",
+      "sha256": "df52e95ff8f1f8c68df5031dc3429da1984b5fe0244d5b1be6d3396f17e5ee81",
       "origin": "template"
     },
     {
@@ -224,9 +224,9 @@
     },
     {
       "path": ".ai/tests/validate-upgrade-script.py",
-      "sha256": "39247d3e042868414d6352d3ca47e1c0adba90c0e5e05b94226a2a6dce1ea317",
+      "sha256": "2d1f1aa467464ee476ebcdad92be49127105f1bc0fe5ab222eabc6af16481cbe",
       "origin": "template"
     }
   ],
-  "ref": "2026.11123.10256"
+  "ref": "2026.11216.10125"
 }

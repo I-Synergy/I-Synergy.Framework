@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using {{Namespace}}.Commands;
@@ -27,18 +28,26 @@ public class {{EntityNamePlural}}Controller : ControllerBase
     }
 
     /// <summary>
+    /// The caller's identity from the token. Every read and change is scoped to it.
+    /// </summary>
+    private string OwnerId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+    /// <summary>
     /// Retrieves a paginated list of {{EntityNamePlural}}.
     /// </summary>
     /// <param name="query">Query parameters for filtering and pagination</param>
     /// <returns>Paginated list of {{EntityNamePlural}}</returns>
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<{{EntityName}}Response>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedResult<{{EntityName}}Response>>> GetAll(
         [FromQuery] Get{{EntityNamePlural}}Query query)
     {
         try
         {
-            var result = await _messageBus.InvokeAsync<PagedResult<{{EntityName}}Response>>(query);
+            // Owner is always the caller, never a client-supplied value
+            var result = await _messageBus.InvokeAsync<PagedResult<{{EntityName}}Response>>(
+                query with { OwnerId = OwnerId });
             return Ok(result);
         }
         catch (Exception ex)
@@ -56,12 +65,14 @@ public class {{EntityNamePlural}}Controller : ControllerBase
     /// <returns>The requested {{EntityName}}</returns>
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof({{EntityName}}Response), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<{{EntityName}}Response>> GetById(Guid id)
     {
         try
         {
-            var query = new Get{{EntityName}}ByIdQuery(id);
+            // Not owned by the caller returns 404
+            var query = new Get{{EntityName}}ByIdQuery(id, OwnerId);
             var result = await _messageBus.InvokeAsync<{{EntityName}}Response?>(query);
 
             if (result == null)
@@ -88,6 +99,7 @@ public class {{EntityNamePlural}}Controller : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof({{EntityName}}Response), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<{{EntityName}}Response>> Create(
         [FromBody] Create{{EntityName}}Request request)
     {
@@ -96,7 +108,7 @@ public class {{EntityNamePlural}}Controller : ControllerBase
             var command = new Create{{EntityName}}Command(
                 request.{{PropertyName}},
                 request.{{SecondPropertyName}},
-                User.Identity?.Name ?? "Anonymous");
+                OwnerId);
 
             var result = await _messageBus.InvokeAsync<{{EntityName}}Response>(command);
 
@@ -126,6 +138,7 @@ public class {{EntityNamePlural}}Controller : ControllerBase
     /// <returns>The updated {{EntityName}}</returns>
     [HttpPut("{id:guid}")]
     [ProducesResponseType(typeof({{EntityName}}Response), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<{{EntityName}}Response>> Update(
@@ -134,11 +147,13 @@ public class {{EntityNamePlural}}Controller : ControllerBase
     {
         try
         {
+            // Not owned by the caller returns 404
             var command = new Update{{EntityName}}Command(
                 id,
                 request.{{PropertyName}},
                 request.{{SecondPropertyName}},
-                User.Identity?.Name ?? "Anonymous");
+                OwnerId,
+                OwnerId);
 
             var result = await _messageBus.InvokeAsync<{{EntityName}}Response?>(command);
 
@@ -170,14 +185,17 @@ public class {{EntityNamePlural}}Controller : ControllerBase
     /// <returns>No content on success</returns>
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id)
     {
         try
         {
+            // Not owned by the caller returns 404
             var command = new Delete{{EntityName}}Command(
                 id,
-                User.Identity?.Name ?? "Anonymous");
+                OwnerId,
+                OwnerId);
 
             var success = await _messageBus.InvokeAsync<bool>(command);
 

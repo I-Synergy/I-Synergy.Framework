@@ -77,7 +77,11 @@ The login page and `AuthorizeView` usage, plus virtualization and lazy-loading. 
 @* File: App.razor *@
 <Router AppAssembly="@typeof(Program).Assembly">
     <Found Context="routeData">
-        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
+            <NotAuthorized>
+                <p>You are not authorized to view this page.</p>
+            </NotAuthorized>
+        </AuthorizeRouteView>
     </Found>
     <NotFound>
         <PageTitle>Not found</PageTitle>
@@ -85,3 +89,5 @@ The login page and `AuthorizeView` usage, plus virtualization and lazy-loading. 
     </NotFound>
 </Router>
 ```
+
+`RouteView` renders every matched page without checking `[Authorize]`. Use `AuthorizeRouteView`, put `@attribute [Authorize]` on each page that needs a signed-in user, and register `AddCascadingAuthenticationState()` with the authorization services.

@@ -9,7 +9,15 @@
       "WebSearch"
     ],
     "deny": [
-      "Bash(rm -rf:*)"
+      "Bash(rm -rf:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(gh release delete:*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/*.pfx)",
+      "Read(./**/*.p8)"
     ],
     "additionalDirectories": [
       "./.claude",
@@ -28,6 +36,33 @@
       "./.ai/scripts",
       "./.ai/tests",
       "./.ai/tmp"
+    ],
+    "ask": [
+      "Edit(.claude/settings.json)",
+      "Write(.claude/settings.json)",
+      "Edit(.claude/settings.local.json)",
+      "Write(.claude/settings.local.json)",
+      "Edit(.ai/scripts/hooks/**)",
+      "Write(.ai/scripts/hooks/**)",
+      "Edit(.ai/scripts/**)",
+      "Write(.ai/scripts/**)",
+      "Edit(.ai/agents/**)",
+      "Write(.ai/agents/**)",
+      "Edit(.github/workflows/**)",
+      "Write(.github/workflows/**)",
+      "Bash(git push:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(gh release:*)",
+      "Bash(gh workflow run:*)",
+      "Bash(dotnet ef database update:*)",
+      "Bash(dotnet ef database drop:*)",
+      "Bash(dotnet nuget push:*)",
+      "Bash(npm publish:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(Invoke-WebRequest:*)",
+      "Bash(iwr:*)"
     ]
   },
   "hooks": {

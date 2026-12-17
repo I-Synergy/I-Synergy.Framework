@@ -69,30 +69,35 @@ public partial class MigrateOldDataToNewFormat : Migration
             oldType: "text",
             oldNullable: true);
 
-        // 4. Drop old columns
-        migrationBuilder.DropColumn(
-            name: "old_column1",
-            table: "{entities}");
-
-        migrationBuilder.DropColumn(
-            name: "old_column2",
-            table: "{entities}");
+        // The old columns stay until a later release no longer reads them (see DropOldDataColumns below)
     }
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        // Reverse the migration
-        migrationBuilder.AddColumn<string>(
-            name: "old_column1",
-            table: "{entities}",
-            type: "text",
-            nullable: true);
+        // Reverse the expand step: the old columns were never dropped, so only the new column goes
+        migrationBuilder.DropColumn(
+            name: "new_column",
+            table: "{entities}");
+    }
+}
+```
 
-        migrationBuilder.AddColumn<string>(
-            name: "old_column2",
-            table: "{entities}",
-            type: "text",
-            nullable: true);
+The contract step is a separate migration, shipped in a later release once no running code reads the old columns:
+
+```csharp
+// File: Migrations/{Timestamp}_DropOldDataColumns.cs
+public partial class DropOldDataColumns : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropColumn(name: "old_column1", table: "{entities}");
+        migrationBuilder.DropColumn(name: "old_column2", table: "{entities}");
+    }
+
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.AddColumn<string>(name: "old_column1", table: "{entities}", type: "text", nullable: true);
+        migrationBuilder.AddColumn<string>(name: "old_column2", table: "{entities}", type: "text", nullable: true);
 
         migrationBuilder.Sql(@"
             UPDATE {entities}
@@ -101,10 +106,6 @@ public partial class MigrateOldDataToNewFormat : Migration
                 old_column2 = SPLIT_PART(new_column, '-', 2)
             WHERE new_column IS NOT NULL;
         ");
-
-        migrationBuilder.DropColumn(
-            name: "new_column",
-            table: "{entities}");
     }
 }
 ```

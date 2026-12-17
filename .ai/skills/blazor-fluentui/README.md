@@ -17,7 +17,7 @@ This skill provides comprehensive Blazor frontend expertise for the `frontend-de
 - **Component Architecture**: Razor components, component lifecycle, parameters, cascading values
 - **Fluent UI Components**: Microsoft Fluent UI Blazor component library
 - **State Management**: Component state, services, cascading parameters, local storage
-- **Forms & Validation**: EditForm, data annotations, FluentValidation
+- **Forms & Validation**: EditForm, data annotations, IValidatableObject
 - **JavaScript Interop**: JS interop for browser APIs and third-party libraries
 - **Authentication & Authorization**: Identity, JWT, role-based access control
 - **Testing**: bUnit for component testing, integration tests

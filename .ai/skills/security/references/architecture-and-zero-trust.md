@@ -127,15 +127,13 @@ resource wafPolicy 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@20
 
 public sealed class DataContext : DbContext
 {
-    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    // The connection string comes from configuration, never a literal. Program.cs:
+    // builder.Services.AddDbContext<DataContext>(options => options.UseNpgsql(
+    //     builder.Configuration.GetConnectionString("Default"),
+    //     npgsql => npgsql.EnableRetryOnFailure(maxRetryCount: 3)));
+    // Keep the password in the secret store and require TLS (SSL Mode=Require) in the connection string.
+    public DataContext(DbContextOptions<DataContext> options) : base(options)
     {
-        // Connection string with encryption
-        optionsBuilder.UseNpgsql(
-            "Host=server;Database=db;Username=user;Password=pass;SSL Mode=Require;Trust Server Certificate=false",
-            options =>
-            {
-                options.EnableRetryOnFailure(maxRetryCount: 3);
-            });
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

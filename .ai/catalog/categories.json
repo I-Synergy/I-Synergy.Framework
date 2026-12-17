@@ -53,6 +53,11 @@
       "description": "Skills about skills: creating, updating, verifying and upgrading this template."
     },
     {
+      "id": "i-synergy-framework",
+      "label": "I-Synergy Framework",
+      "description": "Skills imported from the I-Synergy/I-Synergy.Framework repository."
+    },
+    {
       "id": "copilot",
       "label": "Copilot",
       "description": "Items imported from the awesome-copilot catalog."
@@ -79,6 +84,10 @@
     }
   ],
   "sources": {
+    "i-synergy-framework": {
+      "category": "i-synergy-framework",
+      "default": "i-synergy-framework"
+    },
     "awesome-copilot": {
       "category": "copilot",
       "default": "uncategorised"

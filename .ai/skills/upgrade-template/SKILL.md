@@ -46,6 +46,12 @@ https://github.com/I-Synergy/AI
 
 ## Usage
 
+Sources must be `https://` or `git@` URLs, or a local path. `http://` sources are refused.
+
+The script's own file (`.ai/scripts/upgrade-template.py`) is a changed file like any other. Its full diff is
+shown, and it is replaced only if you accept it. Non-interactive runs skip it, and dry runs never write it.
+The ownership lists are reloaded only after it is written.
+
 ### Full upgrade (interactive)
 
 ```bash

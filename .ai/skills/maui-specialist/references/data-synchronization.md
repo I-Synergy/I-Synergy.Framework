@@ -35,6 +35,16 @@ public class SyncService(
         {
             logger.LogInformation("Starting data synchronization");
 
+            // Read the token from secure storage; never hard-code or log it
+            var accessToken = await SecureStorage.Default.GetAsync("access_token");
+            if (string.IsNullOrEmpty(accessToken))
+            {
+                logger.LogWarning("Cannot sync: not signed in");
+                return false;
+            }
+
+            // Send the token as Authorization: Bearer on every sync request. Confirm how the pinned
+            // Dotmim.Sync version accepts headers or an HttpClient for WebRemoteOrchestrator.
             var serverOrchestrator = new WebRemoteOrchestrator("https://your-api.com/sync");
 
             var clientProvider = new SqliteSyncProvider(
@@ -61,4 +71,6 @@ public class SyncService(
     }
 }
 ```
+
+The sync endpoint must reject anonymous requests and must scope every table to the caller's own rows, using a server-side `SyncFilter` keyed on the authenticated user or tenant. A client-side filter is not a security control.
 

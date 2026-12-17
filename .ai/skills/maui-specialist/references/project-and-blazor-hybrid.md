@@ -76,9 +76,14 @@ public static class MauiProgram
         // API client
         builder.Services.AddHttpClient<I{Entity}ApiClient, {Entity}ApiClient>(client =>
         {
+            // HTTPS only. Debug builds reach the local API over HTTPS; the dev certificate must be trusted on the device
+#if DEBUG
             client.BaseAddress = new Uri(DeviceInfo.Platform == DevicePlatform.Android
-                ? "http://10.0.2.2:5000" // Android emulator
-                : "http://localhost:5000");
+                ? "https://10.0.2.2:5001" // Android emulator
+                : "https://localhost:5001");
+#else
+            client.BaseAddress = new Uri("https://your-api.com");
+#endif
         });
 
         // Data sync

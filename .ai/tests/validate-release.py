@@ -119,11 +119,15 @@ def test_workflow_wiring(doc: dict, text: str) -> bool:
     print("-" * 40)
     valid = True
     permissions = doc.get("permissions") or {}
-    if permissions.get("contents") != "write":
-        fail(f"permissions.contents must be 'write', found {permissions.get('contents')!r}")
+    release_perms = (doc.get("jobs", {}).get("release", {}) or {}).get("permissions") or {}
+    if permissions.get("contents") != "read":
+        fail(f"workflow-level permissions.contents must be 'read', found {permissions.get('contents')!r}")
+        valid = False
+    elif release_perms.get("contents") != "write":
+        fail(f"release job permissions.contents must be 'write', found {release_perms.get('contents')!r}")
         valid = False
     else:
-        ok("permissions.contents: write")
+        ok("workflow is read-only; only the release job has contents: write")
 
     required = {
         "inline version derivation": "VersionNumber=",
@@ -411,6 +415,39 @@ def uses_template_release() -> bool:
     return "VersionNumber=" in text and "gh release create" in text
 
 
+def test_release_gated_to_main(doc: dict) -> bool:
+    print("\nTEST 2b: score and release run only from main")
+    print("-" * 40)
+    jobs = doc.get("jobs", {})
+    missing = [name for name in ("score", "release")
+               if "refs/heads/main" not in str((jobs.get(name) or {}).get("if", ""))]
+    if missing:
+        fail(f"job(s) not gated to refs/heads/main: {', '.join(missing)}")
+        return False
+    ok("a manual run from another branch starts no job")
+    return True
+
+
+USES_LINE = re.compile(r"^\s*(?:-\s+)?uses:\s*(\S+)", re.MULTILINE)
+PINNED_ACTION = re.compile(r"^[\w.-]+/[\w.-]+(?:/[\w.-]+)*@[0-9a-f]{40}$")
+
+
+def test_actions_pinned() -> bool:
+    print("\nTEST 2c: every action is pinned to a commit SHA")
+    print("-" * 40)
+    valid = True
+    count = 0
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        for ref in USES_LINE.findall(read(path)):
+            count += 1
+            if not PINNED_ACTION.fullmatch(ref):
+                fail(f"{path.name}: `uses: {ref}` is not pinned to a 40-character commit SHA")
+                valid = False
+    if valid:
+        ok(f"{count} action reference(s) pinned to commit SHAs")
+    return valid
+
+
 def main() -> int:
     print("=" * 45)
     print("Release Versioning Validation")
@@ -443,6 +480,8 @@ def main() -> int:
 
     results = [
         test_workflow_trigger(doc),
+        test_release_gated_to_main(doc),
+        test_actions_pinned(),
         test_workflow_wiring(doc, text),
         test_tag_format(text),
         test_version_outputs(doc),

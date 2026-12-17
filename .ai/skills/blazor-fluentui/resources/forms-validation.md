@@ -502,7 +502,8 @@ else
         }
         catch (Exception ex)
         {
-            errorMessage = $"Error: {ex.Message}";
+            // Log ex server-side; never show ex.Message to the user
+            errorMessage = "Save failed. Please try again.";
         }
     }
 }

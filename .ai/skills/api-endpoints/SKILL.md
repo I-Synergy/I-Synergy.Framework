@@ -28,14 +28,14 @@ Expert for creating and configuring .NET Minimal API endpoints with full OpenAPI
 4. Return `Results<T1, T2>` with `TypedResults.*` factory methods
 5. Declare all produces metadata: `.Produces<T>(statusCode)` for success + `.Produces(statusCode)` for errors
 6. Add `.WithValidation<T>()` on POST/PUT routes + `.ProducesValidationProblem()`
-7. Register the endpoint in Program.cs via `.Map{Entity}Endpoints("Bearer", "ApiKey")`
+7. Register the endpoint in Program.cs via `.Map{Entity}Endpoints()`; the group carries `RequireRateLimiting(RateLimits.Api)`
 
 ### New API Project
 
 1. Configure `.csproj` with OpenAPI document generation properties and Kiota MSBuild target (see `references/openapi.md`)
 2. Add `Microsoft.Extensions.ApiDescription.Server` package reference
 3. Set up `Program.cs` with combined document + schema transformers in a single `AddOpenApi()` call (see `references/openapi.md`)
-4. Configure security middleware in order: `UseHttpsRedirection` → `UseCors` (only when a browser calls the API directly) → `UseRateLimiter` → `UseAuthentication` → `UseAuthorization` (see `references/security.md`)
+4. Configure security middleware in order: `EnsureSecureStartup()` after `Build()`, then `UseExceptionHandler`, `UseHttpsRedirection`, the health probes, `UseCors` (only when a browser calls the API directly), `UseAuthentication`, `UseRateLimiter`, `UseAuthorization` (see `references/security.md`). Map OpenAPI in Development only
 5. Pin Kiota version in `.config/dotnet-tools.json` with `rollForward: false`
 
 ### New Kiota Client
@@ -51,10 +51,10 @@ The solution has one client project, `{ApplicationName}.Clients`. A new API does
 ### Security Hardening
 
 1. **Validation**: Data Annotations on request models + `.WithValidation<T>()` filter on every POST/PUT route (see `references/security.md`)
-2. **Rate limiting**: `AddRateLimiter` with fixed window (1000 req/min) + `UseRateLimiter` middleware
+2. **Rate limiting**: the named `RateLimits.Api` policy (`AddApiRateLimiting()`), partitioned per caller (subject, else IP; IPv6 at /64), fixed window 1000 req/min, 429 with `Retry-After`, attached to every route group with `RequireRateLimiting`
 3. **CORS**: Explicit origins (never `AllowAnyOrigin` in production), call `UseCors` before `UseAuthorization`
 4. **HTTPS**: `UseHttpsRedirection` for all environments
-5. **Auth**: Group-level `RequireAuthorization` with `RequireAuthenticatedUser()` and authentication schemes
+5. **Auth**: No scheme is scaffolded. Outside Development the host refuses to start unless `AuthorizationOptions.FallbackPolicy` is set or `Security:AllowAnonymous` is `true` (`EnsureSecureStartup`)
 
 ## Key Rules (non-negotiable)
 
@@ -67,9 +67,11 @@ The solution has one client project, `{ApplicationName}.Clients`. A new API does
 - Individual command parameters — never pass model objects to commands
 - Document + schema transformers in a single `AddOpenApi()` call — no document name parameter
 - `Microsoft.Kiota.Bundle` — not individual Kiota packages
-- API `.csproj` OpenAPI target runs on every build, not just Debug
-- Rate limiting, CORS, HTTPS middleware must be present
-- Middleware order: HTTPS → CORS → RateLimiter → Auth
+- API `.csproj` writes the OpenAPI document on Debug builds only (rule 19); Release never writes it
+- Rate limiting and HTTPS middleware must be present; CORS only when a browser calls the API directly
+- Middleware order: probes → Authentication → RateLimiter → Authorization (after HTTPS)
+- Paged lists take `page` and `pageSize`, bounded by `PagingLimits` (never `GenericConstants.MaxPageSize`)
+- Refusals: only `DomainRefusalException` reaches the caller (rule 32)
 
 ## References
 

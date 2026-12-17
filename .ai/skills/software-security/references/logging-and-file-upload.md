@@ -22,11 +22,12 @@ public sealed class SecurityAuditLogger
             userId, ipAddress);
     }
 
-    public void LogAuthenticationFailure(string email, string ipAddress, string reason)
+    // Never log the submitted email, password or token fragments: log the client and the reason only
+    public void LogAuthenticationFailure(string ipAddress, string reason)
     {
         _logger.LogWarning(
-            "Authentication failed. Email: {Email}, IP: {IpAddress}, Reason: {Reason}",
-            email, ipAddress, reason);
+            "Authentication failed. IP: {IpAddress}, Reason: {Reason}",
+            ipAddress, reason);
     }
 
     public void LogAuthorizationFailure(Guid userId, string resource, string action)

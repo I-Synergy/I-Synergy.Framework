@@ -3,7 +3,7 @@
   "sources": {
     "template": {
       "repo": "I-Synergy/AI",
-      "ref": "2026.11123.10256",
+      "ref": "2026.11216.10125",
       "resolve": "remote"
     },
     "awesome-copilot": {
@@ -51,11 +51,29 @@
         "plugin": [],
         "hook": []
       }
+    },
+    "i-synergy-framework": {
+      "repo": "I-Synergy/I-Synergy.Framework",
+      "ref": "main",
+      "resolve": "remote",
+      "license": "MIT",
+      "paths": {
+        "skill": [
+          "skills"
+        ],
+        "agent": [],
+        "instruction": [],
+        "prompt": [],
+        "plugin": [],
+        "hook": []
+      }
     }
   },
   "skills": [
-    "api-endpoints",
     "api-security",
+    "software-security",
+    "security",
+    "api-endpoints",
     "architect",
     "blazor-fluentui",
     "blazor-specialist",
@@ -63,6 +81,7 @@
     "code-reviewer",
     "council",
     "css-theme-generator",
+    "ef-core",
     "database-migration",
     "devops-engineer",
     "dotnet-engineer",
@@ -75,15 +94,13 @@
     "performance-engineer",
     "playwright-tester",
     "refactor",
-    "security",
     "skill-creator",
-    "software-security",
     "solution-generator",
     "sync-platforms",
     "technical-writer",
     "ubiquitous-language",
-    "ui-blazor",
     "ui-core",
+    "ui-blazor",
     "ui-maui",
     "ui-uwp",
     "ui-winui",
@@ -95,7 +112,8 @@
     "verify-config",
     "vertical-slices",
     "winui-specialist",
-    "xaml-theme-generator"
+    "xaml-theme-generator",
+    "red-team-code-audit"
   ],
   "agents": [
     "architect",
