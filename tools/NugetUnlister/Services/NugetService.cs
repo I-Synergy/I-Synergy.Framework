@@ -1,15 +1,25 @@
 using Microsoft.Extensions.Options;
+using NuGet.Versioning;
 using NugetUnlister.Abstractions;
 using NugetUnlister.Models;
 using NugetUnlister.Options;
-using System.Diagnostics;
+using System.Text.RegularExpressions;
 using System.Net.Http.Json;
 
 namespace NugetUnlister.Services;
 
-internal class NugetService(IHttpClientFactory httpClientFactory, IOptions<NugetOptions> options) : INugetService
+internal partial class NugetService(IHttpClientFactory httpClientFactory, IOptions<NugetOptions> options) : INugetService
 {
+    private const int MaxPackageIdLength = 100;
+    private const string ApiKeyHeaderName = "X-NuGet-ApiKey";
+
     private readonly NugetOptions _nugetOptions = options.Value;
+
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]*\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PackageIdPattern();
+
+    [GeneratedRegex(@"^[0-9]+(\.[0-9]+){0,3}(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex VersionPattern();
 
     public async Task<NugetResponse?> GetIndexAsync(string packageId, CancellationToken cancellationToken = default)
     {
@@ -39,39 +49,33 @@ internal class NugetService(IHttpClientFactory httpClientFactory, IOptions<Nuget
         return response.Versions.Select(version => new PackageVersion(packageId, version, true)).ToList();
     }
 
-    public Task UnlistPackageAsync(string packageId, string version, CancellationToken cancellationToken = default)
+    public async Task UnlistPackageAsync(string packageId, string version, CancellationToken cancellationToken = default)
     {
-        return Task.Run(() =>
-        {
-            using (Process process = new Process())
-            {
-                process.StartInfo.FileName = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "nuget.exe");
-                process.StartInfo.Arguments = $"delete {packageId} {version} -src https://api.nuget.org/v3/index.json  -apikey {_nugetOptions.ApiKey} -NonInteractive";
-                process.StartInfo.UseShellExecute = false;
-                process.StartInfo.CreateNoWindow = true;
-                process.StartInfo.RedirectStandardError = true;
-                process.StartInfo.RedirectStandardInput = true;
-                process.StartInfo.RedirectStandardOutput = true;
-                process.StartInfo.WindowStyle = ProcessWindowStyle.Hidden;
-                process.Start();
-                StreamWriter streamWriter = process.StandardInput;
-                StreamReader outputReader = process.StandardOutput;
-                StreamReader errorReader = process.StandardError;
-                while (!outputReader.EndOfStream)
-                {
-                    var text = outputReader.ReadLine();
-                    streamWriter.WriteLine(text);
-                }
+        ValidatePackageId(packageId);
+        ValidateVersion(version);
 
-                while (!errorReader.EndOfStream)
-                {
-                    var text = errorReader.ReadLine();
-                    streamWriter.WriteLine(text);
-                }
+        if (string.IsNullOrEmpty(_nugetOptions.ApiKey))
+            throw new InvalidOperationException("A NuGet API key is required to unlist a package.");
 
-                streamWriter.Close();
-                process.WaitForExit();
-            }
-        }, cancellationToken);
+        Uri url = new Uri($"https://www.nuget.org/api/v2/package/{Uri.EscapeDataString(packageId)}/{Uri.EscapeDataString(version)}");
+
+        using HttpClient client = httpClientFactory.CreateClient();
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Delete, url);
+        request.Headers.TryAddWithoutValidation(ApiKeyHeaderName, _nugetOptions.ApiKey);
+
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private static void ValidatePackageId(string packageId)
+    {
+        if (string.IsNullOrEmpty(packageId) || packageId.Length > MaxPackageIdLength || !PackageIdPattern().IsMatch(packageId))
+            throw new ArgumentException($"'{packageId}' is not a valid package id.", nameof(packageId));
+    }
+
+    private static void ValidateVersion(string version)
+    {
+        if (string.IsNullOrEmpty(version) || !VersionPattern().IsMatch(version) || !NuGetVersion.TryParse(version, out _))
+            throw new ArgumentException($"'{version}' is not a valid NuGet version.", nameof(version));
     }
 }
