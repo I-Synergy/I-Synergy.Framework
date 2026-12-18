@@ -1,0 +1,5 @@
+# Workflows hold the release path (Key Vault signing, NuGet publishing, release tags), so every
+# change to them needs the owner's review. The rule also covers this file, so it cannot be
+# removed without that review.
+.github/workflows/** @IsmailHassani
+.github/CODEOWNERS @IsmailHassani
