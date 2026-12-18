@@ -54,6 +54,89 @@ public class HttpRequestExtensionsTests
     }
 
     [TestMethod]
+    public void CreateProxyHttpRequest_CredentialHeaders_AreStrippedByDefault()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Headers.Authorization = "Bearer secret";
+        context.Request.Headers.Cookie = "session=secret";
+        context.Request.Headers["X-Api-Key"] = "secret";
+        context.Request.Headers["X-Trace"] = "abc";
+
+        var result = context.CreateProxyHttpRequest(new Uri("https://backend.example.com/api/items"));
+
+        Assert.IsFalse(result.Headers.Contains("Authorization"));
+        Assert.IsFalse(result.Headers.Contains("Cookie"));
+        Assert.IsFalse(result.Headers.Contains("X-Api-Key"));
+        Assert.Contains("abc", result.Headers.GetValues("X-Trace").ToList());
+    }
+
+    [TestMethod]
+    public void CreateProxyHttpRequest_CredentialsOptedInForAllowedHost_AreForwarded()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Headers.Authorization = "Bearer token";
+
+        var result = context.CreateProxyHttpRequest(
+            new Uri("https://Backend.Example.com/api/items"),
+            forwardCredentials: true,
+            credentialAllowedHosts: ["backend.example.com"]);
+
+        Assert.AreEqual("Bearer token", result.Headers.GetValues("Authorization").Single());
+    }
+
+    [TestMethod]
+    public void CreateProxyHttpRequest_CredentialsOptedInForHostNotAllowed_AreStripped()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Headers.Authorization = "Bearer token";
+        context.Request.Headers.Cookie = "session=secret";
+
+        var result = context.CreateProxyHttpRequest(
+            new Uri("https://attacker.example.net/collect"),
+            forwardCredentials: true,
+            credentialAllowedHosts: ["backend.example.com"]);
+
+        Assert.IsFalse(result.Headers.Contains("Authorization"));
+        Assert.IsFalse(result.Headers.Contains("Cookie"));
+    }
+
+    [TestMethod]
+    public void CreateProxyHttpRequest_CredentialsAllowedHostsWithoutOptIn_AreStripped()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Headers.Authorization = "Bearer token";
+
+        var result = context.CreateProxyHttpRequest(
+            new Uri("https://backend.example.com/api/items"),
+            forwardCredentials: false,
+            credentialAllowedHosts: ["backend.example.com"]);
+
+        Assert.IsFalse(result.Headers.Contains("Authorization"));
+    }
+
+    [TestMethod]
+    public void CreateProxyHttpRequest_RelativeUri_Throws()
+    {
+        var context = new DefaultHttpContext();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            context.CreateProxyHttpRequest(new Uri("/api/items", UriKind.Relative)));
+    }
+
+    [TestMethod]
+    public void CreateProxyHttpRequest_NonHttpScheme_Throws()
+    {
+        var context = new DefaultHttpContext();
+
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            context.CreateProxyHttpRequest(new Uri("file:///etc/passwd")));
+    }
+
+    [TestMethod]
     public void IsLocal_LoopbackToLoopbackWithoutForwardingHeaders_ReturnsTrue()
     {
         var context = new DefaultHttpContext();

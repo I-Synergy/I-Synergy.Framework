@@ -75,6 +75,26 @@ public class TenantFilterTests
         Assert.IsTrue(forSecond.All(e => e.TenantId == TenantA), "The cached model reads the first context's tenant.");
     }
 
+    [TestMethod]
+    public async Task ApplyTenantFilters_EmptyTenant_MatchesNoRows_EvenWhenRowsStoreGuidEmpty()
+    {
+        // Fail closed: a tenantless context (Guid.Empty) must not see rows stored with TenantId == Guid.Empty.
+        var options = NewOptions();
+        using (var seed = new TestDataContext(options))
+        {
+            seed.TestTenantEntities.AddRange(
+                new TestTenantEntity { Id = Guid.NewGuid(), TenantId = Guid.Empty },
+                new TestTenantEntity { Id = Guid.NewGuid(), TenantId = TenantA });
+            seed.SaveChanges();
+        }
+
+        using var context = new TestDataContextWithContextTenantFilter(options) { CurrentTenantId = Guid.Empty };
+
+        var rows = await context.TestTenantEntities.ToListAsync(TestContext.CancellationToken);
+
+        Assert.IsEmpty(rows, "A tenantless context must match no tenant-scoped rows.");
+    }
+
     /// <summary>
     /// A mutable tenant holder captured by the delegate.
     /// </summary>

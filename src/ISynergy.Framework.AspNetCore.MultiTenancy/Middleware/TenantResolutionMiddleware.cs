@@ -45,7 +45,8 @@ public class TenantResolutionMiddleware(
                 // An authenticated user without a tenant indicates a misconfigured token. By default fail
                 // loudly so the misconfiguration is visible immediately rather than silently allowing
                 // un-tenanted data access; a host whose provider legitimately issues tenantless
-                // authenticated principals can set RequireTenant to false.
+                // authenticated principals can set RequireTenant to false. In that case the request runs with
+                // Guid.Empty, and the tenant query filter (ApplyTenantFilters) matches no tenant-scoped rows for it.
                 if (_options.RequireTenant)
                 {
                     logger.LogWarning("An authenticated request carries no valid '{TenantIdClaimType}' claim.", _options.TenantIdClaimType);
