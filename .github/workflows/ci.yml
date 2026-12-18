@@ -97,23 +97,23 @@ jobs:
       # scanner's analyzers hook into, so it runs before Restore/Build and `end` runs after
       # Test, when the OpenCover reports exist.
       # Automatic Analysis must be OFF in the SonarCloud project; the two analysis methods
-      # cannot coexist. Fork PRs get no secrets, so they skip the analysis instead of failing.
+      # cannot coexist. Fork PRs and Dependabot runs get no SONAR_TOKEN, so they skip the analysis instead of failing.
       - name: Install Java for SonarScanner
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Install SonarScanner for .NET
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
         shell: pwsh
         run: |
           dotnet tool install --global dotnet-sonarscanner --version 12.0.0
           Add-Content -Path $env:GITHUB_PATH -Value "$env:USERPROFILE\.dotnet\tools"
 
       - name: Begin SonarCloud analysis
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
         shell: pwsh
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -313,7 +313,7 @@ jobs:
       # Runs on failure too, so the partial analysis is uploaded instead of leaving the
       # project stuck in its previous state.
       - name: End SonarCloud analysis
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
         shell: pwsh
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
