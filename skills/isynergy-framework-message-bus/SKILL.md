@@ -89,7 +89,7 @@ services.AddAzureMessageBusPublishIntegration<OrderPlacedMessage>(configuration,
 services.AddAzureMessageBusSubscribeIntegration<OrderPlacedMessage, OrderPlacedAzureSubscriber>(configuration, OrderMessageJsonContext.Default.OrderPlacedMessage);
 ```
 
-RabbitMQ reads the `RabbitMQPublisherOptions` and `RabbitMQSubscriberOptions` sections: `ConnectionString` (an `amqp://` URI, required), `QueueName` (required), and the optional `ExchangeName` and `ExchangeType` (default `direct`). The queue is declared durable; with an exchange it is bound with the queue name as routing key.
+RabbitMQ reads the `RabbitMQPublisherOptions` and `RabbitMQSubscriberOptions` sections: `ConnectionString` (an `amqp://` URI, required), `QueueName` (required), and the optional `ExchangeName` and `ExchangeType` (default `direct`). The queue is declared durable; with an exchange it is bound with the queue name as routing key. The publisher refuses a plain `amqp://` URI to a host other than `localhost` or a loopback address with `ArgumentException`, because credentials and messages would travel unencrypted. Use `amqps://`, or set `AllowInsecureTransport` to `true` (a breaking change: earlier versions accepted any scheme) to opt in on a trusted network. The exception never includes the connection string. The subscriber does not apply this check yet.
 
 ```json
 {

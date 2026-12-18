@@ -17,6 +17,8 @@ Install one provider. Targets net10.0 and net11.0. The Azure provider is marked 
 
 No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`). Check the installed package's CHANGELOG entry before relying on a detail below.
 
+Unreleased breaking change: the vault-state root-token fallback is now off by default. Earlier versions read the root token from `vault-state.json` silently. Now the file is read only when `VaultStateOptions:AllowRootTokenFallback` is `true` and the environment is `Development` (`DOTNET_ENVIRONMENT` or `ASPNETCORE_ENVIRONMENT`). Any other case throws `InvalidOperationException`, and a warning is logged when the file is read. Use AppRole (below) in other environments.
+
 Unreleased breaking change: the public `KeyVaultOptions.Token` property is removed. Code that sets `Token` in code no longer compiles. Set `KeyVaultOptions:Token` in configuration instead (user secrets, environment variables). The configuration key still works.
 
 ## Register
@@ -74,9 +76,10 @@ services.AddOpenBaoKeyVaultIntegration(configuration);
 ```
 
 - `KeyVaultOptions:Uri` is required. An empty value throws `InvalidOperationException` when `IKeyVaultService` is first resolved.
-- The token comes from `KeyVaultOptions:Token` when it is non-empty; otherwise it comes from the state file in `StateDirectory`. Bind `Token` from an environment variable (for example `KeyVaultOptions__Token`). The library does not read `VAULT_TOKEN` itself.
+- Authentication order: AppRole when `KeyVaultOptions:AppRoleRoleId` is set (`KeyVaultOptions:AppRoleSecretId` is then required, and the mount path defaults to `approle`); otherwise `KeyVaultOptions:Token` when it is non-empty; otherwise the root token in the state file, only when `VaultStateOptions:AllowRootTokenFallback` is `true` and the environment is `Development`. Bind `Token` and `AppRoleSecretId` from environment variables (for example `KeyVaultOptions__Token`). The library does not read `VAULT_TOKEN` itself.
+- AppRole is the production choice. The client logs in through `auth/{AppRoleMountPath}/login` with VaultSharp, which also renews the client token. Turning on `AllowRootTokenFallback` in production is refused on purpose.
 - `StateDirectory` is relative to the working directory. A leading `~/` or `~\` is expanded to the user profile.
-- Use a static token only for local development, and keep it out of source control and backups. The library supports no AppRole or Kubernetes login.
+- Use a static token only for local development, and keep it out of source control and backups. Kubernetes login is not supported.
 
 ### ASP.NET Core Data Protection keys
 
@@ -124,7 +127,7 @@ await keyVault.ListPathsAsync("app", SecretMountPoint, cancellationToken);
 | Topic | Azure | OpenBao |
 |---|---|---|
 | Configuration | Vault URI and credential in code | `KeyVaultOptions` and `VaultStateOptions` sections |
-| Authentication | Identity only: explicit credential, else `DefaultAzureCredential` | Static token from configuration or the state file |
+| Authentication | Identity only: explicit credential, else `DefaultAzureCredential` | AppRole (preferred), a static token from configuration, or the state file (Development only, opt-in) |
 | Mount point | Name prefix `{mountPoint}--{path}` | KV v2 mount |
 | Get returns | The enabled fields written for that exact path; untagged legacy fields by name prefix; `value` for a legacy path-only secret | The secret's fields |
 | Set and Get round-trip | Yes | Yes |

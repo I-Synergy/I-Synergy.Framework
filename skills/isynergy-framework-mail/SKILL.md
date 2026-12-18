@@ -99,7 +99,7 @@ services.AddSendGridMailIntegration(configuration);
 
 `IMailService.SendEmailAsync(MailMessage, CancellationToken)` returns `Task<bool>`.
 
-- `MailMessage` takes a `List<string>` of recipients, the subject, the body and `sendCopy`. Each address is checked for CR, LF and `;` and for empty values, and an invalid address throws `ArgumentException`.
+- `MailMessage` takes a `List<string>` of recipients, the subject, the body and `sendCopy`. Each address is checked for CR, LF and `;` and for empty values, and an invalid address throws `ArgumentException`. The subject, `Tag` and `ContentType` reject any control character (CR, LF, NUL and the rest) with `ArgumentException`, so a value cannot start an extra header.
 - `SetCc` and `SetBcc` replace the copy lists with the same checks.
 - `SetFrom(address)` sets the sender of one message. It is validated like a recipient. Without it, the sender is the `EmailAddress` option, with `Sender` as the display name.
 - `SendCopy` sends a copy to the sender: the resolved From address (the `SetFrom` address, or the configured mailbox).

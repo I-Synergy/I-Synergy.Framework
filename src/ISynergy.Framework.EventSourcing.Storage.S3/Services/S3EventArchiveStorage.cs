@@ -92,6 +92,8 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         string storagePath,
         CancellationToken ct = default)
     {
+        ValidateStoragePath(storagePath);
+
         var bucketName = BucketNameFor(tenantId);
 
         var request = new GetObjectRequest
@@ -122,6 +124,39 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
     /// </summary>
     private string BucketNameFor(Guid tenantId)
         => $"{_bucketNamePrefix}-{tenantId.ToString("D").ToLowerInvariant()}";
+
+    /// <summary>S3 caps object keys at 1024 bytes; the character count is the stricter bound for ASCII keys.</summary>
+    private const int MaxStoragePathLength = 1024;
+
+    /// <summary>
+    /// Rejects an object key that could address anything other than an object inside the tenant bucket:
+    /// empty or oversized values, a leading slash, empty, <c>.</c> or <c>..</c> segments, backslashes, a scheme or
+    /// drive colon, query or fragment markers, and control characters.
+    /// </summary>
+    /// <exception cref="ArgumentException">The storage path is not a plain relative object key.</exception>
+    private static void ValidateStoragePath(string storagePath)
+    {
+        if (string.IsNullOrWhiteSpace(storagePath))
+            throw new ArgumentException("Storage path must not be empty.", nameof(storagePath));
+
+        if (storagePath.Length > MaxStoragePathLength)
+            throw new ArgumentException($"Storage path must not exceed {MaxStoragePathLength} characters.", nameof(storagePath));
+
+        foreach (var c in storagePath)
+        {
+            if (char.IsControl(c) || c is '\\' or ':' or '?' or '#')
+                throw new ArgumentException("Storage path contains a character that is not allowed in an archive path.", nameof(storagePath));
+        }
+
+        if (storagePath.StartsWith('/'))
+            throw new ArgumentException("Storage path must be relative and must not start with '/'.", nameof(storagePath));
+
+        foreach (var segment in storagePath.Split('/'))
+        {
+            if (segment.Length == 0 || segment is "." or "..")
+                throw new ArgumentException("Storage path must not contain empty, '.' or '..' segments.", nameof(storagePath));
+        }
+    }
 
     private async Task EnsureBucketExistsAsync(string bucketName, CancellationToken ct)
     {

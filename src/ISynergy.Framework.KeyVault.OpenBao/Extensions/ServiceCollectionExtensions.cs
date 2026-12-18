@@ -7,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using VaultSharp;
+using VaultSharp.V1.AuthMethods;
+using VaultSharp.V1.AuthMethods.AppRole;
 using VaultSharp.V1.AuthMethods.Token;
 
 namespace ISynergy.Framework.KeyVault.OpenBao.Extensions;
@@ -28,6 +30,12 @@ public static class ServiceCollectionExtensions
     /// and <see cref="VaultStateOptions"/> from the <c>VaultStateOptions</c> configuration section.
     /// </para>
     /// <para>
+    /// Authentication: when <see cref="KeyVaultOptions.AppRoleRoleId"/> is set, the client logs in with AppRole
+    /// (<c>auth/{AppRoleMountPath}/login</c>) and the token provider is not called. Otherwise the token comes from
+    /// <see cref="IVaultTokenProvider"/>. The vault-state root-token fallback is off unless
+    /// <see cref="VaultStateOptions.AllowRootTokenFallback"/> is set, and it is refused outside Development.
+    /// </para>
+    /// <para>
     /// <strong>AOT/Trimming notice:</strong> VaultSharp uses reflection-based JSON serialization internally
     /// and does not currently carry full Native AOT annotations. Applications targeting
     /// <c>&lt;PublishAot&gt;true&lt;/PublishAot&gt;</c> should suppress <c>IL2026</c> and <c>IL3050</c>
@@ -43,18 +51,28 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IVaultTokenProvider, OpenBaoVaultTokenProvider>();
         services.TryAddSingleton<IKeyVaultService>(sp =>
         {
-            var tokenProvider = sp.GetRequiredService<IVaultTokenProvider>();
             var keyVaultOptions = sp.GetRequiredService<IOptions<KeyVaultOptions>>().Value;
 
             if (string.IsNullOrWhiteSpace(keyVaultOptions.Uri))
                 throw new InvalidOperationException($"{nameof(KeyVaultOptions)}:{nameof(KeyVaultOptions.Uri)} is not configured.");
 
-            var token = tokenProvider.GetToken();
-            var client = new VaultClient(new VaultClientSettings(keyVaultOptions.Uri, new TokenAuthMethodInfo(token)));
+            var client = new VaultClient(new VaultClientSettings(keyVaultOptions.Uri, CreateAuthMethod(sp, keyVaultOptions)));
 
             return new OpenBaoKeyVaultService(client);
         });
         return services;
+    }
+
+    private static IAuthMethodInfo CreateAuthMethod(IServiceProvider serviceProvider, KeyVaultOptions keyVaultOptions)
+    {
+        if (string.IsNullOrWhiteSpace(keyVaultOptions.AppRoleRoleId))
+            return new TokenAuthMethodInfo(serviceProvider.GetRequiredService<IVaultTokenProvider>().GetToken());
+
+        if (string.IsNullOrWhiteSpace(keyVaultOptions.AppRoleSecretId))
+            throw new InvalidOperationException(
+                $"{nameof(KeyVaultOptions)}:{nameof(KeyVaultOptions.AppRoleSecretId)} is required when {nameof(KeyVaultOptions.AppRoleRoleId)} is set.");
+
+        return new AppRoleAuthMethodInfo(keyVaultOptions.AppRoleRoleId, keyVaultOptions.AppRoleSecretId, keyVaultOptions.AppRoleMountPath);
     }
 
     private static void BindOptions(KeyVaultOptions o, IConfiguration s)
@@ -62,10 +80,14 @@ public static class ServiceCollectionExtensions
         o.Uri = s.GetString(nameof(KeyVaultOptions.Uri), o.Uri);
         // The configuration key of the legacy token setting (KeyVaultOptions:Token).
         o.LegacyToken = s.GetString("Token", o.LegacyToken);
+        o.AppRoleRoleId = s.GetString(nameof(KeyVaultOptions.AppRoleRoleId), o.AppRoleRoleId);
+        o.AppRoleSecretId = s.GetString(nameof(KeyVaultOptions.AppRoleSecretId), o.AppRoleSecretId);
+        o.AppRoleMountPath = s.GetString(nameof(KeyVaultOptions.AppRoleMountPath), o.AppRoleMountPath);
     }
 
     private static void BindOptions(VaultStateOptions o, IConfiguration s)
     {
         o.StateDirectory = s.GetString(nameof(VaultStateOptions.StateDirectory), o.StateDirectory);
+        o.AllowRootTokenFallback = s.GetParsable(nameof(VaultStateOptions.AllowRootTokenFallback), o.AllowRootTokenFallback);
     }
 }
