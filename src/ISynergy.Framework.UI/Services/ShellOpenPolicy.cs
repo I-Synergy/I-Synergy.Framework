@@ -14,6 +14,8 @@ namespace ISynergy.Framework.UI.Services;
 /// </remarks>
 public sealed class ShellOpenPolicy
 {
+    private static readonly char[] PathSeparators = ['/', '\\'];
+
     private static readonly string[] DefaultBlockedExtensions =
     [
         ".exe", ".com", ".scr", ".pif", ".cpl", ".dll", ".ocx", ".sys", ".drv",
@@ -108,7 +110,7 @@ public sealed class ShellOpenPolicy
 
         // Colons are replaced first so that a volume prefix ("C:") cannot be mistaken for part of the path.
         // Both separators are split explicitly, so the result does not depend on the host platform.
-        var name = fileName.Replace(':', '_').Split(new[] { '/', '\\' })[^1];
+        var name = fileName.Replace(':', '_').Split(PathSeparators)[^1];
 
         if (name is "." or "..")
             return string.Empty;
