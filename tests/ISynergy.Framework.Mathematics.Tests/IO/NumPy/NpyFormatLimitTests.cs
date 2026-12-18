@@ -39,7 +39,7 @@ public class NpyFormatLimitTests
         Assert.ThrowsExactly<InvalidDataException>(() => NpyFormat.LoadMatrix(stream));
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.IsTrue(allocated < 64L * 1024 * 1024, $"Loading allocated {allocated} bytes before failing.");
+        Assert.IsLessThan(64L * 1024 * 1024, allocated, $"Loading allocated {allocated} bytes before failing.");
     }
 
     [TestMethod]
@@ -126,7 +126,7 @@ public class NpyFormatLimitTests
 
         var loaded = (double[])NpyFormat.LoadMatrix(bytes);
 
-        CollectionAssert.AreEqual(source, loaded);
+        Assert.AreSequenceEqual(source, loaded);
     }
 
     [TestMethod]
@@ -150,7 +150,7 @@ public class NpyFormatLimitTests
 
         var loaded = (double[])NpyFormat.LoadMatrix(stream);
 
-        CollectionAssert.AreEqual(source, loaded);
+        Assert.AreSequenceEqual(source, loaded);
     }
 
     [TestMethod]
@@ -168,7 +168,7 @@ public class NpyFormatLimitTests
             using var accepted = new ForwardOnlyStream(bytes);
             var loaded = (double[])NpyFormat.LoadMatrix(accepted);
 
-            CollectionAssert.AreEqual(source, loaded);
+            Assert.AreSequenceEqual(source, loaded);
         }
         finally
         {
@@ -186,7 +186,7 @@ public class NpyFormatLimitTests
 
         using var dictionary = NpzFormat.LoadMatrix(bytes);
 
-        CollectionAssert.AreEqual(source, (double[])dictionary["values.npy"]);
+        Assert.AreSequenceEqual(source, (double[])dictionary["values.npy"]);
     }
 
     [TestMethod]

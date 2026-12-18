@@ -12,7 +12,7 @@ namespace ISynergy.Framework.MessageBus.RabbitMQ.Tests.Services;
 [TestClass]
 public class PublisherServiceBusTransportTests
 {
-    private static void CreatePublisher(string connectionString, bool allowInsecureTransport = false)
+    private static TestPublisherServiceBusAot CreatePublisher(string connectionString, bool allowInsecureTransport = false)
     {
         var options = MsOptions.Options.Create(new RabbitMQPublisherOptions
         {
@@ -21,7 +21,7 @@ public class PublisherServiceBusTransportTests
             AllowInsecureTransport = allowInsecureTransport
         });
         var logger = NullLogger<PublisherServiceBus<TestMessage, RabbitMQPublisherOptions>>.Instance;
-        _ = new TestPublisherServiceBusAot(options, logger, TestJsonContext.Default.TestMessage);
+        return new TestPublisherServiceBusAot(options, logger, TestJsonContext.Default.TestMessage);
     }
 
     [TestMethod]
@@ -46,7 +46,9 @@ public class PublisherServiceBusTransportTests
     [TestMethod]
     public void Constructor_AmqpsToRemoteHost_Succeeds()
     {
-        CreatePublisher("amqps://broker.example.com:5671");
+        var publisher = CreatePublisher("amqps://broker.example.com:5671");
+
+        Assert.IsNotNull(publisher);
     }
 
     [TestMethod]
@@ -55,12 +57,16 @@ public class PublisherServiceBusTransportTests
     [DataRow("amqp://[::1]:5672")]
     public void Constructor_PlainAmqpToLoopback_Succeeds(string connectionString)
     {
-        CreatePublisher(connectionString);
+        var publisher = CreatePublisher(connectionString);
+
+        Assert.IsNotNull(publisher);
     }
 
     [TestMethod]
     public void Constructor_PlainAmqpToRemoteHostWithOptIn_Succeeds()
     {
-        CreatePublisher("amqp://broker.example.com:5672", allowInsecureTransport: true);
+        var publisher = CreatePublisher("amqp://broker.example.com:5672", allowInsecureTransport: true);
+
+        Assert.IsNotNull(publisher);
     }
 }

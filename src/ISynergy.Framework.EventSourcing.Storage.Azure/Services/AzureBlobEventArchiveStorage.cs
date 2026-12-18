@@ -115,19 +115,13 @@ public sealed class AzureBlobEventArchiveStorage : IEventArchiveStorage
         if (storagePath.Length > MaxStoragePathLength)
             throw new ArgumentException($"Storage path must not exceed {MaxStoragePathLength} characters.", nameof(storagePath));
 
-        foreach (var c in storagePath)
-        {
-            if (char.IsControl(c) || c is '\\' or ':' or '?' or '#')
-                throw new ArgumentException("Storage path contains a character that is not allowed in an archive path.", nameof(storagePath));
-        }
+        if (storagePath.Any(c => char.IsControl(c) || c is '\\' or ':' or '?' or '#'))
+            throw new ArgumentException("Storage path contains a character that is not allowed in an archive path.", nameof(storagePath));
 
         if (storagePath.StartsWith('/'))
             throw new ArgumentException("Storage path must be relative and must not start with '/'.", nameof(storagePath));
 
-        foreach (var segment in storagePath.Split('/'))
-        {
-            if (segment.Length == 0 || segment is "." or "..")
-                throw new ArgumentException("Storage path must not contain empty, '.' or '..' segments.", nameof(storagePath));
-        }
+        if (storagePath.Split('/').Any(segment => segment.Length == 0 || segment is "." or ".."))
+            throw new ArgumentException("Storage path must not contain empty, '.' or '..' segments.", nameof(storagePath));
     }
 }

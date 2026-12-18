@@ -19,7 +19,6 @@ namespace ISynergy.Framework.UI.Services;
 internal class UpdateService : IUpdateService
 {
     private readonly IInfoService _infoService;
-    private readonly IDialogService _dialogService;
     private readonly ILanguageService _languageService;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly UpdateOptions _updateOptions;
@@ -43,7 +42,8 @@ internal class UpdateService : IUpdateService
 
         _httpClientFactory = httpClientFactory;
         _infoService = infoService;
-        _dialogService = dialogService;
+        // The dialog service stays in the signature for DI compatibility; nothing in this service uses it.
+        _ = dialogService;
         _languageService = languageService;
         _updateOptions = options.Value;
     }

@@ -94,8 +94,8 @@ public class ShellOpenPolicyTests
         var policy = new ShellOpenPolicy(null, ["EXE"]);
 
         Assert.IsTrue(policy.IsShellOpenAllowed("C:\\Downloads\\tool.exe"));
-        Assert.IsTrue(policy.AllowedExtensions.Contains(".exe"));
-        Assert.IsFalse(policy.BlockedExtensions.Contains(".exe"));
+        Assert.Contains(".exe", policy.AllowedExtensions);
+        Assert.DoesNotContain(".exe", policy.BlockedExtensions);
     }
 
     [TestMethod]

@@ -52,7 +52,7 @@ public class ServiceCollectionExtensionsAppRoleTests
 
         var ex = Assert.ThrowsExactly<InvalidOperationException>(() => provider.GetRequiredService<IKeyVaultService>());
 
-        StringAssert.Contains(ex.Message, "AppRoleSecretId");
+        Assert.Contains("AppRoleSecretId", ex.Message);
     }
 
     [TestMethod]

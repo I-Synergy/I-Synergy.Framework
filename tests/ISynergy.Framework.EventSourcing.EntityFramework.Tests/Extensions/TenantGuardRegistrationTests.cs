@@ -27,7 +27,7 @@ public class TenantGuardRegistrationTests
             .ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Strict);
 
         Assert.AreSame(services, result);
-        Assert.AreEqual(1, services.Count(d => d.ServiceType == typeof(EventSourcingTenantGuard)));
+        Assert.ContainsSingle(services.Where(d => d.ServiceType == typeof(EventSourcingTenantGuard)));
         using var provider = services.BuildServiceProvider();
         Assert.AreEqual(TenantGuardModes.Strict, provider.GetRequiredService<IOptions<EventSourcingTenantGuardOptions>>().Value.Mode);
     }

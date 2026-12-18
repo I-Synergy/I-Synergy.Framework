@@ -68,7 +68,7 @@ public class OpenBaoVaultTokenProviderTests
 
         var ex = Assert.ThrowsExactly<InvalidOperationException>(() => provider.GetToken());
 
-        StringAssert.Contains(ex.Message, "AllowRootTokenFallback");
+        Assert.Contains("AllowRootTokenFallback", ex.Message);
     }
 
     [TestMethod]
@@ -100,7 +100,7 @@ public class OpenBaoVaultTokenProviderTests
 
             var ex = Assert.ThrowsExactly<InvalidOperationException>(() => provider.GetToken());
 
-            StringAssert.Contains(ex.Message, "Development");
+            Assert.Contains("Development", ex.Message);
         }
         finally
         {
@@ -170,7 +170,7 @@ public class OpenBaoVaultTokenProviderTests
             var warnings = logger.Entries.Where(e => e.Level == LogLevel.Warning).ToList();
             Assert.HasCount(1, warnings);
             var warning = warnings[0];
-            StringAssert.Contains(warning.Message, "vault-state");
+            Assert.Contains("vault-state", warning.Message);
             Assert.DoesNotContain("secret-root-token", warning.Message, StringComparison.Ordinal);
         }
         finally

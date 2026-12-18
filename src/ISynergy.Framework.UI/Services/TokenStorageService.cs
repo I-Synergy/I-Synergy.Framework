@@ -221,6 +221,7 @@ public class TokenStorageService : ITokenStorageService
         return Task.FromResult<string?>(null);
 #else
         WarnSecureStorageUnavailableOnce();
+        _ = key;
         return Task.FromResult<string?>(null);
 #endif
     }
@@ -262,6 +263,7 @@ public class TokenStorageService : ITokenStorageService
         SecKeyChain.Add(record);
 #else
         WarnSecureStorageUnavailableOnce();
+        _ = key;
         _ = value;
 #endif
         return Task.CompletedTask;
@@ -294,6 +296,7 @@ public class TokenStorageService : ITokenStorageService
         SecKeyChain.Remove(record);
 #else
         WarnSecureStorageUnavailableOnce();
+        _ = key;
 #endif
         return Task.CompletedTask;
     }

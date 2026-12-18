@@ -23,8 +23,8 @@ public class SecureValueEnvelopeTests
         var opened = SecureValueEnvelope.TryOpen(sealed_, out var iv, out var cipherText);
 
         Assert.IsTrue(opened);
-        CollectionAssert.AreEqual(Iv(), iv);
-        CollectionAssert.AreEqual(CipherTextWithTag(), cipherText);
+        Assert.AreSequenceEqual(Iv(), iv);
+        Assert.AreSequenceEqual(CipherTextWithTag(), cipherText);
     }
 
     [TestMethod]
@@ -34,8 +34,8 @@ public class SecureValueEnvelopeTests
 
         var payload = Convert.FromBase64String(sealed_["v1:".Length..]);
 
-        CollectionAssert.AreEqual(Iv(), payload.AsSpan(0, 12).ToArray());
-        CollectionAssert.AreEqual(CipherTextWithTag(), payload.AsSpan(12).ToArray());
+        Assert.AreSequenceEqual(Iv(), payload.AsSpan(0, 12).ToArray());
+        Assert.AreSequenceEqual(CipherTextWithTag(), payload.AsSpan(12).ToArray());
     }
 
     [TestMethod]
@@ -86,8 +86,8 @@ public class SecureValueEnvelopeTests
         var opened = SecureValueEnvelope.TryOpen("eyJhbGciOiJIUzI1NiJ9.e30.signature", out var iv, out var cipherText);
 
         Assert.IsFalse(opened);
-        Assert.AreEqual(0, iv.Length);
-        Assert.AreEqual(0, cipherText.Length);
+        Assert.IsEmpty(iv);
+        Assert.IsEmpty(cipherText);
     }
 
     [TestMethod]
@@ -120,8 +120,8 @@ public class SecureValueEnvelopeTests
         var opened = SecureValueEnvelope.TryOpen(minimum, out var iv, out var cipherText);
 
         Assert.IsTrue(opened);
-        Assert.AreEqual(12, iv.Length);
-        Assert.AreEqual(16, cipherText.Length);
+        Assert.HasCount(12, iv);
+        Assert.HasCount(16, cipherText);
     }
 
     [TestMethod]
@@ -137,8 +137,8 @@ public class SecureValueEnvelopeTests
             var sealed_ = SecureValueEnvelope.Seal(Iv(), cipherText);
 
             Assert.IsTrue(SecureValueEnvelope.TryOpen(sealed_, out var iv, out var opened), $"length {length}");
-            CollectionAssert.AreEqual(Iv(), iv);
-            CollectionAssert.AreEqual(cipherText, opened);
+            Assert.AreSequenceEqual(Iv(), iv);
+            Assert.AreSequenceEqual(cipherText, opened);
         }
     }
 }

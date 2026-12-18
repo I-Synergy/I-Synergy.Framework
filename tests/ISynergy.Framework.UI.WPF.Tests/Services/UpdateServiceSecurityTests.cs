@@ -16,6 +16,7 @@ namespace ISynergy.Framework.UI.WPF.Services;
 /// Covers the configuration checks of the internal UpdateService that run before any network access.
 /// </summary>
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class UpdateServiceSecurityTests
 {
     private sealed class ThrowingFactory : IHttpClientFactory
@@ -51,18 +52,19 @@ public class UpdateServiceSecurityTests
     {
         var (service, factory) = Create(options);
         var method = ServiceType.GetMethod("GetUpdateAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Exception? failure = null;
         try
         {
             await (Task<string>)method.Invoke(service, [options.ApplicationId])!;
         }
         catch (Exception ex)
         {
-            Assert.AreEqual(0, factory.Calls);
-            return ex;
+            failure = ex;
         }
 
-        Assert.Fail("Expected the update to be refused.");
-        return null!;
+        Assert.IsNotNull(failure, "Expected the update to be refused.");
+        Assert.AreEqual(0, factory.Calls);
+        return failure!;
     }
 
     [TestMethod]
@@ -108,7 +110,7 @@ public class UpdateServiceSecurityTests
         var ex = await GetUpdateFailureAsync(new UpdateOptions { Filename = "app.msi", DownloadEndpoint = endpoint });
 
         Assert.IsInstanceOfType<InvalidOperationException>(ex);
-        StringAssert.Contains(ex.Message, nameof(UpdateOptions.DownloadEndpoint));
+        Assert.Contains(nameof(UpdateOptions.DownloadEndpoint), ex.Message);
     }
 
     [TestMethod]
@@ -124,7 +126,7 @@ public class UpdateServiceSecurityTests
         });
 
         Assert.IsInstanceOfType<InvalidOperationException>(ex);
-        StringAssert.Contains(ex.Message, "SHA-256");
+        Assert.Contains("SHA-256", ex.Message);
     }
 
     [TestMethod]

@@ -226,7 +226,7 @@ public class EventStoreTenantGuardTests
             store.AppendEventAsync(otherTenant, Aggregate, aggregateId, 0,
                 new OrderShipped(aggregateId, "T1"), cancellationToken: TestContext.CancellationToken));
 
-        StringAssert.Contains(ex.Message, "current version is 1");
+        Assert.Contains("current version is 1", ex.Message);
     }
 
     // ── Concurrency message ───────────────────────────────────────────────────
@@ -243,7 +243,7 @@ public class EventStoreTenantGuardTests
             store.AppendEventAsync(_tenantService.TenantId, Aggregate, aggregateId, 0,
                 new OrderShipped(aggregateId, "T1"), cancellationToken: TestContext.CancellationToken));
 
-        StringAssert.Contains(ex.Message, "current version is 1");
+        Assert.Contains("current version is 1", ex.Message);
     }
 
     [TestMethod]

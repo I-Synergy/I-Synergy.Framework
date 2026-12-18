@@ -186,12 +186,9 @@ public class MailMessage
         if (value is null)
             return;
 
-        foreach (var c in value)
-        {
-            if (char.IsControl(c))
-                throw new ArgumentException(
-                    "Header value contains a control character (such as CR, LF or NUL) that could be used for header injection.",
-                    paramName);
-        }
+        if (value.Any(c => char.IsControl(c)))
+            throw new ArgumentException(
+                "Header value contains a control character (such as CR, LF or NUL) that could be used for header injection.",
+                paramName);
     }
 }
