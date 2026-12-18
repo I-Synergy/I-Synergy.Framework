@@ -108,7 +108,7 @@ public class AzureKeyVaultServiceTests
     public async Task GetSecretAsync_SiblingPaths_DoNotLeakIntoParentPath()
     {
         await _service.SetSecretAsync("app", new Dictionary<string, object> { ["user"] = "alice" }, "secret", TestContext.CancellationToken);
-        await _service.SetSecretAsync("app/db", new Dictionary<string, object> { ["password"] = "sibling-value" }, "secret", TestContext.CancellationToken);
+        await _service.SetSecretAsync("app/db", new Dictionary<string, object> { ["password"] = "db-pass" }, "secret", TestContext.CancellationToken);
         await _service.SetSecretAsync("app-prod", new Dictionary<string, object> { ["token"] = "prod-token" }, "secret", TestContext.CancellationToken);
 
         var result = await _service.GetSecretAsync("app", "secret", TestContext.CancellationToken);
