@@ -107,8 +107,10 @@ await keyVault.ListPathsAsync("app", SecretMountPoint, cancellationToken);
 
 - A missing secret throws the vault's HTTP error. `GetSecretAsync` never returns an empty dictionary for a missing path.
 - Values are strings. Read them as `string?`; convert in your code.
-- Azure `SetSecretAsync` writes one secret per key, named `{mountPoint}--{path}-{key}`, with dashes for slashes. `GetSecretAsync` reads every enabled secret with that prefix, so a value you set comes back under its key. A secret stored under `{mountPoint}--{path}` alone (written by earlier versions) is returned under `value`.
-- Azure name mapping is not one-to-one: `app/db` and `app-db` share a name prefix, so a `GetSecretAsync` on `app` also returns the fields of `app-db`. Choose path names that do not share a dash-prefix. Changing the mapping would make stored secrets unreadable, so it is an owner decision.
+- Azure `SetSecretAsync` writes one secret per key, named `{mountPoint}--{path}-{key}`, with dashes for slashes, and tags it with `isynergy-mount`, `isynergy-path` and `isynergy-key`. `GetSecretAsync` returns a tagged field only for the exact path it was written for, so a value you set comes back under its key and sibling paths (`app/db`, `app-db`) do not leak into `app`. A secret stored under `{mountPoint}--{path}` alone (written by earlier versions) is returned under `value`.
+- Secrets written by earlier versions have no tags. They are matched by name prefix, so a `GetSecretAsync` on `app` can still return a field of `app/db` (under the key `db-...`) until that field is written again. Rewriting a field adds the tags. The name format itself is unchanged, so existing secrets stay readable.
+- `SetSecretAsync` refuses to overwrite a tagged field that belongs to a different path or key (`ArgumentException`). Writing an untagged legacy field is allowed. The check reads the existing secret, so a caller without read permission skips it.
+- Azure rejects, before any call, path or key segments that make names ambiguous: empty segments, `--`, a leading or trailing dash, and a key containing `/`. `SetSecretAsync` validates all keys before it writes the first one.
 - Azure secret names allow only letters, digits and dashes, up to 127 characters. Paths that produce any other name throw `ArgumentException` before a call is made.
 - Azure `ListPathsAsync` throws `NotSupportedException`.
 - Azure `SetSecretAsync` writes key by key. A failure part way leaves the earlier keys written.
@@ -124,7 +126,7 @@ await keyVault.ListPathsAsync("app", SecretMountPoint, cancellationToken);
 | Configuration | Vault URI and credential in code | `KeyVaultOptions` and `VaultStateOptions` sections |
 | Authentication | Identity only: explicit credential, else `DefaultAzureCredential` | Static token from configuration or the state file |
 | Mount point | Name prefix `{mountPoint}--{path}` | KV v2 mount |
-| Get returns | The enabled secrets under the path prefix; `value` for a legacy secret | The secret's fields |
+| Get returns | The enabled fields written for that exact path; untagged legacy fields by name prefix; `value` for a legacy path-only secret | The secret's fields |
 | Set and Get round-trip | Yes | Yes |
 | List | Not supported | Supported |
 | Native AOT | Compatible with an explicit credential | No claim |
