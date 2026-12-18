@@ -18,7 +18,7 @@
         break;
     case NavigationLink:
         <FluentNavItem IconRest="@((Icon?)Value.Icon)" Href="@Value.Href" Match="@Value.Match">
-            @(new MarkupString(Value.Name))
+            @Value.Name
         </FluentNavItem>
         break;
 }

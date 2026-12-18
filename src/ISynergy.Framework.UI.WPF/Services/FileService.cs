@@ -27,6 +27,11 @@ public class FileService : IFileService<FileResult>
     public bool ValidateNames { get; set; }
 
     /// <summary>
+    /// Gets or sets the policy that decides which files may be opened with the shell.
+    /// </summary>
+    public ShellOpenPolicy ShellOpenPolicy { get; set; } = ShellOpenPolicy.Default;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="FileService" /> class.
     /// </summary>
     public FileService()
@@ -76,11 +81,14 @@ public class FileService : IFileService<FileResult>
         if (!File.Exists(normalizedPath))
             throw new FileNotFoundException("The file to open was not found.", normalizedPath);
 
+        if (!ShellOpenPolicy.IsShellOpenAllowed(normalizedPath))
+            throw new InvalidOperationException($"Files with the extension '{Path.GetExtension(normalizedPath)}' are blocked from opening with the shell.");
+
         await Task.Run(() =>
         {
             // UseShellExecute = true is required on Windows to open a document with its default
             // associated application (e.g. PDF with Acrobat, DOCX with Word). The path has been
-            // normalized and existence-checked above to mitigate path-traversal risks.
+            // normalized, existence-checked and checked against the shell-open policy above.
             var docProcess = new Process
             {
                 StartInfo = new ProcessStartInfo(normalizedPath)
@@ -102,7 +110,9 @@ public class FileService : IFileService<FileResult>
     /// <returns></returns>
     public Task<FileResult?> SaveFileAsync(string folder, string filename, byte[] file)
     {
-        var extension = Path.GetExtension(filename);
+        // Drop any directory segments from the requested name; the user chooses the target folder in the dialog.
+        var safeFileName = ShellOpenPolicy.GetSafeFileName(filename);
+        var extension = Path.GetExtension(safeFileName);
         var fileDialog = new SaveFileDialog();
 
         ConfigureFileDialog(fileDialog);
@@ -112,7 +122,7 @@ public class FileService : IFileService<FileResult>
         fileDialog.Filter = $"{extension}|{extension}";
         fileDialog.DefaultExt = extension;
         fileDialog.InitialDirectory = folder;
-        fileDialog.FileName = filename;
+        fileDialog.FileName = safeFileName;
 
         if (fileDialog.ShowDialog() ?? false)
         {
