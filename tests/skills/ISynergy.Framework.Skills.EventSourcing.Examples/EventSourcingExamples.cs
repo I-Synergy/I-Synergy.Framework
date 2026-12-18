@@ -8,6 +8,8 @@ using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.Aggregates;
 using ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
+using ISynergy.Framework.EventSourcing.EntityFramework.Services;
+using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
 using ISynergy.Framework.EventSourcing.Storage.Azure.Extensions;
@@ -17,6 +19,7 @@ using ISynergy.Framework.EventSourcing.Storage.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 #endregion
 
 namespace ISynergy.Framework.Skills.EventSourcing.Examples;
@@ -88,6 +91,23 @@ internal static class EventSourcingExamples
     {
 #region event-sourcing.hot-events
         return await store.GetEventsForAggregateAsync(nameof(Order), orderId, cancellationToken: cancellationToken);
+#endregion
+    }
+
+    public static void ConfigureTenantGuard(IServiceCollection services)
+    {
+#region event-sourcing.tenant-guard
+        services.ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Strict);
+#endregion
+    }
+
+    public static async Task<IReadOnlyList<EventRecord>> ReadHistoryInSystemScopeAsync(IEventArchiveReader reader, ILogger logger, Guid tenantId, Guid orderId, CancellationToken cancellationToken)
+    {
+#region event-sourcing.system-scope
+        using (EventSourcingSystemScope.Begin("order history projection", logger))
+        {
+            return await reader.GetFullHistoryAsync(tenantId, nameof(Order), orderId, cancellationToken);
+        }
 #endregion
     }
 

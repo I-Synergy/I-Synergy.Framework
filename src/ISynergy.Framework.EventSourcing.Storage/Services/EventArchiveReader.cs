@@ -1,4 +1,5 @@
 using ISynergy.Framework.EventSourcing.EntityFramework;
+using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
 using Microsoft.EntityFrameworkCore;
@@ -9,18 +10,25 @@ namespace ISynergy.Framework.EventSourcing.Storage.Services;
 /// Reads the full event history for an aggregate by combining cold-tier storage archives
 /// with the current hot-tier events in <see cref="EventSourcingDbContext"/>.
 /// </summary>
+/// <remarks>
+/// The tenant identifier is checked with <see cref="EventSourcingTenantGuard"/> before any read, so a caller
+/// may only read the ambient tenant's streams unless an <see cref="EventSourcingSystemScope"/> is open.
+/// </remarks>
 public sealed class EventArchiveReader : IEventArchiveReader
 {
     private readonly EventSourcingDbContext _context;
     private readonly IEventArchiveStorage _storage;
+    private readonly EventSourcingTenantGuard _tenantGuard;
 
     /// <summary>Initializes a new instance of <see cref="EventArchiveReader"/>.</summary>
     public EventArchiveReader(
         EventSourcingDbContext context,
-        IEventArchiveStorage storage)
+        IEventArchiveStorage storage,
+        EventSourcingTenantGuard tenantGuard)
     {
         _context = context;
         _storage = storage;
+        _tenantGuard = tenantGuard;
     }
 
     /// <inheritdoc />
@@ -30,6 +38,8 @@ public sealed class EventArchiveReader : IEventArchiveReader
         Guid aggregateId,
         CancellationToken ct = default)
     {
+        _tenantGuard.EnsureTenantAccess(tenantId);
+
         // Load archive index entries for this stream (ordered by VersionFrom).
         // IgnoreQueryFilters because the caller passes an explicit tenantId.
         var archiveIndexes = await _context.ArchiveIndexes

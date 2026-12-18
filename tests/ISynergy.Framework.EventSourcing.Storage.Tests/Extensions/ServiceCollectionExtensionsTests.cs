@@ -35,6 +35,7 @@ public class ServiceCollectionExtensionsTests
         services.AddSingleton(Mock.Of<IEventArchiveStorage>());
         services.AddSingleton(Mock.Of<IEventTypeResolver>());
         services.AddSingleton(Mock.Of<IEventSerializer>());
+        services.AddSingleton(Mock.Of<ITenantService>());
         services.AddSingleton(new EventSourcingDbContext(
             new DbContextOptionsBuilder<EventSourcingDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
             Mock.Of<ITenantService>()));

@@ -1,5 +1,6 @@
 using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
+using ISynergy.Framework.EventSourcing.EntityFramework.Options;
 using ISynergy.Framework.EventSourcing.EntityFramework.TestDoubles;
 using ISynergy.Framework.EventSourcing.Models;
 using Microsoft.EntityFrameworkCore;
@@ -418,9 +419,12 @@ public class EventStoreTests
         _context.Snapshots.Add(new Models.Snapshot(aggregateId, _tenantService.TenantId, "OrderAggregate", 1L, "current", DateTimeOffset.UtcNow));
         await _context.SaveChangesAsync(TestContext.CancellationToken);
 
-        await _store.SaveSnapshotAsync(
-            new Models.Snapshot(aggregateId, otherTenant, "OrderAggregate", 2L, "other", DateTimeOffset.UtcNow),
-            TestContext.CancellationToken);
+        using (EventSourcingSystemScope.Begin("test: write for a second tenant"))
+        {
+            await _store.SaveSnapshotAsync(
+                new Models.Snapshot(aggregateId, otherTenant, "OrderAggregate", 2L, "other", DateTimeOffset.UtcNow),
+                TestContext.CancellationToken);
+        }
 
         var rows = await _context.Snapshots.IgnoreQueryFilters().Where(s => s.AggregateId == aggregateId).ToListAsync(TestContext.CancellationToken);
         Assert.HasCount(2, rows);

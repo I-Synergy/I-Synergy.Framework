@@ -21,6 +21,10 @@ namespace ISynergy.Framework.EventSourcing.Storage.Services;
 /// <item>Records an <see cref="EventArchiveIndex"/> row.</item>
 /// <item>Deletes the archived event rows from PostgreSQL.</item>
 /// </list>
+/// <para>
+/// This is a trusted cross-tenant job: it runs over every tenant and does not check the tenant guard.
+/// Run it only from a host that controls its own schedule, not from a request.
+/// </para>
 /// </summary>
 public sealed class EventArchiver : IEventArchiver
 {
