@@ -33,7 +33,13 @@ jobs:
         run: dotnet restore
 
       - name: NuGet Package Vulnerability Scan
-        run: dotnet list package --vulnerable --include-transitive
+        run: |
+          OUT=$(dotnet list package --vulnerable --include-transitive)
+          echo "$OUT"
+          if echo "$OUT" | grep -q "vulnerable packages" && ! echo "$OUT" | grep -q "no vulnerable packages"; then
+            echo "::error::Vulnerable NuGet packages found"
+            exit 1
+          fi
 
       - name: Dependency Review
         uses: actions/dependency-review-action@v5
@@ -62,13 +68,16 @@ jobs:
         run: docker build -t myapp:${{ github.sha }} .
 
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: 'myapp:${{ github.sha }}'
           format: 'sarif'
           output: 'trivy-results.sarif'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1' # the default 0 never fails the job
 
       - name: Upload Trivy results
+        if: always()
         uses: github/codeql-action/upload-sarif@v1
         with:
           sarif_file: 'trivy-results.sarif'
@@ -81,7 +90,7 @@ jobs:
           fetch-depth: 0
 
       - name: TruffleHog Secret Scan
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           path: ./
           base: main

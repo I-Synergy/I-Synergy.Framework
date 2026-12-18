@@ -15,24 +15,25 @@ using System.ComponentModel.DataAnnotations;
 /// <summary>
 /// Command to create a {entity} with comprehensive validation.
 /// </summary>
-public sealed record Create{Entity}Command(
+public sealed record Create{Entity}Command : ICommand<Create{Entity}Response>, IValidatableObject
+{
     [Required(ErrorMessage = "Name is required")]
     [StringLength(100, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 100 characters")]
     [RegularExpression(@"^[a-zA-Z0-9\s\-]+$", ErrorMessage = "Name contains invalid characters")]
-    string Name,
+    public string Name { get; init; } = string.Empty;
 
     [Required]
     [Range(0.01, 1000000.00, ErrorMessage = "Amount must be between 0.01 and 1,000,000")]
-    decimal Amount,
+    public decimal Amount { get; init; }
 
     [Required]
     [EmailAddress(ErrorMessage = "Invalid email address")]
-    string Email,
+    public string Email { get; init; } = string.Empty;
 
     [Url(ErrorMessage = "Invalid URL")]
-    string? WebsiteUrl
-) : ICommand<Create{Entity}Response>, IValidatableObject
-{
+    public string? WebsiteUrl { get; init; }
+
+    public DateTimeOffset StartDate { get; init; }
     /// <summary>
     /// Custom validation logic.
     /// </summary>
@@ -69,7 +70,8 @@ using System.Text.RegularExpressions;
 public static class InputSanitizer
 {
     /// <summary>
-    /// Sanitizes a string by removing potentially dangerous characters.
+    /// Removes control characters and trims the input. This is not an XSS or injection defence:
+    /// tag blocklists are bypassed easily. Encode on output with OutputEncoder.HtmlEncode and use parameterized queries.
     /// </summary>
     public static string SanitizeString(string input)
     {
@@ -78,12 +80,6 @@ public static class InputSanitizer
 
         // Remove control characters
         input = Regex.Replace(input, @"[\x00-\x1F\x7F]", string.Empty);
-
-        // Remove script tags
-        input = Regex.Replace(input, @"<script[^>]*>.*?</script>", string.Empty, RegexOptions.IgnoreCase | RegexOptions.Singleline);
-
-        // Remove potentially dangerous HTML
-        input = Regex.Replace(input, @"<[^>]+>", string.Empty);
 
         return input.Trim();
     }
@@ -245,7 +241,7 @@ public sealed class SecurityHeadersMiddleware
         context.Response.Headers.Add(
             "Content-Security-Policy",
             "default-src 'self'; " +
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
+            "script-src 'self'; " +
             "style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: https:; " +
             "font-src 'self'; " +

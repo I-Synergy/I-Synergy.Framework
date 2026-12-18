@@ -39,6 +39,8 @@ using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.Aggregates;
 using ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
+using ISynergy.Framework.EventSourcing.EntityFramework.Services;
+using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
 using ISynergy.Framework.EventSourcing.Storage.Azure.Extensions;
@@ -48,6 +50,7 @@ using ISynergy.Framework.EventSourcing.Storage.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 ```
 
 The event store needs an `ITenantService` in DI (from the application, for example the one from `ISynergy.Framework.AspNetCore.MultiTenancy`). Pass the EF Core provider in the options action. The example uses the in-memory provider only so that it compiles; use your own provider in an application. Both registration overloads are annotated `RequiresUnreferencedCode` and `RequiresDynamicCode` (EF Core's limits), so the examples carry the same attributes on the method that calls them. A trimmed app still needs EF Core's trim-unsafe paths and cannot use this store under Native AOT:
@@ -142,6 +145,35 @@ await repository.SaveAsync(order, cancellationToken);
 return await store.GetEventsForAggregateAsync(nameof(Order), orderId, cancellationToken: cancellationToken);
 ```
 
+## Tenant guard
+
+The event store (`AppendEventAsync`, `AppendEventsAsync`, `SaveSnapshotAsync`) and the archive reader (`GetFullHistoryAsync`) take a `tenantId` argument and bypass the EF Core tenant filter. Before they read or write, they check that `tenantId` is the ambient tenant of `ITenantService`. The check is set with `ConfigureEventSourcingTenantGuard`:
+
+- `Ambient` (the default): a `tenantId` that differs from the ambient tenant throws `UnauthorizedAccessException`, unless a system scope is open. When there is no ambient tenant (`Guid.Empty`), the call is allowed and a warning is logged once per process.
+- `Strict`: as `Ambient`, and a call with no ambient tenant and no system scope is also refused. This is planned as the default for the next major version.
+- `Off`: the old behaviour, with no check. Use it only while a host migrates.
+
+The exception message never names a tenant. A concurrency conflict or a snapshot conflict shows the stored version only to the ambient tenant that owns the stream; any other caller gets a message without versions.
+
+<!-- example: event-sourcing.tenant-guard -->
+```csharp
+services.ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Strict);
+```
+
+Cross-tenant work (a projection, an administrative tool) opens an `EventSourcingSystemScope`. It is an `IDisposable` held in an `AsyncLocal`, so it flows into the awaited calls inside it and is restored when disposed. Its opening is logged with the reason, which must not contain personal data or tenant identifiers. Do not open a system scope in code that serves a user request:
+
+<!-- example: event-sourcing.system-scope -->
+```csharp
+using (EventSourcingSystemScope.Begin("order history projection", logger))
+{
+    return await reader.GetFullHistoryAsync(tenantId, nameof(Order), orderId, cancellationToken);
+}
+```
+
+`EventArchiver` is a trusted cross-tenant job and is not guarded. Run it from a host that owns its schedule, never from a request.
+
+Upgrade notes: `EventStore` keeps its four-argument constructor (mode `Ambient`) and gains a five-argument one that takes an `EventSourcingTenantGuard`. `EventArchiveReader` now takes an `EventSourcingTenantGuard` as its third constructor argument; constructing it by hand must pass one. Registration through DI is unchanged.
+
 ## Archive old events
 
 The archive moves events older than the retention window to blob storage. It writes a snapshot at the archive boundary first, so the repository can still load the aggregate. Settings are read from the `EventArchive` section:
@@ -155,7 +187,7 @@ The archive moves events older than the retention window to blob storage. It wri
 }
 ```
 
-`RetentionDays` (default 180) selects events by timestamp. `BatchSize` (default 100) caps the number of streams per run. Register the blob provider, then the archive, then run the job on a schedule:
+`RetentionDays` (default 180) selects events by timestamp. `BatchSize` (default 100) caps the number of streams per run. Archive downloads take the storage path that the archive recorded, and they reject any path that is not a plain relative path: empty or over 1024 characters, a leading `/`, `..` or `.` or empty segments, backslashes, a `:`, `?`, `#`, or a control character. Such a path throws `ArgumentException` before any request is sent. Register the blob provider, then the archive, then run the job on a schedule:
 
 <!-- example: event-sourcing.archive-azure -->
 ```csharp

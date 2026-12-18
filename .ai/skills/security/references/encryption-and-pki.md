@@ -7,48 +7,52 @@ Encryption at rest and in transit, key rotation, and certificate/PKI lifecycle m
 
 ```csharp
 /// <summary>
-/// Encrypts sensitive data at rest using AES-256.
+/// Encrypts sensitive data at rest using AES-256-GCM (authenticated encryption).
+/// A fresh random nonce is generated for every message and stored with the ciphertext.
 /// </summary>
 public sealed class DataEncryptionService
 {
+    private const int NonceSize = 12; // 96-bit nonce, required by GCM
+    private const int TagSize = 16;   // 128-bit authentication tag
     private readonly byte[] _key;
-    private readonly byte[] _iv;
 
     public DataEncryptionService(IConfiguration configuration)
     {
+        // 32-byte (256-bit) key from a secret store. Never a fixed IV or a literal.
         _key = Convert.FromBase64String(configuration["Encryption:Key"]!);
-        _iv = Convert.FromBase64String(configuration["Encryption:IV"]!);
     }
 
     public string Encrypt(string plaintext)
     {
-        using var aes = Aes.Create();
-        aes.Key = _key;
-        aes.IV = _iv;
+        var nonce = RandomNumberGenerator.GetBytes(NonceSize);
+        var plaintextBytes = Encoding.UTF8.GetBytes(plaintext);
+        var ciphertext = new byte[plaintextBytes.Length];
+        var tag = new byte[TagSize];
 
-        using var encryptor = aes.CreateEncryptor();
-        using var ms = new MemoryStream();
-        using var cs = new CryptoStream(ms, encryptor, CryptoStreamMode.Write);
-        using var sw = new StreamWriter(cs);
+        using var aes = new AesGcm(_key, TagSize);
+        aes.Encrypt(nonce, plaintextBytes, ciphertext, tag);
 
-        sw.Write(plaintext);
-        sw.Close();
+        // Output layout: nonce || ciphertext || tag
+        var output = new byte[NonceSize + ciphertext.Length + TagSize];
+        nonce.CopyTo(output, 0);
+        ciphertext.CopyTo(output, NonceSize);
+        tag.CopyTo(output, NonceSize + ciphertext.Length);
 
-        return Convert.ToBase64String(ms.ToArray());
+        return Convert.ToBase64String(output);
     }
 
-    public string Decrypt(string ciphertext)
+    public string Decrypt(string encoded)
     {
-        using var aes = Aes.Create();
-        aes.Key = _key;
-        aes.IV = _iv;
+        var data = Convert.FromBase64String(encoded);
+        var nonce = data.AsSpan(0, NonceSize);
+        var ciphertext = data.AsSpan(NonceSize, data.Length - NonceSize - TagSize);
+        var tag = data.AsSpan(data.Length - TagSize, TagSize);
+        var plaintext = new byte[ciphertext.Length];
 
-        using var decryptor = aes.CreateDecryptor();
-        using var ms = new MemoryStream(Convert.FromBase64String(ciphertext));
-        using var cs = new CryptoStream(ms, decryptor, CryptoStreamMode.Read);
-        using var sr = new StreamReader(cs);
+        using var aes = new AesGcm(_key, TagSize);
+        aes.Decrypt(nonce, ciphertext, tag, plaintext); // throws CryptographicException when tampered
 
-        return sr.ReadToEnd();
+        return Encoding.UTF8.GetString(plaintext);
     }
 }
 ```

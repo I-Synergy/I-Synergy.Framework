@@ -4,9 +4,11 @@ using ISynergy.Framework.EventSourcing.Abstractions.Aggregates;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.Aggregates;
 using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
+using ISynergy.Framework.EventSourcing.EntityFramework.Options;
 using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Text.Json.Serialization.Metadata;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Extensions;
@@ -139,6 +141,24 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Configures the tenant guard that checks caller-supplied tenant identifiers. Without this call the guard runs in
+    /// <see cref="ISynergy.Framework.EventSourcing.Enumerations.TenantGuardModes.Ambient"/> mode.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configure">Sets the options, for example <c>o =&gt; o.Mode = TenantGuardModes.Strict</c>.</param>
+    /// <returns>The <paramref name="services"/> for chaining.</returns>
+    public static IServiceCollection ConfigureEventSourcingTenantGuard(
+        this IServiceCollection services,
+        Action<EventSourcingTenantGuardOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+
+        services.AddOptions<EventSourcingTenantGuardOptions>().Configure(configure);
+        services.TryAddScoped<EventSourcingTenantGuard>();
+        return services;
+    }
+
     [RequiresUnreferencedCode("Registers EventSourcingDbContext; EF Core is not trim compatible.")]
     [RequiresDynamicCode("Registers EventSourcingDbContext; EF Core is not Native AOT compatible.")]
     private static IServiceCollection RegisterCore(
@@ -148,6 +168,8 @@ public static class ServiceCollectionExtensions
         IEventTypeResolver eventTypeResolver)
     {
         services.AddDbContext<EventSourcingDbContext>(optionsAction);
+        services.AddOptions<EventSourcingTenantGuardOptions>();
+        services.TryAddScoped<EventSourcingTenantGuard>();
         services.AddScoped<IEventStore, EventStore>();
         services.AddSingleton(eventTypeResolver);
         services.AddSingleton<IEventSerializer>(new JsonSourceGeneratedEventSerializer(jsonTypeInfoResolver));

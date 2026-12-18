@@ -87,7 +87,9 @@ public class ModelBuilderExtensionsTests
         // Validate filter structure
         var lambda = (LambdaExpression)filter.Expression;
         Assert.HasCount(1, lambda.Parameters);
-        Assert.AreEqual(ExpressionType.Equal, lambda.Body.NodeType);
+        // Fail closed: the tenant filter is guarded by "tenant != Guid.Empty" and then "TenantId == tenant".
+        Assert.AreEqual(ExpressionType.AndAlso, lambda.Body.NodeType);
+        Assert.AreEqual(ExpressionType.Equal, ((BinaryExpression)lambda.Body).Right.NodeType);
     }
 
     [TestMethod]
@@ -239,7 +241,7 @@ public class ModelBuilderExtensionsTests
 
         // Check both parts of the combined filter
         var andAlso = (BinaryExpression)lambda.Body;
-        Assert.AreEqual(ExpressionType.Equal, andAlso.Left.NodeType); // Tenant filter
+        Assert.AreEqual(ExpressionType.AndAlso, andAlso.Left.NodeType); // Tenant filter (guarded by tenant != Guid.Empty)
         Assert.AreEqual(ExpressionType.Not, andAlso.Right.NodeType);  // Soft delete filter
     }
 
@@ -273,7 +275,7 @@ public class ModelBuilderExtensionsTests
         // Check both parts of the combined filter
         var andAlso = (BinaryExpression)lambda.Body;
         Assert.AreEqual(ExpressionType.Not, andAlso.Left.NodeType);    // Soft delete filter
-        Assert.AreEqual(ExpressionType.Equal, andAlso.Right.NodeType); // Tenant filter
+        Assert.AreEqual(ExpressionType.AndAlso, andAlso.Right.NodeType); // Tenant filter (guarded by tenant != Guid.Empty)
     }
 
     [TestMethod]
@@ -314,7 +316,7 @@ public class ModelBuilderExtensionsTests
 
         var lambda = (LambdaExpression?)filter.Expression;
         Assert.IsNotNull(lambda);
-        Assert.AreEqual(ExpressionType.Equal, lambda.Body.NodeType); // Only tenant filter
+        Assert.AreEqual(ExpressionType.AndAlso, lambda.Body.NodeType); // Only tenant filter (guarded by tenant != Guid.Empty)
     }
 
     [TestMethod]

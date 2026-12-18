@@ -10,7 +10,26 @@ requires:
 
 Creates a runnable solution from the templates in `.ai/reference/templates/solution/`, then adds the domain slices. The generator owns the shared shape (projects, configuration, client, hosts, tests). This skill owns the part that differs per product: the `Features/{Entities}/` slices and the entities, models, and endpoints behind them.
 
+## Step 0: Decide authorization and ownership first
+
+The generator writes endpoints, and the scaffold registers no authentication scheme. Outside Development the API refuses to start unless a default authorization policy or `Security:AllowAnonymous=true` is set, so the deployment decides. An anonymous endpoint that reads or changes per-user data exposes that data to anyone who can reach it, and the generator cannot know who should be allowed. So no endpoint is generated until every use case has an authorization decision and an ownership decision, and the user has approved them.
+
+For every use case in `docs/bounded-contexts/{Domain}/use-cases.md`, fill one row:
+
+| Use case | Caller | Authorization | Ownership rule |
+|---|---|---|---|
+| `UC-{Domain}-{NNN}` | who calls it: a person through a head, another service, or the public | `anonymous`, `authenticated`, or `role:<name>` | the owner or tenant the read or change is filtered by, or `none` with a written reason |
+
+- **Caller** comes from the user or the architecture document. Do not infer it.
+- **Authorization** is `anonymous` only when the user confirms it for that use case and the reason is written in the row; the route then declares `.AllowAnonymous()` explicitly. Any other value puts `RequireAuthorization` on the route and declares `.Produces(StatusCodes.Status401Unauthorized)` on that route only. Every route declares `.Produces(StatusCodes.Status429TooManyRequests)`, because the group carries the `RateLimits.Api` policy.
+- **Ownership rule** names the identity or tenant claim that every read or change of per-user data is filtered by. Matching on the id alone is not an ownership rule.
+- Ask one question per open row when the answer is not in the architecture document. Do not default a row to `anonymous`.
+
+Stop until every row is filled and the user has approved the table. Record the table in the task's progress file before Step 1, and carry each row into Step 3, item 6.
+
 ## Step 1: Run the generator
+
+Run it only after the Step 0 table is approved.
 
 ```
 python .ai/scripts/scaffold-solution.py
@@ -79,7 +98,7 @@ The sample `Item` slice that the generator writes (read it, do not invent a seco
 
 - `Domains/Features/Items/Commands/CreateItem/` holds `CreateItemCommand`, `CreateItemCommandHandler`, `CreateItemResponse`. Update and Delete follow the same shape.
 - `Domains/Features/Items/Queries/GetItemById/` and `GetItemsList/` hold the query, handler, and response.
-- `Services/Endpoints/ItemsEndpoints.cs` maps the group. It catches `ResourceNotFoundException` as 404 and any other `InvalidOperationException` as a validation problem.
+- `Services/Endpoints/ItemsEndpoints.cs` maps the group. It catches `ResourceNotFoundException` as 404 and `DomainRefusalException` as a validation problem with its own message. Any other exception reaches the host's exception handler, and its text is never returned (critical rule 32). The list endpoint returns one page: `page` and `pageSize`, bounded by `PagingLimits`.
 
 ## Step 3: Add the bounded context's slices
 
@@ -90,7 +109,7 @@ The generator writes one sample entity. Replace it with the bounded context from
 3. **Models.** Read model in `{Name}.Models/{Entity}.cs`. Request bodies carry Data Annotations (`Create{Entity}Request`, `Update{Entity}Request`). No `Dto` suffix.
 4. **Slices.** For each use case, create `Features/{Entities}/Commands/{Operation}{Entity}/` or `Queries/{Operation}{Entities}/` with its command or query, handler, and response, one type per file. Command parameters are individual values, never a model object.
 5. **Data set.** Add the `DbSet` property to `DataContext` in the provider project, and apply the configuration with `ApplyConfigurationsFromAssembly` (already in the generated context).
-6. **Endpoints.** Add the operation to `{Name}.Services/Endpoints/{Entities}Endpoints.cs`. Declare every status code with `.Produces` and `.ProducesValidationProblem()`. Add `.WithValidation<T>()` to POST and PUT routes.
+6. **Endpoints.** Add the operation to `{Name}.Services/Endpoints/{Entities}Endpoints.cs`. Declare every status code with `.Produces` and `.ProducesValidationProblem()`. Add `.WithValidation<T>()` to POST and PUT routes. Apply the route's Step 0 authorization (`RequireAuthorization` and the 401 declaration for `authenticated` or `role:<name>`), and apply the Step 0 ownership rule in the handler so the id alone never selects per-user data.
 7. **Migration.** Generate the first migration once the entities settle (see `database-migration`).
 8. **Tests.** One test class per handler under `tests/{Name}.Domains.Tests/Handlers/{Entities}/`, and one endpoint test class under `tests/{Name}.Service.Tests/`.
 

@@ -26,6 +26,23 @@ builder.HasIndex(e => e.TenantId);
 builder.ToTable("{entities}", schema: _tenantSchema);
 ```
 
+EF Core caches the compiled model per context type, so every tenant would reuse the first tenant's schema. Key the model cache by the tenant schema. The context implements `ITenantContext` (in `{ApplicationName}.Data/Abstractions/`, critical rule 14) and exposes `TenantSchema`:
+
+```csharp
+// File: {ApplicationName}.Data/TenantModelCacheKeyFactory.cs
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+
+public sealed class TenantModelCacheKeyFactory : IModelCacheKeyFactory
+{
+    public object Create(DbContext context, bool designTime)
+        => (context.GetType(), (context as ITenantContext)?.TenantSchema, designTime);
+}
+
+// Registration: replace the default key factory in the provider options
+options.ReplaceService<IModelCacheKeyFactory, TenantModelCacheKeyFactory>();
+```
+
 ### Approach 3: Separate Databases
 ```csharp
 // Connection string per tenant

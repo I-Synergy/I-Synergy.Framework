@@ -45,9 +45,15 @@ jobs:
       - name: Build
         run: dotnet build -c Release -p:Platform=x64
       - name: Package
+        shell: bash
+        env:
+          MSIX_SIGNING_PFX_BASE64: ${{ secrets.MSIX_SIGNING_PFX_BASE64 }}
+          MSIX_SIGNING_PFX_PASSWORD: ${{ secrets.MSIX_SIGNING_PFX_PASSWORD }}
         run: |
-          winapp cert generate --if-exists skip --quiet
-          winapp package ./bin/x64/Release/ --cert ./devcert.pfx --quiet
+          # Sign with the trusted certificate from secrets, never a generated dev certificate
+          echo "$MSIX_SIGNING_PFX_BASE64" | base64 -d > signing.pfx
+          winapp package ./bin/x64/Release/ --cert ./signing.pfx --password "$MSIX_SIGNING_PFX_PASSWORD" --timestamp http://timestamp.digicert.com --quiet
+          rm -f signing.pfx
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:

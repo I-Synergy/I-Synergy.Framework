@@ -46,13 +46,15 @@ public class MonitorHub : Hub
         Argument.IsNotNull(Context);
         Argument.IsNotNull(Context.User);
 
-        _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
-
+        // Reject first: an unauthenticated caller is logged without its connection details.
         if (!IsAuthenticated())
         {
+            _logger.LogWarning("Rejected unauthenticated monitor connection.");
             Context.Abort();
             return;
         }
+
+        _logger.LogInformation("Client connected: {ConnectionId}", Context.ConnectionId);
 
         var accountId = Context.User.GetSingleClaimAsGuid(_options.TenantIdClaimType);
         var userId = Context.User.GetUserId();
@@ -78,11 +80,11 @@ public class MonitorHub : Hub
         Argument.IsNotNull(Context);
         Argument.IsNotNull(Context.User);
 
-        _logger.LogInformation("Client disconnected: {ConnectionId}", Context.ConnectionId);
-
-        // A connection that was aborted before it was authenticated joined no group.
+        // A connection that was aborted before it was authenticated joined no group and is not logged with its details.
         if (!IsAuthenticated())
             return;
+
+        _logger.LogInformation("Client disconnected: {ConnectionId}", Context.ConnectionId);
 
         var accountId = Context.User.GetSingleClaimAsGuid(_options.TenantIdClaimType);
         var userId = Context.User.GetUserId();

@@ -8,6 +8,7 @@ script's SCRIPT_DIR is redirected there, so the real repository is never touched
 """
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -205,3 +206,22 @@ def test_remove_legacy_targets_never_deletes_real_files(root):
     assert COPILOT_PROMPTS in conflicts
     assert failures == 0
     assert removed == 0
+
+
+# ─── junctions without a shell ───────────────────────────────────────────────
+
+def test_link_round_trip_never_spawns_a_shell(root, monkeypatch):
+    """Create and remove a link without cmd.exe, and leave the link's target intact."""
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or None)
+    source = root / "canonical"
+    source.mkdir()
+    (source / "item.md").write_text("x", encoding="utf-8")
+    link = root / ".claude" / "skills"
+
+    assert sp._create_link(link, source)
+    assert (link / "item.md").exists()
+    assert sp._rmdir(link)
+    assert not _is_link(link)
+    assert (source / "item.md").exists(), "removing the link must not delete its target"
+    assert calls == [], "junction handling must not spawn a process"

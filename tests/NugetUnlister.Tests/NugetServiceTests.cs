@@ -19,10 +19,17 @@ public class NugetServiceTests
     private sealed class StubHandler(HttpStatusCode statusCode, string content) : HttpMessageHandler
     {
         public Uri? RequestUri { get; private set; }
+        public HttpMethod? Method { get; private set; }
+        public string? ApiKeyHeader { get; private set; }
+        public int CallCount { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            CallCount++;
             RequestUri = request.RequestUri;
+            Method = request.Method;
+            if (request.Headers.TryGetValues("X-NuGet-ApiKey", out var values))
+                ApiKeyHeader = string.Join(",", values);
             return Task.FromResult(new HttpResponseMessage(statusCode)
             {
                 Content = new StringContent(content, Encoding.UTF8, "application/json")
@@ -103,5 +110,92 @@ public class NugetServiceTests
         using var provider = CreateProvider(new StubHandler(HttpStatusCode.NotFound, "{}"));
 
         Assert.IsEmpty(await provider.GetRequiredService<INugetService>().ListVersionAsync("Missing", TestContext.CancellationToken));
+    }
+
+    [TestMethod]
+    public async Task UnlistPackageAsync_SendsDeleteToTheExactUriWithTheApiKeyHeader()
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, "{}");
+        using var provider = CreateProvider(handler, "secret");
+
+        await provider.GetRequiredService<INugetService>().UnlistPackageAsync("My.Package", "1.2.3-beta.1", TestContext.CancellationToken);
+
+        Assert.AreEqual(1, handler.CallCount);
+        Assert.AreEqual(HttpMethod.Delete, handler.Method);
+        Assert.AreEqual("https://www.nuget.org/api/v2/package/My.Package/1.2.3-beta.1", handler.RequestUri?.ToString());
+        Assert.AreEqual("secret", handler.ApiKeyHeader);
+        Assert.DoesNotContain("secret", handler.RequestUri?.ToString() ?? string.Empty);
+    }
+
+    [TestMethod]
+    [DataRow("Foo -src https://evil.example")]
+    [DataRow("Foo;rm")]
+    [DataRow("../x")]
+    [DataRow("")]
+    [DataRow("   ")]
+    [DataRow("Foo\n")]
+    [DataRow("Foo/Bar")]
+    public async Task UnlistPackageAsync_WithAnInvalidPackageId_ThrowsArgumentExceptionAndSendsNoRequest(string packageId)
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, "{}");
+        using var provider = CreateProvider(handler, "secret");
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            provider.GetRequiredService<INugetService>().UnlistPackageAsync(packageId, "1.0.0", TestContext.CancellationToken));
+
+        Assert.AreEqual(0, handler.CallCount);
+    }
+
+    [TestMethod]
+    public async Task UnlistPackageAsync_WithAPackageIdLongerThan100Characters_ThrowsArgumentException()
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, "{}");
+        using var provider = CreateProvider(handler, "secret");
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            provider.GetRequiredService<INugetService>().UnlistPackageAsync(new string('a', 101), "1.0.0", TestContext.CancellationToken));
+
+        Assert.AreEqual(0, handler.CallCount);
+    }
+
+    [TestMethod]
+    [DataRow("1.0.0 -src https://evil.example")]
+    [DataRow("[1.0.0]")]
+    [DataRow("1.0.0/../../x")]
+    [DataRow("")]
+    [DataRow("latest")]
+    public async Task UnlistPackageAsync_WithAnInvalidVersion_ThrowsArgumentExceptionAndSendsNoRequest(string version)
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, "{}");
+        using var provider = CreateProvider(handler, "secret");
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            provider.GetRequiredService<INugetService>().UnlistPackageAsync("My.Package", version, TestContext.CancellationToken));
+
+        Assert.AreEqual(0, handler.CallCount);
+    }
+
+    [TestMethod]
+    public async Task UnlistPackageAsync_WithAnEmptyApiKey_ThrowsInvalidOperationExceptionAndSendsNoRequest()
+    {
+        var handler = new StubHandler(HttpStatusCode.OK, "{}");
+        using var provider = CreateProvider(handler);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            provider.GetRequiredService<INugetService>().UnlistPackageAsync("My.Package", "1.0.0", TestContext.CancellationToken));
+
+        Assert.AreEqual(0, handler.CallCount);
+    }
+
+    [TestMethod]
+    public async Task UnlistPackageAsync_WhenTheRequestFails_ThrowsWithoutEchoingTheApiKey()
+    {
+        var handler = new StubHandler(HttpStatusCode.Forbidden, "{}");
+        using var provider = CreateProvider(handler, "secret");
+
+        var exception = await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
+            provider.GetRequiredService<INugetService>().UnlistPackageAsync("My.Package", "1.0.0", TestContext.CancellationToken));
+
+        Assert.DoesNotContain("secret", exception.Message);
     }
 }

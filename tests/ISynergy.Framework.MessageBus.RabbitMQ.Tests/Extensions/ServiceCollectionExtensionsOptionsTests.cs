@@ -28,7 +28,9 @@ public class ServiceCollectionExtensionsOptionsTests
                 [$"{prefix}{section}:ConnectionString"] = "amqp://guest:guest@broker:5672",
                 [$"{prefix}{section}:QueueName"] = "orders",
                 [$"{prefix}{section}:ExchangeName"] = "orders-exchange",
-                [$"{prefix}{section}:ExchangeType"] = "fanout"
+                [$"{prefix}{section}:ExchangeType"] = "fanout",
+                // The broker is remote and plain amqp://, so the test opts in explicitly (see PublisherServiceBusTransportTests).
+                [$"{prefix}{section}:AllowInsecureTransport"] = "true"
             })
             .Build();
 

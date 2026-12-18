@@ -51,7 +51,6 @@ Usage:
 import argparse
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -132,13 +131,8 @@ def _rmdir(path: Path) -> bool:
         if path.is_symlink():
             path.unlink()
         elif sys.platform == "win32" and _is_junction(path):
-            result = subprocess.run(
-                ["cmd", "/c", "rmdir", str(path)], capture_output=True, text=True
-            )
-            if result.returncode != 0:
-                detail = (result.stderr or result.stdout).strip()
-                _fail(f"{path}: rmdir failed: {detail}")
-                return False
+            # os.rmdir removes the reparse point only; the junction's target is untouched.
+            os.rmdir(path)
         elif path.is_dir():
             path.rmdir()
         elif path.exists():
@@ -150,14 +144,21 @@ def _rmdir(path: Path) -> bool:
 
 
 def _create_link(target: Path, source: Path) -> bool:
-    """Create a junction (Windows) or symlink (Unix). Returns True on success."""
+    """Create a junction (Windows) or symlink (Unix). Returns True on success.
+
+    The Windows junction is made by the interpreter's own API, not through `cmd /c`:
+    no shell parses the paths, so a path with shell metacharacters cannot inject a command.
+    """
     target.parent.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
-        result = subprocess.run(
-            ["cmd", "/c", "mklink", "/J", str(target), str(source)],
-            capture_output=True, text=True
-        )
-        return result.returncode == 0
+        import _winapi  # Windows-only CPython module
+
+        try:
+            _winapi.CreateJunction(str(source), str(target))
+        except OSError as exc:
+            _fail(f"{target}: could not create junction: {exc}")
+            return False
+        return True
     else:
         # Use relative symlink for portability
         try:

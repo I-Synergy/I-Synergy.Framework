@@ -44,8 +44,10 @@ builder.Services.AddOpenIddict()
     {
         options.SetTokenEndpointUris("/connect/token");
 
-        options.AllowPasswordFlow()
-            .AllowRefreshTokenFlow();
+        // No password grant: clients use the authorization code flow with PKCE
+        options.AllowAuthorizationCodeFlow()
+            .AllowRefreshTokenFlow()
+            .RequireProofKeyForCodeExchange();
 
         options.AddEncryptionKey(new SymmetricSecurityKey(
             Convert.FromBase64String(configuration["OpenIddict:EncryptionKey"]!)));
@@ -83,28 +85,15 @@ public record UserResponse(
 
 ### 4. Unrestricted Resource Consumption
 ```csharp
-// ✅ CORRECT - Rate limiting
-builder.Services.AddRateLimiter(options =>
-{
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(
-        context => RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: context.User.Identity?.Name ?? context.Request.Headers.Host.ToString(),
-            factory: partition => new FixedWindowRateLimiterOptions
-            {
-                AutoReplenishment = true,
-                PermitLimit = 100,
-                QueueLimit = 0,
-                Window = TimeSpan.FromMinutes(1)
-            }));
-});
+// ✅ CORRECT - one named policy, partitioned per caller, attached to every route group
+// Program.cs
+builder.Services.AddApiRateLimiting();   // registers "api": 1000 requests per minute per subject, else per IP (IPv6 at /64)
+app.UseAuthentication();
+app.UseRateLimiter();                    // after authentication, so the partition is the caller
+app.UseAuthorization();
 
-app.UseRateLimiter();
-
-// Apply to specific endpoints
-app.MapGet("/api/expensive-operation", async () =>
-{
-    // Handler logic
-}).RequireRateLimiting("fixed");
+var group = app.MapGroup("/api")
+    .RequireRateLimiting(RateLimits.Api);  // 429 with Retry-After when a caller exceeds the window
 ```
 
 ### 5. Broken Function Level Authorization
@@ -154,6 +143,8 @@ public sealed class TransferFundsCommandHandler(
 }
 ```
 
+The refusals above (`AccountNotFoundException`, `InsufficientFundsException`, `BusinessRuleException`) reach the caller only when they derive from `DomainRefusalException` or `ResourceNotFoundException`. Any other exception is answered as a generic 500 without its text (critical rule 32).
+
 ### 7. Server Side Request Forgery (SSRF)
 ```csharp
 // ❌ WRONG - User-provided URL without validation
@@ -163,17 +154,25 @@ app.MapPost("/fetch", async (string url) =>
     return await client.GetStringAsync(url); // ❌ Dangerous!
 });
 
-// ✅ CORRECT - Whitelist allowed domains
+// ✅ CORRECT - Allowlist hosts, HTTPS only, no redirects, no private addresses
 app.MapPost("/fetch", async (string url) =>
 {
     var allowedDomains = new[] { "api.example.com", "trusted-service.com" };
-    var uri = new Uri(url);
 
-    if (!allowedDomains.Contains(uri.Host))
+    if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        return Results.BadRequest("Only absolute HTTPS URLs are allowed");
+
+    if (!allowedDomains.Contains(uri.Host, StringComparer.OrdinalIgnoreCase))
         return Results.BadRequest("Domain not allowed");
 
-    var client = new HttpClient();
-    return await client.GetStringAsync(url);
+    // IsPrivateAddress rejects 10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1 and fc00::/7
+    var addresses = await Dns.GetHostAddressesAsync(uri.Host);
+    if (addresses.Any(IsPrivateAddress))
+        return Results.BadRequest("Host resolves to a private address");
+
+    // Do not follow redirects: a redirect can point at an internal address
+    using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
+    return await client.GetStringAsync(uri);
 });
 ```
 

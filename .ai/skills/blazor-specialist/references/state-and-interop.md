@@ -86,7 +86,10 @@ public class {Entity}Effects(I{Entity}Service {entity}Service)
 builder.Services.AddFluxor(options =>
 {
     options.ScanAssemblies(typeof(Program).Assembly);
-    options.UseReduxDevTools();
+
+    // DevTools expose the full state to anyone with the browser extension: development only
+    if (builder.Environment.IsDevelopment())
+        options.UseReduxDevTools();
 });
 ```
 

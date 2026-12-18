@@ -182,6 +182,66 @@ def test_stop_build_without_solution_does_not_run_dotnet(stop_build, monkeypatch
     assert calls == []
 
 
+class _Built:
+    def __init__(self, returncode, stdout="", stderr=""):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+def _arm_stop_build(stop_build, monkeypatch, tmp_path, payload="{}"):
+    """Point the hook at a temp solution with its own marker, and feed it a payload."""
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path))
+    monkeypatch.delenv("AI_SKIP_STOP_BUILD", raising=False)
+    (tmp_path / "App.sln").write_text("", encoding="utf-8")
+    monkeypatch.setattr(stop_build, "ROOT", tmp_path)
+    monkeypatch.setattr(stop_build, "MARKER", tmp_path / ".ai" / "tmp" / "lastbuild-success")
+    monkeypatch.setattr(stop_build._common, "read_payload", lambda: __import__("json").loads(payload))
+
+
+def test_stop_build_failure_blocks_with_exit_2_and_errors_on_stderr(stop_build, monkeypatch, tmp_path, capsys):
+    _arm_stop_build(stop_build, monkeypatch, tmp_path)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: _Built(1, stdout="App.cs(3,5): error CS1002: ; expected"))
+    assert stop_build.main() == 2
+    err = capsys.readouterr().err
+    assert "error CS1002" in err
+    assert not (tmp_path / ".ai" / "tmp" / "lastbuild-success").exists()
+
+
+def test_stop_build_success_touches_marker_and_exits_0(stop_build, monkeypatch, tmp_path):
+    _arm_stop_build(stop_build, monkeypatch, tmp_path)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: _Built(0))
+    assert stop_build.main() == 0
+    assert (tmp_path / ".ai" / "tmp" / "lastbuild-success").is_file()
+
+
+def test_stop_build_honours_stop_hook_active(stop_build, monkeypatch, tmp_path):
+    _arm_stop_build(stop_build, monkeypatch, tmp_path, payload='{"stop_hook_active": true}')
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or _Built(1))
+    assert stop_build.main() == 0
+    assert calls == [], "a re-entered Stop hook must not build again"
+
+
+def test_stop_build_opt_out_skips_build_and_says_so(stop_build, monkeypatch, tmp_path, capsys):
+    _arm_stop_build(stop_build, monkeypatch, tmp_path)
+    monkeypatch.setenv("AI_SKIP_STOP_BUILD", "1")
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or _Built(1))
+    assert stop_build.main() == 0
+    assert calls == []
+    assert "build skipped" in capsys.readouterr().err
+
+
+def test_stop_build_opt_out_zero_does_not_skip(stop_build, monkeypatch, tmp_path):
+    _arm_stop_build(stop_build, monkeypatch, tmp_path)
+    monkeypatch.setenv("AI_SKIP_STOP_BUILD", "0")
+    calls = []
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or _Built(0))
+    assert stop_build.main() == 0
+    assert len(calls) == 1
+
+
 # --- session_start --------------------------------------------------------------
 
 def _redirect_session(session_start, tmp_path, monkeypatch, content):

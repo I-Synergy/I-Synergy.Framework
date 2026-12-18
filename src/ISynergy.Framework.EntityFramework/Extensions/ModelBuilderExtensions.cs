@@ -165,7 +165,12 @@ public static class ModelBuilderExtensions
         {
             var parameter = Expression.Parameter(type, "e");
             var tenantIdProperty = Expression.Property(parameter, nameof(ITenantEntity.TenantId));
-            var tenantFilter = Expression.Lambda(Expression.Equal(tenantIdProperty, tenantValue), parameter);
+            // Fail closed: an empty tenant (Guid.Empty, e.g. a tenantless principal) matches no rows,
+            // so rows stored with TenantId == Guid.Empty are never visible to it.
+            var hasTenant = Expression.NotEqual(tenantValue, Expression.Constant(Guid.Empty));
+            var tenantFilter = Expression.Lambda(
+                Expression.AndAlso(hasTenant, Expression.Equal(tenantIdProperty, tenantValue)),
+                parameter);
             var entityType = modelBuilder.Model.FindEntityType(type);
 
             if (entityType is null)

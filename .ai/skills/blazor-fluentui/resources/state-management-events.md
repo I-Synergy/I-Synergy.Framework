@@ -212,7 +212,8 @@ Always use async properly with EventCallback:
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
+            // Log ex server-side; never show ex.Message to the user
+            errorMessage = "Save failed. Please try again.";
         }
         finally
         {

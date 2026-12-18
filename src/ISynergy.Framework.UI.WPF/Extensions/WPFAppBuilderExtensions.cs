@@ -201,6 +201,7 @@ public static class WpfAppBuilderExtensions
             options.Filename = updateSection[nameof(UpdateOptions.Filename)];
             options.VersionEndpoint = updateSection[nameof(UpdateOptions.VersionEndpoint)];
             options.DownloadEndpoint = updateSection[nameof(UpdateOptions.DownloadEndpoint)];
+            options.ExpectedSha256 = updateSection[nameof(UpdateOptions.ExpectedSha256)];
             if (int.TryParse(updateSection[nameof(UpdateOptions.ApplicationId)], out var applicationId))
                 options.ApplicationId = applicationId;
         });

@@ -30,7 +30,7 @@ This skill is sourced directly from the production packages in [src/ISynergy.Fra
 
 ## I-Synergy Architecture Highlights
 
-- **Single bootstrapper**: All apps call `builder.Services.ConfigureServices<Resources>(...)` followed by `.UseContext<Context>()`, `.UseCommonServices<CommonServices>()`, `.UseExceptionHandler<ExceptionHandlerService>()`, `.UseSettings<SettingsService>()` and `.RegisterTypes(...)` to register MVVM services, scoped contexts, validation, and localization. See [samples/Sample.Blazor/Program.cs](samples/Sample.Blazor/Program.cs#L1-L62).
+- **Single bootstrapper**: All apps call `builder.Services.ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Resources>(...)` to register MVVM services, scoped contexts, validation, and localization. See [samples/Sample.Blazor/Program.cs](samples/Sample.Blazor/Program.cs#L1-L62).
 - **MVVM-first Razor components**: UI files inherit `View<TViewModel>` from [src/ISynergy.Framework.UI.Blazor/Components/Controls/View.cs](src/ISynergy.Framework.UI.Blazor/Components/Controls/View.cs#L13-L111) so Dependency Injection provides the ViewModel, initializes it once, subscribes to `PropertyChanged`, and wires every `ICommand` automatically.
 - **Command binding helpers**: Use `@this.CommandBinding(ViewModel.SomeCommand)` from [src/ISynergy.Framework.UI.Blazor/Extensions/ComponentExtensions.cs](src/ISynergy.Framework.UI.Blazor/Extensions/ComponentExtensions.cs#L5-L33) to get button click handlers plus disabled state that respects `CanExecute`.
 - **CommonServices hub**: ViewModels inherit from [src/ISynergy.Framework.Mvvm/ViewModels](src/ISynergy.Framework.Mvvm/readme.md) and receive `ICommonServices`, giving access to `BusyService`, `DialogService`, `NavigationService`, `LanguageService`, and a scoped child container for spawning dialog ViewModels.
@@ -53,12 +53,9 @@ var infoService = new InfoService();
 infoService.LoadAssembly(mainAssembly);
 
 builder.Services
-    .ConfigureServices<Properties.Resources>(builder.Configuration, infoService)
-    .UseContext<Context>()
-    .UseCommonServices<CommonServices>()
-    .UseExceptionHandler<ExceptionHandlerService>()
-    .UseSettings<SettingsService>()
-    .RegisterTypes(
+    .ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(
+        builder.Configuration,
+        infoService,
         services =>
         {
             builder.Services.AddSingleton(_ => DefaultJsonSerializers.Web);
@@ -708,32 +705,35 @@ builder.Services.AddScoped<AppState>();
 
 ---
 
-### FluentValidation
+### Custom Validation with IValidatableObject
 
 ```csharp
-// Install: FluentValidation.Blazor
-using FluentValidation;
+using System.ComponentModel.DataAnnotations;
 
-public class PersonValidator : AbstractValidator<Person>
+public class Person : IValidatableObject
 {
-    public PersonValidator()
+    [Required]
+    [MaxLength(100)]
+    public string Name { get; set; } = "";
+
+    [Range(0, 150)]
+    public int Age { get; set; }
+
+    [Required]
+    [EmailAddress]
+    public string Email { get; set; } = "";
+
+    // Cross-field rules go here; attributes cover single properties
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Name is required")
-            .MaximumLength(100);
-
-        RuleFor(x => x.Age)
-            .InclusiveBetween(0, 150);
-
-        RuleFor(x => x.Email)
-            .NotEmpty()
-            .EmailAddress();
+        if (Age < 18 && Email.EndsWith("@corp.example", StringComparison.OrdinalIgnoreCase))
+            yield return new ValidationResult("Corporate accounts must be 18 or older", new[] { nameof(Age) });
     }
 }
 
 // Component
 <EditForm Model="@person" OnValidSubmit="HandleValidSubmit">
-    <FluentValidationValidator />
+    <DataAnnotationsValidator />
     <ValidationSummary />
     @* Form fields *@
 </EditForm>
@@ -1031,29 +1031,66 @@ dotNetHelper.invokeMethodAsync('CallMeFromJS', 'Hello');
 ### Hub Definition
 
 ```csharp
+// Abstractions/IGroupMembershipService.cs
+// Decides, on the server, which groups a user belongs to (for example from tenant or role data). The client never decides.
+public interface IGroupMembershipService
+{
+    Task<bool> IsMemberAsync(string userId, string groupName, CancellationToken cancellationToken = default);
+}
+
 // NotificationHub.cs
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
-public class NotificationHub : Hub
+// Authenticated callers only (requires AddAuthentication). The sender and the user are taken from the connection, never from the client.
+[Authorize]
+public class NotificationHub(IGroupMembershipService memberships) : Hub
 {
-    public async Task SendNotification(string user, string message)
+    private const int MaxGroupNameLength = 64;
+
+    public async Task SendNotification(string message)
     {
-        await Clients.All.SendAsync("ReceiveNotification", user, message);
+        if (string.IsNullOrWhiteSpace(message) || message.Length > 500)
+            throw new HubException("Message must be 1 to 500 characters.");
+
+        var sender = Context.User?.Identity?.Name ?? "Unknown";
+        await Clients.All.SendAsync("ReceiveNotification", sender, message);
     }
 
+    // Adds the caller to a group only when the server says the caller is a member. Any other name is refused.
     public async Task JoinGroup(string groupName)
     {
-        await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
+        await RequireMembershipAsync(groupName);
+        await Groups.AddToGroupAsync(Context.ConnectionId, groupName, Context.ConnectionAborted);
     }
 
+    // Membership is checked on every send, not only at join, so a member who is removed cannot keep posting.
     public async Task SendToGroup(string groupName, string message)
     {
+        if (string.IsNullOrWhiteSpace(message) || message.Length > 500)
+            throw new HubException("Message must be 1 to 500 characters.");
+
+        await RequireMembershipAsync(groupName);
         await Clients.Group(groupName).SendAsync("ReceiveMessage", message);
+    }
+
+    private async Task RequireMembershipAsync(string groupName)
+    {
+        var userId = Context.UserIdentifier;
+        if (string.IsNullOrWhiteSpace(userId)
+            || string.IsNullOrWhiteSpace(groupName)
+            || groupName.Length > MaxGroupNameLength
+            || !await memberships.IsMemberAsync(userId, groupName, Context.ConnectionAborted))
+        {
+            // The reason is not sent to the client: it would tell a caller which group names exist.
+            throw new HubException("You cannot use that group.");
+        }
     }
 }
 
 // Program.cs
 builder.Services.AddSignalR();
+builder.Services.AddScoped<IGroupMembershipService, GroupMembershipService>();   // implementation lives with the data project
 app.MapHub<NotificationHub>("/notificationhub");
 ```
 
@@ -1096,7 +1133,7 @@ app.MapHub<NotificationHub>("/notificationhub");
     {
         if (hubConnection is not null)
         {
-            await hubConnection.SendAsync("SendNotification", "User", "Hello!");
+            await hubConnection.SendAsync("SendNotification", "Hello!");
         }
     }
 

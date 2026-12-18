@@ -105,10 +105,8 @@ public sealed class AuditLogger
 
     private static string MaskSensitive(string value)
     {
-        if (string.IsNullOrWhiteSpace(value) || value.Length <= 4)
-            return "****";
-
-        return $"{value[..2]}****{value[^2..]}";
+        // Never log any part of a secret: first and last characters narrow a brute-force search
+        return "****";
     }
 }
 ```

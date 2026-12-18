@@ -23,11 +23,16 @@
  * Complexity: Advanced
  */
 
+using System.Security.Claims;
+using System.Text;
 using Marten;
 using Marten.Events;
 using Marten.Events.Aggregation;
 using Marten.Events.Projections;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 using Wolverine;
 
 // ============================================================================
@@ -37,14 +42,45 @@ using Wolverine;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddOpenApi();
 
-// Configure MartenDB with Event Store
+// Configure JWT authentication. Required settings throw at startup; there are no fallback values.
+var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+var secretKey = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]
+    ?? throw new InvalidOperationException("JwtSettings:SecretKey is required (user secrets or environment variable)."));
+if (secretKey.Length < 32)
+    throw new InvalidOperationException("JwtSettings:SecretKey must be at least 32 bytes (256 bits).");
+var jwtIssuer = jwtSettings["Issuer"]
+    ?? throw new InvalidOperationException("JwtSettings:Issuer is required.");
+var jwtAudience = jwtSettings["Audience"]
+    ?? throw new InvalidOperationException("JwtSettings:Audience is required.");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(secretKey),
+            ValidateIssuer = true,
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = jwtAudience,
+            ClockSkew = TimeSpan.Zero
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+// Product prices come from the server-side catalog. Clients never send unit prices.
+builder.Services.AddSingleton<IProductPriceCatalog, InMemoryProductPriceCatalog>();
+
+// Configure MartenDB with Event Store. The connection string is required; there is no fallback password.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required.");
+
 builder.Services.AddMarten(opts =>
 {
-    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-        ?? "Host=localhost;Database=order_system;Username=postgres;Password=postgres";
-
     opts.Connection(connectionString);
     opts.AutoCreateSchemaObjects = Marten.Schema.AutoCreate.CreateOrUpdate;
 
@@ -69,9 +105,11 @@ var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi();
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Map endpoints
 app.MapOrderEndpoints();
@@ -408,16 +446,45 @@ public class OrderStatistics
 
 public record CreateOrderCommand(
     string CustomerId,
-    List<OrderItemData> Items);
+    List<OrderItemRequest> Items);
+
+public record OrderItemRequest(
+    string ProductId,
+    int Quantity);
 
 public record ShipOrderCommand(
     Guid OrderId,
+    string CustomerId,
     string ShippingAddress,
     string TrackingNumber);
 
-public record CompleteOrderCommand(Guid OrderId);
+public record CompleteOrderCommand(Guid OrderId, string CustomerId);
 
-public record CancelOrderCommand(Guid OrderId, string Reason);
+public record CancelOrderCommand(Guid OrderId, string CustomerId, string Reason);
+
+// ============================================================================
+// PRICING (server-side source of truth for unit prices)
+// ============================================================================
+
+public interface IProductPriceCatalog
+{
+    Task<decimal?> GetUnitPriceAsync(string productId, CancellationToken cancellationToken = default);
+}
+
+// Sample catalog for illustration only. Replace with your product store.
+public class InMemoryProductPriceCatalog : IProductPriceCatalog
+{
+    private static readonly Dictionary<string, decimal> Prices = new()
+    {
+        ["P1"] = 29.99m,
+        ["P2"] = 9.50m
+    };
+
+    public Task<decimal?> GetUnitPriceAsync(string productId, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Prices.TryGetValue(productId, out var price) ? (decimal?)price : null);
+    }
+}
 
 // ============================================================================
 // COMMAND HANDLERS (Event Sourcing Style)
@@ -426,22 +493,37 @@ public record CancelOrderCommand(Guid OrderId, string Reason);
 public class CreateOrderHandler
 {
     private readonly IDocumentSession _session;
+    private readonly IProductPriceCatalog _priceCatalog;
     private readonly ILogger<CreateOrderHandler> _logger;
 
-    public CreateOrderHandler(IDocumentSession session, ILogger<CreateOrderHandler> logger)
+    public CreateOrderHandler(
+        IDocumentSession session,
+        IProductPriceCatalog priceCatalog,
+        ILogger<CreateOrderHandler> logger)
     {
         _session = session;
+        _priceCatalog = priceCatalog;
         _logger = logger;
     }
 
-    public async Task<Guid> Handle(CreateOrderCommand command)
+    public async Task<Guid> Handle(CreateOrderCommand command, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Creating order for customer: {CustomerId}", command.CustomerId);
+
+        // Resolve unit prices on the server. Unknown products are rejected.
+        var items = new List<OrderItemData>();
+        foreach (var item in command.Items)
+        {
+            var unitPrice = await _priceCatalog.GetUnitPriceAsync(item.ProductId, cancellationToken)
+                ?? throw new ArgumentException($"Unknown product: {item.ProductId}", nameof(command));
+
+            items.Add(new OrderItemData(Guid.NewGuid(), item.ProductId, item.ProductId, item.Quantity, unitPrice));
+        }
 
         var orderId = Guid.NewGuid();
 
         // Create event using aggregate's decision logic
-        var evt = OrderAggregate.Create(orderId, command.CustomerId, command.Items);
+        var evt = OrderAggregate.Create(orderId, command.CustomerId, items);
 
         // Append event to stream
         _session.Events.StartStream<OrderAggregate>(orderId, evt);
@@ -470,7 +552,8 @@ public class ShipOrderHandler
 
         // Load aggregate from event stream
         var aggregate = await _session.Events.AggregateStreamAsync<OrderAggregate>(command.OrderId);
-        if (aggregate == null)
+        // Not found and not owned by the caller both return false (404), so order IDs cannot be probed
+        if (aggregate == null || aggregate.CustomerId != command.CustomerId)
         {
             _logger.LogWarning("Order not found: {OrderId}", command.OrderId);
             return false;
@@ -513,7 +596,7 @@ public class CompleteOrderHandler
         _logger.LogInformation("Completing order: {OrderId}", command.OrderId);
 
         var aggregate = await _session.Events.AggregateStreamAsync<OrderAggregate>(command.OrderId);
-        if (aggregate == null) return false;
+        if (aggregate == null || aggregate.CustomerId != command.CustomerId) return false;
 
         try
         {
@@ -533,6 +616,42 @@ public class CompleteOrderHandler
     }
 }
 
+public class CancelOrderHandler
+{
+    private readonly IDocumentSession _session;
+    private readonly ILogger<CancelOrderHandler> _logger;
+
+    public CancelOrderHandler(IDocumentSession session, ILogger<CancelOrderHandler> logger)
+    {
+        _session = session;
+        _logger = logger;
+    }
+
+    public async Task<bool> Handle(CancelOrderCommand command)
+    {
+        _logger.LogInformation("Cancelling order: {OrderId}", command.OrderId);
+
+        var aggregate = await _session.Events.AggregateStreamAsync<OrderAggregate>(command.OrderId);
+        if (aggregate == null || aggregate.CustomerId != command.CustomerId) return false;
+
+        try
+        {
+            var evt = aggregate.Cancel(command.Reason);
+            _session.Events.Append(command.OrderId, aggregate.Version, evt);
+            await _session.SaveChangesAsync();
+
+            _logger.LogInformation("Order cancelled: {OrderId}", command.OrderId);
+            return true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "Cannot cancel order {OrderId}: {Message}",
+                command.OrderId, ex.Message);
+            throw;
+        }
+    }
+}
+
 // ============================================================================
 // MINIMAL API ENDPOINTS
 // ============================================================================
@@ -543,7 +662,8 @@ public static class OrderEndpoints
     {
         var group = routes.MapGroup("/api/orders")
             .WithTags("Orders")
-            .WithOpenApi();
+            .WithOpenApi()
+            .RequireAuthorization();
 
         group.MapPost("/", CreateOrder)
             .WithName("CreateOrder")
@@ -578,8 +698,11 @@ public static class OrderEndpoints
 
     private static async Task<IResult> CreateOrder(
         [FromBody] CreateOrderCommand command,
+        ClaimsPrincipal user,
         IMessageBus messageBus)
     {
+        // The customer is the authenticated caller, never a value from the request body
+        command = command with { CustomerId = GetCustomerId(user) };
         var orderId = await messageBus.InvokeAsync<Guid>(command);
         return Results.Created($"/api/orders/{orderId}", orderId);
     }
@@ -587,18 +710,20 @@ public static class OrderEndpoints
     private static async Task<IResult> ShipOrder(
         Guid id,
         [FromBody] ShipOrderCommand command,
+        ClaimsPrincipal user,
         IMessageBus messageBus)
     {
-        command = command with { OrderId = id };
+        command = command with { OrderId = id, CustomerId = GetCustomerId(user) };
         var success = await messageBus.InvokeAsync<bool>(command);
         return success ? Results.Ok() : Results.NotFound();
     }
 
     private static async Task<IResult> CompleteOrder(
         Guid id,
+        ClaimsPrincipal user,
         IMessageBus messageBus)
     {
-        var command = new CompleteOrderCommand(id);
+        var command = new CompleteOrderCommand(id, GetCustomerId(user));
         var success = await messageBus.InvokeAsync<bool>(command);
         return success ? Results.Ok() : Results.NotFound();
     }
@@ -606,26 +731,34 @@ public static class OrderEndpoints
     private static async Task<IResult> CancelOrder(
         Guid id,
         [FromBody] CancelOrderCommand command,
+        ClaimsPrincipal user,
         IMessageBus messageBus)
     {
-        command = command with { OrderId = id };
+        command = command with { OrderId = id, CustomerId = GetCustomerId(user) };
         var success = await messageBus.InvokeAsync<bool>(command);
         return success ? Results.Ok() : Results.NotFound();
     }
 
     private static async Task<IResult> GetOrder(
         Guid id,
+        ClaimsPrincipal user,
         IQuerySession session)
     {
-        // Get from read model (fast, projected state)
+        // Get from read model (fast, projected state). Not owned by the caller is a 404.
         var order = await session.LoadAsync<OrderReadModel>(id);
-        return order != null ? Results.Ok(order) : Results.NotFound();
+        return order != null && order.CustomerId == GetCustomerId(user)
+            ? Results.Ok(order)
+            : Results.NotFound();
     }
 
     private static async Task<IResult> GetOrderHistory(
         Guid id,
+        ClaimsPrincipal user,
         IDocumentSession session)
     {
+        var order = await session.LoadAsync<OrderReadModel>(id);
+        if (order == null || order.CustomerId != GetCustomerId(user)) return Results.NotFound();
+
         // Get all events from stream (full audit trail)
         var events = await session.Events.FetchStreamAsync(id);
         return events.Any() ? Results.Ok(events) : Results.NotFound();
@@ -634,8 +767,12 @@ public static class OrderEndpoints
     private static async Task<IResult> GetOrderAtTime(
         Guid id,
         DateTime timestamp,
+        ClaimsPrincipal user,
         IDocumentSession session)
     {
+        var order = await session.LoadAsync<OrderReadModel>(id);
+        if (order == null || order.CustomerId != GetCustomerId(user)) return Results.NotFound();
+
         // Temporal query: get aggregate state at specific point in time
         var aggregate = await session.Events.AggregateStreamAsync<OrderAggregate>(
             id,
@@ -643,6 +780,10 @@ public static class OrderEndpoints
 
         return aggregate != null ? Results.Ok(aggregate) : Results.NotFound();
     }
+
+    // Returns an empty string when the claim is missing; no order has an empty owner, so the check fails closed
+    private static string GetCustomerId(ClaimsPrincipal user) =>
+        user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
 }
 
 // ============================================================================
@@ -653,18 +794,17 @@ public static class OrderEndpoints
  * Example 1: Create and process an order
  *
  * POST /api/orders
+ * Authorization: Bearer <token>
  * {
- *   "customerId": "CUST-123",
  *   "items": [
  *     {
- *       "itemId": "11111111-1111-1111-1111-111111111111",
- *       "productId": "PROD-001",
- *       "productName": "Widget",
- *       "quantity": 2,
- *       "unitPrice": 29.99
+ *       "productId": "P1",
+ *       "quantity": 2
  *     }
  *   ]
  * }
+ *
+ * The customer comes from the token. Unit prices come from the server catalog.
  *
  * Response: "22222222-2222-2222-2222-222222222222"
  *

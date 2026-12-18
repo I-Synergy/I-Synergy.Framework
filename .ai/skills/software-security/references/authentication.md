@@ -24,9 +24,10 @@ builder.Services.AddOpenIddict()
             .SetAuthorizationEndpointUris("/connect/authorize")
             .SetUserinfoEndpointUris("/connect/userinfo");
 
-        options.AllowPasswordFlow()
+        // No password grant: clients use the authorization code flow with PKCE
+        options.AllowAuthorizationCodeFlow()
             .AllowRefreshTokenFlow()
-            .AllowAuthorizationCodeFlow();
+            .RequireProofKeyForCodeExchange();
 
         // Encryption and signing keys from Key Vault
         var encryptionKey = builder.Configuration["OpenIddict:EncryptionKey"];

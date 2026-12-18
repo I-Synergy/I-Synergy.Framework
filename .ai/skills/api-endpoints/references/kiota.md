@@ -73,14 +73,15 @@ public sealed class GetEntityListQueryHandler(
         GetEntityListQuery query,
         CancellationToken cancellationToken = default)
     {
+        // One page per call. The server applies PagingLimits, so the page carries the values it served.
         var result = await client.Api.V1.Entities.GetAsync(config =>
         {
-            config.QueryParameters.Page = query.PageIndex;
+            config.QueryParameters.Page = query.Page;
             config.QueryParameters.PageSize = query.PageSize;
         }, cancellationToken);
 
         return new GetEntityListResponse(
-            result?.Select(e => /* map to model */).ToList() ?? []);
+            /* map result (Items, Page, PageSize, TotalCount) to the Models page */);
     }
 }
 ```

@@ -50,7 +50,7 @@ Creates: MVVM project with CommunityToolkit.Mvvm, TitleBar, MicaBackdrop, Frame 
 
 ### Build & Run
 
-Use `BuildAndRun.ps1` (from [win-dev-skills](https://github.com/microsoft/win-dev-skills/raw/main/plugins/winui/skills/winui-dev-workflow/BuildAndRun.ps1)):
+Use `BuildAndRun.ps1` (from [win-dev-skills](https://github.com/microsoft/win-dev-skills/raw/<pinned-commit-sha>/plugins/winui/skills/winui-dev-workflow/BuildAndRun.ps1)). Replace `<pinned-commit-sha>` with a commit you have reviewed, record the script's SHA-256 when you review it, and check the download against that value before running it. Never run a copy fetched from `main` or another moving branch:
 
 ```powershell
 .\BuildAndRun.ps1                          # auto-detect, build, run (use async invocation)

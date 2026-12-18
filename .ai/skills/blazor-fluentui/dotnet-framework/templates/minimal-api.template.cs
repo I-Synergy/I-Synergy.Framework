@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using {{Namespace}}.Commands;
 using {{Namespace}}.Queries;
@@ -24,23 +25,27 @@ public static class {{EntityNamePlural}}Endpoints
         group.MapGet("/", GetAll)
             .WithName("Get{{EntityNamePlural}}")
             .Produces<PagedResult<{{EntityName}}Response>>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         group.MapGet("/{id:guid}", GetById)
             .WithName("Get{{EntityName}}ById")
             .Produces<{{EntityName}}Response>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         group.MapPost("/", Create)
             .WithName("Create{{EntityName}}")
             .Produces<{{EntityName}}Response>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status401Unauthorized)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
         group.MapPut("/{id:guid}", Update)
             .WithName("Update{{EntityName}}")
             .Produces<{{EntityName}}Response>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status500InternalServerError);
@@ -48,6 +53,7 @@ public static class {{EntityNamePlural}}Endpoints
         group.MapDelete("/{id:guid}", Delete)
             .WithName("Delete{{EntityName}}")
             .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -55,16 +61,26 @@ public static class {{EntityNamePlural}}Endpoints
     }
 
     /// <summary>
+    /// The caller's identity from the token. Every read and change is scoped to it.
+    /// Returns an empty string when the claim is missing; no entity has an empty owner, so the check fails closed.
+    /// </summary>
+    private static string GetOwnerId(ClaimsPrincipal user) =>
+        user.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+
+    /// <summary>
     /// Retrieves a paginated list of {{EntityNamePlural}}.
     /// </summary>
     private static async Task<IResult> GetAll(
         [AsParameters] Get{{EntityNamePlural}}Query query,
+        ClaimsPrincipal user,
         IMessageBus messageBus,
         ILogger<Program> logger)
     {
         try
         {
-            var result = await messageBus.InvokeAsync<PagedResult<{{EntityName}}Response>>(query);
+            // Owner is always the caller, never a client-supplied value
+            var result = await messageBus.InvokeAsync<PagedResult<{{EntityName}}Response>>(
+                query with { OwnerId = GetOwnerId(user) });
             return Results.Ok(result);
         }
         catch (Exception ex)
@@ -81,12 +97,14 @@ public static class {{EntityNamePlural}}Endpoints
     /// </summary>
     private static async Task<IResult> GetById(
         Guid id,
+        ClaimsPrincipal user,
         IMessageBus messageBus,
         ILogger<Program> logger)
     {
         try
         {
-            var query = new Get{{EntityName}}ByIdQuery(id);
+            // Not owned by the caller returns 404
+            var query = new Get{{EntityName}}ByIdQuery(id, GetOwnerId(user));
             var result = await messageBus.InvokeAsync<{{EntityName}}Response?>(query);
 
             if (result == null)
@@ -111,7 +129,7 @@ public static class {{EntityNamePlural}}Endpoints
     /// </summary>
     private static async Task<IResult> Create(
         [FromBody] Create{{EntityName}}Request request,
-        HttpContext context,
+        ClaimsPrincipal user,
         IMessageBus messageBus,
         ILogger<Program> logger)
     {
@@ -120,7 +138,7 @@ public static class {{EntityNamePlural}}Endpoints
             var command = new Create{{EntityName}}Command(
                 request.{{PropertyName}},
                 request.{{SecondPropertyName}},
-                context.User.Identity?.Name ?? "Anonymous");
+                GetOwnerId(user));
 
             var result = await messageBus.InvokeAsync<{{EntityName}}Response>(command);
 
@@ -149,17 +167,20 @@ public static class {{EntityNamePlural}}Endpoints
     private static async Task<IResult> Update(
         Guid id,
         [FromBody] Update{{EntityName}}Request request,
-        HttpContext context,
+        ClaimsPrincipal user,
         IMessageBus messageBus,
         ILogger<Program> logger)
     {
         try
         {
+            // Not owned by the caller returns 404
+            var owner = GetOwnerId(user);
             var command = new Update{{EntityName}}Command(
                 id,
                 request.{{PropertyName}},
                 request.{{SecondPropertyName}},
-                context.User.Identity?.Name ?? "Anonymous");
+                owner,
+                owner);
 
             var result = await messageBus.InvokeAsync<{{EntityName}}Response?>(command);
 
@@ -190,15 +211,18 @@ public static class {{EntityNamePlural}}Endpoints
     /// </summary>
     private static async Task<IResult> Delete(
         Guid id,
-        HttpContext context,
+        ClaimsPrincipal user,
         IMessageBus messageBus,
         ILogger<Program> logger)
     {
         try
         {
+            // Not owned by the caller returns 404
+            var owner = GetOwnerId(user);
             var command = new Delete{{EntityName}}Command(
                 id,
-                context.User.Identity?.Name ?? "Anonymous");
+                owner,
+                owner);
 
             var success = await messageBus.InvokeAsync<bool>(command);
 

@@ -4,13 +4,13 @@
   </PropertyGroup>
   <!-- Third-party and cross-framework packages (unconditional) -->
   <ItemGroup>
-    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
-    <PackageVersion Include="Aspire.Hosting.Maui" Version="17.0.1-preview.1.26602.2" />
-    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.1" />
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
+    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Maui" Version="17.0.2-preview.1.26615.6" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.1" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <PackageVersion Include="Azure.Monitor.OpenTelemetry.Exporter" Version="1.10.0" />
@@ -18,7 +18,7 @@
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="CommunityToolkit.WinUI.Behaviors" Version="8.3.261208" />
-    <PackageVersion Include="CompareNETObjects" Version="4.85.0" />
+    <PackageVersion Include="CompareNETObjects" Version="4.86.0" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="DYMO.Connect.SDK" Version="1.6.0" />
     <PackageVersion Include="Microsoft.ApplicationInsights" Version="3.2.0" />
@@ -27,8 +27,8 @@
     <PackageVersion Include="Microsoft.FluentUI.AspNetCore.Components" Version="5.1.0" />
     <PackageVersion Include="Microsoft.FluentUI.AspNetCore.Components.Emoji" Version="5.1.0" />
     <PackageVersion Include="Microsoft.FluentUI.AspNetCore.Components.Icons" Version="5.1.0" />
-    <PackageVersion Include="Microsoft.Graph" Version="6.12.0" />
-    <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" />
+    <PackageVersion Include="Microsoft.Graph" Version="6.13.0" />
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.94.0" />
     <PackageVersion Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />
     <PackageVersion Include="Microsoft.Maui.DevFlow.Agent" Version="0.1.0-preview.14.26531.2" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
@@ -41,27 +41,27 @@
     <PackageVersion Include="NodaTime" Version="3.3.7" />
     <PackageVersion Include="NSwag.AspNetCore" Version="14.8.0" />
     <PackageVersion Include="NuGet.Commands" Version="8.0.1" />
-    <PackageVersion Include="OpenTelemetry" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
-    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+    <PackageVersion Include="OpenTelemetry" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.Console" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.21.0-beta.2" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.SqlClient" Version="1.21.0" />
-    <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
+    <PackageVersion Include="RabbitMQ.Client" Version="7.3.1" />
     <PackageVersion Include="Reqnroll.MSTest" Version="3.3.4" />
     <PackageVersion Include="SendGrid" Version="9.29.3" />
     <PackageVersion Include="Sentry.OpenTelemetry" Version="7.1.0" />
     <PackageVersion Include="Sentry.OpenTelemetry.Exporter" Version="7.1.0" />
-    <PackageVersion Include="Syncfusion.Chart.WinUI" Version="35.2.17" />
-    <PackageVersion Include="Syncfusion.DocIORenderer.Net.Core" Version="35.2.17" />
-    <PackageVersion Include="Syncfusion.Editors.WinUI" Version="35.2.17" />
-    <PackageVersion Include="Syncfusion.Gauge.WinUI" Version="35.2.17" />
-    <PackageVersion Include="Syncfusion.Maui.Core" Version="35.2.17" />
-    <PackageVersion Include="Syncfusion.SfInput.WPF" Version="35.2.17" />
-    <PackageVersion Include="Syncfusion.XlsIO.Net.Core" Version="35.2.17" />
+    <PackageVersion Include="Syncfusion.Chart.WinUI" Version="36.1.28" />
+    <PackageVersion Include="Syncfusion.DocIORenderer.Net.Core" Version="36.1.28" />
+    <PackageVersion Include="Syncfusion.Editors.WinUI" Version="36.1.28" />
+    <PackageVersion Include="Syncfusion.Gauge.WinUI" Version="36.1.28" />
+    <PackageVersion Include="Syncfusion.Maui.Core" Version="36.1.28" />
+    <PackageVersion Include="Syncfusion.SfInput.WPF" Version="36.1.28" />
+    <PackageVersion Include="Syncfusion.XlsIO.Net.Core" Version="36.1.28" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageVersion Include="VaultSharp" Version="1.17.5.1" />
@@ -126,6 +126,6 @@
     <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.20" />
-    <PackageVersion Include="CommunityToolkit.Maui.MediaElement" Version="12.0.0" />
+    <PackageVersion Include="CommunityToolkit.Maui.MediaElement" Version="13.0.0" />
   </ItemGroup>
 </Project>

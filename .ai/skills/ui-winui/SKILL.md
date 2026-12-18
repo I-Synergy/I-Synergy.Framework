@@ -34,12 +34,9 @@ public sealed partial class App : Application
                 var infoService = new InfoService();
                 infoService.LoadAssembly(typeof(App).Assembly);
 
-                services.ConfigureServices<Properties.Resources>(context.Configuration, infoService)
-                    .UseContext<Context>()
-                    .UseCommonServices<CommonServices>()
-                    .UseExceptionHandler<ExceptionHandlerService>()
-                    .UseSettings<SettingsService>()
-                    .RegisterTypes(
+                services.ConfigureServices<Context, CommonServices, ExceptionHandlerService, SettingsService, Properties.Resources>(
+                    context.Configuration,
+                    infoService,
                     svc =>
                     {
                         svc.AddSingleton<IDialogService, DialogService>();

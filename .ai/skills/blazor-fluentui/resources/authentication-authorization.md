@@ -387,6 +387,10 @@ else
     private LoginModel model = new();
     private string? errorMessage;
 
+    // Only same-site paths: an absolute or protocol-relative ReturnUrl would leave the site after sign-in
+    private static bool IsLocalPath(string? url) =>
+        !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\");
+
     private async Task HandleLoginAsync()
     {
         try
@@ -400,12 +404,13 @@ else
             }
 
             // Redirect to return URL or home
-            var url = !string.IsNullOrEmpty(ReturnUrl) ? ReturnUrl : "/";
+            var url = IsLocalPath(ReturnUrl) ? ReturnUrl! : "/";
             Navigation.NavigateTo(url, forceLoad: true);
         }
         catch (Exception ex)
         {
-            errorMessage = ex.Message;
+            // Log ex server-side; never show ex.Message to the user
+            errorMessage = "Sign-in failed. Check your details and try again.";
         }
     }
 }

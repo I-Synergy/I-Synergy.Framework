@@ -79,6 +79,8 @@ public sealed class AzureBlobEventArchiveStorage : IEventArchiveStorage
         string storagePath,
         CancellationToken ct = default)
     {
+        ValidateStoragePath(storagePath);
+
         var containerClient = _blobServiceClient.GetBlobContainerClient(ContainerNameFor(tenantId));
         var blobClient = containerClient.GetBlobClient(storagePath);
 
@@ -95,4 +97,31 @@ public sealed class AzureBlobEventArchiveStorage : IEventArchiveStorage
     /// giving each tenant a fully isolated storage container.
     /// </summary>
     private static string ContainerNameFor(Guid tenantId) => tenantId.ToString("D").ToLowerInvariant();
+
+    /// <summary>Longest blob name Azure Blob Storage accepts.</summary>
+    private const int MaxStoragePathLength = 1024;
+
+    /// <summary>
+    /// Rejects a storage path that could address anything other than a blob inside the tenant container:
+    /// empty or oversized values, a leading slash, empty, <c>.</c> or <c>..</c> segments, backslashes, a scheme or
+    /// drive colon, query or fragment markers, and control characters.
+    /// </summary>
+    /// <exception cref="ArgumentException">The storage path is not a plain relative blob path.</exception>
+    private static void ValidateStoragePath(string storagePath)
+    {
+        if (string.IsNullOrWhiteSpace(storagePath))
+            throw new ArgumentException("Storage path must not be empty.", nameof(storagePath));
+
+        if (storagePath.Length > MaxStoragePathLength)
+            throw new ArgumentException($"Storage path must not exceed {MaxStoragePathLength} characters.", nameof(storagePath));
+
+        if (storagePath.Any(c => char.IsControl(c) || c is '\\' or ':' or '?' or '#'))
+            throw new ArgumentException("Storage path contains a character that is not allowed in an archive path.", nameof(storagePath));
+
+        if (storagePath.StartsWith('/'))
+            throw new ArgumentException("Storage path must be relative and must not start with '/'.", nameof(storagePath));
+
+        if (storagePath.Split('/').Any(segment => segment.Length == 0 || segment is "." or ".."))
+            throw new ArgumentException("Storage path must not contain empty, '.' or '..' segments.", nameof(storagePath));
+    }
 }

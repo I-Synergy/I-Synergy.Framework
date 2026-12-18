@@ -72,8 +72,8 @@ public static partial class NpyFormat
     {
         var total = 1;
         for (var i = 0; i < shape.Length; i++)
-            total *= shape[i];
-        var buffer = new byte[bytes * total];
+            total = checked(total * shape[i]);
+        var buffer = new byte[checked(bytes * total)];
 
         Buffer.BlockCopy(matrix, 0, buffer, 0, buffer.Length);
         reader.Write(buffer, 0, buffer.Length);
@@ -84,7 +84,7 @@ public static partial class NpyFormat
     private static ulong writeValueJagged(BinaryWriter reader, Array matrix, int bytes, int[] shape)
     {
         var last = shape[shape.Length - 1];
-        var buffer = new byte[bytes * last];
+        var buffer = new byte[checked(bytes * last)];
         var first = shape.Get(0, -1);
 
         ulong writtenBytes = 0;

@@ -472,7 +472,7 @@ Handle component errors gracefully.
     <ErrorContent Context="ex">
         <div class="alert alert-danger">
             <h4>Error</h4>
-            <p>@ex.Message</p>
+            <p>Something went wrong. Please try again.</p>
             <button @onclick="ResetError">Try Again</button>
         </div>
     </ErrorContent>

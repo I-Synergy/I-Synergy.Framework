@@ -13,9 +13,22 @@ Usage:
     python upgrade-template.py --source <template-repo> --target <project-repo> --dry-run
     python upgrade-template.py --source <template-repo> --target <project-repo> --non-interactive
     python upgrade-template.py --source <template-repo> --target <project-repo> --skills-only
+    python upgrade-template.py --source https://github.com/org/repo --target <project-repo> --ref <tag-or-commit>
 
 When --source is a URL (https:// or git@), the repo is shallow-cloned to a
 temporary directory and cleaned up automatically after the upgrade completes.
+http:// sources are refused.
+
+This script is itself a changed file: its diff is shown in full and it is written only after
+confirmation. It is skipped in non-interactive mode and never written in dry-run mode.
+
+Trust rules:
+  - Symbolic links and junctions are never read from the template and never written in the
+    project. A link on the way to a file refuses that file.
+  - --ref pins the template to one tag, branch or commit (fetched shallow; the commit is printed).
+  - Every hook, permission, VS Code task or setting the merge would add, and every pin it would
+    apply, is printed and needs a yes. Dry-run and --non-interactive apply none of them.
+  - A changed file is shown as a full diff, not a truncated one.
 """
 
 import argparse
@@ -31,7 +44,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, NoReturn, Optional
 
 # jsonc_merge.py sits next to this script (it is template-owned, so it ships with it).
 _SCRIPT_DIR = str(Path(__file__).resolve().parent)
@@ -118,6 +131,91 @@ BOLD   = "\033[1m"
 def c(colour: str, text: str) -> str:
     return f"{colour}{text}{RESET}" if sys.stdout.isatty() else text
 
+# ─── Trust helpers ───────────────────────────────────────────────────────────
+
+# A git ref name (tag, branch or commit). Anything else is refused before git sees it.
+REF_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
+
+
+def _is_link(path: Path) -> bool:
+    """True for a symbolic link or a Windows junction. Neither is followed."""
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)  # Python 3.12+
+    return bool(is_junction and is_junction())
+
+
+def _link_in_tree(root: Path, rel: Path) -> str:
+    """The first link on root/rel below root (as a posix path), or '' when there is none."""
+    current = root
+    for part in rel.parts:
+        current = current / part
+        if _is_link(current):
+            return current.relative_to(root).as_posix()
+    return ""
+
+
+def _unsafe_target(target: Path, rel: Path) -> str:
+    """Why nothing may be written at target/rel, or '' when writing is safe."""
+    link = _link_in_tree(target, rel)
+    return f"{link} is a link; nothing is written through it" if link else ""
+
+
+class Approvals:
+    """Asks before a merge adds a hook, permission, task or setting, pins one, or creates a file.
+
+    Dry-run and non-interactive runs never apply these items; they only print them.
+    """
+
+    def __init__(self, dry_run: bool, non_interactive: bool) -> None:
+        self.dry_run = dry_run
+        self.non_interactive = non_interactive
+
+    def approve(self, kind: str, detail: str) -> bool:
+        print(f"             ? {kind}")
+        for line in detail.splitlines():
+            print(f"               {line}")
+        if self.dry_run:
+            print("               (dry run: not applied)")
+            return False
+        if self.non_interactive:
+            print("               (non-interactive: not applied)")
+            return False
+        while True:
+            try:
+                choice = input("               apply? [y]es / [n]o > ").strip().lower()
+            except EOFError:
+                return False
+            if choice in ("y", "yes"):
+                return True
+            if choice in ("", "n", "no"):
+                return False
+
+
+def _permission_list(text: str, key: str) -> list:
+    """The project's permissions.<key> array, or [] when it is absent. Raises on a wrong shape."""
+    perms = jsonc_merge.load(text).get("permissions")
+    if perms is None:
+        return []
+    if not isinstance(perms, dict):
+        raise jsonc_merge.JsoncError("'permissions' is not an object")
+    current = perms.get(key)
+    if current is None:
+        return []
+    if not isinstance(current, list):
+        raise jsonc_merge.JsoncError(f"permissions.{key} is not an array")
+    return current
+
+
+def _ensure_permission_list(text: str, key: str) -> str:
+    """Create permissions and permissions.<key> when missing. Call only after _permission_list."""
+    if jsonc_merge.load(text).get("permissions") is None:
+        text = jsonc_merge.add_member(text, (), "permissions", {})
+    if jsonc_merge.load(text)["permissions"].get(key) is None:
+        text = jsonc_merge.add_member(text, ("permissions",), key, [])
+    return text
+
+
 # ─── Helpers ─────────────────────────────────────────────────────────────────
 
 def _extract_list_from_file(filepath: Path, varname: str) -> list[str]:
@@ -138,7 +236,8 @@ def _extract_list_from_file(filepath: Path, varname: str) -> list[str]:
         elif text[i] == "]":
             depth -= 1
     try:
-        return ast.literal_eval(text[m.start():i+1])
+        # Parse only the bracketed list: "VAR = [...]" is an assignment, not an expression.
+        return ast.literal_eval(text[m.end() - 1:i+1])
     except (ValueError, SyntaxError):
         return []
 
@@ -150,25 +249,48 @@ def reload_ownership(script_path: Path) -> tuple[list[str], list[str]]:
     return new_template, new_project
 
 
-def self_update(source: Path, target: Path, dry_run: bool) -> bool:
-    """If upgrade-template.py changed, apply it first and return True."""
+def self_update(source: Path, target: Path, dry_run: bool, non_interactive: bool) -> str:
+    """Offer the template's copy of upgrade-template.py, confirmed like any changed file.
+
+    The full diff is shown. Returns 'unchanged', 'dry-run', 'skipped', 'quit' or 'written'.
+    Nothing is written on 'dry-run' or 'skipped'; the caller reloads the ownership tables
+    only on 'written'.
+    """
     rel = Path(".ai/scripts/upgrade-template.py")
     src_file = source / rel
     tgt_file = target / rel
 
+    if _link_in_tree(source, rel):
+        print(f"  {c(YELLOW, 'SKIPPED')} {rel} (link in the template; not read)")
+        return "unchanged"
+    if _unsafe_target(target, rel):
+        print(f"  {c(YELLOW, 'SKIPPED')} {rel} (link in the project; not written)")
+        return "unchanged"
     if not src_file.exists() or not tgt_file.exists():
-        return False
+        return "unchanged"
 
     src_text = read_text(src_file)
     tgt_text = read_text(tgt_file)
     if src_text == tgt_text:
-        return False
+        return "unchanged"
 
-    print(f"\n  {c(YELLOW, 'SELF-UPDATE')} {rel} (applied first)")
-    show_diff(src_text, tgt_text, rel)
-    if not dry_run:
+    print(f"\n  {c(YELLOW, 'SELF-UPDATE')} {rel} (this script; shown in full)")
+    show_diff(src_text, tgt_text, rel, limit=None)
+    if dry_run:
+        print(f"  {c(YELLOW, '→ dry run, not written')}")
+        return "dry-run"
+    if non_interactive:
+        print(f"  {c(CYAN, '→ skipped (non-interactive)')}")
+        return "skipped"
+    action = prompt_action(rel, non_interactive=False)
+    if action == "quit":
+        return "quit"
+    if action == "accept":
+        print(f"  {c(GREEN, '→ accepted')}")
         tgt_file.write_text(src_text, encoding="utf-8")
-    return True
+        return "written"
+    print(f"  {c(CYAN, '→ skipped')}")
+    return "skipped"
 
 
 def is_project_owned(rel: Path) -> bool:
@@ -186,7 +308,7 @@ def read_text(path: Path) -> str:
         return ""
 
 
-def show_diff(src_text: str, tgt_text: str, rel: Path) -> None:
+def show_diff(src_text: str, tgt_text: str, rel: Path, limit: Optional[int] = None) -> None:
     diff = list(difflib.unified_diff(
         tgt_text.splitlines(keepends=True),
         src_text.splitlines(keepends=True),
@@ -196,10 +318,10 @@ def show_diff(src_text: str, tgt_text: str, rel: Path) -> None:
     ))
     if not diff:
         return
-    # Print first 60 lines of diff to keep it readable
+    # Print the first `limit` lines to keep it readable (all of them when limit is None)
     for i, line in enumerate(diff):
-        if i >= 60:
-            remaining = len(diff) - 60
+        if limit is not None and i >= limit:
+            remaining = len(diff) - limit
             print(f"  ... {remaining} more lines ...")
             break
         if line.startswith("+"):
@@ -227,18 +349,33 @@ def prompt_action(rel: Path, non_interactive: bool) -> str:
 
 
 def collect_template_files(source: Path) -> list[Path]:
-    """Return all relative paths that the template owns."""
+    """Return the relative paths the template owns. Symbolic links and junctions are never followed."""
     result: list[Path] = []
     for entry in TEMPLATE_OWNED:
-        src_path = source / entry
-        if not src_path.exists():
+        rel_entry = Path(entry)
+        link = _link_in_tree(source, rel_entry)
+        if link:
+            print(f"  {c(YELLOW, 'SKIPPED')}  {entry} (link in the template: {link})")
             continue
+        src_path = source / entry
         if src_path.is_file():
-            result.append(Path(entry))
+            result.append(rel_entry)
         elif src_path.is_dir():
-            for f in sorted(src_path.rglob("*")):
-                if f.is_file() and "__pycache__" not in f.parts:
-                    result.append(f.relative_to(source))
+            for dirpath, dirnames, filenames in os.walk(src_path, followlinks=False):
+                base = Path(dirpath)
+                for d_name in sorted(dirnames):
+                    if _is_link(base / d_name):
+                        print(f"  {c(YELLOW, 'SKIPPED')}  {(base / d_name).relative_to(source).as_posix()} (link in the template)")
+                dirnames[:] = sorted(d for d in dirnames if d != "__pycache__" and not _is_link(base / d))
+                for name in sorted(filenames):
+                    full = base / name
+                    rel = full.relative_to(source)
+                    if "__pycache__" in rel.parts:
+                        continue
+                    if _is_link(full):
+                        print(f"  {c(YELLOW, 'SKIPPED')}  {rel.as_posix()} (link in the template)")
+                        continue
+                    result.append(rel)
     return result
 
 
@@ -251,7 +388,9 @@ TEMPLATE_VSCODE_SETTINGS = ".ai/reference/templates/vscode/settings.json"
 TEMPLATE_VSCODE_TASKS = ".ai/reference/templates/vscode/tasks.json"
 MERGE_RULES = ".ai/reference/templates/merge-rules.json"
 
-_CLAUDE_LIST_KEYS = ("allow", "deny", "additionalDirectories")
+_CLAUDE_LIST_KEYS = ("allow", "deny", "ask", "additionalDirectories")
+# Added without approval: they only narrow what runs. Every other permission entry needs a yes.
+_CLAUDE_TIGHTENING_KEYS = ("deny", "ask")
 _CLAUDE_OWN_KEYS = ("hooks", "permissions", "enabledPlugins")
 
 
@@ -263,7 +402,9 @@ class MergeRules:
 
 
 def load_merge_rules(source: Path) -> MergeRules:
-    """Read the shared merge data. Raises ValueError when the file is not valid JSON."""
+    """Read the shared merge data. Raises ValueError when the file is not valid JSON or is a link."""
+    if _link_in_tree(source, Path(MERGE_RULES)):
+        raise ValueError(f"{MERGE_RULES} is a link in the template (not read)")
     path = source / MERGE_RULES
     if not path.is_file():
         return MergeRules(frozenset(), LEGACY_HOOK_COMMANDS_FALLBACK, False)
@@ -288,6 +429,8 @@ class MergeOutcome:
     error: str = ""
     new_text: Optional[str] = None
     bom: bool = False
+    declined: list = field(default_factory=list)  # items not applied (no approval, or dry run)
+    old_text: Optional[str] = None  # project text before the merge, for the full diff
 
 
 def _error_outcome(rel: str, message: str) -> MergeOutcome:
@@ -311,28 +454,36 @@ def _py_at(root: Any, path: tuple) -> dict:
 
 
 def _merge_object(text: str, path: tuple, src: dict, out: MergeOutcome,
-                  *, pinned: frozenset = frozenset(), top: bool = False) -> str:
+                  *, approvals: Approvals, pinned: frozenset = frozenset(), top: bool = False) -> str:
     """Merge template object ``src`` into the target object at ``path``.
 
-    Missing keys are added. Objects merge recursively. A differing scalar or array
-    keeps the project value and is reported as a conflict, unless the key is pinned
-    (top level only, ``top=True``), in which case the template value replaces it.
+    A missing key is added once approved. Objects merge recursively. A differing scalar or
+    array keeps the project value and is reported as a conflict. A pinned top-level key is
+    replaced with the template value only when the user approves the pin.
     """
     target = _py_at(jsonc_merge.load(text), path)
     for key, src_val in src.items():
         label = " > ".join((*path, key))
         if key not in target:
+            if not approvals.approve("new setting", f"{label} = {json.dumps(src_val)}"):
+                out.declined.append(label)
+                continue
             text = jsonc_merge.add_member(text, path, key, src_val)
             out.added.append(label)
             continue
         tgt_val = target[key]
         if isinstance(src_val, dict) and isinstance(tgt_val, dict):
-            text = _merge_object(text, (*path, key), src_val, out)
+            text = _merge_object(text, (*path, key), src_val, out, approvals=approvals)
         elif _same(src_val, tgt_val):
             continue
         elif top and key in pinned:
-            text = jsonc_merge.set_member(text, path, key, src_val)
-            out.pinned.append(key)
+            detail = f"{key}: project {json.dumps(tgt_val)} -> template {json.dumps(src_val)}"
+            if approvals.approve("pin VS Code setting", detail):
+                text = jsonc_merge.set_member(text, path, key, src_val)
+                out.pinned.append(key)
+            else:
+                out.declined.append(f"pin {key}")
+                out.conflicts.append(label)
         else:
             out.conflicts.append(label)
     return text
@@ -346,17 +497,23 @@ def _read_verbatim(path: Path) -> str:
     return path.read_bytes().decode("utf-8-sig")
 
 
-def _settings_builder(fragment: dict, raw: str, pinned: frozenset):
-    def build(text: Optional[str], out: MergeOutcome) -> str:
+def _settings_builder(fragment: dict, raw: str, pinned: frozenset, approvals: Approvals):
+    def build(text: Optional[str], out: MergeOutcome) -> Optional[str]:
         if text is None:
-            return raw  # a missing file is created from the fragment as shipped
-        return _merge_object(text, (), fragment, out, pinned=pinned, top=True)
+            # A missing file is created from the fragment as shipped, but only after the user
+            # has seen all of it.
+            if not approvals.approve("create file", f"{VSCODE_SETTINGS} from the template:\n{raw.rstrip()}"):
+                return None
+            return raw
+        return _merge_object(text, (), fragment, out, approvals=approvals, pinned=pinned, top=True)
     return build
 
 
-def _tasks_builder(fragment: dict, raw: str):
-    def build(text: Optional[str], out: MergeOutcome) -> str:
+def _tasks_builder(fragment: dict, raw: str, approvals: Approvals):
+    def build(text: Optional[str], out: MergeOutcome) -> Optional[str]:
         if text is None:
+            if not approvals.approve("create file", f"{VSCODE_TASKS} from the template:\n{raw.rstrip()}"):
+                return None
             return raw
         root = jsonc_merge.load(text)
         if not isinstance(root, dict):
@@ -374,6 +531,10 @@ def _tasks_builder(fragment: dict, raw: str):
             label = task.get("label")
             if label in labels:
                 continue  # an existing task with this label is kept unchanged
+            # A task runs a command, so each new one is shown in full before it is added.
+            if not approvals.approve("new VS Code task", json.dumps(task, indent=2)):
+                out.declined.append(f"task {label!r}")
+                continue
             text = jsonc_merge.append_element(text, ("tasks",), task)
             labels.add(label)
             out.added.append(f"task {label!r}")
@@ -381,7 +542,7 @@ def _tasks_builder(fragment: dict, raw: str):
     return build
 
 
-def merge_vscode_files(source: Path, target: Path, dry_run: bool) -> list[MergeOutcome]:
+def merge_vscode_files(source: Path, target: Path, dry_run: bool, approvals: Approvals) -> list[MergeOutcome]:
     """Merge the template's VS Code fragments into the project's .vscode files."""
     outcomes: list[MergeOutcome] = []
     pairs = (
@@ -397,6 +558,9 @@ def merge_vscode_files(source: Path, target: Path, dry_run: bool) -> list[MergeO
 
     for rel, frag_rel in pairs:
         frag_path = source / frag_rel
+        if _link_in_tree(source, Path(frag_rel)):
+            outcomes.append(_error_outcome(rel, f"{frag_rel} is a link in the template (not read)"))
+            continue
         if not frag_path.is_file():
             print(f"  {c(CYAN, 'SKIPPED')}   {rel} (template has no {frag_rel})")
             continue
@@ -406,10 +570,10 @@ def merge_vscode_files(source: Path, target: Path, dry_run: bool) -> list[MergeO
             outcomes.append(_error_outcome(rel, f"{frag_rel}: {exc}"))
             continue
         if rel == VSCODE_SETTINGS:
-            build = _settings_builder(fragment, _read_verbatim(frag_path), rules.pinned)
+            build = _settings_builder(fragment, _read_verbatim(frag_path), rules.pinned, approvals)
         else:
-            build = _tasks_builder(fragment, _read_verbatim(frag_path))
-        outcomes.append(_merge_file(rel, target / rel, dry_run, build))
+            build = _tasks_builder(fragment, _read_verbatim(frag_path), approvals)
+        outcomes.append(_merge_file(rel, target, dry_run, build))
     return outcomes
 
 
@@ -454,28 +618,33 @@ def _remove_legacy_hooks(text: str, legacy: frozenset, out: MergeOutcome) -> str
                 text = jsonc_merge.remove_member(text, ("hooks",), event)
 
 
-def _add_template_hooks(text: str, template_hooks: dict, out: MergeOutcome) -> str:
-    """Add each template hook group whose commands the project does not already have."""
+def _add_template_hooks(text: str, template_hooks: dict, out: MergeOutcome, approvals: Approvals) -> str:
+    """Add each template hook group whose commands the project lacks, once the user approves it.
+
+    A hook runs a command on every matching event, so each new group is printed in full first.
+    """
     for event, groups in template_hooks.items():
         for group in groups:
             wanted = _group_commands(group)
             if not wanted:
                 continue
             hooks = jsonc_merge.load(text).get("hooks")
-            if hooks is None:
-                text = jsonc_merge.add_member(text, (), "hooks", {})
-                hooks = {}
-            if not isinstance(hooks, dict):
+            if hooks is not None and not isinstance(hooks, dict):
                 raise jsonc_merge.JsoncError("'hooks' is not an object")
             existing: set = set()
-            current = hooks.get(event, [])
+            current = (hooks or {}).get(event, [])
             if not isinstance(current, list):
                 raise jsonc_merge.JsoncError(f"hooks.{event} is not an array")
             for g in current:
                 existing |= _group_commands(g)
             if wanted <= existing:
                 continue
-            if event in hooks:
+            if not approvals.approve("hook", f"[{event}]\n{json.dumps(group, indent=2)}"):
+                out.declined.append(f"hook [{event}]: {', '.join(sorted(wanted))}")
+                continue
+            if hooks is None:
+                text = jsonc_merge.add_member(text, (), "hooks", {})
+            if event in jsonc_merge.load(text)["hooks"]:
                 text = jsonc_merge.append_element(text, ("hooks", event), group)
             else:
                 text = jsonc_merge.add_member(text, ("hooks",), event, [group])
@@ -483,39 +652,37 @@ def _add_template_hooks(text: str, template_hooks: dict, out: MergeOutcome) -> s
     return text
 
 
-def _union_permissions(text: str, template_perms: dict, out: MergeOutcome) -> str:
-    """Union permissions lists; the project's order is kept and missing items are appended."""
+def _union_permissions(text: str, template_perms: dict, out: MergeOutcome, approvals: Approvals) -> str:
+    """Add template permission entries the project lacks, in the project's order.
+
+    Deny and ask entries only narrow what runs, so they are added directly. Every other entry
+    (allow, additionalDirectories) widens access and needs a yes.
+    """
     for key in _CLAUDE_LIST_KEYS:
-        wanted = template_perms.get(key) or []
-        if not wanted:
-            continue
-        perms = jsonc_merge.load(text).get("permissions")
-        if perms is None:
-            text = jsonc_merge.add_member(text, (), "permissions", {})
-            perms = {}
-        if not isinstance(perms, dict):
-            raise jsonc_merge.JsoncError("'permissions' is not an object")
-        current = perms.get(key)
-        if current is None:
-            text = jsonc_merge.add_member(text, ("permissions",), key, [])
-            current = []
-        if not isinstance(current, list):
-            raise jsonc_merge.JsoncError(f"permissions.{key} is not an array")
-        for val in wanted:
-            if val in current:
+        for val in template_perms.get(key) or []:
+            if val in _permission_list(text, key):
                 continue
+            if key not in _CLAUDE_TIGHTENING_KEYS and not approvals.approve(
+                "permission", f"permissions.{key}: {val!r}"
+            ):
+                out.declined.append(f"permissions.{key}: {val!r}")
+                continue
+            text = _ensure_permission_list(text, key)
             text = jsonc_merge.append_element(text, ("permissions", key), val)
-            current = current + [val]
             out.added.append(f"permissions.{key}: {val!r}")
     return text
 
 
-def _claude_builder(template: dict, raw: str, legacy: frozenset):
+def _claude_builder(template: dict, raw: str, legacy: frozenset, approvals: Approvals):
     top = {k: v for k, v in template.items() if k not in _CLAUDE_OWN_KEYS}
 
-    def build(text: Optional[str], out: MergeOutcome) -> str:
+    def build(text: Optional[str], out: MergeOutcome) -> Optional[str]:
         if text is None:
-            return raw  # "Missing file: copy it": the template's text, byte for byte
+            # A missing settings file is created from the template only after the user has seen
+            # every hook and permission it carries.
+            if not approvals.approve("create file", f"{CLAUDE_SETTINGS} from the template:\n{raw.rstrip()}"):
+                return None
+            return raw
         root = jsonc_merge.load(text)
         if not isinstance(root, dict):
             raise jsonc_merge.JsoncError("top-level value is not an object")
@@ -523,18 +690,20 @@ def _claude_builder(template: dict, raw: str, legacy: frozenset):
         # Walk the template in its own order so new top-level keys are appended in that order.
         for key, value in template.items():
             if key == "hooks":
-                text = _add_template_hooks(text, value, out)
+                text = _add_template_hooks(text, value, out, approvals)
             elif key == "permissions":
-                text = _union_permissions(text, value, out)
+                text = _union_permissions(text, value, out, approvals)
             elif key in top:
-                text = _merge_object(text, (), {key: value}, out)
+                text = _merge_object(text, (), {key: value}, out, approvals=approvals)
         return text
     return build
 
 
-def merge_settings_json(source: Path, target: Path, dry_run: bool) -> Optional[MergeOutcome]:
+def merge_settings_json(source: Path, target: Path, dry_run: bool, approvals: Approvals) -> Optional[MergeOutcome]:
     """Merge the template's .claude/settings.json into the project's copy."""
     template_path = source / CLAUDE_SETTINGS
+    if _link_in_tree(source, Path(CLAUDE_SETTINGS)):
+        return _error_outcome(CLAUDE_SETTINGS, "template copy is a link in the template (not read)")
     if not template_path.is_file():
         return None
     try:
@@ -542,16 +711,27 @@ def merge_settings_json(source: Path, target: Path, dry_run: bool) -> Optional[M
         rules = load_merge_rules(source)
     except ValueError as exc:
         return _error_outcome(CLAUDE_SETTINGS, f"template: {exc}")
-    return _merge_file(CLAUDE_SETTINGS, target / CLAUDE_SETTINGS, dry_run,
-                       _claude_builder(template, _read_verbatim(template_path), rules.legacy_hooks))
+    return _merge_file(CLAUDE_SETTINGS, target, dry_run,
+                       _claude_builder(template, _read_verbatim(template_path), rules.legacy_hooks, approvals))
 
 
 # ─── Shared file pipeline ─────────────────────────────────────────────────────
 
 
-def _merge_file(rel: str, path: Path, dry_run: bool, build) -> MergeOutcome:
-    """Read the target, run ``build`` on it, and write only when the result is valid and changed."""
+def _merge_file(rel: str, target: Path, dry_run: bool, build) -> MergeOutcome:
+    """Read the target file, run ``build`` on it, and write only when the result is valid, approved and changed.
+
+    A link anywhere on the way to the file refuses it: nothing is read or written through a link.
+    ``build`` returns None when the user declined to create the file.
+    """
     out = MergeOutcome(rel)
+    unsafe = _unsafe_target(target, Path(rel))
+    if unsafe:
+        out.status = "error"
+        out.error = unsafe
+        _print_outcome(out)
+        return out
+    path = target / rel
     try:
         if path.exists():
             raw = path.read_bytes()
@@ -564,16 +744,23 @@ def _merge_file(rel: str, path: Path, dry_run: bool, build) -> MergeOutcome:
             else:
                 out.status = "merged"
                 out.new_text = new
+                out.old_text = old
         else:
             new = build(None, out)
-            jsonc_merge.load(new)
-            out.status = "created"
-            out.new_text = new
+            if new is None:
+                out.status = "declined"
+            else:
+                jsonc_merge.load(new)
+                out.status = "created"
+                out.new_text = new
     except (ValueError, OSError) as exc:
         out.status = "error"
         out.error = str(exc)
         out.new_text = None
     _print_outcome(out)
+    if out.status == "merged" and out.old_text is not None and out.new_text is not None:
+        # The whole change is printed before it is written; each item was approved above.
+        show_diff(out.new_text, out.old_text, Path(rel), limit=None)
     if out.new_text is not None and not dry_run:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((codecs.BOM_UTF8 if out.bom else b"") + out.new_text.encode("utf-8"))
@@ -583,6 +770,8 @@ def _merge_file(rel: str, path: Path, dry_run: bool, build) -> MergeOutcome:
 def _print_outcome(out: MergeOutcome) -> None:
     if out.status == "created":
         print(f"  {c(GREEN, 'CREATED')}   {out.rel}")
+    elif out.status == "declined":
+        print(f"  {c(CYAN, 'DECLINED')}  {out.rel} (not created)")
     elif out.status == "unchanged":
         print(f"  {c(CYAN, 'UNCHANGED')} {out.rel}")
     elif out.status == "error":
@@ -601,20 +790,66 @@ def _print_outcome(out: MergeOutcome) -> None:
         for item in out.removed:
             print(f"             - {item}")
         for key in out.pinned:
-            print(f"             ~ pinned {key} (template value)")
+            print(f"             ~ pinned {key} (approved template value)")
+    if out.status != "error":
+        for item in out.declined:
+            print(f"             - not applied: {item}")
 
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
+
+def _fetch_failed(tmpdir: str, detail: str) -> NoReturn:
+    shutil.rmtree(tmpdir, ignore_errors=True)
+    print(c(RED, f"ERROR: could not fetch the template:\n{detail}"))
+    sys.exit(1)
+
+
+def _fetch_source(raw_source: str, ref: Optional[str], tmpdir: str) -> Path:
+    """Fetch the template into the empty ``tmpdir``.
+
+    Without ``ref`` this is a shallow clone of the default branch. With ``ref`` it is a shallow
+    fetch of exactly that tag, branch or commit, and the resolved commit is printed so the pin
+    can be recorded. git never prompts for credentials here: a private source fails instead.
+    """
+    if not raw_source.startswith(("https://", "git@")):
+        raw_source = str(Path(raw_source).resolve())
+    if raw_source.startswith("-"):
+        _fetch_failed(tmpdir, "the source must not start with '-'")
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    if ref is None:
+        print(f"\n{c(BOLD, 'Cloning template ...')}")
+        print(f"  {raw_source}")
+        steps = [["git", "clone", "--depth", "1", raw_source, tmpdir]]
+    else:
+        print(f"\n{c(BOLD, 'Fetching template at a pinned ref ...')}")
+        print(f"  {raw_source} @ {ref}")
+        steps = [
+            ["git", "-C", tmpdir, "init", "-q"],
+            ["git", "-C", tmpdir, "fetch", "--depth", "1", "--no-tags", raw_source, ref],
+            ["git", "-C", tmpdir, "checkout", "-q", "--detach", "FETCH_HEAD"],
+        ]
+    for cmd in steps:
+        result = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env)
+        if result.returncode != 0:
+            _fetch_failed(tmpdir, result.stderr.strip())
+    if ref is not None:
+        head = subprocess.run(["git", "-C", tmpdir, "rev-parse", "HEAD"],
+                              capture_output=True, text=True, errors="replace", env=env)
+        print(f"  resolved to {head.stdout.strip()}")
+    return Path(tmpdir)
+
 
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     parser = argparse.ArgumentParser(description="Upgrade a project from the AI template.")
-    parser.add_argument("--source", required=True, help="Path to the template repository")
+    parser.add_argument("--source", required=True, help="Path to the template repository, or an https:// or git@ URL")
     parser.add_argument("--target", required=True, help="Path to the project to upgrade")
+    parser.add_argument("--ref", default=None,
+                        help="Pin the template to one tag, branch or commit (fetched shallow; the commit is printed)")
     parser.add_argument("--dry-run", action="store_true", help="Show what would happen without making changes")
-    parser.add_argument("--non-interactive", action="store_true", help="Never prompt — copy new, skip changed")
+    parser.add_argument("--non-interactive", action="store_true", help="Never prompt — copy new, skip changed, apply no new hook, permission or setting")
     parser.add_argument("--skills-only", action="store_true", help="Only sync .ai/skills/")
     args = parser.parse_args()
 
@@ -623,21 +858,18 @@ def main() -> None:
         print(c(RED, f"ERROR: target not found: {target}"))
         sys.exit(1)
 
+    if args.ref is not None and (not REF_PATTERN.fullmatch(args.ref) or ".." in args.ref):
+        print(c(RED, f"ERROR: --ref {args.ref!r} is not a valid tag, branch or commit name"))
+        sys.exit(1)
+
     tmpdir = None
     raw_source = args.source
-    if raw_source.startswith(("https://", "git@", "http://")):
+    if raw_source.startswith("http://"):
+        print(c(RED, "ERROR: http:// sources are refused. Use https:// or git@."))
+        sys.exit(1)
+    if raw_source.startswith(("https://", "git@")) or args.ref is not None:
         tmpdir = tempfile.mkdtemp(prefix="upgrade-template-")
-        print(f"\n{c(BOLD, 'Cloning template ...')}")
-        print(f"  {raw_source}")
-        result = subprocess.run(
-            ["git", "clone", "--depth", "1", raw_source, tmpdir],
-            capture_output=True, text=True, errors="replace",
-        )
-        if result.returncode != 0:
-            shutil.rmtree(tmpdir, ignore_errors=True)
-            print(c(RED, f"ERROR: git clone failed:\n{result.stderr.strip()}"))
-            sys.exit(1)
-        source = Path(tmpdir)
+        source = _fetch_source(raw_source, args.ref, tmpdir)
     else:
         source = Path(raw_source).resolve()
         if not source.exists():
@@ -653,10 +885,13 @@ def main() -> None:
 
 def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> None:
     global TEMPLATE_OWNED, PROJECT_OWNED
+    approvals = Approvals(args.dry_run, args.non_interactive)
 
     print(f"\n{c(BOLD, 'Template Upgrade')}")
     print(f"  Source : {raw_source}")
     print(f"  Target : {target}")
+    if args.ref is not None:
+        print(f"  Ref    : {args.ref}")
     if args.dry_run:
         print(f"  Mode   : {c(YELLOW, 'DRY RUN — no files will be written')}")
     elif args.non_interactive:
@@ -664,9 +899,13 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
     print()
 
     # ── Self-update: apply upgrade-template.py first if changed ──────────────
-    updated = self_update(source, target, args.dry_run)
+    self_result = self_update(source, target, args.dry_run, args.non_interactive)
+    if self_result == "quit":
+        print(c(YELLOW, "\nAborted by user."))
+        return
+    updated = self_result == "written"
     if updated:
-        # Reload ownership tables from the freshly-written script
+        # Reload ownership tables only from a script that was actually written
         script_path = target / ".ai/scripts/upgrade-template.py"
         new_template, new_project = reload_ownership(script_path)
         if new_template:
@@ -686,7 +925,7 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
         files.remove(self_rel)
 
     counts = {"added": 0, "updated": 0, "skipped_unchanged": 0,
-              "skipped_project": 0, "skipped_diff": 0, "quit": False}
+              "skipped_project": 0, "skipped_diff": 0, "skipped_link": 0, "quit": False}
     if updated:
         counts["updated"] = 1  # already counted the self-update
 
@@ -698,6 +937,11 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
 
         src_file = source / rel
         tgt_file = target / rel
+        unsafe = _unsafe_target(target, rel)
+        if unsafe:
+            print(f"  {c(YELLOW, 'SKIPPED')} {rel} ({unsafe})")
+            counts["skipped_link"] += 1
+            continue
         src_text = read_text(src_file)
 
         if not tgt_file.exists():
@@ -733,12 +977,14 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
 
     # ─── Merge .vscode/*.json and .claude/settings.json ──────────────────────
     settings_errors = 0
+    merge_declined = 0
     if not counts["quit"]:
-        outcomes = merge_vscode_files(source, target, args.dry_run)
-        claude_outcome = merge_settings_json(source, target, args.dry_run)
+        outcomes = merge_vscode_files(source, target, args.dry_run, approvals)
+        claude_outcome = merge_settings_json(source, target, args.dry_run, approvals)
         if claude_outcome is not None:
             outcomes.append(claude_outcome)
         settings_errors = sum(1 for o in outcomes if o.status == "error")
+        merge_declined = sum(len(o.declined) for o in outcomes)
 
     # ─── Post-sync: run sync-platforms.py in target ───────────────────────────
     if not args.dry_run and not counts["quit"]:
@@ -815,6 +1061,9 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
     print(f"  {c(CYAN,   str(counts['skipped_unchanged'])):>6}  unchanged (skipped)")
     print(f"  {c(YELLOW, str(counts['skipped_diff'])):>6}  changed but kept project version")
     print(f"  {c(YELLOW, str(counts['skipped_project'])):>6}  project-owned (never touched)")
+    print(f"  {c(YELLOW, str(counts['skipped_link'])):>6}  skipped: a link on the path")
+    if merge_declined:
+        print(c(YELLOW, f"  {merge_declined} merge item(s) not applied (declined, or no approval in this run)"))
     if settings_errors:
         print(c(RED, f"  {settings_errors} settings file(s) could not be merged and were not written (see above)"))
 

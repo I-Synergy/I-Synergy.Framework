@@ -459,7 +459,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddOpenApi();
 
 // Marten configuration
 builder.Services.AddMarten(opts =>
@@ -483,8 +483,7 @@ var app = builder.Build();
 // Middleware pipeline
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi();
 }
 
 app.UseHttpsRedirection();
@@ -494,11 +493,11 @@ app.MapControllers();
 app.Run();
 ```
 
-#### Configuration (appsettings.json)
+#### Configuration (appsettings.json; keep the password in user secrets)
 ```json
 {
   "ConnectionStrings": {
-    "Postgres": "Host=localhost;Database=myapp;Username=postgres;Password=postgres"
+    "Postgres": "Host=localhost;Database=myapp;Username=postgres"
   },
   "Logging": {
     "LogLevel": {

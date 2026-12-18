@@ -306,10 +306,13 @@ re-invokes the same validators those runners already execute, so adding it would
 runtime without adding a single new check. It is a convenience and reporting entry point, not
 part of the pass/fail gate.
 
-The release workflow (`.github/workflows/ci.yml`) does run it on every release: the score is
-appended to the GitHub Release notes, and `harness-score.json` plus `harness-score.svg` are
-uploaded as release assets. The README badges read the latest release's JSON, so a release
-publishes its own score without committing anything to `main`.
+The release workflow (`.github/workflows/ci.yml`) does run it on every release. It runs in a separate
+`score` job with read-only permissions, no release token and a checkout that keeps no credentials, because
+scoring executes repository code. The score is handed to the `release` job as an output and an artifact,
+appended to the GitHub Release notes, and `harness-score.json` plus `harness-score.svg` are uploaded as
+release assets. The README badges read the latest release's JSON, so a release publishes its own score
+without committing anything to `main`. Both jobs run only on `main`; a manual run from another branch starts
+nothing.
 
 **Run individually:**
 ```bash

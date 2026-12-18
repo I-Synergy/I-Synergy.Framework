@@ -56,7 +56,7 @@ modelBuilder.ApplyTenantFilters(() => AmbientTenant.Id);
 - `ApplyDecimalPrecision(string = "decimal(38, 10)")` sets the column type of every `decimal` and `decimal?` property that has no column type yet. It keeps a precision configured earlier.
 - `ApplyVersioning()` gives every `IEntity` (not marked `[IgnoreVersioning]`) a default `Version` of 1. It does not make `Version` a concurrency token. Add that yourself (see below).
 - `ApplySoftDeleteFilters()` adds the query filter `!IsDeleted` to every `IEntity` not marked `[IgnoreSoftDelete]`. `Remove` still deletes the row; set `IsDeleted` yourself.
-- `ApplyTenantFilters(Func<Guid>)` adds the query filter `TenantId == tenantId()` to every `ITenantEntity`. The delegate is called on each query, but the model is built once per context type, so whatever the delegate captures is fixed at that first build.
+- `ApplyTenantFilters(Func<Guid>)` adds the query filter `tenantId() != Guid.Empty && TenantId == tenantId()` to every `ITenantEntity`. An empty tenant matches no rows, so rows stored with `Guid.Empty` are never visible to a tenantless context. The delegate is called on each query, but the model is built once per context type, so whatever the delegate captures is fixed at that first build.
 - `ApplyTenantFilters(this, context => context.CurrentTenantId)` (call it from `OnModelCreating` with `this`) reads the tenant from the context instance that runs each query, so each context filters by its own tenant. Use it when the tenant belongs to the context.
 
 Configuration classes:

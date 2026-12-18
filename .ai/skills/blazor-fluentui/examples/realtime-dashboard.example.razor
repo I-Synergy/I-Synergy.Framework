@@ -236,7 +236,7 @@
         {
             Logger.LogError(ex, "Error initializing SignalR connection");
             connectionStatus = "Connection Failed";
-            LogConnection($"Connection failed: {ex.Message}");
+            LogConnection("Connection failed. See the server log for details.");
         }
     }
 

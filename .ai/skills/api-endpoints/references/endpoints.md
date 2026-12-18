@@ -92,8 +92,9 @@ public static class {Entities}Endpoints
             var result = await handler.HandleAsync(command, cancellationToken);
             return TypedResults.Created($"/{entities}/{result.{Entity}Id}", result.{Entity}Id);
         }
-        catch (InvalidOperationException exception)
+        catch (DomainRefusalException exception)
         {
+            // Only a domain refusal reaches the caller, and only its caller-facing message.
             return Refused(exception.Message);
         }
     }
@@ -133,7 +134,7 @@ public static class {Entities}Endpoints
 
 Rules this example follows:
 
-- **Catch `ResourceNotFoundException` before the generic case.** It derives from `InvalidOperationException`, so a `catch (ResourceNotFoundException)` placed after `catch (InvalidOperationException)` never runs. Update and delete routes catch it first and return `TypedResults.NotFound()`. Every other `InvalidOperationException` is a refusal, answered as a validation problem (400).
+- **Catch only the two domain types.** `ResourceNotFoundException` is answered `TypedResults.NotFound()` (404). `DomainRefusalException` is answered as a validation problem (400) with its own message. Both derive from `Exception`. Any other exception, including `InvalidOperationException` from a defect, is not caught: the host logs it and answers a generic 500 without its text. Never return `exception.Message` from any other exception (rule 32).
 - **Update and delete routes** follow the same shape: `Results<Ok<bool>, NotFound, ValidationProblem>` for update, `Results<NoContent, NotFound, ValidationProblem>` for delete. Bodies use `Accepts<T>` and `WithValidation<T>`.
 - **Declare every status code.** Each route lists 429 (rate limit), its success type, 404 where the target can be missing, and `ProducesValidationProblem()` where a body or a refusal can fail. See "Produces Metadata".
 - **Pass the request's values into the command.** The command takes individual parameters, never the request object.
@@ -143,42 +144,44 @@ Rules this example follows:
 
 | Operation | HTTP Method | Route | Return Type | Status Codes |
 |-----------|-------------|-------|-------------|--------------|
-| Create | POST | `""` | `Results<Created<Guid>, BadRequest>` | 201, 400, 401 |
-| Read Single | GET | `"{id}"` | `Results<Ok<T>, NotFound>` | 200, 404, 401 |
-| Read List | GET | `""` | `Ok<List<T>>` | 200, 401 |
-| Update | PUT | `""` | `Results<Ok<bool>, BadRequest>` | 200, 400, 401 |
-| Delete | DELETE | `"{id}"` | `Results<NoContent, NotFound>` | 204, 404, 401 |
-| Search | GET | `"search"` | `Ok<List<T>>` | 200, 401 |
-| Download | GET | `"{id}/download"` | `Results<FileContentHttpResult, NotFound>` | 200, 404, 401 |
-| Count | GET | `"count"` | `Ok<int>` | 200, 401 |
+| Create | POST | `""` | `Results<Created<Guid>, ValidationProblem>` | 201, 400, 429 |
+| Read Single | GET | `"{id}"` | `Results<Ok<T>, NotFound>` | 200, 404, 429 |
+| Read List (one page) | GET | `""` | `Ok<TPage>` | 200, 400, 429 |
+| Update | PUT | `""` | `Results<Ok<bool>, NotFound, ValidationProblem>` | 200, 400, 404, 429 |
+| Delete | DELETE | `"{id}"` | `Results<NoContent, NotFound>` | 204, 404, 429 |
+| Search | GET | `"search"` | `Ok<TPage>` (paged) | 200, 400, 429 |
+| Download | GET | `"{id}/download"` | `Results<FileContentHttpResult, NotFound>` | 200, 404, 429 |
+| Count | GET | `"count"` | `Ok<int>` | 200, 429 |
 
 ## Produces Metadata
 
-Every route must declare ALL possible response types:
+Every route must declare ALL possible response types. Every route declares 429, because every group carries `RequireRateLimiting(RateLimits.Api)`. A 401 is declared only on a route that requires authentication:
 
 ```csharp
-// POST — success type + auth error + validation error
+// POST — success type + rate limit + validation error
 .Produces<Guid>(StatusCodes.Status201Created)
-.Produces(StatusCodes.Status401Unauthorized)
+.Produces(StatusCodes.Status429TooManyRequests)
 .ProducesValidationProblem()
 
-// GET by ID — success type + auth error + not found
+// GET by ID — success type + rate limit + not found
 .Produces<{Entity}>(StatusCodes.Status200OK)
-.Produces(StatusCodes.Status401Unauthorized)
+.Produces(StatusCodes.Status429TooManyRequests)
 .Produces(StatusCodes.Status404NotFound)
 
-// GET list — success type + auth error
-.Produces<List<{Entity}>>(StatusCodes.Status200OK)
-.Produces(StatusCodes.Status401Unauthorized)
+// GET list — one page + rate limit + bad paging request
+.Produces<{Entity}Page>(StatusCodes.Status200OK)
+.Produces(StatusCodes.Status429TooManyRequests)
+.Produces(StatusCodes.Status400BadRequest)
 
-// PUT — success type + auth error + validation error
+// PUT — success type + rate limit + not found + validation error
 .Produces<bool>(StatusCodes.Status200OK)
-.Produces(StatusCodes.Status401Unauthorized)
+.Produces(StatusCodes.Status429TooManyRequests)
+.Produces(StatusCodes.Status404NotFound)
 .ProducesValidationProblem()
 
-// DELETE — success code + auth error + not found
+// DELETE — success code + rate limit + not found
 .Produces(StatusCodes.Status204NoContent)
-.Produces(StatusCodes.Status401Unauthorized)
+.Produces(StatusCodes.Status429TooManyRequests)
 .Produces(StatusCodes.Status404NotFound)
 ```
 
@@ -206,9 +209,19 @@ builder.Services
     .AddScoped<IDataContext>(services => services.GetRequiredService<DataContext>())
     .With{ApplicationName}DomainHandlers();
 
-var app = builder.Build();
+builder.Services.AddAuthentication();      // no scheme is scaffolded
+builder.Services.AddAuthorization();
+builder.Services.AddApiRateLimiting();    // the "api" policy, partitioned per caller
 
+var app = builder.Build();
+app.EnsureSecureStartup();                 // refuses to start outside Development without a default policy
+
+app.UseExceptionHandler();
+app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseRateLimiter();
+app.UseAuthorization();
+
 app.Map{Entities}Endpoints();
 app.Run();
 ```

@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Keeps the full-SHA pins of the actions in .github/workflows/ current. Dependabot rewrites the
+  # SHA and the trailing `# vX` comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

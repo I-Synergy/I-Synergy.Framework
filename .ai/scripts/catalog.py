@@ -1244,6 +1244,11 @@ def fetch_source(name: str, entry: dict, refresh: bool = False) -> Path:
     if ref == DEFAULT_REF:
         _die(f"source '{name}' must pin a ref (tag, branch or commit SHA); "
              f"'{DEFAULT_REF}' is reserved for the template source")
+    # The ref becomes a git argument: allow only ref-like characters and never a
+    # leading '-', so it cannot be read as an option.
+    if not re.fullmatch(r"[A-Za-z0-9._/-]+", ref) or ref.startswith("-"):
+        _die(f"source '{name}' has an invalid ref {ref!r}: use letters, digits, "
+             f"'.', '_', '/' or '-', and do not start with '-'")
 
     target = source_cache_dir(repo, ref)
     if target.exists() and refresh:
@@ -1257,7 +1262,7 @@ def fetch_source(name: str, entry: dict, refresh: bool = False) -> Path:
              f"fetched — unset it, or give that source a local \"path\"")
     print(f"fetching {name} @ {ref} ...", file=sys.stderr)
     clone = subprocess.run(
-        ["git", "clone", "--quiet", "--depth", "1", "--branch", ref, url, str(target)],
+        ["git", "clone", "--quiet", "--depth", "1", "--branch", ref, "--", url, str(target)],
         capture_output=True, text=True, errors="replace",
     )
     if clone.returncode != 0:

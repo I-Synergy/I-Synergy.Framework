@@ -199,7 +199,8 @@ builder.Services.AddAuthentication("Bearer")
         options.Authority = builder.Configuration["Auth:Authority"];
         options.TokenValidationParameters = new TokenValidationParameters
         {
-            ValidateAudience = false
+            ValidateAudience = true,
+            ValidAudience = builder.Configuration["Auth:Audience"]
         };
     });
 
@@ -216,6 +217,8 @@ app.MapReverseProxy();
 
 app.Run();
 ```
+
+Set `Auth:Audience` to this gateway's API identifier. Never disable audience validation: a token issued for another API would otherwise be accepted.
 
 **Configuration (appsettings.json):**
 ```json

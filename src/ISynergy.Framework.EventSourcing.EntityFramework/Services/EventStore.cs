@@ -2,8 +2,11 @@ using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.EventSourcing.Abstractions.Events;
 using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
 using ISynergy.Framework.EventSourcing.Enumerations;
+using ISynergy.Framework.EventSourcing.EntityFramework.Options;
 using ISynergy.Framework.EventSourcing.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 
@@ -13,10 +16,17 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Services;
 /// tenant scoping via <see cref="EventSourcingDbContext"/>'s global query filter.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The append and snapshot methods take the tenant identifier from the caller and bypass the query filter. Before they
+/// write, they check that identifier with <see cref="EventSourcingTenantGuard"/>: by default a caller may only write for
+/// the ambient tenant of <see cref="ITenantService"/>, unless an <see cref="EventSourcingSystemScope"/> is open.
+/// </para>
+/// <para>
 /// Register as scoped (matches <see cref="EventSourcingDbContext"/> lifetime):
 /// <code>
 /// services.AddScoped&lt;IEventStore, EventStore&gt;();
 /// </code>
+/// </para>
 /// </remarks>
 public sealed class EventStore : IEventStore
 {
@@ -24,20 +34,49 @@ public sealed class EventStore : IEventStore
     private readonly ITenantService _tenantService;
     private readonly IEventTypeResolver _typeResolver;
     private readonly IEventSerializer _serializer;
+    private readonly EventSourcingTenantGuard _tenantGuard;
 
     /// <summary>
-    /// Initializes a new instance of <see cref="EventStore"/>.
+    /// Initializes a new instance of <see cref="EventStore"/> with the default tenant guard
+    /// (<see cref="ISynergy.Framework.EventSourcing.Enumerations.TenantGuardModes.Ambient"/>).
     /// </summary>
     public EventStore(
         EventSourcingDbContext context,
         ITenantService tenantService,
         IEventTypeResolver typeResolver,
         IEventSerializer serializer)
+        : this(
+            context,
+            tenantService,
+            typeResolver,
+            serializer,
+            new EventSourcingTenantGuard(
+                tenantService,
+                Microsoft.Extensions.Options.Options.Create(new EventSourcingTenantGuardOptions()),
+                NullLogger<EventSourcingTenantGuard>.Instance))
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="EventStore"/>.
+    /// </summary>
+    /// <param name="context">The event sourcing database context.</param>
+    /// <param name="tenantService">The ambient tenant and user.</param>
+    /// <param name="typeResolver">Maps event types to stored names.</param>
+    /// <param name="serializer">Serializes event payloads.</param>
+    /// <param name="tenantGuard">Checks caller-supplied tenant identifiers against the ambient tenant.</param>
+    public EventStore(
+        EventSourcingDbContext context,
+        ITenantService tenantService,
+        IEventTypeResolver typeResolver,
+        IEventSerializer serializer,
+        EventSourcingTenantGuard tenantGuard)
     {
         _context = context;
         _tenantService = tenantService;
         _typeResolver = typeResolver;
         _serializer = serializer;
+        _tenantGuard = tenantGuard;
     }
 
     /// <inheritdoc />
@@ -87,6 +126,8 @@ public sealed class EventStore : IEventStore
         string? metadataJson,
         CancellationToken cancellationToken)
     {
+        _tenantGuard.EnsureTenantAccess(tenantId);
+
         if (events.Count == 0)
             return expectedVersion;
 
@@ -110,9 +151,13 @@ public sealed class EventStore : IEventStore
             .ConfigureAwait(false) ?? 0L;
 
         if (currentVersion != expectedVersion)
-            throw new InvalidOperationException(
-                $"Optimistic concurrency conflict for aggregate {aggregateId}: " +
-                $"expected version {expectedVersion} but current version is {currentVersion}.");
+        {
+            // The actual version is shown only to the tenant that owns the stream, so that a conflict never reveals another tenant's state.
+            throw new InvalidOperationException(_tenantGuard.MayRevealVersions(tenantId)
+                ? $"Optimistic concurrency conflict for aggregate {aggregateId}: " +
+                  $"expected version {expectedVersion} but current version is {currentVersion}."
+                : $"Optimistic concurrency conflict for aggregate {aggregateId}: the expected version does not match the stored version.");
+        }
 
         var userName = _tenantService.UserName is { Length: > 0 } u ? u : null;
         var timestamp = DateTimeOffset.UtcNow;
@@ -250,6 +295,8 @@ public sealed class EventStore : IEventStore
     /// </exception>
     public async Task SaveSnapshotAsync(Snapshot snapshot, CancellationToken cancellationToken = default)
     {
+        _tenantGuard.EnsureTenantAccess(snapshot.TenantId);
+
         var existing = await _context.Snapshots
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(
@@ -257,9 +304,10 @@ public sealed class EventStore : IEventStore
             .ConfigureAwait(false);
 
         if (existing is not null && existing.Version > snapshot.Version)
-            throw new InvalidOperationException(
-                $"Snapshot for aggregate {snapshot.AggregateId} is at version {snapshot.Version}, " +
-                $"which is older than the stored snapshot at version {existing.Version}.");
+            throw new InvalidOperationException(_tenantGuard.MayRevealVersions(snapshot.TenantId)
+                ? $"Snapshot for aggregate {snapshot.AggregateId} is at version {snapshot.Version}, " +
+                  $"which is older than the stored snapshot at version {existing.Version}."
+                : $"Snapshot for aggregate {snapshot.AggregateId} is older than the stored snapshot.");
 
         if (existing is not null)
             _context.Snapshots.Remove(existing);

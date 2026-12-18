@@ -12,7 +12,7 @@ A production-ready RESTful API for a blog platform demonstrating:
 - Wolverine command/query handlers
 - MartenDB document storage
 - JWT authentication and authorization
-- Request validation with FluentValidation
+- Request validation with Data Annotations and IValidatableObject
 - API versioning and documentation
 - Error handling and logging
 
@@ -86,7 +86,7 @@ cd BlogApi
 ```bash
 # ASP.NET Core packages
 dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
-dotnet add package Swashbuckle.AspNetCore
+dotnet add package Microsoft.AspNetCore.OpenApi
 
 # Wolverine
 dotnet add package Wolverine
@@ -96,19 +96,20 @@ dotnet add package Wolverine.Http
 dotnet add package Marten
 dotnet add package Marten.AspNetCore
 
-# Validation
-dotnet add package FluentValidation.AspNetCore
-
 # Testing (optional)
 dotnet add package MSTest
 dotnet add package FluentAssertions
 dotnet add package Microsoft.AspNetCore.Mvc.Testing
 ```
 
-3. **Configure PostgreSQL connection**:
+3. **Configure PostgreSQL and JWT settings**:
 ```bash
-# Set connection string in appsettings.json or environment variable
-export ConnectionStrings__DefaultConnection="Host=localhost;Database=blog_api;Username=postgres;Password=postgres"
+# Set in user secrets or environment variables. The app refuses to start without them.
+# There are no fallback values in the samples.
+export ConnectionStrings__DefaultConnection="Host=localhost;Database=blog_api;Username=<db-user>;Password=<db-password>"
+export JwtSettings__SecretKey="<random value, at least 32 bytes>"
+export JwtSettings__Issuer="<your issuer>"
+export JwtSettings__Audience="<your audience>"
 ```
 
 ### Running Example 1: RESTful API
@@ -124,11 +125,13 @@ dotnet run
 curl http://localhost:5000/api/posts
 curl -X POST http://localhost:5000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"password123"}'
+  -d '{"email":"<user email>","password":"<user password>"}'
 ```
 
+The sample ships no built-in login. Create users in your registration flow, storing `PasswordHasher<User>.HashPassword(...)` in `PasswordHash`. Login attempts are rate limited per client IP (5 per minute).
+
 **API Endpoints**:
-- `POST /api/auth/login` - Login and get JWT token
+- `POST /api/auth/login` - Login and get JWT token (rate limited)
 - `GET /api/posts` - Get all posts (paginated)
 - `GET /api/posts/{id}` - Get post by ID
 - `POST /api/posts` - Create new post (authenticated)
@@ -146,15 +149,18 @@ dotnet run
 
 # Test event sourcing
 curl -X POST http://localhost:5000/api/orders \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"customerId":"123","items":[{"productId":"P1","quantity":2,"price":29.99}]}'
+  -d '{"items":[{"productId":"P1","quantity":2}]}'
 
 # Get order (from read model)
-curl http://localhost:5000/api/orders/{orderId}
+curl -H "Authorization: Bearer <token>" http://localhost:5000/api/orders/{orderId}
 
 # Get order history (from event stream)
-curl http://localhost:5000/api/orders/{orderId}/history
+curl -H "Authorization: Bearer <token>" http://localhost:5000/api/orders/{orderId}/history
 ```
+
+Every order endpoint requires a bearer token. The customer comes from the token, unit prices come from the server catalog, and other customers' orders return 404.
 
 **API Endpoints**:
 - `POST /api/orders` - Create order (generates OrderCreated event)
@@ -354,7 +360,7 @@ public class PostsControllerIntegrationTests
 ## Best Practices Demonstrated
 
 1. **Separation of Concerns**: Clear boundaries between controllers, handlers, and domain logic
-2. **Validation**: Request validation with FluentValidation or data annotations
+2. **Validation**: Request validation with Data Annotations and IValidatableObject
 3. **Error Handling**: Consistent error responses and logging
 4. **Security**: JWT authentication, authorization policies, input sanitization
 5. **Performance**: Pagination, async/await, efficient queries

@@ -6,7 +6,10 @@ using Microsoft.Extensions.Configuration;
 using ISynergy.Framework.EventSourcing.Aggregates;
 using ISynergy.Framework.EventSourcing.EntityFramework;
 using ISynergy.Framework.EventSourcing.EntityFramework.Abstractions;
+using ISynergy.Framework.EventSourcing.EntityFramework.Options;
+using ISynergy.Framework.EventSourcing.EntityFramework.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -47,6 +50,9 @@ public static class ServiceCollectionExtensions
         services.ConfigureFromSection<EventArchiveSettings>(configuration.GetSection(EventArchiveSettings.SectionName), BindOptions, watchChanges: true);
 
         services.AddSingleton<IAggregateFactory>(new DictionaryAggregateFactory(aggregateFactories));
+
+        services.AddOptions<EventSourcingTenantGuardOptions>();
+        services.TryAddScoped<EventSourcingTenantGuard>();
 
         // Explicit factory delegate: no constructor discovery by reflection.
         services.AddScoped<IEventArchiver>(sp => new EventArchiver(

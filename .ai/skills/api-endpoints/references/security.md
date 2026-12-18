@@ -5,16 +5,24 @@
 ```csharp
 var app = builder.Build();
 
-app.UseHttpsRedirection();   // 1. HTTPS first
-app.UseCors();                // 2. CORS before auth
-app.UseRateLimiter();         // 3. Rate limit before auth
-app.UseAuthentication();      // 4. Auth
-app.UseAuthorization();       // 5. Auth
+app.EnsureSecureStartup();                 // refuses to start outside Development without a default policy
 
-app.Map{Entity}Endpoints("Bearer", "ApiKey");
+app.UseExceptionHandler();
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();                      // the document is served in Development only
+app.UseHttpsRedirection();                 // 1. HTTPS first
+app.UseHealthChecks("/health", new HealthCheckOptions { Predicate = r => r.Tags.Contains("live") });  // probes before auth
+app.UseCors();                             // 2. only when a browser calls the API directly
+app.UseAuthentication();                   // 3. identifies the caller
+app.UseRateLimiter();                      // 4. partitions by that identity
+app.UseAuthorization();                    // 5. decides
+
+app.Map{Entity}Endpoints();
 
 app.Run();
 ```
+
+The order is fixed. Authentication runs before the rate limiter so the limit is per caller, not per shared proxy address. The probes run before authentication so a default authorization policy cannot fail them. The web head has no rate limiter and uses `UseHttpsRedirection`, `UseAuthentication`, `UseAuthorization`, then `UseAntiforgery`.
 
 ## Input Validation
 
@@ -24,11 +32,17 @@ Every POST/PUT route must use Data Annotations on the request model and the `.Wi
 ```csharp
 using System.ComponentModel.DataAnnotations;
 
-public sealed record CreateEntity(
-    [Required, MaxLength(100)] string Name,
-    [Required, Range(1, 10000)] int Value,
-    [MaxLength(500)] string? Description
-);
+public sealed record CreateEntity
+{
+    [Required, MaxLength(100)]
+    public string Name { get; init; } = string.Empty;
+
+    [Required, Range(1, 10000)]
+    public int Value { get; init; }
+
+    [MaxLength(500)]
+    public string? Description { get; init; }
+}
 ```
 
 **Validation filter:**
@@ -77,27 +91,25 @@ group.MapPost("", AddEntityAsync)
 
 ## Rate Limiting
 
-```csharp
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddFixedWindowLimiter("api", config =>
-    {
-        config.PermitLimit = 1000;
-        config.Window = TimeSpan.FromMinutes(1);
-        config.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        config.QueueLimit = 0;
-    });
-});
+One named policy, `RateLimits.Api` (`"api"`), is registered by `AddApiRateLimiting()` and attached to every route group. It is partitioned per caller, so one caller cannot use up another's limit:
 
-var app = builder.Build();
-app.UseRateLimiter();
+- The partition is the authenticated subject when the request has one, otherwise the remote IP address (IPv6 grouped by /64).
+- Each partition is a fixed window of 1000 requests per minute, with no queue.
+- A rejected request gets `429 Too Many Requests` and a `Retry-After` header. Every route declares `.Produces(StatusCodes.Status429TooManyRequests)`.
+- Forwarded headers are not read. A deployment behind a proxy configures forwarded-header handling before it relies on the address partition.
+- The limiter is per process. Replicas each allow the full limit.
+
+```csharp
+// Program.cs
+builder.Services.AddApiRateLimiting();     // registers the "api" policy, partitioned per caller
+app.UseRateLimiter();                      // after UseAuthentication, before UseAuthorization
+
+// Every endpoint group carries the policy
+var group = app.MapGroup("/{entities}")
+    .RequireRateLimiting(RateLimits.Api);
 ```
 
-Per-route override:
-```csharp
-group.MapPost("login", LoginAsync)
-    .RequireRateLimiting("strict");  // Stricter policy for auth endpoints
-```
+Do not add a second limiter with its own inline options, and do not attach the policy to one route only. A stricter limit for a sensitive route is a second named policy, added with `AddPolicy` and attached with `RequireRateLimiting` to that route.
 
 ## CORS
 
@@ -126,20 +138,28 @@ Rules:
 app.UseHttpsRedirection();
 ```
 
-Mandatory for all environments. Aspire handles TLS at the infrastructure level, but `UseHttpsRedirection` remains for all other scenarios (direct Kestrel, non-Aspire deployments).
+Mandatory for all environments. Aspire handles TLS at the infrastructure level, but `UseHttpsRedirection` remains for all other scenarios (direct Kestrel, non-Aspire deployments). HSTS is sent only outside Development.
+
+## Exposure and Start-Up
+
+- The AppHost declares no external endpoints. The API and the web head bind to localhost; a deployment publishes them through its own ingress.
+- `app.EnsureSecureStartup()` runs once after `builder.Build()`. Outside Development the host refuses to start unless `AuthorizationOptions.FallbackPolicy` is configured or `Security:AllowAnonymous` is `true`. The scaffold sets neither, so a deployment must choose one.
+- The OpenAPI document is mapped in Development only.
 
 ## Authorization
 
-**Group-level default:**
+The scaffold registers no authentication scheme and routes declare no authorization of their own. A deployment adds a scheme and sets the default policy:
+
 ```csharp
-var group = app
-    .MapGroup("/{entities}")
-    .RequireAuthorization(options =>
-    {
-        options.RequireAuthenticatedUser();
-        options.AddAuthenticationSchemes(authenticationSchemes);
-    });
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 ```
+
+A fallback policy needs a scheme that can challenge. Without one, a rejected request is answered 500, not 401.
 
 **Per-endpoint role-based:**
 ```csharp
@@ -161,9 +181,9 @@ group.MapPost("verify/accept", VerifyAcceptAsync)
 ## Quick Checklist
 
 - [ ] Validation filter on all POST/PUT routes
-- [ ] Rate limiter configured and middleware registered
-- [ ] CORS with explicit origins (not AllowAnyOrigin)
+- [ ] `RateLimits.Api` policy registered and attached to every route group; 429 with Retry-After declared
+- [ ] CORS with explicit origins (not AllowAnyOrigin), only when a browser calls the API directly
 - [ ] HTTPS redirection enabled
-- [ ] Group-level RequireAuthorization with auth schemes
-- [ ] Middleware order: HTTPS → CORS → RateLimiter → Auth
+- [ ] `EnsureSecureStartup()` called; a fallback policy or `Security:AllowAnonymous` is a deliberate deployment choice
+- [ ] Middleware order: HTTPS → probes → Authentication → RateLimiter → Authorization
 - [ ] Anti-forgery on state-changing cookie-authenticated routes

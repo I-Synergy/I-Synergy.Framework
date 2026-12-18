@@ -90,9 +90,26 @@ def project(tmp_path: Path) -> Path:
     return tgt
 
 
-def _merge_all(src: Path, tgt: Path, dry_run: bool = False):
-    vscode = upgrade.merge_vscode_files(src, tgt, dry_run)
-    claude = upgrade.merge_settings_json(src, tgt, dry_run)
+class _ApproveAll:
+    """Stands in for upgrade.Approvals: every hook, permission, setting, task and file is approved.
+
+    These tests check the merge itself. The approval prompts have their own tests in
+    validate-upgrade-script.py.
+    """
+
+    def approve(self, kind: str, detail: str) -> bool:
+        return True
+
+
+class _DeclineAll(_ApproveAll):
+    def approve(self, kind: str, detail: str) -> bool:
+        return False
+
+
+def _merge_all(src: Path, tgt: Path, dry_run: bool = False, approvals=None):
+    approvals = approvals or _ApproveAll()
+    vscode = upgrade.merge_vscode_files(src, tgt, dry_run, approvals)
+    claude = upgrade.merge_settings_json(src, tgt, dry_run, approvals)
     return {o.rel: o for o in vscode + ([claude] if claude else [])}
 
 
@@ -400,3 +417,13 @@ def test_add_member_into_comment_only_object_goes_after_the_comment():
 
 def test_remove_element_on_a_shared_line_takes_the_blanks_after_it():
     assert jm.remove_element('{"l": [1, 2]}', ("l",), 0) == '{"l": [2]}'
+
+
+def test_declined_merge_writes_nothing_and_reports_it(template, project):
+    """Without approval a missing settings file is not created from the template, and nothing is written."""
+    outcomes = _merge_all(template, project, approvals=_DeclineAll())
+    claude = outcomes[".claude/settings.json"]
+    vscode = outcomes[".vscode/settings.json"]
+    assert claude.status == "declined" and vscode.status == "declined"
+    assert not (project / ".claude" / "settings.json").exists()
+    assert not (project / ".vscode" / "settings.json").exists()
