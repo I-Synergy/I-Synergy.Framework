@@ -657,3 +657,132 @@ jobs:
             --notes "NuGet packages published as ``$env:VERSION_PACKAGE``." `
             --generate-notes `
             --verify-tag
+
+  # A signed -preview package for a pull request, published to NuGet.org only after a person approves.
+  # The `acceptance` environment must have required reviewers: the job waits at that gate on every
+  # run, and the environment's secrets, variables and OIDC trust are released only on approval.
+  # Review the PR diff, including changes to this file, before approving: the job runs the workflow
+  # from the PR head. Fork PRs never run it. Unlike `release` it has no contents:write, no
+  # RELEASE_TOKEN, no checkout, no tag and no GitHub release.
+  preview:
+    name: Publish preview packages (needs approval)
+    needs: build
+    concurrency:
+      group: ci-preview-${{ github.ref }}
+      cancel-in-progress: false
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    environment: acceptance
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write   # OIDC to Azure Key Vault and nuget.org
+    steps:
+      - name: Install Azure SignTool
+        shell: pwsh
+        run: |
+          $version = '2026.11111.11200'
+          # A per-job tool path, not --global: a persistent runner profile may already carry an
+          # earlier version (e.g. 2026.11027.11159, which is framework-dependent), and the signing
+          # step must run the pinned one.
+          $toolPath = Join-Path $env:RUNNER_TEMP 'signing-tool'
+          if (Test-Path $toolPath) { Remove-Item -Path $toolPath -Recurse -Force }
+
+          Push-Location $env:RUNNER_TEMP
+          try {
+            $cli = [version]((dotnet --version).Trim())
+            Write-Host "Installing with the image's .NET CLI $cli"
+            if ($cli.Major -lt 10) {
+              throw "AzureSignTool.Cli needs a .NET 10 or later CLI to install; the image provides $cli."
+            }
+            # Package renamed from I-Synergy.Tools.Azure.SignTool to AzureSignTool.Cli; the command
+            # is still `AzureSignTool`.
+            dotnet tool install AzureSignTool.Cli --version $version --tool-path $toolPath
+            if ($LASTEXITCODE -ne 0) { throw 'AzureSignTool.Cli install failed.' }
+
+            $listed = (dotnet tool list --tool-path $toolPath |
+              Select-String -SimpleMatch 'azuresigntool.cli' |
+              ForEach-Object { $_.ToString().Trim() }) -join ' '
+            if ($listed -notmatch [regex]::Escape($version)) {
+              throw "The installed tool is not AzureSignTool.Cli $version ('$listed')."
+            }
+            Write-Host "Installed $listed"
+          }
+          finally {
+            Pop-Location
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $toolPath
+
+      - name: Download packages
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: nupkgs
+          path: packages
+
+      # Signing only touches the Key Vault data plane, and the identity has a vault access policy,
+      # not a subscription role — so there is no `az login` and no subscription at all. GitHub issues
+      # the OIDC token (id-token: write) and WorkloadIdentityCredential exchanges it for a vault token.
+      - name: Fetch OIDC token for Key Vault
+        shell: pwsh
+        env:
+          CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: |
+          $tokenFile = Join-Path $env:RUNNER_TEMP 'azure-federated-token'
+          $response = Invoke-RestMethod `
+            -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" `
+            -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }
+          Set-Content -Path $tokenFile -Value $response.value -NoNewline -Encoding utf8NoBOM
+          @(
+            "AZURE_CLIENT_ID=$env:CLIENT_ID"
+            "AZURE_TENANT_ID=$env:TENANT_ID"
+            "AZURE_AUTHORITY_HOST=https://login.microsoftonline.com/"
+            "AZURE_FEDERATED_TOKEN_FILE=$tokenFile"
+          ) | Add-Content -Path $env:GITHUB_ENV
+
+      - name: Sign NuGet packages
+        shell: pwsh
+        env:
+          KEY_VAULT_URI: ${{ vars.AZURE_KEYVAULT_URI }}
+          SIGNING_CERTIFICATE: ${{ vars.AZURE_SIGNING_CERTIFICATE }}
+          TIMESTAMP_URL: ${{ vars.TIMESTAMP_URL }}
+        run: |
+          AzureSignTool sign `
+            -kvu "$env:KEY_VAULT_URI" `
+            -kvc "$env:SIGNING_CERTIFICATE" `
+            -act WorkloadIdentityCredential `
+            --timestamp-rfc3161 "$env:TIMESTAMP_URL" `
+            -td sha256 -v `
+            --sign-nuget-contents `
+            --sign-nuget-contents-filter "ISynergy.Framework.*" `
+            (Get-ChildItem -Path 'packages' -Filter *.nupkg).FullName
+
+      - name: NuGet login (trusted publishing)
+        id: nuget
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push packages to NuGet.org
+        shell: pwsh
+        env:
+          NUGET_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+        run: |
+          # `dotnet nuget push` uses the image's CLI, so it runs from RUNNER_TEMP: inside the
+          # repository global.json would demand the pinned 11.0.100 SDK, which this job does not
+          # install because it builds nothing.
+          $packages = @(Get-ChildItem -Path (Join-Path $env:GITHUB_WORKSPACE 'packages') -Filter *.nupkg)
+          Push-Location $env:RUNNER_TEMP
+          try {
+            Write-Host "Pushing $($packages.Count) package(s) with .NET CLI $(& dotnet --version)"
+            foreach ($package in $packages) {
+              dotnet nuget push $package.FullName `
+                --api-key $env:NUGET_KEY `
+                --source https://api.nuget.org/v3/index.json `
+                --skip-duplicate
+              if ($LASTEXITCODE -ne 0) { throw "NuGet push failed for $($package.Name)" }
+            }
+          }
+          finally {
+            Pop-Location
+          }
