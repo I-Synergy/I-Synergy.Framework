@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -20,6 +21,7 @@ public static class TelemetryEndpoints
             .Produces(StatusCodes.Status200OK);
     }
 
+    [SuppressMessage("SonarAnalyzer.CSharp", "S6664", Justification = "Intentional: this sample writes exactly one entry per log level to exercise the telemetry pipeline.")]
     private static Ok Get([FromServices] ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger(typeof(TelemetryEndpoints).FullName!);

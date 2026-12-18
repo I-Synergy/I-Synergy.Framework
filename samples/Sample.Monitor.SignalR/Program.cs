@@ -19,4 +19,4 @@ app.UseMonitorSignalR();
 
 app.MapGet("/", (RequestDelegate)(context => context.Response.WriteAsync("Hello World!")));
 
-app.Run();
+await app.RunAsync();

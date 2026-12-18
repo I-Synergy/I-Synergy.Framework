@@ -61,10 +61,22 @@ public class RenderingPerformanceMonitor : IDisposable
     /// </summary>
     public void Dispose()
     {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Unsubscribes from the rendering loop once.
+    /// </summary>
+    /// <param name="disposing">True when called from <see cref="Dispose()"/>; false is reserved for a finalizer.</param>
+    protected virtual void Dispose(bool disposing)
+    {
         if (_disposed)
             return;
 
-        CompositionTarget.Rendering -= OnRendering;
+        if (disposing)
+            CompositionTarget.Rendering -= OnRendering;
+
         _disposed = true;
     }
 

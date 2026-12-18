@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -21,6 +22,7 @@ public sealed class DevTokenIssuer
     /// <summary>Initializes the issuer from JWT settings in <paramref name="configuration"/>.</summary>
     /// <param name="configuration">Configuration providing <c>Jwt:Issuer</c>, <c>Jwt:Audience</c> and <c>Jwt:SymmetricKeySecret</c>.</param>
     /// <exception cref="InvalidOperationException">Thrown when <c>Jwt:SymmetricKeySecret</c> is not configured.</exception>
+    [SuppressMessage("SonarAnalyzer.CSharp", "S6781", Justification = "False positive: the key is read from configuration (user secrets or environment), never hard-coded in source.")]
     public DevTokenIssuer(IConfiguration configuration)
     {
         _issuer = configuration["Jwt:Issuer"] ?? "i-synergy-sample";

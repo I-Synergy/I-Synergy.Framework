@@ -35,7 +35,7 @@ public static class StartupDiagnostics
 
     private const int MaxFirstChanceEvents = 500;
 
-    private static readonly object _gate = new();
+    private static readonly Lock _gate = new();
     private static string? _logPath;
     private static int _firstChanceCount;
     private static int _pageDelayMs;

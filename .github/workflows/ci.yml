@@ -321,7 +321,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: TestResults/**
@@ -329,7 +329,7 @@ jobs:
           retention-days: 30
 
       - name: Upload NuGet packages
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nupkgs
           path: |
@@ -389,7 +389,7 @@ jobs:
       # Runs on failure too: the publish logs, the ILLink warning list and the result files are the diagnosis.
       - name: Upload trim smoke output
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trim-smoke
           path: .ai/tmp/trim-smoke/**
@@ -474,7 +474,7 @@ jobs:
       # Runs on failure too: the publish log is the diagnosis.
       - name: Upload AOT compatibility output
         if: always()
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aot-compatibility
           path: .ai/tmp/aot-compatibility/**

@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
+		<!-- Not published trimmed or Native AOT: reflection-based UI, serialization and DI are expected in this sample. -->
+		<EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+		<EnableAotAnalyzer>false</EnableAotAnalyzer>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>$(SampleTargetFramework)</TargetFramework>
 		<IsPackable>false</IsPackable>

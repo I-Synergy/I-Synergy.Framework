@@ -24,6 +24,8 @@ namespace Sample.Diagnostics;
 internal static class BindingDiagnostics
 {
     private const int SettleMilliseconds = 700;
+    private const string ContentTag = "CONTENT";
+    private const string TwoWayTag = "TWOWAY";
 
     /// <summary>
     /// Logs the state of the controls of the main window (page, shell and blades), then exercises the two-way
@@ -38,7 +40,7 @@ internal static class BindingDiagnostics
         if (Application.MainWindow?.Content is not DependencyObject root)
             return;
 
-        StartupDiagnostics.Write("CONTENT", $"{name}: {Describe(root)}");
+        StartupDiagnostics.Write(ContentTag, $"{name}: {Describe(root)}");
 
         try
         {
@@ -224,24 +226,8 @@ internal static class BindingDiagnostics
 
         if (Application.MainWindow?.Content is FrameworkElement { XamlRoot: { } xamlRoot })
         {
-            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
-            {
-                if (popup.Child is DependencyObject child)
-                    StartupDiagnostics.Write("CONTENT", $"{name} dialog: {Describe(child)}");
-
-                if (popup.Child is ContentDialog dialog)
-                    StartupDiagnostics.Write("CONTENT", $"{name} dialog title='{dialog.Title}' primaryCommand={dialog.PrimaryButtonCommand is not null} primaryParameter='{dialog.PrimaryButtonCommandParameter}' secondaryCommand={dialog.SecondaryButtonCommand is not null}");
-
-                if (popup.Child is DependencyObject box && Find<TextBox>(box).FirstOrDefault() is { } textBox && viewModel is NoteViewModel note)
-                {
-                    textBox.Text = "typed note";
-                    await Task.Delay(100, cancellationToken);
-                    StartupDiagnostics.Write("TWOWAY", $"note text -> view model='{note.SelectedItem}'");
-                }
-
-                if (popup.Child is DependencyObject tiles && Find<Tile>(tiles).FirstOrDefault() is { } tile)
-                    StartupDiagnostics.Write("CONTENT", $"{name} first tile command={tile.Command is not null} parameter={tile.CommandParameter?.GetType().Name}");
-            }
+            foreach (var popupChild in VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot).Select(popup => popup.Child))
+                await InspectPopupChildAsync(name, popupChild, viewModel, cancellationToken);
         }
 
         if (viewModel is not null)
@@ -250,7 +236,36 @@ internal static class BindingDiagnostics
         await Task.WhenAny(shown, Task.Delay(3000, cancellationToken));
     }
 
+    private static async Task InspectPopupChildAsync(string name, object? popupChild, object? viewModel, CancellationToken cancellationToken)
+    {
+        if (popupChild is DependencyObject child)
+            StartupDiagnostics.Write(ContentTag, $"{name} dialog: {Describe(child)}");
+
+        if (popupChild is ContentDialog dialog)
+            StartupDiagnostics.Write(ContentTag, $"{name} dialog title='{dialog.Title}' primaryCommand={dialog.PrimaryButtonCommand is not null} primaryParameter='{dialog.PrimaryButtonCommandParameter}' secondaryCommand={dialog.SecondaryButtonCommand is not null}");
+
+        if (popupChild is DependencyObject box && Find<TextBox>(box).FirstOrDefault() is { } textBox && viewModel is NoteViewModel note)
+        {
+            textBox.Text = "typed note";
+            await Task.Delay(100, cancellationToken);
+            StartupDiagnostics.Write(TwoWayTag, $"note text -> view model='{note.SelectedItem}'");
+        }
+
+        if (popupChild is DependencyObject tiles && Find<Tile>(tiles).FirstOrDefault() is { } tile)
+            StartupDiagnostics.Write(ContentTag, $"{name} first tile command={tile.Command is not null} parameter={tile.CommandParameter?.GetType().Name}");
+    }
+
     private static async Task ExerciseAsync(DependencyObject root, CancellationToken cancellationToken)
+    {
+        await ExerciseValidationAsync(root, cancellationToken);
+        await ExerciseConvertersAsync(root, cancellationToken);
+        await ExerciseListAsync(root, cancellationToken);
+        await ExerciseTreeAsync(root, cancellationToken);
+        ExerciseSettings(root);
+        await ExerciseAuthenticationAsync(root, cancellationToken);
+    }
+
+    private static async Task ExerciseValidationAsync(DependencyObject root, CancellationToken cancellationToken)
     {
         if (Find<ValidationView>(root).FirstOrDefault() is { DataContext: ValidationViewModel validation } validationView)
         {
@@ -260,28 +275,34 @@ internal static class BindingDiagnostics
             length.IsChecked = true;
             validation.Validate();
             await Task.Delay(300, cancellationToken);
-            StartupDiagnostics.Write("TWOWAY", $"validation Test='{validation.Test}' IsLengthCheck={validation.IsLengthCheck}");
+            StartupDiagnostics.Write(TwoWayTag, $"validation Test='{validation.Test}' IsLengthCheck={validation.IsLengthCheck}");
 
             if (Find<ErrorPresenter>(validationView).FirstOrDefault() is { } presenter)
-                StartupDiagnostics.Write("TWOWAY", $"error presenter visibility={presenter.Visibility} {Describe(presenter)}");
+                StartupDiagnostics.Write(TwoWayTag, $"error presenter visibility={presenter.Visibility} {Describe(presenter)}");
 
             test.Text = "abcdef";
             validation.Validate();
             await Task.Delay(300, cancellationToken);
 
             if (Find<ErrorPresenter>(validationView).FirstOrDefault() is { } cleared)
-                StartupDiagnostics.Write("TWOWAY", $"error presenter after valid input visibility={cleared.Visibility}");
+                StartupDiagnostics.Write(TwoWayTag, $"error presenter after valid input visibility={cleared.Visibility}");
         }
+    }
 
+    private static async Task ExerciseConvertersAsync(DependencyObject root, CancellationToken cancellationToken)
+    {
         if (Find<ConvertersView>(root).FirstOrDefault() is { DataContext: ConvertersViewModel converters } convertersView)
         {
             var boxes = Find<NumberBox>(convertersView).ToList();
             boxes[0].Value = 7;
             boxes[1].Value = 12.5;
             await Task.Delay(200, cancellationToken);
-            StartupDiagnostics.Write("TWOWAY", $"converters IntegerValue={converters.IntegerValue} DecimalValue={converters.DecimalValue} {Describe(convertersView)}");
+            StartupDiagnostics.Write(TwoWayTag, $"converters IntegerValue={converters.IntegerValue} DecimalValue={converters.DecimalValue} {Describe(convertersView)}");
         }
+    }
 
+    private static async Task ExerciseListAsync(DependencyObject root, CancellationToken cancellationToken)
+    {
         if (Find<TestItemsListView>(root).FirstOrDefault() is { DataContext: TestItemsListViewModel list } listView)
         {
             var combos = Find<ComboBox>(listView).ToList();
@@ -293,26 +314,35 @@ internal static class BindingDiagnostics
                 items.SelectedIndex = 1;
 
             await Task.Delay(200, cancellationToken);
-            StartupDiagnostics.Write("TWOWAY", $"list SelectedYear={list.SelectedYear?.Value} SelectedQueryType={list.SelectedQueryType} SelectedItem={list.SelectedItem?.Id}");
+            StartupDiagnostics.Write(TwoWayTag, $"list SelectedYear={list.SelectedYear?.Value} SelectedQueryType={list.SelectedQueryType} SelectedItem={list.SelectedItem?.Id}");
 
             if (Find<BaseMenu>(listView).FirstOrDefault() is { } menu)
-                StartupDiagnostics.Write("TWOWAY", $"menu commands={string.Join(',', menu.PrimaryCommands.OfType<AppBarButton>().Select(button => $"{button.Label}:{button.Command is not null}:{button.CommandParameter is not null}"))}");
+                StartupDiagnostics.Write(TwoWayTag, $"menu commands={string.Join(',', menu.PrimaryCommands.OfType<AppBarButton>().Select(button => $"{button.Label}:{button.Command is not null}:{button.CommandParameter is not null}"))}");
         }
+    }
 
+    private static async Task ExerciseTreeAsync(DependencyObject root, CancellationToken cancellationToken)
+    {
         if (Find<TreeNodeView>(root).FirstOrDefault() is { DataContext: TreeNodeViewModel tree } treeView
             && Find<TreeView>(treeView).FirstOrDefault() is { } control)
         {
             control.SelectedItem = tree.Publication[0];
             await Task.Delay(200, cancellationToken);
-            StartupDiagnostics.Write("TWOWAY", $"tree SelectedItem='{tree.SelectedItem?.Data?.Title}' textbox='{Find<TextBox>(treeView).FirstOrDefault()?.Text}'");
+            StartupDiagnostics.Write(TwoWayTag, $"tree SelectedItem='{tree.SelectedItem?.Data?.Title}' textbox='{Find<TextBox>(treeView).FirstOrDefault()?.Text}'");
         }
+    }
 
+    private static void ExerciseSettings(DependencyObject root)
+    {
         if (Find<SettingsView>(root).FirstOrDefault() is { DataContext: SettingsViewModel settings } settingsView)
         {
             var combos = Find<ComboBox>(settingsView).ToList();
-            StartupDiagnostics.Write("TWOWAY", $"settings language combo='{combos.FirstOrDefault()?.SelectedItem}' model='{settings.SelectedLanguage}', theme combo='{combos.ElementAtOrDefault(1)?.SelectedItem}' model='{settings.SelectedTheme}'");
+            StartupDiagnostics.Write(TwoWayTag, $"settings language combo='{combos.FirstOrDefault()?.SelectedItem}' model='{settings.SelectedLanguage}', theme combo='{combos.ElementAtOrDefault(1)?.SelectedItem}' model='{settings.SelectedTheme}'");
         }
+    }
 
+    private static async Task ExerciseAuthenticationAsync(DependencyObject root, CancellationToken cancellationToken)
+    {
         if (Find<AuthenticationView>(root).FirstOrDefault() is { DataContext: AuthenticationViewModel authentication } authenticationView)
         {
             var box = Find<PasswordBox>(authenticationView).FirstOrDefault();
@@ -321,7 +351,7 @@ internal static class BindingDiagnostics
             {
                 box.Password = "diagnostic-input";
                 await Task.Delay(200, cancellationToken);
-                StartupDiagnostics.Write("TWOWAY", $"authentication password reaches the view model={authentication.Password == box.Password || authentication.Registration_Password == box.Password}");
+                StartupDiagnostics.Write(TwoWayTag, $"authentication password reaches the view model={authentication.Password == box.Password || authentication.Registration_Password == box.Password}");
             }
         }
     }
