@@ -53,6 +53,7 @@ public partial class MainLayout : IDisposable
     private readonly ISynergy.Framework.Mvvm.Abstractions.Services.IThemeService _themeService;
     private readonly ILogger<MainLayout> _logger;
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer.CSharp", "S107", Justification = "Constructor-injected layout component; each parameter is a distinct service the layout uses.")]
     public MainLayout(
         ICommonServices commonServices,
         Microsoft.FluentUI.AspNetCore.Components.IDialogService dialogService,

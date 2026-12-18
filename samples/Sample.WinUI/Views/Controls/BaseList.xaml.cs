@@ -33,6 +33,7 @@ public sealed partial class BaseList
     /// </summary>
     private List<string> QueryTypeNames { get; } = _queryTypes.Select(value => EnumToArrayConverter.GetDescription(value)).ToList();
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer.CSharp", "S2325", Justification = "Called from XAML through x:Bind, which needs an instance method here.")]
     private int QueryTypeIndex(QueryTypes queryType) => Array.IndexOf(_queryTypes, queryType);
 
     private void SelectQueryType(int index)

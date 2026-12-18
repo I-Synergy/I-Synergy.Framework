@@ -97,7 +97,7 @@ public partial class TestItemsListViewModel : ViewModelBladeView<TestItem>, IVie
     /// <param name="commonServices">The common service.</param>
     /// <param name="bladeService"></param>
     /// <param name="logger"></param>
-    public TestItemsListViewModel(ICommonServices commonServices, IBladeService bladeService, ILogger<ViewModelBladeView<TestItem>> logger)
+    public TestItemsListViewModel(ICommonServices commonServices, IBladeService bladeService, ILogger<TestItemsListViewModel> logger)
         : base(commonServices, logger, CloneItem)
     {
         _bladeService = bladeService;

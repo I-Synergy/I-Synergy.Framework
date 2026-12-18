@@ -15,6 +15,7 @@ public partial class SettingsView : IView
     /// </summary>
     private SettingsViewModel? Vm => DataContext as SettingsViewModel;
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer.CSharp", "S2325", Justification = "Called from XAML through x:Bind, which needs an instance method here.")]
     private object ThemeItem(Themes theme) => theme;
 
     // The combo box reports no selection while its items are replaced; a compiled two-way binding to the
