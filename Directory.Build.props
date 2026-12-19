@@ -25,7 +25,9 @@
 		<Version>0.0.0</Version>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
-		<NoWarn>CS1591;XA1023</NoWarn>
+		<!-- NETSDK1187: DYMO.Connect.SDK ships resources with lower-case locales (pt-br, zh-hans). We cannot change the
+		     package, and the warning reaches every project that references it, also transitively. -->
+		<NoWarn>CS1591;XA1023;NETSDK1187</NoWarn>
 		<WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
 		<AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
 		<NuGetAuditMode>all</NuGetAuditMode>
