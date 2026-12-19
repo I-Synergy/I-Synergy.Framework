@@ -44,6 +44,7 @@
 		<ProjectReference Include="..\..\src\ISynergy.Framework.KeyVault\ISynergy.Framework.KeyVault.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.Mail.Microsoft365\ISynergy.Framework.Mail.Microsoft365.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.Mail\ISynergy.Framework.Mail.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.MasterData\ISynergy.Framework.MasterData.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.Mathematics\ISynergy.Framework.Mathematics.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.MessageBus.Azure\ISynergy.Framework.MessageBus.Azure.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.MessageBus.RabbitMQ\ISynergy.Framework.MessageBus.RabbitMQ.csproj" />
@@ -82,6 +83,7 @@
 		<TrimmerRootAssembly Include="ISynergy.Framework.KeyVault" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.Mail.Microsoft365" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.Mail" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.MasterData" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.Mathematics" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.MessageBus.Azure" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.MessageBus.RabbitMQ" />

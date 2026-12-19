@@ -3,6 +3,10 @@ using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Constants;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Models;
+using ISynergy.Framework.MasterData.Abstractions.Services;
+using ISynergy.Framework.MasterData.Enumerations;
+using ISynergy.Framework.MasterData.Models;
+using ISynergy.Framework.MasterData.Services;
 using ISynergy.Framework.Core.Models.Accounts;
 using ISynergy.Framework.Core.Utilities;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
@@ -240,7 +244,7 @@ public partial class SignUpViewModel : ViewModel
             ArePickersAvailable = true;
 
             var modules = new List<Module>();
-            var countries = new List<Country>();
+            var countries = MasterDataService.Default.Countries.AllOrderedBy(DisplayLanguages.English);
 
             Modules = modules.OrderBy(o => o.ModuleId).ToList();
 
@@ -249,7 +253,7 @@ public partial class SignUpViewModel : ViewModel
                 Modules[0]
             ];
 
-            Countries = countries.OrderBy(o => o.CountryISO).ToList();
+            Countries = [.. countries];
         }
         else
             ArePickersAvailable = false;
@@ -266,7 +270,7 @@ public partial class SignUpViewModel : ViewModel
         {
             if (SelectedCountry is not null)
             {
-                TimeZones = SelectedCountry.ISO2Code!.ToTimeZoneIds();
+                TimeZones = SelectedCountry.Iso2.ToTimeZoneIds();
 
                 if (TimeZones.Count == 1)
                 {
@@ -297,7 +301,7 @@ public partial class SignUpViewModel : ViewModel
                 Password = Password,
                 Modules = Modules,
                 UsersAllowed = 1,
-                CountryCode = SelectedCountry.ISO2Code!,
+                CountryCode = SelectedCountry.Iso2,
                 TimeZoneId = SelectedTimeZone
             };
 

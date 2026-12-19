@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:c="clr-namespace:ISynergy.Framework.UI.Controls;assembly=ISynergy.Framework.UI.Maui"
     xmlns:m="clr-namespace:ISynergy.Framework.UI.Markup;assembly=ISynergy.Framework.UI.Maui"
+    xmlns:masterdata="clr-namespace:ISynergy.Framework.MasterData.Models;assembly=ISynergy.Framework.MasterData"
     xmlns:viewmodels="clr-namespace:Sample.ViewModels"
     Title="{Binding Title}"
     x:DataType="viewmodels:SignUpViewModel">
@@ -92,6 +93,7 @@
                 <Picker
                     Title="{m:LocalizedStrings Key=Country}"
                     IsEnabled="{Binding ArePickersAvailable}"
+                    ItemDisplayBinding="{Binding NameEnglish, x:DataType=masterdata:Country}"
                     ItemsSource="{Binding Countries}"
                     SelectedItem="{Binding SelectedCountry}" />
                 <Picker

@@ -26,6 +26,7 @@
     "ISynergy.Framework.Mail": "isynergy-framework-mail",
     "ISynergy.Framework.Mail.Microsoft365": "isynergy-framework-mail",
     "ISynergy.Framework.Mail.SendGrid": "isynergy-framework-mail",
+    "ISynergy.Framework.MasterData": "isynergy-framework-core",
     "ISynergy.Framework.Mathematics": "isynergy-framework-calculations",
     "ISynergy.Framework.MessageBus": "isynergy-framework-message-bus",
     "ISynergy.Framework.MessageBus.Azure": "isynergy-framework-message-bus",
