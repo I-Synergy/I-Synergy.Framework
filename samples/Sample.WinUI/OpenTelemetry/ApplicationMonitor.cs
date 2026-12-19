@@ -107,11 +107,25 @@ public partial class ApplicationMonitor : IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (!_isDisposed)
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Releases the managed resources owned by the monitor, once.
+    /// </summary>
+    /// <param name="disposing">True when called from <see cref="Dispose()"/>; false is reserved for a finalizer.</param>
+    protected virtual void Dispose(bool disposing)
+    {
+        if (_isDisposed)
+            return;
+
+        if (disposing)
         {
             _performanceTimer?.Dispose();
             _meter?.Dispose();
-            _isDisposed = true;
         }
+
+        _isDisposed = true;
     }
 }

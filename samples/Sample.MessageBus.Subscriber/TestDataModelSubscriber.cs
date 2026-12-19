@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using ISynergy.Framework.MessageBus.Azure.Options.Queue;
 using ISynergy.Framework.MessageBus.Azure.Services.Queue;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,7 @@ public sealed class TestDataModelSubscriber : SubscriberServiceBus<TestDataModel
     /// <param name="options">The Azure subscriber options.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="jsonTypeInfo">The source-generated type info for <see cref="TestDataModel"/>.</param>
+    [SuppressMessage("SonarAnalyzer.CSharp", "S6672", Justification = "The base class SubscriberServiceBus<,> requires ILogger<SubscriberServiceBus<,>>; the category cannot be the enclosing type.")]
     public TestDataModelSubscriber(
         IOptions<AzureSubscriberOptions> options,
         ILogger<SubscriberServiceBus<TestDataModel, AzureSubscriberOptions>> logger,

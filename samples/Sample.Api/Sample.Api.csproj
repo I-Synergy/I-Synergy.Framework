@@ -3,6 +3,9 @@
 		<TargetFramework>$(SampleTargetFramework)</TargetFramework>
 		<IsPackable>false</IsPackable>
 		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<!-- Not published trimmed or Native AOT: EF Core and reflection-based minimal API delegates are expected here. -->
+		<EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+		<EnableAotAnalyzer>false</EnableAotAnalyzer>
 	</PropertyGroup>
 	<ItemGroup>
 		<PackageReference Include="Azure.Monitor.OpenTelemetry.Exporter" />

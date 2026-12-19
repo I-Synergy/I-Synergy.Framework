@@ -55,6 +55,7 @@
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
+            x:DataType="{x:Null}"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
             HorizontalOptions="Center"
             VerticalOptions="Center">
@@ -100,6 +101,7 @@
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
+            x:DataType="{x:Null}"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
             HorizontalOptions="Center"
             VerticalOptions="Center">
@@ -145,6 +147,7 @@
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
+            x:DataType="{x:Null}"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
             HorizontalOptions="Center"
             VerticalOptions="Center">
@@ -190,6 +193,7 @@
             Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
+            x:DataType="{x:Null}"
             BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
             HorizontalOptions="Center"
             VerticalOptions="Center">

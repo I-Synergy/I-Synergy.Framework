@@ -122,6 +122,7 @@ public sealed partial class ShellView : View, IShellView
     private async void RootNavigationView_BackRequested(NavigationView sender, NavigationViewBackRequestedEventArgs args) =>
         await _navigationService.GoBackAsync();
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer.CSharp", "S2325", Justification = "XAML event handler; the Tapped event cannot target a static method.")]
     private void NavigationItem_Tapped(object sender, TappedRoutedEventArgs e)
     {
         if (ResolveNavigationItem(sender) is { } item)

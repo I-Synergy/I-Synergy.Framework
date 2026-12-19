@@ -48,4 +48,4 @@ app.MapWeatherForecastEndpoints();
 app.MapItemEndpoints();
 app.MapDefaultHealthEndpoints();
 
-app.Run();
+await app.RunAsync();

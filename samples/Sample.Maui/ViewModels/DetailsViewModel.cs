@@ -19,7 +19,7 @@ public partial class DetailsViewModel : ViewModelBladeView<TestItem>
     public DetailsViewModel(
         ICommonServices commonServices,
         IBladeService bladeService,
-        ILogger<ViewModelBladeView<TestItem>> logger)
+        ILogger<DetailsViewModel> logger)
         : base(commonServices, logger, CloneItem)
     {
         _bladeService = bladeService;

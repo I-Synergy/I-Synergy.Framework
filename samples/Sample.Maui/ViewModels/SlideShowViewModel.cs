@@ -19,6 +19,7 @@ public partial class SlideShowViewModel : ViewModelNavigation<MediaItem>
 
     // Demo gallery images for the sample slideshow. Hardcoded public wallpaper URLs on purpose so
     // the sample runs without any configuration; these are sample data, not service endpoints.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("SonarAnalyzer.CSharp", "S1075", Justification = "Demo gallery images; sample data, not a service endpoint.")]
     private static readonly string[] SampleImageUris =
     [
         "https://3.bp.blogspot.com/-gxIdD54Xngg/UHcjjul0xHI/AAAAAAAAAA8/CkdJsPJ9qlQ/s1600/Microsoft-Windows-7-wallpaper-HD+(6).jpg",

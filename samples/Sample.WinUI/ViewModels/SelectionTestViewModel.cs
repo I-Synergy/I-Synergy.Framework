@@ -58,7 +58,7 @@ public partial class SelectionTestViewModel : ViewModelBladeView<TestItem>
     /// <param name="dialogService"></param>
     /// <param name="bladeService"></param>
     /// <param name="logger"></param>
-    public SelectionTestViewModel(ICommonServices commonServices, IDialogService dialogService, IBladeService bladeService, ILogger<ViewModelBladeView<TestItem>> logger)
+    public SelectionTestViewModel(ICommonServices commonServices, IDialogService dialogService, IBladeService bladeService, ILogger<SelectionTestViewModel> logger)
         : base(commonServices, logger, CloneItem)
     {
         _dialogService = dialogService;

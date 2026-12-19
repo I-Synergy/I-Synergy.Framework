@@ -170,13 +170,30 @@ public partial class ShellAccentTokens : IDisposable
         yield return dictionary;
     }
 
+    /// <summary>
+    /// Unsubscribes from the theme service and releases this instance.
+    /// </summary>
     public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Unsubscribes from the theme service once.
+    /// </summary>
+    /// <param name="disposing">True when called from <see cref="Dispose()"/>; false is reserved for a finalizer.</param>
+    protected virtual void Dispose(bool disposing)
     {
         if (_disposed)
             return;
 
+        if (disposing)
+        {
+            _themeService.ThemeChanged -= OnThemeChanged;
+            _logger.LogTrace("ShellAccentTokens disposed");
+        }
+
         _disposed = true;
-        _themeService.ThemeChanged -= OnThemeChanged;
-        _logger.LogTrace("ShellAccentTokens disposed");
     }
 }

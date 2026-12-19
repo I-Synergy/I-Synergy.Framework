@@ -15,7 +15,7 @@ public partial class PivotViewModel : ViewModelBladeView<TestItem>
     public PivotViewModel(
         ICommonServices commonServices,
         IBladeService bladeService,
-        ILogger<ViewModelBladeView<TestItem>> logger)
+        ILogger<PivotViewModel> logger)
         : base(commonServices, logger, CloneItem)
     {
         _bladeService = bladeService;

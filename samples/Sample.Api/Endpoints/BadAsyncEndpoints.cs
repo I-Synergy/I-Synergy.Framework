@@ -77,7 +77,7 @@ public static class BadAsyncEndpoints
         [FromBody] TestEntity entity)
     {
         context.TestEntities.Add(entity);
-        context.SaveChangesAsync().GetAwaiter().GetResult();
+        context.SaveChangesAsync(httpContext.RequestAborted).GetAwaiter().GetResult();
 
         // Absolute Location header, as CreatedAtAction produced under MVC.
         var location = links.GetUriByName(httpContext, GetByIdRouteName, new RouteValueDictionary { ["id"] = entity.Id });
