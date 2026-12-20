@@ -47,7 +47,7 @@ internal sealed class MasterDataCollection<TItem, TKey> : IMasterDataCollection<
 
         if (expiry is not null)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(expiry.Value, TimeSpan.Zero, nameof(expiry));
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(expiry.Value, TimeSpan.Zero);
         }
 
         _provider = provider;

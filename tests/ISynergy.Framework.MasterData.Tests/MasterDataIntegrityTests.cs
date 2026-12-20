@@ -368,7 +368,7 @@ public sealed partial class MasterDataIntegrityTests
     {
         foreach (var country in Countries.Where(c => c.PostalCodePattern.Length > 0))
         {
-            _ = new Regex(country.PostalCodePattern);
+            Assert.IsNotNull(new Regex(country.PostalCodePattern), country.Iso2);
         }
     }
 

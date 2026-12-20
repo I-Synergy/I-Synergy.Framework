@@ -7,19 +7,24 @@ ContinentId, CultureId), GEONumber, GEOCode (equal to the ISO alpha-2 code) and 
 are dropped on purpose.
 
 Usage:
-    python tools/MasterData/generate_masterdata.py <path to ISynergy.Identity.Entities> [output folder]
+    python tools/MasterData/generate_masterdata.py <path to ISynergy.Identity.Entities> 
 
-The output folder defaults to src/ISynergy.Framework.MasterData/Data. Standard library only.
+The output is always src/ISynergy.Framework.MasterData/Data. Standard library only.
 After running, run the MasterData tests; they are the check on the content.
 """
 
 import hashlib
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_OUTPUT = ROOT / "src" / "ISynergy.Framework.MasterData" / "Data"
+USING_MODELS = "using ISynergy.Framework.MasterData.Models;"
+NAMESPACE = "namespace ISynergy.Framework.MasterData.Data;"
+OPEN_LIST = "    ["
+CLOSE_LIST = "    ];"
 SOURCES = ("Country.cs", "Currency.cs", "Continent.cs", "Culture.cs")
 
 # C# regular string literal: any character except a quote or backslash, or an escape pair.
@@ -55,7 +60,7 @@ def unescape(text: str) -> str:
 def parse_initializer(body: str) -> dict:
     row = {}
     for match in FIELD.finditer(body):
-        name, text, number, boolean, null = match.groups()
+        name, text, number, boolean, _ = match.groups()
         if text is not None:
             row[name] = unescape(text)
         elif number is not None:
@@ -143,26 +148,26 @@ def build(source: Path, output: Path) -> None:
 
 
 def currency_file(head: str, rows: list[dict]) -> str:
-    out = [head, "using ISynergy.Framework.MasterData.Models;", "", "namespace ISynergy.Framework.MasterData.Data;", "", "internal static class CurrencyData", "{",
-           "    internal static readonly Currency[] All =", "    ["]
+    out = [head, USING_MODELS, "", NAMESPACE, "", "internal static class CurrencyData", "{",
+           "    internal static readonly Currency[] All =", OPEN_LIST]
     for r in sorted(rows, key=lambda r: r["Code"]):
         out.append(f"        new() {{ Code = {cs(r['Code'])}, Name = {cs(r['Description'])}, Symbol = {cs(r['CurrencySymbol'])} }},")
-    out += ["    ];", "}", ""]
+    out += [CLOSE_LIST, "}", ""]
     return "\n".join(out)
 
 
 def continent_file(head: str, rows: list[dict]) -> str:
-    out = [head, "using ISynergy.Framework.MasterData.Models;", "", "namespace ISynergy.Framework.MasterData.Data;", "", "internal static class ContinentData", "{",
-           "    internal static readonly Continent[] All =", "    ["]
+    out = [head, USING_MODELS, "", NAMESPACE, "", "internal static class ContinentData", "{",
+           "    internal static readonly Continent[] All =", OPEN_LIST]
     for r in sorted(rows, key=lambda r: r["Code"]):
         out.append(f"        new() {{ Code = {cs(r['Code'])}, Name = {cs(r['Description'])} }},")
-    out += ["    ];", "}", ""]
+    out += [CLOSE_LIST, "}", ""]
     return "\n".join(out)
 
 
 def country_file(head: str, rows: list[dict], currency_code: dict, continent_code: dict) -> str:
-    out = [head, "using ISynergy.Framework.MasterData.Models;", "", "namespace ISynergy.Framework.MasterData.Data;", "", "internal static class CountryData", "{",
-           "    internal static readonly Country[] All =", "    ["]
+    out = [head, USING_MODELS, "", NAMESPACE, "", "internal static class CountryData", "{",
+           "    internal static readonly Country[] All =", OPEN_LIST]
     for r in sorted(rows, key=lambda r: r["ISO2Code"]):
         pattern = r["ZipCodeRegex"] or ""
         out += [
@@ -183,19 +188,19 @@ def country_file(head: str, rows: list[dict], currency_code: dict, continent_cod
             f"            ContinentCode = {cs(continent_code[r['ContinentId']])},",
             "        },",
         ]
-    out += ["    ];", "}", ""]
+    out += [CLOSE_LIST, "}", ""]
     return "\n".join(out)
 
 
 def culture_file(head: str, rows: list[dict], country_iso2: dict) -> str:
-    out = [head, "using ISynergy.Framework.MasterData.Models;", "", "namespace ISynergy.Framework.MasterData.Data;", "", "internal static class CultureData", "{",
-           "    internal static readonly Culture[] All =", "    ["]
+    out = [head, USING_MODELS, "", NAMESPACE, "", "internal static class CultureData", "{",
+           "    internal static readonly Culture[] All =", OPEN_LIST]
     for r in sorted(rows, key=lambda r: r["CultureInfoCode"]):
         out.append(
             f"        new() {{ Code = {cs(r['CultureInfoCode'])}, CountryIso2 = {cs(country_iso2[r['CountryId']])}, "
             f"Language = {cs(r['Language'])}, TwoLetterLanguageCode = {cs(r['TwoLetterLanguageCode'])}, "
             f"ThreeLetterLanguageCode = {cs(r['ThreeLetterLanguageCode'])} }},")
-    out += ["    ];", "}", ""]
+    out += [CLOSE_LIST, "}", ""]
     return "\n".join(out)
 
 
@@ -203,8 +208,12 @@ def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
-    source = Path(sys.argv[1])
-    output = Path(sys.argv[2]) if len(sys.argv) > 2 else DEFAULT_OUTPUT
+    # The input is a folder the person running the generator names; resolve it and read only the four known file names.
+    source = Path(os.path.realpath(sys.argv[1]))
+    output = DEFAULT_OUTPUT
+    if not source.is_dir():
+        print(f"not a folder: {source}")
+        return 1
     missing = [n for n in SOURCES if not (source / n).is_file()]
     if missing:
         print(f"missing in {source}: {', '.join(missing)}")

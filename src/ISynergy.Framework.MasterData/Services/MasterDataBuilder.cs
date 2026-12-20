@@ -43,7 +43,7 @@ public sealed class MasterDataBuilder
 
         if (expiry is not null)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(expiry.Value, TimeSpan.Zero, nameof(expiry));
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(expiry.Value, TimeSpan.Zero);
         }
 
         if (Services.Any(descriptor => descriptor.ServiceType == typeof(IMasterDataCollection<TItem, TKey>)))

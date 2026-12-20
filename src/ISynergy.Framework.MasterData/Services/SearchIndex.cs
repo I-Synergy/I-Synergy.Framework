@@ -86,7 +86,16 @@ internal sealed class SearchIndex<T>
 
         while (index >= 0)
         {
-            var rank = index == 0 ? RankPrefix : !char.IsLetterOrDigit(name[index - 1]) ? RankWord : RankContains;
+            var rank = RankContains;
+
+            if (index == 0)
+            {
+                rank = RankPrefix;
+            }
+            else if (!char.IsLetterOrDigit(name[index - 1]))
+            {
+                rank = RankWord;
+            }
 
             if (best < 0 || rank < best)
             {
