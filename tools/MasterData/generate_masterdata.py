@@ -6,7 +6,7 @@ modified. Every record is keyed by its ISO code; the internal database numbers (
 ContinentId, CultureId), GEONumber, GEOCode (equal to the ISO alpha-2 code) and the currency Rate/RateDate
 are dropped on purpose.
 
-Usage:
+Usage (the folder must be inside the folder that holds this repository):
     python tools/MasterData/generate_masterdata.py <path to ISynergy.Identity.Entities> 
 
 The output is always src/ISynergy.Framework.MasterData/Data. Standard library only.
@@ -209,7 +209,12 @@ def main() -> int:
         print(__doc__)
         return 2
     # The input is a folder the person running the generator names; resolve it and read only the four known file names.
-    source = Path(os.path.realpath(sys.argv[1]))
+    allowed = os.path.realpath(ROOT.parent)
+    resolved = os.path.realpath(sys.argv[1])
+    if not resolved.startswith(allowed + os.sep):
+        print(f"the input folder must be inside {allowed} (the folder that holds the repositories)")
+        return 1
+    source = Path(resolved)
     output = DEFAULT_OUTPUT
     if not source.is_dir():
         print(f"not a folder: {source}")
