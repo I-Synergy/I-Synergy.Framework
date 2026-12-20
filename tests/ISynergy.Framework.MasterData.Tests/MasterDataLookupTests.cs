@@ -47,16 +47,16 @@ public sealed class MasterDataLookupTests
         {
             Assert.IsTrue(MasterDataService.Default.Currencies.TryGetByCode(currency.Code.ToLowerInvariant(), out var found));
             Assert.AreSame(currency, found);
-            Assert.AreEqual(
+            Assert.HasCount(
                 MasterDataService.Default.Countries.All.Count(c => c.CurrencyCode == currency.Code),
-                MasterDataService.Default.Countries.ForCurrency(currency.Code).Count);
+                MasterDataService.Default.Countries.ForCurrency(currency.Code));
         }
 
         foreach (var continent in MasterDataService.Default.Continents.All)
         {
-            Assert.AreEqual(
+            Assert.HasCount(
                 MasterDataService.Default.Countries.All.Count(c => c.ContinentCode == continent.Code),
-                MasterDataService.Default.Countries.ForContinent(continent.Code).Count);
+                MasterDataService.Default.Countries.ForContinent(continent.Code));
         }
 
         foreach (var culture in MasterDataService.Default.Cultures.All)
@@ -170,7 +170,7 @@ public sealed class MasterDataLookupTests
 
         var count = services.Count;
         services.AddMasterData();
-        Assert.AreEqual(count, services.Count);
+        Assert.HasCount(count, services);
         Assert.ThrowsExactly<ArgumentNullException>(() => ServiceCollectionExtensions.AddMasterData(null!));
     }
 

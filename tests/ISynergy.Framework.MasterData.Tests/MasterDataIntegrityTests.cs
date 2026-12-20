@@ -259,7 +259,7 @@ public sealed partial class MasterDataIntegrityTests
             Assert.IsFalse(string.IsNullOrWhiteSpace(currency.Symbol) || currency.Symbol.Length > 3, $"symbol of {currency.Code}: '{currency.Symbol}'");
         }
 
-        Assert.AreEqual(currencies.Count, currencies.Select(c => c.Code).Distinct().Count(), "currency codes are not unique");
+        Assert.HasCount(currencies.Count, currencies.Select(c => c.Code).Distinct(), "currency codes are not unique");
 
         var used = Countries.Select(c => c.CurrencyCode).ToHashSet();
         var unused = currencies.Where(c => !used.Contains(c.Code)).Select(c => c.Code).ToArray();
@@ -391,7 +391,7 @@ public sealed partial class MasterDataIntegrityTests
     {
         var cultures = MasterDataService.Default.Cultures.All;
 
-        Assert.AreEqual(cultures.Count, cultures.Select(c => c.Code).Distinct().Count(), "culture codes are not unique");
+        Assert.HasCount(cultures.Count, cultures.Select(c => c.Code).Distinct(), "culture codes are not unique");
 
         foreach (var culture in cultures)
         {

@@ -123,7 +123,7 @@ public sealed class MasterDataSearchTests
     {
         var ordered = Service.Countries.AllOrderedBy(language);
 
-        Assert.AreEqual(Service.Countries.All.Count, ordered.Count);
+        Assert.HasCount(Service.Countries.All.Count, ordered);
         for (var i = 1; i < ordered.Count; i++)
         {
             Assert.IsLessThanOrEqualTo(
