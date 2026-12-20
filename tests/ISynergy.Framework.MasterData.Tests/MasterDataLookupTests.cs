@@ -39,8 +39,8 @@ public sealed class MasterDataLookupTests
             Assert.AreSame(country, byIso3);
             Assert.IsTrue(MasterDataService.Default.Countries.TryGetByNumeric(country.IsoNumeric, out var byNumeric));
             Assert.AreSame(country, byNumeric);
-            CollectionAssert.Contains(MasterDataService.Default.Countries.ForCurrency(country.CurrencyCode.ToLowerInvariant()).ToArray(), country);
-            CollectionAssert.Contains(MasterDataService.Default.Countries.ForContinent(country.ContinentCode.ToLowerInvariant()).ToArray(), country);
+            Assert.Contains(country, MasterDataService.Default.Countries.ForCurrency(country.CurrencyCode.ToLowerInvariant()).ToArray());
+            Assert.Contains(country, MasterDataService.Default.Countries.ForContinent(country.ContinentCode.ToLowerInvariant()).ToArray());
         }
 
         foreach (var currency in MasterDataService.Default.Currencies.All)
@@ -63,7 +63,7 @@ public sealed class MasterDataLookupTests
         {
             Assert.IsTrue(MasterDataService.Default.Cultures.TryGetByCode(culture.Code.ToUpperInvariant(), out var found));
             Assert.AreSame(culture, found);
-            CollectionAssert.Contains(MasterDataService.Default.Cultures.CulturesOf(culture.CountryIso2.ToLowerInvariant()).ToArray(), culture);
+            Assert.Contains(culture, MasterDataService.Default.Cultures.CulturesOf(culture.CountryIso2.ToLowerInvariant()).ToArray());
         }
 
         Assert.AreEqual(MasterDataService.Default.Cultures.All.Count, MasterDataService.Default.Countries.All.Sum(c => MasterDataService.Default.Cultures.CulturesOf(c.Iso2).Count));
@@ -76,8 +76,8 @@ public sealed class MasterDataLookupTests
         Assert.IsTrue(MasterDataService.Default.Countries.TryGetByIso2("nl", out var nl));
         Assert.AreEqual("NLD", nl.Iso3);
         Assert.AreEqual("EUR", nl.CurrencyCode);
-        Assert.IsTrue(MasterDataService.Default.Countries.ForCurrency("EUR").Any(c => c.Iso2 == "NL"));
-        Assert.IsTrue(MasterDataService.Default.Cultures.CulturesOf("NL").Any(c => c.Code == "nl-NL"));
+        Assert.Contains(c => c.Iso2 == "NL", MasterDataService.Default.Countries.ForCurrency("EUR"));
+        Assert.Contains(c => c.Code == "nl-NL", MasterDataService.Default.Cultures.CulturesOf("NL"));
         Assert.IsTrue(MasterDataService.Default.Countries.TryGetByNumeric(528, out var byNumeric));
         Assert.AreSame(nl, byNumeric);
     }
@@ -98,9 +98,9 @@ public sealed class MasterDataLookupTests
         Assert.IsFalse(MasterDataService.Default.Currencies.TryGetByCode(code, out _));
         Assert.IsFalse(MasterDataService.Default.Continents.TryGetByCode(code, out _));
         Assert.IsFalse(MasterDataService.Default.Cultures.TryGetByCode(code, out _));
-        Assert.AreEqual(0, MasterDataService.Default.Countries.ForCurrency(code).Count);
-        Assert.AreEqual(0, MasterDataService.Default.Countries.ForContinent(code).Count);
-        Assert.AreEqual(0, MasterDataService.Default.Cultures.CulturesOf(code).Count);
+        Assert.IsEmpty(MasterDataService.Default.Countries.ForCurrency(code));
+        Assert.IsEmpty(MasterDataService.Default.Countries.ForContinent(code));
+        Assert.IsEmpty(MasterDataService.Default.Cultures.CulturesOf(code));
         Assert.IsFalse(MasterDataService.Default.Countries.IsValidCountryCode(code));
         Assert.IsFalse(MasterDataService.Default.Currencies.IsValidCurrencyCode(code));
         Assert.IsFalse(MasterDataService.Default.Cultures.IsValidCultureCode(code));

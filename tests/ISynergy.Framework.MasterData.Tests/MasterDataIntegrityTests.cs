@@ -20,6 +20,16 @@ namespace ISynergy.Framework.MasterData;
 [TestClass]
 public sealed partial class MasterDataIntegrityTests
 {
+    private static readonly string[] ContinentCodes = ["EUR", "AME", "ASI", "AFR", "AUS", "ANT"];
+    private static readonly string[] AntarcticTerritories = ["AQ", "BV", "HM", "TF", "GS"];
+    private static readonly string[] CountriesWithoutCulture = ["AQ", "BV", "HM", "TF", "GS", "PN", "IO", "UM", "SJ", "CX", "CC", "NF", "NU", "TK", "BQ", "BL", "EH", "MF"];
+
+    [GeneratedRegex("^[1-9][0-9]{0,5}$")]
+    private static partial Regex DialPrefixPattern();
+
+    [GeneratedRegex("-([A-Z]{2})$")]
+    private static partial Regex CultureRegionPattern();
+
     /// <summary>The 249 officially assigned ISO 3166-1 alpha-2 codes. Independent of the data, on purpose.</summary>
     private static readonly string[] Iso3166Alpha2 =
         ("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ " +
@@ -57,11 +67,11 @@ public sealed partial class MasterDataIntegrityTests
     {
         var present = Countries.Select(c => c.Iso2).OrderBy(c => c, StringComparer.Ordinal).ToArray();
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             Iso3166Alpha2.OrderBy(c => c, StringComparer.Ordinal).ToArray(),
             present,
             "Missing: " + string.Join(",", Iso3166Alpha2.Except(present)) + "; not in ISO 3166-1: " + string.Join(",", present.Except(Iso3166Alpha2)));
-        Assert.AreEqual(249, Countries.Count);
+        Assert.HasCount(249, Countries);
     }
 
     /// <summary>Kosovo is not an ISO country and is deliberately not included; see the README.</summary>
@@ -92,7 +102,7 @@ public sealed partial class MasterDataIntegrityTests
         })
         {
             var duplicates = values.GroupBy(v => v).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
-            Assert.AreEqual(0, duplicates.Length, $"{name} has duplicates: {string.Join(", ", duplicates)}");
+            Assert.IsEmpty(duplicates, $"{name} has duplicates: {string.Join(", ", duplicates)}");
         }
     }
 
@@ -118,7 +128,7 @@ public sealed partial class MasterDataIntegrityTests
         var flagged = Countries.Where(c => c.IsEuMember).Select(c => c.Iso2).OrderBy(c => c, StringComparer.Ordinal).ToArray();
         var expected = EuMemberStates.Concat(EuTerritories).OrderBy(c => c, StringComparer.Ordinal).ToArray();
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             expected,
             flagged,
             "Wrongly flagged: " + string.Join(",", flagged.Except(expected)) + "; not flagged: " + string.Join(",", expected.Except(flagged)));
@@ -132,7 +142,7 @@ public sealed partial class MasterDataIntegrityTests
     {
         foreach (var country in Countries)
         {
-            Assert.IsTrue(Regex.IsMatch(country.DialPrefix, "^[1-9][0-9]{0,5}$"), $"dial prefix of {country.Iso2}: '{country.DialPrefix}'");
+            Assert.IsTrue(DialPrefixPattern().IsMatch(country.DialPrefix), $"dial prefix of {country.Iso2}: '{country.DialPrefix}'");
         }
     }
 
@@ -232,7 +242,7 @@ public sealed partial class MasterDataIntegrityTests
     {
         var distinct = Countries.Select(c => c.CurrencyCode).Distinct().Count();
 
-        Assert.IsTrue(distinct > 100, $"only {distinct} distinct currencies are in use");
+        Assert.IsGreaterThan(100, distinct, $"only {distinct} distinct currencies are in use");
         Assert.IsTrue(MasterDataService.Default.Currencies.IsValidCurrencyCode("EUR"));
     }
 
@@ -253,7 +263,7 @@ public sealed partial class MasterDataIntegrityTests
 
         var used = Countries.Select(c => c.CurrencyCode).ToHashSet();
         var unused = currencies.Where(c => !used.Contains(c.Code)).Select(c => c.Code).ToArray();
-        Assert.AreEqual(0, unused.Length, "currencies no country uses: " + string.Join(",", unused));
+        Assert.IsEmpty(unused, "currencies no country uses: " + string.Join(",", unused));
     }
 
     /// <summary>Continents: the six that exist, Antarctica for the territories around the pole, every country on one.</summary>
@@ -262,9 +272,9 @@ public sealed partial class MasterDataIntegrityTests
     {
         var codes = MasterDataService.Default.Continents.All.Select(c => c.Code).ToArray();
 
-        CollectionAssert.AreEquivalent(new[] { "EUR", "AME", "ASI", "AFR", "AUS", "ANT" }, codes);
+        Assert.AreSequenceEqual(ContinentCodes.Order(StringComparer.Ordinal).ToArray(), codes.Order(StringComparer.Ordinal).ToArray());
         Assert.IsTrue(Countries.All(c => codes.Contains(c.ContinentCode)), "a country names a continent that does not exist");
-        foreach (var iso2 in new[] { "AQ", "BV", "HM", "TF", "GS" })
+        foreach (var iso2 in AntarcticTerritories)
         {
             Assert.AreEqual("ANT", Country(iso2).ContinentCode, $"{iso2} is on the Antarctic continent");
         }
@@ -349,7 +359,7 @@ public sealed partial class MasterDataIntegrityTests
     {
         var withPattern = Countries.Count(c => c.PostalCodePattern.Length > 0);
 
-        Assert.IsTrue(withPattern >= 175, $"only {withPattern} of {Countries.Count} countries carry a postcode pattern");
+        Assert.IsGreaterThanOrEqualTo(175, withPattern, $"only {withPattern} of {Countries.Count} countries carry a postcode pattern");
     }
 
     /// <summary>A pattern is anchored, so a postcode with trailing text is not accepted by its prefix.</summary>
@@ -389,7 +399,7 @@ public sealed partial class MasterDataIntegrityTests
             Assert.IsFalse(string.IsNullOrWhiteSpace(culture.TwoLetterLanguageCode), $"two-letter language of {culture.Code}");
             Assert.IsFalse(string.IsNullOrWhiteSpace(culture.ThreeLetterLanguageCode), $"three-letter language of {culture.Code}");
 
-            var region = Regex.Match(culture.Code, "-([A-Z]{2})$");
+            var region = CultureRegionPattern().Match(culture.Code);
             if (region.Success)
             {
                 Assert.AreEqual(region.Groups[1].Value, culture.CountryIso2, $"{culture.Code} belongs to {culture.CountryIso2}");
@@ -399,8 +409,8 @@ public sealed partial class MasterDataIntegrityTests
         var withoutCulture = Countries
             .Where(c => MasterDataService.Default.Cultures.CulturesOf(c.Iso2).Count == 0)
             .Select(c => c.Iso2)
-            .Except(new[] { "AQ", "BV", "HM", "TF", "GS", "PN", "IO", "UM", "SJ", "CX", "CC", "NF", "NU", "TK", "BQ", "BL", "EH", "MF" })
+            .Except(CountriesWithoutCulture)
             .ToArray();
-        Assert.AreEqual(0, withoutCulture.Length, "countries with no culture: " + string.Join(",", withoutCulture));
+        Assert.IsEmpty(withoutCulture, "countries with no culture: " + string.Join(",", withoutCulture));
     }
 }

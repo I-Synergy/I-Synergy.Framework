@@ -10,6 +10,8 @@ namespace ISynergy.Framework.MasterData;
 [TestClass]
 public sealed class MasterDataSearchTests
 {
+    private static readonly string[] AnOrder = ["an banana", "banana an"];
+
     private static readonly IMasterDataService Service = MasterDataService.Default;
 
     private static string[] Iso2(IEnumerable<Country> countries) => [.. countries.Select(c => c.Iso2)];
@@ -43,7 +45,7 @@ public sealed class MasterDataSearchTests
         foreach (var text in texts)
         {
             var left = SearchText.Fold(text).Where(c => char.IsLetter(c) && c > 127).ToArray();
-            Assert.AreEqual(0, left.Length, $"'{text}' keeps {string.Join(",", left)} after folding");
+            Assert.IsEmpty(left, $"'{text}' keeps {string.Join(",", left)} after folding");
         }
     }
 
@@ -72,7 +74,7 @@ public sealed class MasterDataSearchTests
     [DataRow("erlands", "NL")]
     public void Countries_Search_FindsByName(string text, string expected)
     {
-        CollectionAssert.Contains(Iso2(Service.Countries.Search(text)), expected);
+        Assert.Contains(expected, Iso2(Service.Countries.Search(text)));
     }
 
     /// <summary>A whole name ranks above a prefix, a prefix above a later word, and a word above the middle of a word.</summary>
@@ -83,8 +85,8 @@ public sealed class MasterDataSearchTests
 
         Assert.AreEqual("GN", result[0], "the whole name");
         Assert.AreEqual("GW", result[1], "Guinea-Bissau starts with it");
-        Assert.IsTrue(Array.IndexOf(result, "PG") > 1, "Papua New Guinea has it as a later word");
-        Assert.IsTrue(Array.IndexOf(result, "GQ") > 1, "Equatorial Guinea has it as a later word");
+        Assert.IsGreaterThan(1, Array.IndexOf(result, "PG"), "Papua New Guinea has it as a later word");
+        Assert.IsGreaterThan(1, Array.IndexOf(result, "GQ"), "Equatorial Guinea has it as a later word");
     }
 
     /// <summary>Nothing, blank or unknown text finds nothing, and the placeholder capital is not searchable.</summary>
@@ -95,7 +97,7 @@ public sealed class MasterDataSearchTests
     [DataRow("qqqqqq")]
     public void Countries_Search_FindsNothingForBlankOrUnknownText(string? text)
     {
-        Assert.AreEqual(0, Service.Countries.Search(text).Count);
+        Assert.IsEmpty(Service.Countries.Search(text));
     }
 
     /// <summary>A territory without a capital (stored as a dash) does not match a dash.</summary>
@@ -108,9 +110,9 @@ public sealed class MasterDataSearchTests
             .ToArray();
         var found = Iso2(Service.Countries.Search("-"));
 
-        Assert.IsTrue(withoutCapital.Length > 0, "the data has a territory without a capital");
-        Assert.IsTrue(found.Length > 0);
-        Assert.AreEqual(0, withoutCapital.Intersect(found).Count());
+        Assert.IsNotEmpty(withoutCapital, "the data has a territory without a capital");
+        Assert.IsNotEmpty(found);
+        Assert.IsEmpty(withoutCapital.Intersect(found));
     }
 
     /// <summary>The picker order: by the name in the chosen language, ignoring accents.</summary>
@@ -124,8 +126,9 @@ public sealed class MasterDataSearchTests
         Assert.AreEqual(Service.Countries.All.Count, ordered.Count);
         for (var i = 1; i < ordered.Count; i++)
         {
-            Assert.IsTrue(
-                string.CompareOrdinal(SearchText.Fold(ordered[i - 1].GetName(language)), SearchText.Fold(ordered[i].GetName(language))) <= 0,
+            Assert.IsLessThanOrEqualTo(
+                0,
+                string.CompareOrdinal(SearchText.Fold(ordered[i - 1].GetName(language)), SearchText.Fold(ordered[i].GetName(language))),
                 $"{ordered[i - 1].GetName(language)} before {ordered[i].GetName(language)}");
         }
     }
@@ -134,7 +137,7 @@ public sealed class MasterDataSearchTests
     [TestMethod]
     public void Countries_AllOrderedBy_UsesTheLanguageAndRefusesUnknownOnes()
     {
-        CollectionAssert.AreNotEqual(
+        Assert.AreNotSequenceEqual(
             Iso2(Service.Countries.AllOrderedBy(DisplayLanguages.English)),
             Iso2(Service.Countries.AllOrderedBy(DisplayLanguages.Dutch)));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Service.Countries.AllOrderedBy((DisplayLanguages)99));
@@ -156,9 +159,9 @@ public sealed class MasterDataSearchTests
     {
         Assert.AreEqual("EUR", Service.Currencies.Search("eur")[0].Code);
         Assert.AreEqual("EUR", Service.Currencies.Search("euro")[0].Code);
-        Assert.IsTrue(Service.Currencies.Search("dollar").Count > 5);
-        Assert.IsTrue(Service.Currencies.Search("€").Any(c => c.Code == "EUR"));
-        Assert.AreEqual(0, Service.Currencies.Search(" ").Count);
+        Assert.IsGreaterThan(5, Service.Currencies.Search("dollar").Count);
+        Assert.Contains(c => c.Code == "EUR", Service.Currencies.Search("€"));
+        Assert.IsEmpty(Service.Currencies.Search(" "));
     }
 
     /// <summary>Cultures are found by language code, culture code or language name.</summary>
@@ -167,12 +170,12 @@ public sealed class MasterDataSearchTests
     {
         var dutch = Service.Cultures.Search("nl");
 
-        Assert.IsTrue(dutch.Count > 1);
+        Assert.IsGreaterThan(1, dutch.Count);
         Assert.IsTrue(dutch.Take(dutch.Count(c => c.TwoLetterLanguageCode == "nl")).All(c => c.TwoLetterLanguageCode == "nl"), "language matches come first");
         Assert.AreEqual("nl-NL", Service.Cultures.Search("nl-nl")[0].Code);
-        Assert.IsTrue(Service.Cultures.Search("dutch").Any(c => c.Code == "nl-NL"));
-        Assert.IsTrue(Service.Cultures.Search("nld").Any(c => c.Code == "nl-NL"));
-        Assert.AreEqual(0, Service.Cultures.Search(null).Count);
+        Assert.Contains(c => c.Code == "nl-NL", Service.Cultures.Search("dutch"));
+        Assert.Contains(c => c.Code == "nl-NL", Service.Cultures.Search("nld"));
+        Assert.IsEmpty(Service.Cultures.Search(null));
     }
 
     /// <summary>The ranking inside one item: the best occurrence and the best name count, whatever the order of the names.</summary>
@@ -184,12 +187,12 @@ public sealed class MasterDataSearchTests
 
         // "banana an": first occurrences are in the middle of a word, the last starts a word (rank improves).
         // "an banana": the first occurrence starts the name, later ones in the middle do not replace it.
-        CollectionAssert.AreEqual(new[] { "an banana", "banana an" }, index.Search("an").ToArray());
+        Assert.AreSequenceEqual(AnOrder, index.Search("an").ToArray());
 
         var names = new SearchIndex<string[]>(
             [["xan", "an"], ["an", "xan"], ["zzz", "qq"]], i => [], i => i, i => string.Concat(i));
 
-        Assert.AreEqual(2, names.Search("an").Count);
-        Assert.AreEqual(0, names.Search("   ").Count);
+        Assert.HasCount(2, names.Search("an"));
+        Assert.IsEmpty(names.Search("   "));
     }
 }

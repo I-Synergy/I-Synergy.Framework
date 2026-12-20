@@ -8,6 +8,11 @@ namespace ISynergy.Framework.MasterData;
 [TestClass]
 public sealed class MasterDataCollectionTests
 {
+    /// <summary>Gets or sets the context of the running test.</summary>
+    public TestContext TestContext { get; set; } = null!;
+
+    private static readonly string[] MrOnly = ["mr"];
+
     private sealed record Title(string Code, string Name);
 
     private sealed record Vat(Guid Id, string Code, int Percentage);
@@ -84,11 +89,11 @@ public sealed class MasterDataCollectionTests
         var time = new ManualTimeProvider(Start);
         var collection = Titles(new ScriptedProvider<Title>(Returns(Mr, Mrs)), time: time);
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
 
         Assert.IsTrue(collection.IsLoaded);
         Assert.AreEqual(Start, collection.LoadedAt);
-        Assert.AreEqual(2, collection.All.Count);
+        Assert.HasCount(2, collection.All);
         Assert.IsTrue(collection.TryGetByKey("MR", out var found));
         Assert.AreSame(Mr, found);
         Assert.IsFalse(collection.TryGetByKey("dr", out var missing));
@@ -105,7 +110,7 @@ public sealed class MasterDataCollectionTests
         var collection = new MasterDataCollection<Vat, Guid>(
             new ScriptedProvider<Vat>(Returns(vat)), v => v.Id, null, null, TimeProvider.System);
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
 
         Assert.IsTrue(collection.TryGetByKey(id, out var found));
         Assert.AreEqual(21, found.Percentage);
@@ -117,11 +122,11 @@ public sealed class MasterDataCollectionTests
     {
         var collection = Titles(new ScriptedProvider<Title>(Returns(Mr), Returns(Mrs)));
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         var first = collection.All;
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
 
-        Assert.AreEqual(1, first.Count);
+        Assert.HasCount(1, first);
         Assert.AreEqual("mr", first[0].Code, "a snapshot that was handed out does not change");
         Assert.AreEqual("mrs", collection.All.Single().Code);
         Assert.IsFalse(collection.IsValidKey("mr"));
@@ -133,10 +138,10 @@ public sealed class MasterDataCollectionTests
         var noList = Titles(new ScriptedProvider<Title>(_ => Task.FromResult<IReadOnlyList<Title>?>(null)));
         var duplicates = Titles(new ScriptedProvider<Title>(Returns(Mr, new Title("MR", "Again"))));
 
-        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => noList.LoadAsync());
-        var error = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => duplicates.LoadAsync());
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => noList.LoadAsync(TestContext.CancellationToken));
+        var error = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => duplicates.LoadAsync(TestContext.CancellationToken));
 
-        StringAssert.Contains(error.Message, "MR");
+        Assert.Contains("MR", error.Message);
         Assert.IsFalse(noList.IsLoaded);
         Assert.IsFalse(duplicates.IsLoaded);
     }
@@ -146,13 +151,13 @@ public sealed class MasterDataCollectionTests
     {
         var collection = Titles(new ScriptedProvider<Title>(Returns(Mr), _ => throw new IOException("down"), Returns(Mrs)));
 
-        await collection.LoadAsync();
-        await Assert.ThrowsExactlyAsync<IOException>(() => collection.LoadAsync());
+        await collection.LoadAsync(TestContext.CancellationToken);
+        await Assert.ThrowsExactlyAsync<IOException>(() => collection.LoadAsync(TestContext.CancellationToken));
 
         Assert.IsTrue(collection.IsLoaded);
         Assert.AreEqual("mr", collection.All.Single().Code);
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         Assert.AreEqual("mrs", collection.All.Single().Code, "the next load works again");
     }
 
@@ -161,13 +166,13 @@ public sealed class MasterDataCollectionTests
     {
         var collection = Titles(new ScriptedProvider<Title>(Returns(Mr)));
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         collection.Clear();
 
         Assert.IsFalse(collection.IsLoaded);
         Assert.ThrowsExactly<InvalidOperationException>(() => collection.All);
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         Assert.IsTrue(collection.IsLoaded);
     }
 
@@ -177,13 +182,13 @@ public sealed class MasterDataCollectionTests
         var time = new ManualTimeProvider(Start);
         var collection = Titles(new ScriptedProvider<Title>(Returns(Mr)), TimeSpan.FromMinutes(10), time: time);
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         time.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromTicks(1));
         Assert.IsFalse(collection.IsExpired);
 
         time.Advance(TimeSpan.FromTicks(1));
         Assert.IsTrue(collection.IsExpired);
-        Assert.AreEqual(1, collection.All.Count, "an expired snapshot is still served");
+        Assert.HasCount(1, collection.All, "an expired snapshot is still served");
     }
 
     [TestMethod]
@@ -192,7 +197,7 @@ public sealed class MasterDataCollectionTests
         var time = new ManualTimeProvider(Start);
         var collection = Titles(new ScriptedProvider<Title>(Returns(Mr)), time: time);
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         time.Advance(TimeSpan.FromDays(3650));
 
         Assert.IsFalse(collection.IsExpired);
@@ -205,14 +210,14 @@ public sealed class MasterDataCollectionTests
         var provider = new ScriptedProvider<Title>(Returns(Mr));
         var collection = Titles(provider, TimeSpan.FromMinutes(10), time: time);
 
-        await collection.EnsureLoadedAsync();
+        await collection.EnsureLoadedAsync(TestContext.CancellationToken);
         Assert.AreEqual(1, provider.Calls, "not loaded: loads");
 
-        await collection.EnsureLoadedAsync();
+        await collection.EnsureLoadedAsync(TestContext.CancellationToken);
         Assert.AreEqual(1, provider.Calls, "fresh: does nothing");
 
         time.Advance(TimeSpan.FromMinutes(11));
-        await collection.EnsureLoadedAsync();
+        await collection.EnsureLoadedAsync(TestContext.CancellationToken);
         Assert.AreEqual(2, provider.Calls, "expired: loads");
         Assert.IsFalse(collection.IsExpired);
     }
@@ -224,12 +229,12 @@ public sealed class MasterDataCollectionTests
         var provider = new ScriptedProvider<Title>(_ => release.Task);
         var collection = Titles(provider);
 
-        var loads = Enumerable.Range(0, 5).Select(_ => collection.LoadAsync()).ToArray();
+        var loads = Enumerable.Range(0, 5).Select(_ => collection.LoadAsync(TestContext.CancellationToken)).ToArray();
         release.SetResult([Mr]);
         await Task.WhenAll(loads);
 
         Assert.AreEqual(1, provider.Calls);
-        Assert.AreEqual(1, collection.All.Count);
+        Assert.HasCount(1, collection.All);
     }
 
     [TestMethod]
@@ -239,8 +244,8 @@ public sealed class MasterDataCollectionTests
         var provider = new ScriptedProvider<Title>(_ => release.Task, Returns(Mr));
         var collection = Titles(provider);
 
-        var first = collection.LoadAsync();
-        var second = collection.LoadAsync();
+        var first = collection.LoadAsync(TestContext.CancellationToken);
+        var second = collection.LoadAsync(TestContext.CancellationToken);
         release.SetException(new IOException("down"));
 
         await Assert.ThrowsExactlyAsync<IOException>(() => first);
@@ -260,7 +265,7 @@ public sealed class MasterDataCollectionTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => collection.LoadAsync(cancelled.Token));
         Assert.IsFalse(collection.IsLoaded);
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         Assert.IsTrue(collection.IsLoaded);
     }
 
@@ -271,14 +276,14 @@ public sealed class MasterDataCollectionTests
         var searchable = new MasterDataCollection<Title, string>(provider, t => t.Code, null, t => t.Name.Length == 0 ? [] : [t.Name], TimeProvider.System);
         var plain = Titles(new ScriptedProvider<Title>(Returns(Mr)));
 
-        await searchable.LoadAsync();
-        await plain.LoadAsync();
+        await searchable.LoadAsync(TestContext.CancellationToken);
+        await plain.LoadAsync(TestContext.CancellationToken);
 
         Assert.IsTrue(searchable.IsSearchable);
         Assert.IsFalse(plain.IsSearchable);
-        CollectionAssert.AreEqual(new[] { "mr" }, searchable.Search("MISTER").Select(t => t.Code).ToArray());
-        Assert.AreEqual(2, searchable.Search("mis").Count);
-        Assert.AreEqual(0, searchable.Search(" ").Count);
+        Assert.AreSequenceEqual(MrOnly, searchable.Search("MISTER").Select(t => t.Code).ToArray());
+        Assert.HasCount(2, searchable.Search("mis"));
+        Assert.IsEmpty(searchable.Search(" "));
         Assert.ThrowsExactly<NotSupportedException>(() => plain.Search("mister"));
     }
 
@@ -288,11 +293,11 @@ public sealed class MasterDataCollectionTests
         var nullItem = Titles(new ScriptedProvider<Title>(_ => Task.FromResult<IReadOnlyList<Title>?>([Mr, null!])));
         var nullKey = Titles(new ScriptedProvider<Title>(Returns(new Title(null!, "No code"))));
 
-        var itemError = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => nullItem.LoadAsync());
-        var keyError = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => nullKey.LoadAsync());
+        var itemError = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => nullItem.LoadAsync(TestContext.CancellationToken));
+        var keyError = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => nullKey.LoadAsync(TestContext.CancellationToken));
 
-        StringAssert.Contains(itemError.Message, "null item");
-        StringAssert.Contains(keyError.Message, "key");
+        Assert.Contains("null item", itemError.Message);
+        Assert.Contains("key", keyError.Message);
         Assert.IsFalse(nullItem.IsLoaded);
         Assert.IsFalse(nullKey.IsLoaded);
     }
@@ -311,7 +316,7 @@ public sealed class MasterDataCollectionTests
                 return [Mrs];
             }));
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         await Assert.ThrowsAsync<OperationCanceledException>(() => collection.LoadAsync(source.Token));
 
         Assert.AreEqual("mr", collection.All.Single().Code);
@@ -323,10 +328,10 @@ public sealed class MasterDataCollectionTests
         var list = new List<Title> { Mr };
         var collection = Titles(new ScriptedProvider<Title>(_ => Task.FromResult<IReadOnlyList<Title>?>(list)));
 
-        await collection.LoadAsync();
+        await collection.LoadAsync(TestContext.CancellationToken);
         list.Add(Mrs);
 
-        Assert.AreEqual(1, collection.All.Count);
+        Assert.HasCount(1, collection.All);
         Assert.IsFalse(collection.IsValidKey("mrs"));
     }
 
@@ -336,7 +341,7 @@ public sealed class MasterDataCollectionTests
         var release = new TaskCompletionSource<IReadOnlyList<Title>?>();
         var collection = Titles(new ScriptedProvider<Title>(_ => release.Task));
 
-        var load = collection.LoadAsync();
+        var load = collection.LoadAsync(TestContext.CancellationToken);
         collection.Clear();
         release.SetResult([Mr]);
         await load;

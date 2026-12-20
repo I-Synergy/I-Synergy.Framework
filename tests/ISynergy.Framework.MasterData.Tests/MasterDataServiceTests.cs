@@ -8,6 +8,9 @@ namespace ISynergy.Framework.MasterData;
 [TestClass]
 public sealed class MasterDataServiceTests
 {
+    /// <summary>Gets or sets the context of the running test.</summary>
+    public TestContext TestContext { get; set; } = null!;
+
     private sealed record Unit(string Code);
 
     private sealed record Vat(Guid Id, int Percentage);
@@ -57,8 +60,8 @@ public sealed class MasterDataServiceTests
         Assert.IsTrue(service.Cultures.IsValidCultureCode("nl-NL"));
         Assert.ThrowsExactly<InvalidOperationException>(() => service.GetCollection<Unit, string>());
 
-        await service.LoadAsync();
-        await service.EnsureLoadedAsync();
+        await service.LoadAsync(TestContext.CancellationToken);
+        await service.EnsureLoadedAsync(TestContext.CancellationToken);
         service.Clear();
     }
 
@@ -89,7 +92,7 @@ public sealed class MasterDataServiceTests
     {
         var (service, units, vats) = Create();
 
-        await service.LoadAsync();
+        await service.LoadAsync(TestContext.CancellationToken);
 
         Assert.IsTrue(service.GetCollection<Unit, string>().IsLoaded);
         Assert.IsTrue(service.GetCollection<Vat, Guid>().TryGetByKey(HighId, out var vat));
@@ -108,8 +111,8 @@ public sealed class MasterDataServiceTests
     {
         var (service, units, vats) = Create();
 
-        await service.GetCollection<Unit, string>().LoadAsync();
-        await service.EnsureLoadedAsync();
+        await service.GetCollection<Unit, string>().LoadAsync(TestContext.CancellationToken);
+        await service.EnsureLoadedAsync(TestContext.CancellationToken);
 
         Assert.AreEqual(1, units.Calls, "already loaded");
         Assert.AreEqual(1, vats.Calls, "was missing");
@@ -120,7 +123,7 @@ public sealed class MasterDataServiceTests
     {
         var (service, _, _) = Create(failVat: true);
 
-        await Assert.ThrowsExactlyAsync<IOException>(() => service.LoadAsync());
+        await Assert.ThrowsExactlyAsync<IOException>(() => service.LoadAsync(TestContext.CancellationToken));
 
         Assert.IsTrue(service.GetCollection<Unit, string>().IsLoaded);
         Assert.IsFalse(service.GetCollection<Vat, Guid>().IsLoaded);
