@@ -93,7 +93,7 @@
                 <Picker
                     Title="{m:LocalizedStrings Key=Country}"
                     IsEnabled="{Binding ArePickersAvailable}"
-                    ItemDisplayBinding="{Binding NameEnglish, x:DataType=masterdata:Country}"
+                    ItemDisplayBinding="{Binding Name, x:DataType=masterdata:Country}"
                     ItemsSource="{Binding Countries}"
                     SelectedItem="{Binding SelectedCountry}" />
                 <Picker

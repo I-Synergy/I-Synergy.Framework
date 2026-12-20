@@ -1,5 +1,3 @@
-using ISynergy.Framework.MasterData.Enumerations;
-
 namespace ISynergy.Framework.MasterData.Models;
 
 /// <summary>
@@ -17,10 +15,7 @@ public sealed record Country
     public required int IsoNumeric { get; init; }
 
     /// <summary>Gets the English name of the country.</summary>
-    public required string NameEnglish { get; init; }
-
-    /// <summary>Gets the Dutch name of the country.</summary>
-    public required string NameDutch { get; init; }
+    public required string Name { get; init; }
 
     /// <summary>Gets the English demonym of the inhabitants, or <c>-</c> where there are none.</summary>
     public required string Nationality { get; init; }
@@ -45,15 +40,4 @@ public sealed record Country
 
     /// <summary>Gets the code of the continent, see <see cref="Continent.Code"/>.</summary>
     public required string ContinentCode { get; init; }
-
-    /// <summary>Gets the name of the country in a language.</summary>
-    /// <param name="language">The language.</param>
-    /// <returns><see cref="NameEnglish"/> or <see cref="NameDutch"/>.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="language"/> is not a defined value.</exception>
-    public string GetName(DisplayLanguages language) => language switch
-    {
-        DisplayLanguages.English => NameEnglish,
-        DisplayLanguages.Dutch => NameDutch,
-        _ => throw new ArgumentOutOfRangeException(nameof(language), language, null),
-    };
 }

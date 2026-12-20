@@ -97,8 +97,7 @@ public sealed partial class MasterDataIntegrityTests
             ("Iso2", Countries.Select(c => (object)c.Iso2)),
             ("Iso3", Countries.Select(c => (object)c.Iso3)),
             ("IsoNumeric", Countries.Select(c => (object)c.IsoNumeric)),
-            ("NameDutch", Countries.Select(c => (object)c.NameDutch)),
-            ("NameEnglish", Countries.Select(c => (object)c.NameEnglish)),
+            ("Name", Countries.Select(c => (object)c.Name)),
         })
         {
             var duplicates = values.GroupBy(v => v).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
@@ -169,7 +168,7 @@ public sealed partial class MasterDataIntegrityTests
         {
             foreach (var (field, value) in new[]
             {
-                ("NameDutch", country.NameDutch), ("NameEnglish", country.NameEnglish), ("Capital", country.Capital),
+                ("Name", country.Name), ("Capital", country.Capital),
                 ("Nationality", country.Nationality),
             })
             {
@@ -187,22 +186,19 @@ public sealed partial class MasterDataIntegrityTests
     /// country now.
     /// </summary>
     [TestMethod]
-    [DataRow("CH", "Zwitserland", "Switzerland")]
-    [DataRow("MT", "Malta", "Malta")]
-    [DataRow("NO", "Noorwegen", "Norway")]
-    [DataRow("AE", "Verenigde Arabische Emiraten", "United Arab Emirates")]
-    [DataRow("MK", "Noord-Macedonië", "North Macedonia")]
-    [DataRow("SZ", "Eswatini", "Eswatini")]
-    [DataRow("GI", "Gibraltar", "Gibraltar")]
-    [DataRow("CI", "Ivoorkust", "Côte d'Ivoire")]
-    [DataRow("GB", "Verenigd Koninkrijk", "United Kingdom")]
-    [DataRow("CN", "China (Volksrepubliek)", "China")]
-    public void CountryNames_AreTheCountrysOwn(string iso2, string dutch, string english)
+    [DataRow("CH", "Switzerland")]
+    [DataRow("MT", "Malta")]
+    [DataRow("NO", "Norway")]
+    [DataRow("AE", "United Arab Emirates")]
+    [DataRow("MK", "North Macedonia")]
+    [DataRow("SZ", "Eswatini")]
+    [DataRow("GI", "Gibraltar")]
+    [DataRow("CI", "Côte d'Ivoire")]
+    [DataRow("GB", "United Kingdom")]
+    [DataRow("CN", "China")]
+    public void CountryNames_AreTheCountrysOwn(string iso2, string name)
     {
-        var country = Country(iso2);
-
-        Assert.AreEqual(dutch, country.NameDutch);
-        Assert.AreEqual(english, country.NameEnglish);
+        Assert.AreEqual(name, Country(iso2).Name);
     }
 
     /// <summary>The United Kingdom's domain is <c>.uk</c> and every other country's is its alpha-2 code.</summary>
