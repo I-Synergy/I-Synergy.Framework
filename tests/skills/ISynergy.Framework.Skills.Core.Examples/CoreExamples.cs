@@ -11,6 +11,8 @@ using ISynergy.Framework.Globalization.Formatters;
 using ISynergy.Framework.Globalization.Services;
 using ISynergy.Framework.IO.Analyzers;
 using ISynergy.Framework.IO.Models;
+using ISynergy.Framework.MasterData.Abstractions.Services;
+using ISynergy.Framework.MasterData.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
@@ -148,7 +150,51 @@ internal static class CoreExamples
         return new CurrencyFormatter(CultureInfo.GetCultureInfo("nl-NL")).FormatValue(amount);
 #endregion
     }
+
+    public static void RegisterMasterData(IServiceCollection services)
+    {
+#region core.masterdata-register
+        services.AddMasterData(builder => builder
+            .AddCollection<VatCode, Guid, VatCodeProvider>(vat => vat.Id, expiry: TimeSpan.FromHours(1), searchTexts: vat => [vat.Name]));
+#endregion
+    }
+
+    public static async Task<int?> VatPercentageAsync(IMasterDataService masterData, Guid vatCodeId, CancellationToken cancellationToken)
+    {
+#region core.masterdata-read
+        await masterData.EnsureLoadedAsync(cancellationToken);
+
+        return masterData.GetCollection<VatCode, Guid>().TryGetByKey(vatCodeId, out var vat) ? vat.Percentage : null;
+#endregion
+    }
+
+    public static bool AcceptAddress(ICountryLookupService countries, string? countryCode, string? postalCode)
+    {
+#region core.masterdata
+        if (!countries.TryGetByIso2(countryCode, out var country))
+        {
+            return false;
+        }
+
+        return country.CurrencyCode.Length == 3 && countries.IsValidPostalCode(country.Iso2, postalCode);
+#endregion
+    }
 }
+
+public interface IVatCodeStore
+{
+    Task<IReadOnlyList<VatCode>> GetAllAsync(CancellationToken cancellationToken);
+}
+
+#region core.masterdata-provider
+public sealed record VatCode(Guid Id, string Name, int Percentage);
+
+public sealed class VatCodeProvider(IVatCodeStore store) : IMasterDataProvider<VatCode>
+{
+    public Task<IReadOnlyList<VatCode>> LoadAsync(CancellationToken cancellationToken = default) =>
+        store.GetAllAsync(cancellationToken);
+}
+#endregion
 
 public sealed class ExportOptions
 {

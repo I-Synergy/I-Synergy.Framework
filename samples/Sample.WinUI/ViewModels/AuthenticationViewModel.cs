@@ -2,6 +2,10 @@ using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Constants;
 using ISynergy.Framework.Core.Models;
+using ISynergy.Framework.MasterData.Abstractions.Services;
+using ISynergy.Framework.MasterData.Enumerations;
+using ISynergy.Framework.MasterData.Models;
+using ISynergy.Framework.MasterData.Services;
 using ISynergy.Framework.Core.Models.Accounts;
 using ISynergy.Framework.Core.Utilities;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
@@ -337,7 +341,7 @@ public partial class AuthenticationViewModel : ViewModel
         {
             if (Registration_Country is not null)
             {
-                TimeZones = Registration_Country.ISO2Code!.ToTimeZoneIds();
+                TimeZones = Registration_Country.Iso2.ToTimeZoneIds();
 
                 if (TimeZones.Count == 1)
                     Registration_TimeZone = TimeZones[0];

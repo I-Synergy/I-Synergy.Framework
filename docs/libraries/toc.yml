@@ -780,12 +780,6 @@ items:
         href: ISynergy.Framework.Core/Models/Accounts/User.md
     - name: ApiException.cs
       href: ISynergy.Framework.Core/Models/ApiException.md
-    - name: Country.cs
-      href: ISynergy.Framework.Core/Models/Country.md
-    - name: Culture.cs
-      href: ISynergy.Framework.Core/Models/Culture.md
-    - name: Currency.cs
-      href: ISynergy.Framework.Core/Models/Currency.md
     - name: ErrorDetail Class
       href: ISynergy.Framework.Core/Models/ErrorDetail.md
     - name: FileType.cs

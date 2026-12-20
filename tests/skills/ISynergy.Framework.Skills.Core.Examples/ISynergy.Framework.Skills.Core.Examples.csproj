@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\..\src\ISynergy.Framework.Core\ISynergy.Framework.Core.csproj" />
     <ProjectReference Include="..\..\..\src\ISynergy.Framework.IO\ISynergy.Framework.IO.csproj" />
     <ProjectReference Include="..\..\..\src\ISynergy.Framework.Globalization\ISynergy.Framework.Globalization.csproj" />
+    <ProjectReference Include="..\..\..\src\ISynergy.Framework.MasterData\ISynergy.Framework.MasterData.csproj" />
   </ItemGroup>
 
 </Project>

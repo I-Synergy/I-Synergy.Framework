@@ -1,6 +1,6 @@
 ---
 name: isynergy-framework-core
-description: "I-Synergy Framework: Use when a project uses the general-purpose ISynergy.Framework.Core, ISynergy.Framework.IO or ISynergy.Framework.Globalization packages. Typical requests - Result and IResult responses, Argument checks, ObservableClass models, configuration binding without reflection (ConfigureFromSection, GetParsable), JSON defaults (DefaultJsonSerializers, Clone), enum descriptions (EnumTypeRegistry, GetDescription), paging (ToPage, CountPages), query string and URL helpers, GenerateSecret, network probes, file type detection (FileTypeAnalyzer), drive and file watchers, LocalizedStrings, LanguageService, ApplyCulture, date helpers, currency formatting. Key type names - Result, Result<T>, Argument, ObservableClass, DefaultJsonSerializers, FileTypeAnalyzer, LanguageService, LocalizedStrings, CultureInfoExtensions."
+description: "I-Synergy Framework: Use when a project uses the general-purpose ISynergy.Framework.Core, ISynergy.Framework.IO or ISynergy.Framework.Globalization packages, or the ISynergy.Framework.MasterData country, currency, continent and culture lists. Typical requests - Result and IResult responses, Argument checks, ObservableClass models, configuration binding without reflection (ConfigureFromSection, GetParsable), JSON defaults (DefaultJsonSerializers, Clone), enum descriptions (EnumTypeRegistry, GetDescription), paging (ToPage, CountPages), query string and URL helpers, GenerateSecret, network probes, file type detection (FileTypeAnalyzer), drive and file watchers, LocalizedStrings, LanguageService, ApplyCulture, date helpers, currency formatting. Key type names - Result, Result<T>, Argument, ObservableClass, DefaultJsonSerializers, FileTypeAnalyzer, LanguageService, LocalizedStrings, CultureInfoExtensions."
 ---
 
 # Core, IO and Globalization
@@ -9,9 +9,10 @@ description: "I-Synergy Framework: Use when a project uses the general-purpose I
 
 - `ISynergy.Framework.Core`: shared types and extensions. It registers no services; its only registration helper is `ConfigureFromSection` on `IServiceCollection`.
 - `ISynergy.Framework.IO`: file type detection, file system watchers, drive helpers. It registers nothing.
+- `ISynergy.Framework.MasterData`: countries, currencies, continents and cultures as a fixed list in code, keyed by ISO code. No dependency on Core. `AddMasterData()` registers the lookup services; `MasterDataService.Default` is the static route.
 - `ISynergy.Framework.Globalization`: `LanguageService`, `LocalizedStrings`, culture and date helpers, formatters. It registers nothing; the services are created directly, with `Default` singletons.
 
-Each package targets net10.0 and net11.0; IO and Globalization reference Core.
+Each package targets net10.0 and net11.0; IO and Globalization reference Core. MasterData references nothing of ours.
 
 ## Version
 
@@ -196,6 +197,58 @@ return LocalizedStrings.Default["PleaseWait"];
 - `ApplyCulture` clones the culture, sets `DefaultThreadCurrentCulture` and `DefaultThreadCurrentUICulture`, sets `CurrentCulture` and `CurrentUICulture` on the calling thread, and refreshes `LocalizedStrings`. Call it on the UI thread for a runtime language change; other existing threads keep their culture. `ApplyCulture(messenger)` also sends a `LanguageChangedMessage` (carrying the new `CultureInfo`) after the strings are refreshed; view models subscribe to it to reload language-dependent data.
 - `LanguageService.Default` is the process singleton. Its `GetString(key)` returns `"[key]"` for a missing key, never `null`. `AddResourceManager(type)` adds resources; the most recently added set is searched first.
 - Creating a `LanguageService` sets `LanguageServiceProvider.Default`, the ambient provider that Core uses. Create it once, before services that read the provider are constructed.
+
+### Master data: countries, currencies, continents, cultures
+
+<!-- example: core.masterdata -->
+```csharp
+if (!countries.TryGetByIso2(countryCode, out var country))
+{
+    return false;
+}
+
+return country.CurrencyCode.Length == 3 && countries.IsValidPostalCode(country.Iso2, postalCode);
+```
+
+- Refer to a country, currency or culture by its ISO code (`NL`, `EUR`, `nl-NL`), never by a number from a database. Use `IsValidCountryCode`, `IsValidCurrencyCode` and `IsValidCultureCode` on write paths in place of a foreign key.
+- Lookups ignore case, do not trim, and return `false` or an empty list for unknown input; they never throw. `IsValidPostalCode` uses the country's pattern with a match timeout and refuses control characters.
+- Take `ICountryLookupService` (or `IMasterDataService`) from DI; `MasterDataService.Default` is the same data for code without DI. `AddMasterData()` keeps a registration that already exists, so an application can register its own service first.
+- `Search(text)` on the country, currency and culture lookup services is for pickers: it ignores case and accents, ranks a code first, then a whole name, a prefix, a word start and a substring, and returns nothing for blank text. `AllOrderedBy(DisplayLanguages)` sorts countries by their English or Dutch name. Other filters are LINQ over `All`; code lookups are already hashed.
+- The records carry no exchange rate, no time zone and no database id. Kosovo (`XK`) is not included, because it is not an ISO country. The database-shaped `Country`, `Culture` and `Currency` models of Core are removed; bind a view model to the records of this package.
+
+### Master data: dynamic collections (VAT codes, units, titles)
+
+Data that an application maintains itself is loaded through a provider and read through the same service as the fixed lists.
+
+<!-- example: core.masterdata-provider -->
+```csharp
+public sealed record VatCode(Guid Id, string Name, int Percentage);
+
+public sealed class VatCodeProvider(IVatCodeStore store) : IMasterDataProvider<VatCode>
+{
+    public Task<IReadOnlyList<VatCode>> LoadAsync(CancellationToken cancellationToken = default) =>
+        store.GetAllAsync(cancellationToken);
+}
+```
+
+<!-- example: core.masterdata-register -->
+```csharp
+services.AddMasterData(builder => builder
+    .AddCollection<VatCode, Guid, VatCodeProvider>(vat => vat.Id, expiry: TimeSpan.FromHours(1), searchTexts: vat => [vat.Name]));
+```
+
+<!-- example: core.masterdata-read -->
+```csharp
+await masterData.EnsureLoadedAsync(cancellationToken);
+
+return masterData.GetCollection<VatCode, Guid>().TryGetByKey(vatCodeId, out var vat) ? vat.Percentage : null;
+```
+
+- The service is a singleton and shared by everyone: there is no tenant isolation. A provider that needs a scoped dependency (an Entity Framework context) takes an `IServiceScopeFactory` and creates a scope for each load; the library never reads a store itself.
+- Load before reading: `LoadAsync()` loads every collection, `EnsureLoadedAsync()` only what is missing or expired, `Clear()` discards them. Reading a collection that is not loaded throws `InvalidOperationException`, so "not loaded" never looks like "no items".
+- Reads never block and never reload. An expired snapshot (`IsExpired`) is still served until the application calls `EnsureLoadedAsync` or `LoadAsync`; there are no timers in the library.
+- A failed load keeps the previous snapshot and rethrows; a provider that returns a null item, a null key or two items with the same key fails the load. A `string` key ignores case. `Search` needs `searchTexts` at registration (`IsSearchable`).
+- The fixed ISO lists cannot be overridden, extended or hidden. A second `AddCollection` for the same item and key type keeps the first.
 
 ### Dates and formatting
 

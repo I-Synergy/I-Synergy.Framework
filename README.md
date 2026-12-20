@@ -132,6 +132,7 @@ All UI packages share a common accent color palette (`ThemeColors.Colors`) — 4
 | **I-Synergy.Framework.Geography** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Geography?label=) |
 | **I-Synergy.Framework.Globalization** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Globalization?label=) |
 | **I-Synergy.Framework.IO** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.IO?label=) |
+| **I-Synergy.Framework.MasterData** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.MasterData?label=) |
 | **I-Synergy.Framework.Mathematics** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Mathematics?label=) |
 | **I-Synergy.Framework.Physics** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Physics?label=) |
 | **I-Synergy.Framework.Printer.Label** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Printer.Label?label=) |
