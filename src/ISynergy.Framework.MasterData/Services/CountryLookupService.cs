@@ -3,7 +3,6 @@ using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using ISynergy.Framework.MasterData.Abstractions.Services;
-using ISynergy.Framework.MasterData.Enumerations;
 using ISynergy.Framework.MasterData.Models;
 
 namespace ISynergy.Framework.MasterData.Services;
@@ -24,8 +23,7 @@ internal sealed class CountryLookupService : ICountryLookupService
     private readonly FrozenDictionary<string, Country[]> _byCurrency;
     private readonly FrozenDictionary<string, Country[]> _byContinent;
 
-    private readonly Country[] _orderedEnglish;
-    private readonly Country[] _orderedDutch;
+    private readonly Country[] _orderedByName;
     private readonly SearchIndex<Country> _search;
 
     // Compiled on first use per country: most applications validate the postal codes of a handful of countries.
@@ -39,13 +37,12 @@ internal sealed class CountryLookupService : ICountryLookupService
     internal CountryLookupService(Country[] countries, TimeSpan matchTimeout)
     {
         _matchTimeout = matchTimeout;
-        _orderedEnglish = [.. countries.OrderBy(c => SearchText.Fold(c.NameEnglish), StringComparer.Ordinal)];
-        _orderedDutch = [.. countries.OrderBy(c => SearchText.Fold(c.NameDutch), StringComparer.Ordinal)];
+        _orderedByName = [.. countries.OrderBy(c => SearchText.Fold(c.Name), StringComparer.Ordinal)];
         _search = new SearchIndex<Country>(
             countries,
             c => [c.Iso2, c.Iso3, c.IsoNumeric.ToString(System.Globalization.CultureInfo.InvariantCulture), c.IsoNumeric.ToString("D3", System.Globalization.CultureInfo.InvariantCulture)],
-            c => [c.NameEnglish, c.NameDutch, c.Capital == "-" ? string.Empty : c.Capital],
-            c => c.NameEnglish);
+            c => [c.Name, c.Capital == "-" ? string.Empty : c.Capital],
+            c => c.Name);
         All = Array.AsReadOnly(countries);
         _byIso2 = countries.ToFrozenDictionary(c => c.Iso2, StringComparer.OrdinalIgnoreCase);
         _byIso3 = countries.ToFrozenDictionary(c => c.Iso3, StringComparer.OrdinalIgnoreCase);
@@ -77,12 +74,7 @@ internal sealed class CountryLookupService : ICountryLookupService
     public IReadOnlyList<Country> ForContinent(string? continentCode) =>
         continentCode is not null && _byContinent.TryGetValue(continentCode, out var countries) ? countries : [];
 
-    public IReadOnlyList<Country> AllOrderedBy(DisplayLanguages language) => language switch
-    {
-        DisplayLanguages.English => Array.AsReadOnly(_orderedEnglish),
-        DisplayLanguages.Dutch => Array.AsReadOnly(_orderedDutch),
-        _ => throw new ArgumentOutOfRangeException(nameof(language), language, null),
-    };
+    public IReadOnlyList<Country> AllOrderedByName() => Array.AsReadOnly(_orderedByName);
 
     public IReadOnlyList<Country> Search(string? text) => _search.Search(text);
 

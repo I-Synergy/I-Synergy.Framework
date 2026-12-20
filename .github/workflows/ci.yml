@@ -665,7 +665,7 @@ jobs:
   # from the PR head. Fork PRs never run it. Unlike `release` it has no contents:write, no
   # RELEASE_TOKEN, no checkout, no tag and no GitHub release.
   preview:
-    name: Publish preview packages (needs approval)
+    name: Publish preview packages
     needs: build
     concurrency:
       group: ci-preview-${{ github.ref }}

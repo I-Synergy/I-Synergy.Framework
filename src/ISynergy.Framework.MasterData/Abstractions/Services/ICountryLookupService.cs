@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using ISynergy.Framework.MasterData.Enumerations;
 using ISynergy.Framework.MasterData.Models;
 
 namespace ISynergy.Framework.MasterData.Abstractions.Services;
@@ -57,15 +56,13 @@ public interface ICountryLookupService
     /// </returns>
     bool IsValidPostalCode(string? iso2, string? postalCode);
 
-    /// <summary>Gets every country, ordered by its name in a language. Accents and case are ignored in the order.</summary>
-    /// <param name="language">The language of the names to order by.</param>
+    /// <summary>Gets every country, ordered by its name. Accents and case are ignored in the order.</summary>
     /// <returns>The countries, for example to fill a picker.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="language"/> is not a defined value.</exception>
-    IReadOnlyList<Country> AllOrderedBy(DisplayLanguages language);
+    IReadOnlyList<Country> AllOrderedByName();
 
     /// <summary>
     /// Searches the countries by text. Case, accents and surrounding white space are ignored. It matches the ISO codes
-    /// (alpha-2, alpha-3, numeric), the English and Dutch names and the capital.
+    /// (alpha-2, alpha-3, numeric), the names and the capital.
     /// </summary>
     /// <param name="text">The text, for example <c>belg</c>, <c>curacao</c> or <c>528</c>.</param>
     /// <returns>

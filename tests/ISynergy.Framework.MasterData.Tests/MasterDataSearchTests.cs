@@ -1,5 +1,4 @@
 using ISynergy.Framework.MasterData.Abstractions.Services;
-using ISynergy.Framework.MasterData.Enumerations;
 using ISynergy.Framework.MasterData.Models;
 using ISynergy.Framework.MasterData.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -38,7 +37,7 @@ public sealed class MasterDataSearchTests
     [TestMethod]
     public void Fold_LeavesNoAccentedLetterInAnyName()
     {
-        var texts = Service.Countries.All.SelectMany(c => new[] { c.NameEnglish, c.NameDutch, c.Capital, c.Nationality })
+        var texts = Service.Countries.All.SelectMany(c => new[] { c.Name, c.Capital, c.Nationality })
             .Concat(Service.Currencies.All.Select(c => c.Name))
             .Concat(Service.Cultures.All.Select(c => c.Language));
 
@@ -62,12 +61,11 @@ public sealed class MasterDataSearchTests
         Assert.AreEqual(expectedFirst, Service.Countries.Search(text)[0].Iso2);
     }
 
-    /// <summary>A country is found by a part of its name in either language, without accents.</summary>
+    /// <summary>A country is found by a part of its name, without accents.</summary>
     [TestMethod]
     [DataRow("belg", "BE")]
     [DataRow("curacao", "CW")]
-    [DataRow("nederl", "NL")]
-    [DataRow("zwitser", "CH")]
+    [DataRow("nether", "NL")]
     [DataRow("switzer", "CH")]
     [DataRow("côte", "CI")]
     [DataRow("brussel", "BE")]
@@ -105,7 +103,7 @@ public sealed class MasterDataSearchTests
     public void Countries_Search_IgnoresThePlaceholderCapital()
     {
         var withoutCapital = Service.Countries.All
-            .Where(c => c.Capital == "-" && !c.NameEnglish.Contains('-') && !c.NameDutch.Contains('-'))
+            .Where(c => c.Capital == "-" && !c.Name.Contains('-'))
             .Select(c => c.Iso2)
             .ToArray();
         var found = Iso2(Service.Countries.Search("-"));
@@ -115,42 +113,20 @@ public sealed class MasterDataSearchTests
         Assert.IsEmpty(withoutCapital.Intersect(found));
     }
 
-    /// <summary>The picker order: by the name in the chosen language, ignoring accents.</summary>
+    /// <summary>The picker order: by name, ignoring accents.</summary>
     [TestMethod]
-    [DataRow(DisplayLanguages.English)]
-    [DataRow(DisplayLanguages.Dutch)]
-    public void Countries_AllOrderedBy_IsSortedByTheFoldedName(DisplayLanguages language)
+    public void Countries_AllOrderedByName_IsSortedByTheFoldedName()
     {
-        var ordered = Service.Countries.AllOrderedBy(language);
+        var ordered = Service.Countries.AllOrderedByName();
 
         Assert.HasCount(Service.Countries.All.Count, ordered);
         for (var i = 1; i < ordered.Count; i++)
         {
             Assert.IsLessThanOrEqualTo(
                 0,
-                string.CompareOrdinal(SearchText.Fold(ordered[i - 1].GetName(language)), SearchText.Fold(ordered[i].GetName(language))),
-                $"{ordered[i - 1].GetName(language)} before {ordered[i].GetName(language)}");
+                string.CompareOrdinal(SearchText.Fold(ordered[i - 1].Name), SearchText.Fold(ordered[i].Name)),
+                $"{ordered[i - 1].Name} before {ordered[i].Name}");
         }
-    }
-
-    /// <summary>The two orders differ, and an unknown language is refused.</summary>
-    [TestMethod]
-    public void Countries_AllOrderedBy_UsesTheLanguageAndRefusesUnknownOnes()
-    {
-        Assert.AreNotSequenceEqual(
-            Iso2(Service.Countries.AllOrderedBy(DisplayLanguages.English)),
-            Iso2(Service.Countries.AllOrderedBy(DisplayLanguages.Dutch)));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Service.Countries.AllOrderedBy((DisplayLanguages)99));
-    }
-
-    /// <summary>GetName returns the name in the language and refuses an unknown one.</summary>
-    [TestMethod]
-    public void Country_GetName_ReturnsTheNameInTheLanguage()
-    {
-        Assert.IsTrue(Service.Countries.TryGetByIso2("DE", out var germany));
-        Assert.AreEqual("Germany", germany.GetName(DisplayLanguages.English));
-        Assert.AreEqual("Duitsland", germany.GetName(DisplayLanguages.Dutch));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => germany.GetName((DisplayLanguages)99));
     }
 
     /// <summary>Currencies are found by code, name or symbol.</summary>

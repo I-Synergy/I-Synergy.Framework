@@ -4,7 +4,6 @@ using ISynergy.Framework.Core.Constants;
 using ISynergy.Framework.Core.Extensions;
 using ISynergy.Framework.Core.Models;
 using ISynergy.Framework.MasterData.Abstractions.Services;
-using ISynergy.Framework.MasterData.Enumerations;
 using ISynergy.Framework.MasterData.Models;
 using ISynergy.Framework.MasterData.Services;
 using ISynergy.Framework.Core.Models.Accounts;
@@ -222,7 +221,7 @@ public partial class SignUpViewModel : ViewModel
             ArePickersAvailable = true;
 
             var modules = new List<Module>();
-            var countries = MasterDataService.Default.Countries.AllOrderedBy(DisplayLanguages.English);
+            var countries = MasterDataService.Default.Countries.AllOrderedByName();
 
             Modules = modules.OrderBy(o => o.ModuleId).ToList();
 

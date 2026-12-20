@@ -30,6 +30,7 @@
 - 🌍 **Globalization** - Multi-language and localization support
 - 📄 **Document Processing** - PDF, Excel with Syncfusion support
 - 🧮 **Scientific Computing** - Financial, Geography, Physics, Mathematics libraries
+- 🗂️ **Master Data** - ISO countries, currencies, continents and cultures as immutable records in code (keyed by ISO code, with search and postal code validation), mergeable with your own dynamic collections such as VAT codes
 
 ---
 

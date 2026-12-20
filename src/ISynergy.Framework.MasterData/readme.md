@@ -52,13 +52,12 @@ enough that LINQ over `All` is also fine for any other filter (`All.Where(c => c
 
 `Search(text)` on the country, currency and culture services is for pickers and search boxes. It ignores case, accents
 (`curacao` finds Curaçao) and surrounding white space, and matches codes (for countries also the numeric code, `528` or
-`004`), names (countries in English and Dutch, plus the capital) and, for currencies, the symbol. The best match comes
+`004`), names (countries also by capital) and, for currencies, the symbol. The best match comes
 first: a code, then a whole name, then a name that starts with the text, then a word that starts with it, then a name
 that contains it; alphabetical within a rank. A blank text finds nothing; use `All` to show everything. The fold table
 does not depend on ICU, so it works the same in an invariant-globalization app and under Native AOT.
 
-`AllOrderedBy(DisplayLanguages.Dutch)` returns the countries sorted by their name in that language, accents ignored;
-`Country.GetName(language)` gives the name to show.
+`AllOrderedByName()` returns the countries sorted by name, accents ignored.
 
 `IsValidPostalCode(iso2, value)` matches the country's `PostalCodePattern` with a compiled regex that has a 100 ms match
 timeout (the patterns are ours, the value comes from a user). It is `false` for an unknown country, a blank, over-long or
