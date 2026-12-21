@@ -28,6 +28,7 @@
 
 ## Standing Decisions
 
+- All documentation, code, comments, commit messages and pull requests are written in English, also when the user writes Dutch (user decision, 2026-12-21).
 - Sonar and trim/AOT findings in the libraries are fixed, not suppressed; `.ai/completed/build-warnings.md` lists the exceptions from PR 194, mostly in samples. S107 is the only Sonar rule accepted repository-wide.
 - API breaks are the user's decision; each one needs a `[BREAKING]` entry with migration in `CHANGELOG.md`.
 - `AGENTS.md` is the only instruction file; there is no `CLAUDE.md` on purpose.
