@@ -98,7 +98,7 @@ Each option section is read by hand, not with `ConfigurationBinder`. A property 
 
 - `ApplicationFeatures:CheckForUpdatesInMicrosoftStore` (bool): MAUI and WinUI bind it. WPF and Blazor do not, so the property keeps its default there.
 - `ClientApplicationOptions:ClientId`, `:ClientSecret`, `:Endpoint`: bound on MAUI, WPF and Blazor. A value in a settings file shipped with a client-side head ships with the app; keep secrets out of it.
-- `UpdateOptions`: bound by WPF's `AddUpdatesIntegration`. `VersionEndpoint` and `DownloadEndpoint` must be absolute `https` URIs; any other scheme is rejected before a request is made. A download that returns a non-success status throws and nothing is launched. Optional `ExpectedSha256` (hex SHA-256 of the update file) rejects and deletes a mismatching download. A hash check is not a substitute for Authenticode signature verification.
+- `UpdateOptions`: bound by WPF's `AddUpdatesIntegration`. `VersionEndpoint` and `DownloadEndpoint` must be absolute `https` URIs; any other scheme is rejected before a request is made. A download that returns a non-success status throws and nothing is launched. An update is launched only when it passes `ExpectedSha256` (hex SHA-256 of the update file) or `ExpectedPublisher` (common name or full subject of the certificate that signed it, checked with the Windows Authenticode trust provider); when both are set both must pass, and a failing download is deleted. With neither configured the update is refused before download, unless `AllowUnverifiedUpdates` is `true`.
 
 ```json
 {

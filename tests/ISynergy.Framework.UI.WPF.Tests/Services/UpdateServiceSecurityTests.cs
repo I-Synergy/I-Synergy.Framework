@@ -145,6 +145,19 @@ public class UpdateServiceSecurityTests
     }
 
     [TestMethod]
+    public async Task GetUpdateAsync_NoVerificationConfigured_IsRejectedBeforeNetwork()
+    {
+        var ex = await GetUpdateFailureAsync(new UpdateOptions
+        {
+            Filename = "app.msi",
+            DownloadEndpoint = "https://example.invalid/app.msi"
+        });
+
+        Assert.IsInstanceOfType<InvalidOperationException>(ex);
+        Assert.Contains(nameof(UpdateOptions.ExpectedPublisher), ex.Message);
+    }
+
+    [TestMethod]
     public void ResolveUpdatePath_TraversalFilename_StaysInTempDirectory()
     {
         var method = ServiceType.GetMethod("ResolveUpdatePath", BindingFlags.Static | BindingFlags.NonPublic)!;
