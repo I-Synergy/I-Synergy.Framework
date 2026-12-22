@@ -31,4 +31,10 @@ public class TenantGuardRegistrationTests
         using var provider = services.BuildServiceProvider();
         Assert.AreEqual(TenantGuardModes.Strict, provider.GetRequiredService<IOptions<EventSourcingTenantGuardOptions>>().Value.Mode);
     }
+
+    [TestMethod]
+    public void EventSourcingTenantGuardOptions_Default_IsStrict()
+    {
+        Assert.AreEqual(TenantGuardModes.Strict, new EventSourcingTenantGuardOptions().Mode);
+    }
 }
