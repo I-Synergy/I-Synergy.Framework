@@ -53,8 +53,36 @@ using System.Diagnostics.CodeAnalysis;
 /// 
 public class MatReader : IDisposable
 {
+    private const long DefaultMaxDecompressedBytes = 268_435_456;
+
+    private static long maxDecompressedBytes = DefaultMaxDecompressedBytes;
+
     private BinaryReader reader;
     private Dictionary<string, MatNode> contents;
+
+    /// <summary>
+    ///   Gets or sets the largest number of bytes one reader decompresses from the compressed elements of a file.
+    /// </summary>
+    /// <value>
+    ///   The limit in bytes. The default is 256 MiB (268,435,456 bytes).
+    /// </value>
+    /// <exception cref="ArgumentOutOfRangeException">The value is less than or equal to zero.</exception>
+    /// <remarks>
+    ///   The limit is process-wide and is read when a reader is created. Raise it only for data from a trusted source.
+    /// </remarks>
+    public static long MaxDecompressedBytes
+    {
+        get => System.Threading.Volatile.Read(ref maxDecompressedBytes);
+        set
+        {
+            if (value <= 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The limit must be greater than zero.");
+
+            System.Threading.Volatile.Write(ref maxDecompressedBytes, value);
+        }
+    }
+
+    internal long RemainingDecompressedBytes { get; set; }
 
     /// <summary>
     ///   Gets the name of the variables contained in this file. Those
@@ -208,6 +236,7 @@ public class MatReader : IDisposable
     private void init(BinaryReader reader, bool autoTranspose, bool lazy)
     {
         Transpose = autoTranspose;
+        RemainingDecompressedBytes = MaxDecompressedBytes;
 
         this.reader = reader;
 
@@ -215,6 +244,9 @@ public class MatReader : IDisposable
         reader.ReadInt64(); // long subOffset
         short version = reader.ReadInt16();
         char[] endian = reader.ReadChars(2);
+
+        if (endian.Length != 2)
+            throw new InvalidDataException("Malformed MAT file: the header is incomplete.");
 
         int terminator = Array.IndexOf(title, '\0');
         if (terminator < 0)
@@ -236,6 +268,9 @@ public class MatReader : IDisposable
             MatDataTag elementTag;
             if (!reader.Read(out elementTag))
                 return;
+
+            if (elementTag.NumberOfBytes < 0)
+                throw new InvalidDataException($"Malformed MAT file: negative element length at position {offset}.");
 
             // Create a new node from the current position
             MatNode node = new MatNode(this, reader, offset, elementTag, lazy: lazy);

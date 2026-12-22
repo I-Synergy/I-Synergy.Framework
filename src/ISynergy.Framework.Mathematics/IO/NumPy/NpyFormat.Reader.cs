@@ -15,6 +15,10 @@ public static partial class NpyFormat
 {
     private const long DefaultMaxNonSeekableStreamBytes = 268_435_456;
 
+    // Bounds the arrays created for a shape that holds no data, such as (n, 0), and the rank of any shape.
+    private const long MaxEmptyShapeElements = 1_000_000;
+    private const int MaxRank = 32;
+
     private static long maxNonSeekableStreamBytes = DefaultMaxNonSeekableStreamBytes;
 
     /// <summary>
@@ -392,6 +396,10 @@ public static partial class NpyFormat
 
         shape = parseShape(readHeaderValue(header, "'shape': (", ')'));
 
+        // Only string dtypes can declare a width of zero; no element of that width holds data.
+        if (bytes <= 0)
+            throw new InvalidDataException($"Invalid NumPy element size {bytes} in dtype '{type}'.");
+
         ValidateShape(reader, shape, bytes);
     }
 
@@ -458,6 +466,9 @@ public static partial class NpyFormat
     /// </summary>
     private static void ValidateShape(BinaryReader reader, int[] shape, int elementSize)
     {
+        if (shape.Length > MaxRank)
+            throw new InvalidDataException($"The NumPy shape has more than {MaxRank} dimensions.");
+
         foreach (var dimension in shape)
         {
             if (dimension < 0)
@@ -470,9 +481,24 @@ public static partial class NpyFormat
         if (elementSize > nonSeekableLimit)
             throw new InvalidDataException($"The NumPy element size {elementSize} bytes exceeds the {nonSeekableLimit} byte limit.");
 
-        // An array with a zero-length dimension holds no elements and needs no data.
+        // An array with a zero-length dimension holds no elements and needs no data, so the data length does not
+        // bound the other dimensions. Jagged arrays still allocate one array per entry of the outer dimensions.
         if (shape.Contains(0))
+        {
+            long outer = 1;
+            foreach (var dimension in shape)
+            {
+                if (dimension == 0)
+                    continue;
+
+                outer *= dimension;
+                if (outer > MaxEmptyShapeElements)
+                    throw new InvalidDataException(
+                        $"The NumPy shape of an empty array has dimensions whose product exceeds {MaxEmptyShapeElements}.");
+            }
+
             return;
+        }
 
         var seekable = reader.BaseStream.CanSeek;
         var available = seekable
