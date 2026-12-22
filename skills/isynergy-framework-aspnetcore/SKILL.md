@@ -82,7 +82,7 @@ public sealed record ItemResponse(Guid Id, string Name);
 - `MapDefaultHealthEndpoints()` maps `/health` (all checks must pass) and `/alive` (only checks tagged `live`). Both answer 200 or 503 with `text/plain`. It uses the output cache and request timeout policy named `HealthChecks`, so call `AddDefaultHealthPolicies()` before `Build()` when the timeout middleware is used.
 - `ConfigureDefaultJsonSerialization(services)` configures only minimal API JSON, and it is reflection-based. Prefer the `JsonSerializerContext` overload; every serialized type must appear on the context.
 - `GlobalExceptionHandler` returns a 500 `ProblemDetails` for any unhandled exception, with the trace identifier and no exception message. A cancelled request (client gone) writes nothing and is logged at Debug.
-- `MapTelemetryHealthChecks(path)` (on `IApplicationBuilder`) writes each check's description and `Data` as JSON. Every `Data` value is written as its string form. The route is anonymous unless you add authorization, so do not put internal details in `Data` on an anonymous route.
+- `MapTelemetryHealthChecks(path)` (on `IApplicationBuilder`) writes the overall status and duration, and each check's name, status and duration, as JSON. `MapTelemetryHealthChecks(path, includeDetails: true)` also writes each check's description and `Data` (every value in its string form). The route is anonymous unless you add authorization, and descriptions can carry exception messages, so ask for details only on a protected route.
 
 ## Multi-tenancy
 

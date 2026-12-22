@@ -304,14 +304,15 @@ Example health check response:
   "Info": [
     {
       "Key": "database",
-      "Description": "Database connection is healthy",
       "Status": "Healthy",
-      "Duration": "00:00:00.0123456",
-      "Data": {}
+      "Duration": "00:00:00.0123456"
     }
   ]
 }
 ```
+
+Check descriptions and data are left out by default. `app.MapTelemetryHealthChecks("/healthz", includeDetails: true)`
+adds `Description` and `Data` to each entry; use it only on a route that untrusted callers cannot reach.
 
 ### Action Filters
 

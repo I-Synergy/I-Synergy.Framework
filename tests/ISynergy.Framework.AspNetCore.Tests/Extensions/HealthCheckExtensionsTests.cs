@@ -27,7 +27,7 @@ public class HealthCheckExtensionsTests
                         ["count"] = 5,
                         ["state"] = new CheckState("warm")
                     })));
-                webHost.Configure(app => app.MapTelemetryHealthChecks("/health"));
+                webHost.Configure(app => app.MapTelemetryHealthChecks("/health", includeDetails: true));
             })
             .Build();
         await host.StartAsync(TestContext.CancellationToken);
@@ -39,6 +39,32 @@ public class HealthCheckExtensionsTests
         var data = document.RootElement.GetProperty("Info")[0].GetProperty("Data");
         Assert.AreEqual("5", data.GetProperty("count").GetString());
         Assert.AreEqual("CheckState { Name = warm }", data.GetProperty("state").GetString());
+    }
+
+    [TestMethod]
+    public async Task MapTelemetryHealthChecks_ByDefault_ReportsOnlyNameStatusAndDuration()
+    {
+        using var host = new HostBuilder()
+            .ConfigureWebHost(webHost =>
+            {
+                webHost.UseTestServer();
+                webHost.ConfigureServices(services =>
+                    services.AddHealthChecks().AddCheck("custom", () => HealthCheckResult.Healthy("internal description", new Dictionary<string, object>
+                    {
+                        ["endpoint"] = "internal value"
+                    })));
+                webHost.Configure(app => app.MapTelemetryHealthChecks("/health"));
+            })
+            .Build();
+        await host.StartAsync(TestContext.CancellationToken);
+        using var client = host.GetTestClient();
+
+        var body = await client.GetStringAsync("/health", TestContext.CancellationToken);
+
+        using var document = JsonDocument.Parse(body);
+        var names = document.RootElement.GetProperty("Info")[0].EnumerateObject().Select(p => p.Name).ToArray();
+        CollectionAssert.AreEqual(new[] { "Key", "Status", "Duration" }, names);
+        Assert.DoesNotContain("internal", body);
     }
 
     private sealed record CheckState(string Name)
