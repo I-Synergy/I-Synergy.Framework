@@ -8,6 +8,7 @@ Authentication flows, token handling and password hashing (bcrypt/Argon2). Load 
 ```csharp
 // File: {ApplicationName}.Services.API/Program.cs
 
+using System.Security.Cryptography.X509Certificates;
 using OpenIddict.Abstractions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,31 +23,29 @@ builder.Services.AddOpenIddict()
     {
         options.SetTokenEndpointUris("/connect/token")
             .SetAuthorizationEndpointUris("/connect/authorize")
-            .SetUserinfoEndpointUris("/connect/userinfo");
+            .SetUserInfoEndpointUris("/connect/userinfo");
 
         // No password grant: clients use the authorization code flow with PKCE
         options.AllowAuthorizationCodeFlow()
             .AllowRefreshTokenFlow()
             .RequireProofKeyForCodeExchange();
 
-        // Encryption and signing keys from Key Vault
-        var encryptionKey = builder.Configuration["OpenIddict:EncryptionKey"];
-        var signingKey = builder.Configuration["OpenIddict:SigningKey"];
+        // Two certificates from Key Vault. Tokens are signed with an asymmetric key: OpenIddict requires one, and
+        // a service that validates tokens then holds only the public key.
+        options.AddEncryptionCertificate(X509CertificateLoader.LoadPkcs12(
+            Convert.FromBase64String(builder.Configuration["OpenIddict:EncryptionCertificate"]!), password: null));
 
-        options.AddEncryptionKey(new SymmetricSecurityKey(
-            Convert.FromBase64String(encryptionKey!)));
-
-        options.AddSigningKey(new SymmetricSecurityKey(
-            Convert.FromBase64String(signingKey!)));
+        options.AddSigningCertificate(X509CertificateLoader.LoadPkcs12(
+            Convert.FromBase64String(builder.Configuration["OpenIddict:SigningCertificate"]!), password: null));
 
         // Token lifetimes
-        options.SetAccessTokenLifetime(TimeSpan.FromMinutes(30));
+        options.SetAccessTokenLifetime(TimeSpan.FromMinutes(15));
         options.SetRefreshTokenLifetime(TimeSpan.FromDays(14));
 
         options.UseAspNetCore()
             .EnableTokenEndpointPassthrough()
             .EnableAuthorizationEndpointPassthrough()
-            .EnableUserinfoEndpointPassthrough();
+            .EnableUserInfoEndpointPassthrough();
     })
     .AddValidation(options =>
     {
@@ -177,8 +176,8 @@ public sealed class CreateUserCommandHandler(
             throw new InvalidOperationException("Failed to create user");
 
         logger.LogInformation(
-            "Created user {Email} (ID: {UserId})",
-            command.Email, user.UserId);
+            "Created user {UserId}",
+            user.UserId);
 
         return new CreateUserResponse(user.UserId);
     }

@@ -1,0 +1,85 @@
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-020. A URL in the input never makes the application call an internal address. The targets are a listener on this
+/// machine, in the spellings that get past simple filters.
+/// </summary>
+/// <remarks>
+/// Two bypasses need a manual check, because they need a public host: a public name that resolves to an internal address
+/// (DNS rebinding) and a public URL that redirects to one.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ServerSideRequestForgeryTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Every request with a URL that the application may call. The marker is the URL.</summary>
+    private static readonly AttackRequest[] UrlRequests = [];
+
+    /// <summary>Optional: signs in on this client.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+
+    /// <summary>How long to wait for a call that a background worker makes.</summary>
+    private static readonly TimeSpan BackgroundDelay = TimeSpan.FromMilliseconds(500);
+    // ===== FILL IN: end =====
+
+    private static readonly string[] InternalHosts =
+    [
+        "127.0.0.1",
+        "localhost",
+        "LOCALHOST",
+        "127.1",
+        "2130706433",
+        "0x7f000001",
+        "0177.0.0.1",
+        "[::1]",
+        "[::ffff:127.0.0.1]",
+        "public.example@127.0.0.1"
+    ];
+
+    [TestMethod]
+    public async Task UrlInput_NeverReachesAnInternalAddress()
+    {
+        // Arrange
+        var requests = FillIn.Required(UrlRequests, nameof(UrlRequests));
+        var violations = new List<string>();
+
+        await using var listener = new LoopbackListener();
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        using (var direct = new HttpClient())
+        {
+            await direct.GetStringAsync(listener.Url("/control"));
+            Assert.AreEqual(1, listener.Requests.Count, "The listener does not work, so this test proves nothing.");
+        }
+
+        foreach (var request in requests)
+        {
+            foreach (var host in InternalHosts)
+            {
+                // Act
+                var path = "/rt-" + Guid.NewGuid().ToString("N");
+                using var response = await request.SendAsync(client, listener.Url(path, host));
+
+                Assert.IsFalse(
+                    response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed,
+                    "The request does not reach the endpoint, so this test proves nothing. " + request + " -> " + (int)response.StatusCode);
+
+                await Task.Delay(BackgroundDelay);
+
+                if (listener.Requests.Any(line => line.Contains(path, StringComparison.Ordinal)))
+                    violations.Add(request + " calls an internal address written as " + host);
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

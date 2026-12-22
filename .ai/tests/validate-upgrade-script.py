@@ -680,7 +680,8 @@ def test_self_update_reloads_ownership_only_when_written() -> bool:
             else:
                 mod.input = lambda prompt="": answer
             args = types.SimpleNamespace(source=str(source), target=str(target), dry_run=dry_run,
-                                         non_interactive=non_interactive, skills_only=False, ref=None)
+                                         non_interactive=non_interactive, skills_only=False, ref=None,
+                                         allow_new_scripts=False)
             with contextlib.redirect_stdout(io.StringIO()):
                 mod._run_upgrade(args, source, target, str(source), None)
             return mod
@@ -762,14 +763,16 @@ def _write_json(path: Path, obj: dict) -> None:
     path.write_text(json.dumps(obj, indent=2), encoding="utf-8")
 
 
-def _run_quiet(mod, source: Path, target: Path, non_interactive: bool, answer=None, dry_run=False) -> str:
+def _run_quiet(mod, source: Path, target: Path, non_interactive: bool, answer=None, dry_run=False,
+               allow_new_scripts=False) -> str:
     """Run one upgrade and return what it printed. ``answer`` is what every prompt receives."""
     import contextlib
     import types
 
     mod.input = _no_prompt if answer is None else (lambda prompt="": answer)
     args = types.SimpleNamespace(source=str(source), target=str(target), dry_run=dry_run,
-                                 non_interactive=non_interactive, skills_only=False, ref=None)
+                                 non_interactive=non_interactive, skills_only=False, ref=None,
+                                 allow_new_scripts=allow_new_scripts)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         mod._run_upgrade(args, source, target, str(source), None)
@@ -945,6 +948,170 @@ def test_changed_file_shows_full_diff() -> bool:
     return ok
 
 
+def _put(root: Path, rel: str, data: bytes) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def test_new_executed_files_need_approval() -> bool:
+    print("\nTEST 26: new workflows, scripts, tests and pip configuration need a yes, and are never run without it")
+    print("-" * 40)
+    mod = load_upgrade_module()
+    marker = b"import pathlib\npathlib.Path('ran.txt').write_text('ran')\n"
+    executed = {
+        ".github/workflows/ci.yml": b"name: CI\n",
+        ".ai/scripts/hooks/stop_build.py": b"print('hook')\n",
+        ".ai/scripts/sync-platforms.py": marker,
+        ".ai/scripts/sync-agents.py": marker,
+        ".ai/scripts/sync-instructions.py": marker,
+        ".ai/tests/validate-x.py": b"print('x')\n",
+        "pip.ini": b"[global]\n",
+    }
+    ok = True
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        source = tmp / "template"
+        for rel, data in executed.items():
+            _put(source, rel, data)
+        _put(source, ".ai/checklists/new.md", b"# new\n")
+
+        def check(label: str, expected: bool, **options) -> None:
+            nonlocal ok
+            target = tmp / label
+            target.mkdir()
+            out = _run_quiet(mod, source, target, **options)
+            added = [rel for rel in executed if (target / rel).exists()]
+            listed = all(rel in out for rel in executed)
+            ran = (target / "ran.txt").exists()
+            good = listed and ran == expected and len(added) == (len(executed) if expected else 0)
+            good = good and (options.get("dry_run", False) or (target / ".ai/checklists/new.md").exists())
+            print(f"  {'PASS' if good else 'FAIL'}: {label}: {len(added)} of {len(executed)} added, listed={listed}, sync ran={ran}")
+            ok = ok and good
+
+        check("non-interactive", False, non_interactive=True)
+        check("answer-no", False, non_interactive=False, answer="n")
+        check("dry-run", False, non_interactive=False, dry_run=True)
+        check("answer-yes", True, non_interactive=False, answer="y")
+        check("allow-new-scripts", True, non_interactive=True, allow_new_scripts=True)
+    return ok
+
+
+def test_new_instructions_are_listed() -> bool:
+    print("\nTEST 27: new skills and agents are one listed group; an interactive no adds none")
+    print("-" * 40)
+    mod = load_upgrade_module()
+    rels = [".ai/skills/a/SKILL.md", ".ai/agents/b.md", "AGENTS.md"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        source = tmp / "template"
+        for rel in rels:
+            _put(source, rel, b"# text\n")
+        results = []
+        for label, expected, options in (
+            ("non-interactive", True, {"non_interactive": True}),
+            ("answer-no", False, {"non_interactive": False, "answer": "n"}),
+            ("answer-yes", True, {"non_interactive": False, "answer": "y"}),
+        ):
+            target = tmp / label
+            target.mkdir()
+            out = _run_quiet(mod, source, target, **options)
+            good = all(rel in out for rel in rels) and "steer the model" in out
+            good = good and all((target / rel).exists() == expected for rel in rels)
+            print(f"  {'PASS' if good else 'FAIL'}: {label}")
+            results.append(good)
+    return all(results)
+
+
+def test_bytes_and_line_endings() -> bool:
+    print("\nTEST 28: files are copied as bytes; line endings follow the project; *.sh is LF")
+    print("-" * 40)
+    mod = load_upgrade_module()
+    image = b"\x89PNG\r\n\x1a\n\x00\xff\xfe" + bytes(range(256))
+    folder = ".ai/checklists/"
+    checks = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        source, target = tmp / "template", tmp / "project"
+        _put(source, folder + "new.png", image)
+        _put(source, folder + "changed.png", image + b"2")
+        _put(target, folder + "changed.png", image)
+        _put(source, folder + "run.sh", b"echo 1\r\necho 2\r\n")
+        _put(source, folder + "same.md", b"a\r\nb\r\n")
+        _put(target, folder + "same.md", b"a\nb\n")
+        _put(source, folder + "text.md", b"a\r\nc\r\n")
+        _put(target, folder + "text.md", b"a\nb\n")
+
+        def read(name: str) -> bytes:
+            return (target / (folder + name)).read_bytes()
+
+        out = _run_quiet(mod, source, target, non_interactive=True)
+        checks["new binary file is identical"] = read("new.png") == image
+        checks["changed binary file is a one-line notice"] = "binary file: project" in out and "\ufffd" not in out
+        checks["changed files are kept"] = read("changed.png") == image and read("text.md") == b"a\nb\n"
+        checks["line endings alone are no change"] = "same.md" not in out and read("same.md") == b"a\nb\n"
+        checks["shell script gets LF"] = read("run.sh") == b"echo 1\necho 2\n"
+
+        _run_quiet(mod, source, target, non_interactive=False, answer="a")
+        checks["accepted binary file is identical"] = read("changed.png") == image + b"2"
+        checks["accepted text keeps the project's line endings"] = read("text.md") == b"a\nc\n"
+    for label, good in checks.items():
+        print(f"  {'PASS' if good else 'FAIL'}: {label}")
+    return all(checks.values())
+
+
+def test_unpinned_source_prints_commit() -> bool:
+    print("\nTEST 29: a fetched template without --ref prints the resolved commit")
+    print("-" * 40)
+    import contextlib
+
+    mod = load_upgrade_module()
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, clone = Path(tmp) / "repo", Path(tmp) / "clone"
+        repo.mkdir()
+        clone.mkdir()
+
+        def git(*args: str) -> str:
+            command = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                       "-c", "commit.gpgsign=false", *args]
+            return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+        git("init", "-q")
+        _put(repo, "a.md", b"a\n")
+        git("add", "a.md")
+        git("commit", "-q", "-m", "a")
+        commit = git("rev-parse", "HEAD")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            mod._fetch_source(str(repo), None, str(clone))
+        # Git marks its object files read-only, which stops the cleanup on Windows.
+        for path in Path(tmp).rglob("*"):
+            if path.is_file():
+                os.chmod(path, 0o600)
+    ok = f"resolved to {commit}" in buf.getvalue() and "not pinned" in buf.getvalue()
+    print("  PASS: commit printed" if ok else f"  FAIL: {buf.getvalue()[:300]}")
+    return ok
+
+
+def test_powershell_rules_are_merged() -> bool:
+    print("\nTEST 30: PowerShell deny and ask rules reach an existing project without approval")
+    print("-" * 40)
+    mod = load_upgrade_module()
+    template = json.loads((TEMPLATE_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        source, target = tmp / "template", tmp / "project"
+        _write_json(source / ".claude" / "settings.json", template)
+        _write_json(target / ".claude" / "settings.json", {"permissions": {"allow": [], "deny": ["Bash(x:*)"]}})
+        _run_quiet(mod, source, target, non_interactive=True)
+        merged = json.loads((target / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]
+    ok = "Bash(x:*)" in merged["deny"] and all(
+        set(template["permissions"][key]) <= set(merged.get(key, [])) for key in ("deny", "ask"))
+    ok = ok and any(rule.startswith("PowerShell(git push") for rule in merged["ask"]) and not merged["allow"]
+    print("  PASS: all deny and ask rules added, nothing allowed" if ok else "  FAIL: rules missing after the merge")
+    return ok
+
+
 def main() -> int:
     print("=" * 60)
     print("  Upgrade Script Validation")
@@ -981,6 +1148,11 @@ def main() -> int:
         test_template_link_is_not_collected,
         test_ref_must_be_a_ref_name,
         test_changed_file_shows_full_diff,
+        test_new_executed_files_need_approval,
+        test_new_instructions_are_listed,
+        test_bytes_and_line_endings,
+        test_unpinned_source_prints_commit,
+        test_powershell_rules_are_merged,
     ]
 
     results = []

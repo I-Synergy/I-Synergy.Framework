@@ -677,7 +677,10 @@ public static class CounterReducers
 builder.Services.AddFluxor(options =>
 {
     options.ScanAssemblies(typeof(Program).Assembly);
-    options.UseReduxDevTools();
+
+    // DevTools expose the full state to anyone with the browser extension: development only
+    if (builder.Environment.IsDevelopment())
+        options.UseReduxDevTools();
 });
 
 // Component
@@ -1228,23 +1231,22 @@ window.stopMonitoring = () => {
 
 ### JWT Authentication (Blazor Server)
 
+Tokens are issued by OpenIddict in the identity service (authorization code flow with PKCE). The API only validates them, so no signing secret is configured here. Packages: `OpenIddict.Validation.AspNetCore` and `OpenIddict.Validation.SystemNetHttp`. OpenIddict keeps the JWT claim names: read the user id from `sub`, not from `ClaimTypes.NameIdentifier`.
+
 ```csharp
 // Program.cs
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.Services.AddOpenIddict()
+    .AddValidation(options =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
-        };
+        options.SetIssuer(builder.Configuration["Identity:Authority"]
+            ?? throw new InvalidOperationException("Identity:Authority is required."));
+        options.AddAudiences(builder.Configuration["Identity:Audience"]
+            ?? throw new InvalidOperationException("Identity:Audience is required."));
+        options.UseSystemNetHttp();
+        options.UseAspNetCore();
     });
+
+builder.Services.AddAuthentication(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
 
 builder.Services.AddAuthorization(options =>
 {

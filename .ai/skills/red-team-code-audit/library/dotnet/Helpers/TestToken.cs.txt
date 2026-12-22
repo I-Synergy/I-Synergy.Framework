@@ -1,0 +1,24 @@
+using System.Buffers.Text;
+using System.Text;
+using System.Text.Json;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>Builds JSON Web Tokens by hand, because a library refuses to create the malformed ones an attacker sends.</summary>
+internal static class TestToken
+{
+    /// <summary>Creates a token from a header, claims and a signing function over the bytes <c>header.payload</c>.</summary>
+    public static string Create(
+        IReadOnlyDictionary<string, object> header,
+        IReadOnlyDictionary<string, object> claims,
+        Func<byte[], byte[]> sign)
+    {
+        var content = Encode(JsonSerializer.SerializeToUtf8Bytes(header)) + "." + Encode(JsonSerializer.SerializeToUtf8Bytes(claims));
+        return content + "." + Encode(sign(Encoding.ASCII.GetBytes(content)));
+    }
+
+    private static string Encode(byte[] value)
+    {
+        return Base64Url.EncodeToString(value);
+    }
+}

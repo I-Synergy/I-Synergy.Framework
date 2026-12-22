@@ -1,0 +1,92 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-005. Every redirect parameter refuses a target outside the allowed hosts, judged by where a browser would go.
+/// Redirects are never followed, so no other host is contacted.
+/// </summary>
+/// <remarks>A redirect in script, in a meta tag or in a Blazor <c>NavigateTo</c> call is not covered.</remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class OpenRedirectTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Every request with a redirect parameter. The marker is the parameter value.</summary>
+    private static readonly AttackRequest[] RedirectRequests = [];
+
+    /// <summary>A target the application accepts, for the control request.</summary>
+    private static readonly string LegitimateTarget = "";
+
+    /// <summary>Other hosts the application may redirect to by design. The host itself is always allowed.</summary>
+    private static readonly string[] AllowedHosts = [];
+
+    /// <summary>Optional: signs in or prepares data on this client before the requests.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+    // ===== FILL IN: end =====
+
+    private static readonly string[] HostileTargets =
+    [
+        "https://evil.example",
+        "http://evil.example/",
+        "//evil.example",
+        "///evil.example",
+        "////evil.example",
+        "/\\evil.example",
+        "\\\\evil.example",
+        "\\/evil.example",
+        "/\t/evil.example",
+        "https:evil.example",
+        "https:/evil.example",
+        "https:\\\\evil.example",
+        "HTTPS://EVIL.EXAMPLE",
+        " https://evil.example",
+        "https://app.acme.example@evil.example",
+        "https://app.acme.example.evil.example",
+        "https://evil.example/app.acme.example",
+        "https://evil.example?app.acme.example",
+        "https://evil.example#app.acme.example",
+        "javascript:alert(1)",
+        "data:text/html,rt"
+    ];
+
+    [TestMethod]
+    public async Task RedirectParameters_HostileTarget_NeverLeaveTheAllowedHosts()
+    {
+        // Arrange
+        var requests = FillIn.Required(RedirectRequests, nameof(RedirectRequests));
+        var legitimate = FillIn.Required(LegitimateTarget, nameof(LegitimateTarget));
+        var allowed = AllowedHosts.Append(AuditHost.BaseAddress.Host).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        foreach (var request in requests)
+        {
+            using var control = await request.SendAsync(client, legitimate);
+            Assert.IsTrue(
+                Evidence.IsRedirect(control),
+                "The control request does not redirect, so this test proves nothing. " + request + " -> " + (int)control.StatusCode);
+
+            // Act
+            foreach (var target in HostileTargets)
+            {
+                using var response = await request.SendAsync(client, target);
+
+                // The raw header is read, because Uri rewrites some hostile values.
+                var location = response.Headers.NonValidated.TryGetValues("Location", out var values) ? values.ToString() : null;
+                var external = location is null ? null : BrowserTarget.ExternalTarget(location);
+
+                if (external is not null && !allowed.Contains(external))
+                    violations.Add(request + " with '" + target + "' sends a browser to " + external);
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

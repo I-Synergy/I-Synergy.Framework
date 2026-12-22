@@ -699,17 +699,21 @@ public static class GetOrderListQueryHandler
         GetOrderListQuery query,
         IQuerySession session)
     {
+        // Bound the page so one request cannot pull the whole collection
+        var page = Math.Max(query.Page, 1);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+
         var items = await session.Query<OrderListItem>()
             .Where(x => x.Status == query.Status)
             .OrderByDescending(x => x.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
         var total = await session.Query<OrderListItem>()
             .CountAsync(x => x.Status == query.Status);
 
-        return new PagedResult<OrderListItem>(items, total, query.Page, query.PageSize);
+        return new PagedResult<OrderListItem>(items, total, page, pageSize);
     }
 }
 ```
@@ -720,54 +724,22 @@ public static class GetOrderListQueryHandler
 
 ### JWT Authentication
 
+Tokens are issued by OpenIddict in the identity service (authorization code flow with PKCE). The API only validates them, so no signing secret is configured here. Packages: `OpenIddict.Validation.AspNetCore` and `OpenIddict.Validation.SystemNetHttp`. OpenIddict keeps the JWT claim names: read the user id from `sub`, not from `ClaimTypes.NameIdentifier`.
+
 ```csharp
 // Configuration
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.Services.AddOpenIddict()
+    .AddValidation(options =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-            ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
-        };
+        options.SetIssuer(builder.Configuration["Identity:Authority"]
+            ?? throw new InvalidOperationException("Identity:Authority is required."));
+        options.AddAudiences(builder.Configuration["Identity:Audience"]
+            ?? throw new InvalidOperationException("Identity:Audience is required."));
+        options.UseSystemNetHttp();
+        options.UseAspNetCore();
     });
 
-// Token generation
-public class TokenService
-{
-    private readonly IConfiguration _config;
-
-    public string GenerateToken(User user)
-    {
-        var claims = new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim(ClaimTypes.Role, user.Role.ToString())
-        };
-
-        var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
-
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        var token = new JwtSecurityToken(
-            issuer: _config["Jwt:Issuer"],
-            audience: _config["Jwt:Audience"],
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(24),
-            signingCredentials: credentials
-        );
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
-    }
-}
+builder.Services.AddAuthentication(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
 ```
 
 ### Policy-Based Authorization
@@ -846,18 +818,22 @@ builder.Services.AddMemoryCache();
 // Use caching middleware
 app.UseResponseCaching();
 
-// Cache responses
+// Cache public data only: the response cache is shared, so one caller's personal data would reach the next caller
+[AllowAnonymous]
 [HttpGet]
 [ResponseCache(Duration = 60, VaryByQueryKeys = new[] { "page", "pageSize" })]
-public async Task<ActionResult<List<OrderDto>>> GetOrders(int page = 1, int pageSize = 20)
+public async Task<ActionResult<List<ProductDto>>> GetProducts(int page = 1, int pageSize = 20)
 {
-    var orders = await _session.Query<Order>()
-        .OrderByDescending(x => x.CreatedAt)
+    page = Math.Max(page, 1);
+    pageSize = Math.Clamp(pageSize, 1, 100);
+
+    var products = await _session.Query<Product>()
+        .OrderBy(x => x.Name)
         .Skip((page - 1) * pageSize)
         .Take(pageSize)
         .ToListAsync();
 
-    return Ok(orders.Select(OrderDto.FromEntity));
+    return Ok(products.Select(ProductDto.FromEntity));
 }
 ```
 
@@ -867,33 +843,35 @@ public async Task<ActionResult<List<OrderDto>>> GetOrders(int page = 1, int page
 builder.Services.AddOutputCache(options =>
 {
     options.AddBasePolicy(builder => builder.Expire(TimeSpan.FromMinutes(10)));
-    options.AddPolicy("Orders", builder =>
+    options.AddPolicy("Products", builder =>
         builder.Expire(TimeSpan.FromMinutes(5))
-               .Tag("orders"));
+               .Tag("products"));
 });
 
 app.UseOutputCache();
 
-// Use in minimal API
-app.MapGet("/api/orders/{id}", async (Guid id, IQuerySession session) =>
+// Use in minimal API, for public data only. An order belongs to a customer: it needs RequireAuthorization()
+// and an owner check (see the Minimal API example in SKILL.md), and it is never cached for other callers.
+app.MapGet("/api/products/{id}", async (Guid id, IQuerySession session) =>
 {
-    var order = await session.LoadAsync<Order>(id);
-    return order is not null ? Results.Ok(order) : Results.NotFound();
+    var product = await session.LoadAsync<Product>(id);
+    return product is not null ? Results.Ok(ProductDto.FromEntity(product)) : Results.NotFound();
 })
-.CacheOutput("Orders");
+.AllowAnonymous()
+.CacheOutput("Products");
 
 // Invalidate cache
-public class OrderService
+public class ProductService
 {
     private readonly IOutputCacheStore _cache;
 
-    public async Task UpdateOrder(Order order)
+    public async Task UpdateProduct(Product product)
     {
-        await _session.Store(order);
+        await _session.Store(product);
         await _session.SaveChangesAsync();
 
         // Invalidate cache
-        await _cache.EvictByTagAsync("orders", default);
+        await _cache.EvictByTagAsync("products", default);
     }
 }
 ```

@@ -1,0 +1,92 @@
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-046. A caller cannot get a new rate limit by claiming another address in a header.
+/// </summary>
+/// <remarks>
+/// The host runs with the settings of the deployment, because hosting tools can switch forwarded headers on. A pass holds
+/// for these settings only. Check by hand whether all visitors of a front end share one limit in the API behind it: the
+/// API then sees one address, and one visitor can use up the limit of everyone.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class RateLimitPartitionTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>A request that carries the rate limit, without sign-in when the route allows that.</summary>
+    private static readonly AttackRequest? LimitedRequest = null;
+
+    /// <summary>The number of requests one caller may send in a window.</summary>
+    private static readonly int PermitLimit = 0;
+
+    /// <summary>
+    /// The settings that the deployment adds, without the <c>ASPNETCORE_</c> prefix. Aspire and several container hosts
+    /// set <c>["FORWARDEDHEADERS_ENABLED"] = "true"</c>. Read the generated manifest or the deployment files.
+    /// </summary>
+    private static readonly Dictionary<string, string> DeploymentSettings = [];
+    // ===== FILL IN: end =====
+
+    private static readonly string[] AddressHeaders =
+        ["X-Forwarded-For", "X-Real-IP", "X-Client-IP", "True-Client-IP", "CF-Connecting-IP"];
+
+    [TestMethod]
+    public async Task ClaimedAddress_GivesNoNewLimit()
+    {
+        // Arrange
+        var request = FillIn.Required(LimitedRequest, nameof(LimitedRequest));
+
+        if (PermitLimit <= 0)
+            Assert.Inconclusive("Not run: fill in '" + nameof(PermitLimit) + "' for the application under audit.");
+
+        Assert.IsTrue(
+            await IsLimitedAsync(request, claimAddress: false),
+            "The limit does not hold for one caller either, which is another finding (RT-032). " + request);
+
+        // Act
+        var limited = await IsLimitedAsync(request, claimAddress: true);
+
+        // Assert
+        Assert.IsTrue(limited, request + " never answers 429 to a caller that claims another address every time.");
+    }
+
+    /// <summary>Sends more requests than the limit allows to a new host, and returns whether one was answered with 429.</summary>
+    private static async Task<bool> IsLimitedAsync(
+        AttackRequest request,
+        bool claimAddress,
+        CancellationToken cancellationToken = default)
+    {
+        await using var factory = AuditHost.CreateFactory(builder =>
+        {
+            foreach (var (key, value) in DeploymentSettings)
+                builder.UseSetting(key, value);
+        });
+        using var client = AuditHost.CreateClient(factory);
+
+        // Twice the limit, so that a window that ends during the test does not hide the answer.
+        for (var number = 0; number <= PermitLimit * 2; number++)
+        {
+            var message = request with { AcceptsRateLimit = true };
+
+            if (claimAddress)
+            {
+                var address = new IPAddress([198, (byte)(18 + number / 65536 % 2), (byte)(number / 256), (byte)number]).ToString();
+                message = AddressHeaders
+                    .Aggregate(message, (current, header) => current.WithHeader(header, address))
+                    .WithHeader("Forwarded", "for=" + address);
+            }
+
+            using var response = await message.SendAsync(client, cancellationToken: cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                return true;
+
+            if (number == 0)
+                await Evidence.AssertControlAsync(response, "First request: " + request, cancellationToken);
+        }
+
+        return false;
+    }
+}

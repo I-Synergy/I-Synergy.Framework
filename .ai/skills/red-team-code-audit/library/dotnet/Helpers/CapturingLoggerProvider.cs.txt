@@ -1,0 +1,71 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>Keeps every log line in memory: the message, the structured values, the scopes and the exception.</summary>
+internal sealed class CapturingLoggerProvider : ILoggerProvider, ISupportExternalScope
+{
+    private readonly ConcurrentQueue<Entry> _entries = new();
+    private IExternalScopeProvider _scopes = new LoggerExternalScopeProvider();
+
+    /// <summary>One captured line: its level, its category and everything that was logged with it.</summary>
+    public sealed record Entry(LogLevel Level, string Category, string Text);
+
+    /// <summary>The captured lines.</summary>
+    public IReadOnlyList<Entry> Entries => [.. _entries];
+
+    /// <inheritdoc />
+    public ILogger CreateLogger(string categoryName)
+    {
+        return new CapturingLogger(this, categoryName);
+    }
+
+    /// <inheritdoc />
+    public void SetScopeProvider(IExternalScopeProvider scopeProvider)
+    {
+        _scopes = scopeProvider;
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+    }
+
+    private static string Describe(object? state)
+    {
+        return state is IEnumerable<KeyValuePair<string, object?>> pairs
+            ? string.Join("; ", pairs.Select(pair => pair.Key + "=" + pair.Value))
+            : state?.ToString() ?? string.Empty;
+    }
+
+    private sealed class CapturingLogger(CapturingLoggerProvider owner, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+        {
+            return owner._scopes.Push(state);
+        }
+
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return logLevel != LogLevel.None;
+        }
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            var parts = new List<string> { formatter(state, exception), Describe(state) };
+            owner._scopes.ForEachScope((scope, list) => list.Add(Describe(scope)), parts);
+
+            if (exception is not null)
+                parts.Add(exception.ToString());
+
+            owner._entries.Enqueue(new Entry(logLevel, category, string.Join(" | ", parts)));
+        }
+    }
+}

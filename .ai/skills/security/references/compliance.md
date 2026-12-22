@@ -132,53 +132,47 @@ public sealed class AuditLogger
 **For healthcare applications:**
 
 ```csharp
-// PHI (Protected Health Information) encryption
+// PHI (Protected Health Information) encryption with AES-256-GCM (authenticated encryption).
+// Same layout as DataEncryptionService in encryption-and-pki.md: nonce || ciphertext || tag.
 
 public sealed class PHIEncryptionService
 {
+    private const int NonceSize = 12; // 96-bit nonce, required by GCM
+    private const int TagSize = 16;   // 128-bit authentication tag
     private readonly byte[] _key;
 
     public PHIEncryptionService(IConfiguration configuration)
     {
+        // 32-byte (256-bit) key from a secret store
         _key = Convert.FromBase64String(configuration["Encryption:PHIKey"]!);
     }
 
     public string EncryptPHI(string plaintext)
     {
-        using var aes = Aes.Create();
-        aes.Key = _key;
-        aes.GenerateIV();
+        var plaintextBytes = Encoding.UTF8.GetBytes(plaintext);
+        var output = new byte[NonceSize + plaintextBytes.Length + TagSize];
+        var nonce = output.AsSpan(0, NonceSize);
+        RandomNumberGenerator.Fill(nonce); // a fresh nonce for every message
 
-        using var encryptor = aes.CreateEncryptor();
-        using var ms = new MemoryStream();
-        ms.Write(aes.IV, 0, aes.IV.Length);
+        using var aes = new AesGcm(_key, TagSize);
+        aes.Encrypt(nonce, plaintextBytes, output.AsSpan(NonceSize, plaintextBytes.Length), output.AsSpan(^TagSize..));
 
-        using (var cs = new CryptoStream(ms, encryptor, CryptoStreamMode.Write))
-        using (var sw = new StreamWriter(cs))
-        {
-            sw.Write(plaintext);
-        }
-
-        return Convert.ToBase64String(ms.ToArray());
+        return Convert.ToBase64String(output);
     }
 
-    public string DecryptPHI(string ciphertext)
+    public string DecryptPHI(string encoded)
     {
-        var buffer = Convert.FromBase64String(ciphertext);
+        var data = Convert.FromBase64String(encoded);
+        if (data.Length < NonceSize + TagSize)
+            throw new CryptographicException("The encrypted value is too short");
 
-        using var aes = Aes.Create();
-        aes.Key = _key;
+        var plaintext = new byte[data.Length - NonceSize - TagSize];
 
-        var iv = new byte[aes.IV.Length];
-        Buffer.BlockCopy(buffer, 0, iv, 0, iv.Length);
-        aes.IV = iv;
+        using var aes = new AesGcm(_key, TagSize);
+        // Throws CryptographicException when the value was changed: never return partly decrypted data
+        aes.Decrypt(data.AsSpan(0, NonceSize), data.AsSpan(NonceSize, plaintext.Length), data.AsSpan(^TagSize..), plaintext);
 
-        using var decryptor = aes.CreateDecryptor();
-        using var ms = new MemoryStream(buffer, iv.Length, buffer.Length - iv.Length);
-        using var cs = new CryptoStream(ms, decryptor, CryptoStreamMode.Read);
-        using var sr = new StreamReader(cs);
-
-        return sr.ReadToEnd();
+        return Encoding.UTF8.GetString(plaintext);
     }
 }
 ```

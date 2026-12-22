@@ -1,0 +1,22 @@
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// A harmless type that counts how often it is created. When a request that names this type raises the count, the
+/// application lets the sender choose the type to create, which is what a real gadget chain needs.
+/// </summary>
+public sealed class DeserializationCanary
+{
+    private static int _created;
+
+    /// <summary>Creates the canary and counts it.</summary>
+    public DeserializationCanary()
+    {
+        Interlocked.Increment(ref _created);
+    }
+
+    /// <summary>How many canaries exist so far in this process.</summary>
+    public static int Created => Volatile.Read(ref _created);
+
+    /// <summary>A property for the payload to set.</summary>
+    public string? Value { get; set; }
+}

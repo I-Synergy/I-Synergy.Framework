@@ -15,10 +15,14 @@
  *@
 
 @page "/dashboard"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.SignalR.Client
 @using Microsoft.FluentUI.AspNetCore.Components
 @inject NavigationManager Navigation
 @inject ILogger<Dashboard> Logger
+@* Your own service: returns the signed-in user's access token (Func<Task<string?>>), which the hub requires *@
+@inject IAccessTokenStore TokenStore
 @implements IAsyncDisposable
 
 <PageTitle>Real-Time Dashboard</PageTitle>
@@ -209,7 +213,7 @@
             LogConnection("Building SignalR connection...");
 
             hubConnection = new HubConnectionBuilder()
-                .WithUrl(Navigation.ToAbsoluteUri("/datahub"))
+                .WithUrl(Navigation.ToAbsoluteUri("/datahub"), options => options.AccessTokenProvider = TokenStore.GetAccessTokenAsync)
                 .WithAutomaticReconnect(new[] { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10) })
                 .Build();
 
@@ -427,25 +431,13 @@ public class ConnectionLog
 /*
  * Create this file: Hubs/DataHub.cs
  *
+ * using Microsoft.AspNetCore.Authorization;
  * using Microsoft.AspNetCore.SignalR;
  *
- * public class DataHub : Hub
- * {
- *     public async Task SendMetrics(DashboardMetrics metrics)
- *     {
- *         await Clients.All.SendAsync("ReceiveMetrics", metrics);
- *     }
- *
- *     public async Task SendActivity(Activity activity)
- *     {
- *         await Clients.All.SendAsync("ReceiveActivity", activity);
- *     }
- *
- *     public async Task SendDataPoint(DataPoint dataPoint)
- *     {
- *         await Clients.All.SendAsync("ReceiveDataPoint", dataPoint);
- *     }
- * }
+ * // Administrators only (requires AddAuthentication). The hub has no public methods, so a connected client cannot
+ * // send. Only the server sends, through IHubContext (the background service below).
+ * [Authorize(Roles = "Administrator")]
+ * public class DataHub : Hub;
  *
  *
  * Register in Program.cs:

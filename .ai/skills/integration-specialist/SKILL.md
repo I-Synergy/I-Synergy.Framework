@@ -64,7 +64,7 @@ Read `references/http-client-and-webhooks.md` — the typed-client interface/imp
 
 ### Receive webhooks
 
-Read `references/http-client-and-webhooks.md` — the receiver endpoint (fast ack, `Task.Run` hand-off) and the HMAC-signature-validating, idempotency-checking processor.
+Read `references/http-client-and-webhooks.md` — the receiver endpoint (bounded body read, fast ack, store-then-process hand-off to a `BackgroundService`, never `Task.Run`) and the HMAC-signature-validating processor that stores each event id once.
 
 ### Publish or consume events
 

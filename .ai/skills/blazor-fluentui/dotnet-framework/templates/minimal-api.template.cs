@@ -65,7 +65,7 @@ public static class {{EntityNamePlural}}Endpoints
     /// Returns an empty string when the claim is missing; no entity has an empty owner, so the check fails closed.
     /// </summary>
     private static string GetOwnerId(ClaimsPrincipal user) =>
-        user.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub") ?? string.Empty;
 
     /// <summary>
     /// Retrieves a paginated list of {{EntityNamePlural}}.

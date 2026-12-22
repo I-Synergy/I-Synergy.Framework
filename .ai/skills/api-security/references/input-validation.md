@@ -32,8 +32,9 @@ public sealed record Create{Entity}Command(
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        // Sanitize input
-        if (Name.Contains("<script>", StringComparison.OrdinalIgnoreCase))
+        // Allow the characters a name needs. Do not search for "<script>": a blocklist is bypassed easily.
+        // XSS is prevented by encoding on output, which Razor does.
+        if (!Regex.IsMatch(Name, @"^[\p{L}\p{N} '\-]{3,100}\z"))
         {
             yield return new ValidationResult(
                 "Name contains invalid characters",
@@ -77,7 +78,7 @@ app.MapPost("/upload", async (IFormFile file) =>
     // Validate file content (not just extension): check the magic bytes
     using var stream = file.OpenReadStream();
     var header = new byte[4];
-    var headerLength = await stream.ReadAsync(header.AsMemory());
+    var headerLength = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
     ReadOnlySpan<byte> signature = header.AsSpan(0, headerLength);
     var signatureMatches = extension switch
     {
@@ -91,5 +92,8 @@ app.MapPost("/upload", async (IFormFile file) =>
 
     // Process file
     return Results.Ok();
-});
+})
+.RequireAuthorization()
+// The server stops reading here. The length check above runs only after the whole body was received.
+.WithMetadata(new RequestSizeLimitAttribute(11 * 1024 * 1024)); // 10 MB file plus the multipart overhead
 ```

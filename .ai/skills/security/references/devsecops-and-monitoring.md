@@ -18,51 +18,63 @@ on:
   schedule:
     - cron: '0 2 * * *' # Daily at 2 AM
 
+permissions:
+  contents: read
+
 jobs:
   dependency-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Restore dependencies
         run: dotnet restore
 
       - name: NuGet Package Vulnerability Scan
         run: |
-          OUT=$(dotnet list package --vulnerable --include-transitive)
+          # A failed scan is a failed gate. Test for the positive line only: with several projects, a clean
+          # project prints "no vulnerable packages" next to a vulnerable one.
+          OUT=$(dotnet list package --vulnerable --include-transitive) || { echo "$OUT"; exit 1; }
           echo "$OUT"
-          if echo "$OUT" | grep -q "vulnerable packages" && ! echo "$OUT" | grep -q "no vulnerable packages"; then
+          if grep -q "has the following vulnerable packages" <<< "$OUT"; then
             echo "::error::Vulnerable NuGet packages found"
             exit 1
           fi
 
       - name: Dependency Review
-        uses: actions/dependency-review-action@v5
+        if: github.event_name == 'pull_request' # it compares two commits of a pull request
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
   sast-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Run Security Code Scan
-        run: |
-          dotnet tool install --global security-scan
-          security-scan analyze .
-
-      - name: Upload SARIF results
-        uses: github/codeql-action/upload-sarif@v1
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          sarif_file: results.sarif
+          languages: csharp
+          build-mode: none
+
+      # Uploads its own results
+      - name: Run CodeQL analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
   container-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Build Docker image
         run: docker build -t myapp:${{ github.sha }} .
@@ -74,18 +86,19 @@ jobs:
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
+          limit-severities-for-sarif: true # without it, SARIF mode ignores the severity filter
           exit-code: '1' # the default 0 never fails the job
 
       - name: Upload Trivy results
         if: always()
-        uses: github/codeql-action/upload-sarif@v1
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: 'trivy-results.sarif'
 
   secret-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 

@@ -11,7 +11,7 @@ A production-ready RESTful API for a blog platform demonstrating:
 - ASP.NET Core Web API with controllers and minimal APIs
 - Wolverine command/query handlers
 - MartenDB document storage
-- JWT authentication and authorization
+- Token validation with OpenIddict, and authorization
 - Request validation with Data Annotations and IValidatableObject
 - API versioning and documentation
 - Error handling and logging
@@ -20,7 +20,7 @@ A production-ready RESTful API for a blog platform demonstrating:
 - ASP.NET Core 8.0+
 - Wolverine for message handling
 - MartenDB for document storage
-- JWT Bearer authentication
+- OpenIddict token validation
 - Swagger/OpenAPI documentation
 
 **Use Cases**:
@@ -85,7 +85,8 @@ cd BlogApi
 2. **Install required packages**:
 ```bash
 # ASP.NET Core packages
-dotnet add package Microsoft.AspNetCore.Authentication.JwtBearer
+dotnet add package OpenIddict.Validation.AspNetCore
+dotnet add package OpenIddict.Validation.SystemNetHttp
 dotnet add package Microsoft.AspNetCore.OpenApi
 
 # Wolverine
@@ -102,14 +103,13 @@ dotnet add package FluentAssertions
 dotnet add package Microsoft.AspNetCore.Mvc.Testing
 ```
 
-3. **Configure PostgreSQL and JWT settings**:
+3. **Configure PostgreSQL and the identity service**:
 ```bash
 # Set in user secrets or environment variables. The app refuses to start without them.
 # There are no fallback values in the samples.
 export ConnectionStrings__DefaultConnection="Host=localhost;Database=blog_api;Username=<db-user>;Password=<db-password>"
-export JwtSettings__SecretKey="<random value, at least 32 bytes>"
-export JwtSettings__Issuer="<your issuer>"
-export JwtSettings__Audience="<your audience>"
+export Identity__Authority="<issuer URL of your identity service>"
+export Identity__Audience="<audience of this API>"
 ```
 
 ### Running Example 1: RESTful API
@@ -123,15 +123,15 @@ dotnet run
 
 # Test the API
 curl http://localhost:5000/api/posts
-curl -X POST http://localhost:5000/api/auth/login \
+curl -X POST http://localhost:5000/api/posts \
+  -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"email":"<user email>","password":"<user password>"}'
+  -d '{"title":"<title>","content":"<at least 10 characters>"}'
 ```
 
-The sample ships no built-in login. Create users in your registration flow, storing `PasswordHasher<User>.HashPassword(...)` in `PasswordHash`. Login attempts are rate limited per client IP (5 per minute).
+The sample has no login. Tokens are issued by OpenIddict in the identity service (authorization code flow with PKCE); the API only validates them. Add no password grant and no endpoint that mints a token.
 
 **API Endpoints**:
-- `POST /api/auth/login` - Login and get JWT token (rate limited)
 - `GET /api/posts` - Get all posts (paginated)
 - `GET /api/posts/{id}` - Get post by ID
 - `POST /api/posts` - Create new post (authenticated)
@@ -284,9 +284,10 @@ public class OrderProjection : SingleStreamProjection<OrderReadModel>
 ### 5. Authentication & Authorization
 
 ```csharp
-// JWT authentication
-services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options => { /* JWT config */ });
+// Validate tokens issued by the identity service; no signing secret here
+services.AddOpenIddict()
+    .AddValidation(options => { /* issuer, audience: see web-api.example.cs */ });
+services.AddAuthentication(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
 
 // Controller authorization
 [Authorize]
@@ -362,7 +363,7 @@ public class PostsControllerIntegrationTests
 1. **Separation of Concerns**: Clear boundaries between controllers, handlers, and domain logic
 2. **Validation**: Request validation with Data Annotations and IValidatableObject
 3. **Error Handling**: Consistent error responses and logging
-4. **Security**: JWT authentication, authorization policies, input sanitization
+4. **Security**: OpenIddict token validation, authorization policies, input sanitization
 5. **Performance**: Pagination, async/await, efficient queries
 6. **Testability**: Dependency injection, interfaces, unit and integration tests
 7. **Documentation**: XML comments, Swagger/OpenAPI specs

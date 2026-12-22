@@ -49,7 +49,7 @@
     },
     {
       "path": ".ai/scripts/migrate-to-ai.py",
-      "sha256": "0d85f5ffb38c4bcc88056cd2869fe9f257d22c641bfc6e397e7bb932efe7b5ee",
+      "sha256": "d4c1cdd548661fb6bb27716260b00d9e095d38907eeb6bcc6cc5be7d90cebfe6",
       "origin": "template"
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       "path": ".ai/scripts/upgrade-template.py",
-      "sha256": "ffbb435682dd472c7df37b9fbfd125484cd6a5276e08718df57ada9b4328cc96",
+      "sha256": "b400cf3a9d877fc327088e9b1fb101858b40626a8ea5de0cec5cc18d2ae896ab",
       "origin": "template"
     },
     {
@@ -94,7 +94,7 @@
     },
     {
       "path": ".ai/tests/README.md",
-      "sha256": "a439a3ef9e7ce2b4114fda2d236a2ed37b672c8d5a2743442e48c34baf5b9050",
+      "sha256": "c915ef69c12920d9d446a9a043dd2150dd9e2e91b66a6bea354b53ff796e6bd6",
       "origin": "template"
     },
     {
@@ -139,7 +139,7 @@
     },
     {
       "path": ".ai/tests/test_suite.py",
-      "sha256": "0bf3ca081c2fc101d272d5a4eb25b256711a30f35287c491a24fdf76b32182dd",
+      "sha256": "b65236f934c4150225fbad41b5b1326c8cc9c15158856cda4df937660078934f",
       "origin": "template"
     },
     {
@@ -184,12 +184,12 @@
     },
     {
       "path": ".ai/tests/validate-scaffold.py",
-      "sha256": "a78d712f805544808d690238eb9d8e0728110eb8af3ce847abffb2c932acba47",
+      "sha256": "5b570130f9034d681daa035c3e907df5facacfdc27236781ff5b4498fa5a6bfb",
       "origin": "template"
     },
     {
       "path": ".ai/tests/validate-settings.py",
-      "sha256": "10d0a7669d3dffb733cb593c26e7fe4010e1bf07248d233ac5ef040b483171ec",
+      "sha256": "a1f8ea27bd3953435cad156c35518f62d33760325eaa93c2a8333f4b3dde1aad",
       "origin": "template"
     },
     {
@@ -224,9 +224,9 @@
     },
     {
       "path": ".ai/tests/validate-upgrade-script.py",
-      "sha256": "2d1f1aa467464ee476ebcdad92be49127105f1bc0fe5ab222eabc6af16481cbe",
+      "sha256": "13f33313afb33e612b5e6b56a10ecdc59e1d3722980cfe5a010cf76bbcf720fd",
       "origin": "template"
     }
   ],
-  "ref": "2026.11216.10125"
+  "ref": "2026.11222.10520"
 }

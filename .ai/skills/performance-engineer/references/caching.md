@@ -47,9 +47,11 @@ public class Cached{Entity}Service(
 {
     public async Task<{Entity}Response?> Get{Entity}ByIdAsync(
         Guid {entity}Id,
+        Guid ownerId,
         CancellationToken cancellationToken = default)
     {
-        var cacheKey = $"{entity}:{entity}Id";
+        // The owner is part of the key: a key on the id alone would serve one owner's row to another
+        var cacheKey = $"{entity}:{ownerId}:{{entity}Id}";
 
         // Try cache first
         var cachedData = await distributedCache.GetStringAsync(cacheKey, cancellationToken);
@@ -64,7 +66,7 @@ public class Cached{Entity}Service(
 
         // Load from database
         var {entity} = await dataContext.{Entities}.FirstOrDefaultAsync(
-            b => b.{Entity}Id == {entity}Id,
+            b => b.{Entity}Id == {entity}Id && b.OwnerId == ownerId,
             cancellationToken);
 
         var response = {entity} is null ? null : new {Entity}Response({entity}.{Entity}Id, {entity}.Name, {entity}.Amount);
@@ -84,9 +86,10 @@ public class Cached{Entity}Service(
 
     public async Task Invalidate{Entity}CacheAsync(
         Guid {entity}Id,
+        Guid ownerId,
         CancellationToken cancellationToken = default)
     {
-        var cacheKey = $"{entity}:{entity}Id";
+        var cacheKey = $"{entity}:{ownerId}:{{entity}Id}";
         await distributedCache.RemoveAsync(cacheKey, cancellationToken);
 
         logger.LogDebug("Invalidated cache for {Entity}Id", {entity}Id);
@@ -107,18 +110,18 @@ public sealed class Update{Entity}CommandHandler(
         CancellationToken cancellationToken = default)
     {
         var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
-            b => b.{Entity}Id == command.{Entity}Id,
+            b => b.{Entity}Id == command.{Entity}Id && b.OwnerId == command.OwnerId,
             cancellationToken);
 
         if (entity is null)
-            throw new InvalidOperationException($"{Entity} {command.{Entity}Id} not found");
+            throw new ResourceNotFoundException("{Entity} not found.");
 
         entity.Name = command.Name;
         entity.Amount = command.Amount;
         await dataContext.SaveChangesAsync(cancellationToken);
 
         // Invalidate cache
-        var cacheKey = $"{entity}:{command.{Entity}Id}";
+        var cacheKey = $"{entity}:{command.OwnerId}:{command.{Entity}Id}";
         await cache.RemoveAsync(cacheKey, cancellationToken);
 
         logger.LogInformation(

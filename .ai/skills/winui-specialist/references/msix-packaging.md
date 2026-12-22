@@ -35,13 +35,22 @@ winapp package <build-output-dir> --cert ./devcert.pfx --self-contained
 
 ```yaml
 name: Build and Package
-on: [push]
+# Sign on release tags only, never on every push: a push-triggered job would read the signing certificate
+# for any branch. The job runs in a protected environment (required reviewers and tag rules set in the
+# repository settings), which is where the signing secrets live.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2025
+    environment: msix-signing
     steps:
-      - uses: actions/checkout@v7
-      - uses: microsoft/setup-WinAppCli@v0.1
+      # This job reads the signing certificate, so every action is pinned to a commit SHA
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: microsoft/setup-WinAppCli@cc8ea9a08b3ee3db43d5aa6bddda4a0e87d800f7 # v0.1
       - name: Build
         run: dotnet build -c Release -p:Platform=x64
       - name: Package
@@ -55,7 +64,7 @@ jobs:
           winapp package ./bin/x64/Release/ --cert ./signing.pfx --password "$MSIX_SIGNING_PFX_PASSWORD" --timestamp http://timestamp.digicert.com --quiet
           rm -f signing.pfx
       - name: Upload artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: msix-package
           path: "*.msix"

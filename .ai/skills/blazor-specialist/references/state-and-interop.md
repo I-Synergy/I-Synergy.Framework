@@ -62,7 +62,7 @@ using Fluxor;
 
 namespace {ApplicationName}.UI.Store.{Entity}State;
 
-public class {Entity}Effects(I{Entity}Service {entity}Service)
+public class {Entity}Effects(I{Entity}Service {entity}Service, ILogger<{Entity}Effects> logger)
 {
     [EffectMethod]
     public async Task HandleLoad{Entities}Action(Load{Entities}Action action, IDispatcher dispatcher)
@@ -74,7 +74,9 @@ public class {Entity}Effects(I{Entity}Service {entity}Service)
         }
         catch (Exception ex)
         {
-            dispatcher.Dispatch(new Load{Entities}FailureAction(ex.Message));
+            // The exception text stays in the log; the state is shown to the user
+            logger.LogError(ex, "Loading {entities} failed");
+            dispatcher.Dispatch(new Load{Entities}FailureAction("The {entities} could not be loaded. Please try again."));
         }
     }
 }

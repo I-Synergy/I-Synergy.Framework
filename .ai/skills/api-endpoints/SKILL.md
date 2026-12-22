@@ -35,7 +35,7 @@ Expert for creating and configuring .NET Minimal API endpoints with full OpenAPI
 1. Configure `.csproj` with OpenAPI document generation properties and Kiota MSBuild target (see `references/openapi.md`)
 2. Add `Microsoft.Extensions.ApiDescription.Server` package reference
 3. Set up `Program.cs` with combined document + schema transformers in a single `AddOpenApi()` call (see `references/openapi.md`)
-4. Configure security middleware in order: `EnsureSecureStartup()` after `Build()`, then `UseExceptionHandler`, `UseHttpsRedirection`, the health probes, `UseCors` (only when a browser calls the API directly), `UseAuthentication`, `UseRateLimiter`, `UseAuthorization` (see `references/security.md`). Map OpenAPI in Development only
+4. Configure security middleware in order: `EnsureSecureStartup()` after `Build()`, then `UseTrustedForwardedHeaders`, `UseSecurityHeaders`, `UseExceptionHandler`, `UseHttpsRedirection`, `UseCors` (only when a browser calls the API directly), `UseAuthentication`, `UseRateLimiter`, `UseAuthorization` (see `references/security.md`). Map OpenAPI in Development only
 5. Pin Kiota version in `.config/dotnet-tools.json` with `rollForward: false`
 
 ### New Kiota Client
@@ -54,7 +54,7 @@ The solution has one client project, `{ApplicationName}.Clients`. A new API does
 2. **Rate limiting**: the named `RateLimits.Api` policy (`AddApiRateLimiting()`), partitioned per caller (subject, else IP; IPv6 at /64), fixed window 1000 req/min, 429 with `Retry-After`, attached to every route group with `RequireRateLimiting`
 3. **CORS**: Explicit origins (never `AllowAnyOrigin` in production), call `UseCors` before `UseAuthorization`
 4. **HTTPS**: `UseHttpsRedirection` for all environments
-5. **Auth**: No scheme is scaffolded. Outside Development the host refuses to start unless `AuthorizationOptions.FallbackPolicy` is set or `Security:AllowAnonymous` is `true` (`EnsureSecureStartup`)
+5. **Auth**: No scheme is scaffolded. Outside Development the host refuses to start unless `AllowedHosts` lists the real host names, and `AuthorizationOptions.FallbackPolicy` is set with a usable scheme or `Security:AllowAnonymous` is `true` (`EnsureSecureStartup`)
 
 ## Key Rules (non-negotiable)
 

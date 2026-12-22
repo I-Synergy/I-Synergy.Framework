@@ -7,19 +7,19 @@
 ### .NET Diagnostic Tools
 ```bash
 # dotnet-counters (real-time metrics)
-dotnet tool install --global dotnet-counters
+dotnet tool install --global dotnet-counters --version 10.0.750501
 dotnet-counters monitor --process-id <PID>
 
 # dotnet-trace (performance tracing)
-dotnet tool install --global dotnet-trace
+dotnet tool install --global dotnet-trace --version 10.0.750501
 dotnet-trace collect --process-id <PID>
 
 # dotnet-dump (memory dumps)
-dotnet tool install --global dotnet-dump
+dotnet tool install --global dotnet-dump --version 10.0.750501
 dotnet-dump collect --process-id <PID>
 
 # dotnet-gcdump (GC analysis)
-dotnet tool install --global dotnet-gcdump
+dotnet tool install --global dotnet-gcdump --version 10.0.750501
 dotnet-gcdump collect --process-id <PID>
 ```
 

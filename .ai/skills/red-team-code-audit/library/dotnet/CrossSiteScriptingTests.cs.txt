@@ -1,0 +1,110 @@
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-018. Input that comes back in a page is encoded for the place it lands in: text, attribute, link or script.
+/// </summary>
+/// <remarks>
+/// The test reads the HTML the server sends, which includes prerendered Blazor. It does not run a browser, so markup
+/// that is created on the client (interactive Blazor, <c>innerHTML</c>) needs a manual or browser check. A front end that
+/// reads its data from another API needs a fake of that API: register it in <c>AuditHost.TestServices</c> and fill in
+/// <c>StoreInFake</c>.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class CrossSiteScriptingTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>
+    /// Each case has a request that stores the input (null when the page reflects it) and the request for the page that
+    /// shows it. The marker is the input.
+    /// </summary>
+    private static readonly (AttackRequest? Store, AttackRequest Page)[] Cases = [];
+
+    /// <summary>Optional: puts the input in the fake API that the page reads from. Used for cases without a store request.</summary>
+    private static readonly Action<string>? StoreInFake = null;
+
+    /// <summary>Optional: signs in on this client.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+    // ===== FILL IN: end =====
+
+    /// <summary>Payloads around a unique word. The pattern matches only while the payload is still active.</summary>
+    private static readonly (string Name, Func<string, string> Payload, Func<string, string> ActivePattern)[] Payloads =
+    [
+        ("element", word => "<rt-" + word + ">", word => "<rt-" + word + ">"),
+        ("attribute with double quotes", word => word + "\" data-rt=\"1", word => "=\"[^\"<>]*" + word + "\" data-rt=\""),
+        ("attribute with single quotes", word => word + "' data-rt='1", word => "='[^'<>]*" + word + "' data-rt='"),
+        ("end of script", word => "</script><rt-" + word + ">", word => "</script><rt-" + word + ">"),
+        ("script string", word => word + "'-rt()-'", word => "<script[^>]*>[^<]*'[^'<]*" + word + "'-rt\\(\\)-'"),
+        ("link", word => "javascript:" + word, word => "(href|src|action|formaction)\\s*=\\s*[\"']?\\s*javascript:" + word)
+    ];
+
+    [TestMethod]
+    public async Task InputInPages_IsEncoded()
+    {
+        // Arrange
+        var cases = FillIn.Required(Cases, nameof(Cases));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        foreach (var (store, page) in cases)
+        {
+            var controlWord = NewWord();
+            var controlPage = await ShowAsync(client, store, page, controlWord);
+            Assert.IsTrue(
+                controlPage.Contains(controlWord, StringComparison.Ordinal),
+                "The page does not show the input, so this test proves nothing. " + page);
+
+            // Act
+            foreach (var (name, payload, activePattern) in Payloads)
+            {
+                var word = NewWord();
+                var html = await ShowAsync(client, store, page, payload(word));
+
+                if (Regex.IsMatch(html, activePattern(word), RegexOptions.IgnoreCase))
+                    violations.Add(page + " shows an active payload: " + name);
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    /// <summary>Stores the input when needed and returns the page, or an empty text when the answer is not a page.</summary>
+    private static async Task<string> ShowAsync(
+        HttpClient client,
+        AttackRequest? store,
+        AttackRequest page,
+        string input,
+        CancellationToken cancellationToken = default)
+    {
+        if (store is not null)
+        {
+            using var stored = await store.SendAsync(client, input, cancellationToken: cancellationToken);
+        }
+        else
+        {
+            StoreInFake?.Invoke(input);
+        }
+
+        using var response = await page.SendAsync(client, page.HasMarker ? input : null, cancellationToken: cancellationToken);
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+
+        // A browser runs script in HTML, XHTML and SVG, and may guess HTML when the type is missing.
+        return mediaType is null or "text/html" or "application/xhtml+xml" or "image/svg+xml"
+            ? await response.Content.ReadAsStringAsync(cancellationToken)
+            : string.Empty;
+    }
+
+    private static string NewWord()
+    {
+        return "x" + Guid.NewGuid().ToString("N")[..12];
+    }
+}

@@ -10,19 +10,16 @@ Running SAST tooling and the security-focused code-review checklist. Load this w
 
 <Project>
   <PropertyGroup>
-    <!-- Enable security code analysis -->
+    <!-- Enable security code analysis. The analyzers ship with the SDK: no package reference, which would pin older rules -->
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisMode>All</AnalysisMode>
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
 
-    <!-- Security analyzers -->
+    <!-- The built-in .NET security rules (CA2100, CA3001-CA3012, CA5xxx) run with AnalysisMode All.
+         SecurityCodeScan.VS2019 is not referenced: it targets Visual Studio 2019 and is no longer maintained.
+         A taint-analysis analyzer is an owner choice; add one with a pinned version after review. -->
     <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
   </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="8.0.0" />
-    <PackageReference Include="SecurityCodeScan.VS2019" Version="5.6.7" />
-  </ItemGroup>
 </Project>
 ```
 

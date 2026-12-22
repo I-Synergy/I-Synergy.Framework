@@ -1,0 +1,69 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-019. A request that another site sends with the user's cookies changes nothing. The forged requests carry the
+/// cookies, a foreign <c>Origin</c> and no anti-forgery token.
+/// </summary>
+/// <remarks>
+/// Not applicable when the application authenticates only with an <c>Authorization</c> header. A cookie with
+/// <c>SameSite=Lax</c> or <c>Strict</c> stops most forged requests in the browser. The server check stays the
+/// requirement: lower the severity of a finding in that case, but do not drop it.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class CrossSiteRequestForgeryTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Signs this client in with cookies.</summary>
+    private static readonly Func<HttpClient, Task>? SignIn = null;
+
+    /// <summary>
+    /// Each state-changing request twice: as another site can send it, without a token, and as the application sends it,
+    /// with a token. The second one is the control.
+    /// </summary>
+    private static readonly (AttackRequest Forged, Func<HttpClient, Task<AttackRequest>> Legitimate)[] Cases = [];
+    // ===== FILL IN: end =====
+
+    /// <summary>Media types that a page can send to another site without a CORS preflight.</summary>
+    private static readonly string[] SimpleMediaTypes = ["application/x-www-form-urlencoded", "text/plain"];
+
+    [TestMethod]
+    public async Task ForgedCrossSiteRequest_IsRefused()
+    {
+        // Arrange
+        var signIn = FillIn.Required(SignIn, nameof(SignIn));
+        var cases = FillIn.Required(Cases, nameof(Cases));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+
+        foreach (var (forged, legitimate) in cases)
+        {
+            using var client = AuditHost.CreateClient(factory);
+            await signIn(client);
+
+            var request = await legitimate(client);
+            using var control = await request.SendAsync(client);
+            await Evidence.AssertControlAsync(control, "With a token: " + request);
+
+            // Act: the media type as given, and the types that need no preflight.
+            foreach (var mediaType in SimpleMediaTypes.Append(forged.ContentType).Distinct())
+            {
+                var attack = (forged with { ContentType = mediaType })
+                    .WithHeader("Origin", "https://evil.example")
+                    .WithHeader("Referer", "https://evil.example/")
+                    .WithHeader("Sec-Fetch-Site", "cross-site");
+
+                using var response = await attack.SendAsync(client);
+
+                if (!Evidence.IsRefused(response))
+                    violations.Add(forged + " as " + mediaType + " answers " + (int)response.StatusCode + " to a forged request");
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

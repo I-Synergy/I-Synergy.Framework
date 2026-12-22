@@ -21,7 +21,7 @@ public class RateLimitedApiClient(
         {
             try
             {
-                var response = await httpClient.GetAsync($"/data/{dataId}", cancellationToken);
+                var response = await httpClient.GetAsync($"/data/{Uri.EscapeDataString(dataId)}", cancellationToken);
 
                 // Handle rate limit (429 Too Many Requests)
                 if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)

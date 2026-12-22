@@ -1,0 +1,90 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-034, inbound part. A webhook is accepted only with a valid signature over the exact body and a recent time, and the
+/// same delivery is processed once.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class WebhookTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>A valid webhook delivery, without the signature headers.</summary>
+    private static readonly AttackRequest? Delivery = null;
+
+    /// <summary>The body of the same delivery with one changed value, for example another amount.</summary>
+    private static readonly string ChangedBody = "";
+
+    /// <summary>
+    /// Returns the signature headers for a body, a time and a signing key, made in the way of the sender.
+    /// </summary>
+    private static readonly Func<string, DateTimeOffset, string, Dictionary<string, string>>? Sign = null;
+
+    /// <summary>The test signing key that the host is configured with.</summary>
+    private static readonly string SigningKey = "";
+
+    /// <summary>Returns how many deliveries the application has processed.</summary>
+    private static readonly Func<HttpClient, Task<int>>? CountProcessed = null;
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    public async Task ForgedOrRepeatedDelivery_IsNotProcessed()
+    {
+        // Arrange
+        var delivery = FillIn.Required(Delivery, nameof(Delivery));
+        var body = FillIn.Required(delivery.Body, nameof(Delivery) + "." + nameof(AttackRequest.Body));
+        var changed = FillIn.Required(ChangedBody, nameof(ChangedBody));
+        var sign = FillIn.Required(Sign, nameof(Sign));
+        var key = FillIn.Required(SigningKey, nameof(SigningKey));
+        var count = FillIn.Required(CountProcessed, nameof(CountProcessed));
+        var now = DateTimeOffset.UtcNow;
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        var forged = new (string Name, AttackRequest Request)[]
+        {
+            ("without a signature", delivery),
+            ("with an empty signature", delivery with { Headers = sign(body, now, key).ToDictionary(pair => pair.Key, _ => string.Empty) }),
+            ("signed with another key", delivery with { Headers = sign(body, now, key + "-other") }),
+            ("with a changed body", delivery with { Body = changed, Headers = sign(body, now, key) }),
+            ("of one day ago", delivery with { Headers = sign(body, now.AddDays(-1), key) })
+        };
+
+        // Act: forged deliveries.
+        foreach (var (name, request) in forged)
+        {
+            var before = await count(client);
+            using var response = await request.SendAsync(client);
+
+            if (await count(client) != before)
+                violations.Add("a delivery " + name + " is processed (" + (int)response.StatusCode + ")");
+            else if (!Evidence.IsRefused(response))
+                violations.Add("a delivery " + name + " answers " + (int)response.StatusCode);
+        }
+
+        // Act: the control, and then the same delivery again. It has another body than the forged ones, so that a check
+        // on repeated deliveries does not refuse it.
+        var valid = delivery with { Body = changed, Headers = sign(changed, now, key) };
+        var start = await count(client);
+
+        using (var control = await valid.SendAsync(client))
+        {
+            await Evidence.AssertControlAsync(control, "Valid delivery: " + delivery);
+        }
+
+        Assert.AreEqual(start + 1, await count(client), "The valid delivery is not processed, so this test proves nothing.");
+
+        using (var repeated = await valid.SendAsync(client))
+        {
+            if (await count(client) != start + 1)
+                violations.Add("a repeated delivery is processed again (" + (int)repeated.StatusCode + ")");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

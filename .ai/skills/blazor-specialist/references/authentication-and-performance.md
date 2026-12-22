@@ -53,7 +53,11 @@ The login page and `AuthorizeView` usage, plus virtualization and lazy-loading. 
 <AuthorizeView>
     <Authorized>
         <p>Hello, @context.User.Identity?.Name!</p>
-        <a href="/logout">Logout</a>
+        @* Sign-out is a POST with an antiforgery token: a GET link would allow cross-site sign-out *@
+        <form method="post" action="/logout">
+            <AntiforgeryToken />
+            <button type="submit">Logout</button>
+        </form>
     </Authorized>
     <NotAuthorized>
         <a href="/login">Login</a>

@@ -1,0 +1,103 @@
+using System.Text;
+using System.Text.Json;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// One HTTP request an attack sends. <see cref="Marker"/> in the path or the body is the place where the test puts
+/// its payload.
+/// </summary>
+/// <param name="Method">The HTTP method.</param>
+/// <param name="Path">The path and query, relative to the host.</param>
+/// <param name="Body">The body, or null for a request without one.</param>
+/// <param name="ContentType">The media type of the body.</param>
+internal sealed record AttackRequest(
+    string Method,
+    string Path,
+    string? Body = null,
+    string ContentType = "application/json")
+{
+    /// <summary>The text that is replaced by the payload.</summary>
+    public const string Marker = "[[payload]]";
+
+    /// <summary>Extra request headers, for example <c>Authorization</c>.</summary>
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// True when a 429 answer is a result. Otherwise it stops the test, because a rate limiter that refuses the attack
+    /// hides what the application does with it.
+    /// </summary>
+    public bool AcceptsRateLimit { get; init; }
+
+    /// <summary>True when the request has a place for a payload.</summary>
+    public bool HasMarker =>
+        Path.Contains(Marker, StringComparison.Ordinal) || Body?.Contains(Marker, StringComparison.Ordinal) == true;
+
+    /// <summary>Returns a copy that sends the given bearer token.</summary>
+    public AttackRequest WithBearer(string token)
+    {
+        return WithHeader("Authorization", "Bearer " + token);
+    }
+
+    /// <summary>Returns a copy with one header added or replaced.</summary>
+    public AttackRequest WithHeader(string name, string value)
+    {
+        return this with { Headers = new Dictionary<string, string>(Headers) { [name] = value } };
+    }
+
+    /// <summary>
+    /// Builds the message. The payload is encoded for the place it lands in (URL, JSON string or form field), so the
+    /// application receives it unchanged. With <paramref name="raw"/> it is inserted as it stands.
+    /// </summary>
+    public HttpRequestMessage Build(string? payload = null, bool raw = false)
+    {
+        if (HasMarker && payload is null)
+            throw new InvalidOperationException(this + " needs a payload.");
+
+        var path = Path.Replace(Marker, raw ? payload : Uri.EscapeDataString(payload ?? string.Empty), StringComparison.Ordinal);
+        var message = new HttpRequestMessage(new HttpMethod(Method), new Uri(path, UriKind.Relative));
+
+        if (Body is not null)
+        {
+            var body = Body.Replace(Marker, raw ? payload : EncodeForBody(payload ?? string.Empty), StringComparison.Ordinal);
+            message.Content = new StringContent(body, Encoding.UTF8, ContentType);
+        }
+
+        foreach (var (name, value) in Headers)
+            message.Headers.TryAddWithoutValidation(name, value);
+
+        return message;
+    }
+
+    /// <summary>Builds and sends the message.</summary>
+    public async Task<HttpResponseMessage> SendAsync(
+        HttpClient client,
+        string? payload = null,
+        bool raw = false,
+        CancellationToken cancellationToken = default)
+    {
+        using var message = Build(payload, raw);
+        var response = await client.SendAsync(message, cancellationToken);
+
+        if (!AcceptsRateLimit)
+            Evidence.RequireNotLimited(response);
+
+        return response;
+    }
+
+    /// <summary>Returns the method and path, for use in a finding. Headers and body can hold secrets and are left out.</summary>
+    public override string ToString()
+    {
+        return Method + " " + Path;
+    }
+
+    private string EncodeForBody(string payload)
+    {
+        if (ContentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+            return JsonEncodedText.Encode(payload).ToString();
+
+        return ContentType.Contains("x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase)
+            ? Uri.EscapeDataString(payload)
+            : payload;
+    }
+}

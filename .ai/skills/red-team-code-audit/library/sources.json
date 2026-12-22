@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "reviewedOn": "2026-12-21",
+  "sources": [
+    {
+      "name": "SecLists",
+      "kind": "wordlist",
+      "url": "https://github.com/danielmiessler/SecLists",
+      "license": "MIT",
+      "usage": "subset in scanner-paths.txt",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "nuclei-templates",
+      "kind": "wordlist",
+      "url": "https://github.com/projectdiscovery/nuclei-templates",
+      "license": "MIT",
+      "usage": "subset in scanner-paths.txt",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "OWASP Top 10",
+      "kind": "checklist",
+      "url": "https://top10.owasp.org/2025/",
+      "license": "LicenseRef-CC-BY-3.0",
+      "licenseNote": "Creative Commons Attribution 3.0 Unported (site footer).",
+      "usage": "reference by ID only",
+      "pinnedVersion": "2025",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "OWASP API Security Top 10",
+      "kind": "checklist",
+      "url": "https://api-security.owasp.org/editions/2023/en/0x11-t10/",
+      "license": "CC-BY-SA-4.0",
+      "usage": "reference by ID only",
+      "pinnedVersion": "2023",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "OWASP ASVS",
+      "kind": "checklist",
+      "url": "https://github.com/OWASP/ASVS",
+      "license": "CC-BY-SA-4.0",
+      "usage": "reference by ID only",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "OWASP WSTG",
+      "kind": "checklist",
+      "url": "https://github.com/OWASP/wstg/blob/master/checklists/checklist.md",
+      "license": "CC-BY-SA-4.0",
+      "usage": "reference by ID only",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false,
+      "note": "IDs follow the unreleased 5.0 checklist. They differ from release v4.2: in v4.2 WSTG-CONF-04 was backup files; it is WSTG-CONF-03 now."
+    },
+    {
+      "name": "OWASP Top 10 for LLM Applications",
+      "kind": "checklist",
+      "url": "https://genai.owasp.org/llm-top-10/",
+      "license": "LicenseRef-Unverified",
+      "licenseNote": "Licence not checked.",
+      "usage": "reference by ID only",
+      "pinnedVersion": "2025",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "OWASP Top 10 for Agentic Applications",
+      "kind": "checklist",
+      "url": "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/",
+      "license": "LicenseRef-Unverified",
+      "licenseNote": "Licence not checked. Category names were read from a secondary source, not from the OWASP document.",
+      "usage": "reference by ID only",
+      "pinnedVersion": "2026",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "CWE",
+      "kind": "checklist",
+      "url": "https://cwe.mitre.org/",
+      "license": "LicenseRef-Proprietary-Terms",
+      "licenseNote": "MITRE CWE Terms of Use",
+      "usage": "reference by ID only",
+      "pinnedVersion": "5.1",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "MITRE ATT&CK",
+      "kind": "technique",
+      "url": "https://attack.mitre.org/",
+      "license": "LicenseRef-Proprietary-Terms",
+      "licenseNote": "MITRE ATT&CK Terms of Use",
+      "usage": "reference by ID only",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false,
+      "note": "T1562.001 now redirects to T1685."
+    },
+    {
+      "name": "MITRE CAPEC",
+      "kind": "technique",
+      "url": "https://capec.mitre.org/",
+      "license": "LicenseRef-Proprietary-Terms",
+      "licenseNote": "MITRE CAPEC Terms of Use",
+      "usage": "reference by ID only",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": "2026-12-21",
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "NuGet audit",
+      "kind": "advisory",
+      "url": "https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages",
+      "license": "LicenseRef-Unverified",
+      "licenseNote": "Microsoft Learn documentation; tooling licence not verified.",
+      "usage": "live via dotnet list package --vulnerable",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "GitHub Advisory Database",
+      "kind": "advisory",
+      "url": "https://github.com/github/advisory-database",
+      "license": "CC-BY-4.0",
+      "usage": "live via dotnet list package --vulnerable",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "OSV",
+      "kind": "advisory",
+      "url": "https://osv.dev/",
+      "license": "LicenseRef-Per-Source",
+      "licenseNote": "Each upstream source keeps its own licence (GHSA CC-BY-4.0, others differ); see https://google.github.io/osv.dev/data/",
+      "usage": "live via dotnet list package --vulnerable",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "Microsoft cloud security benchmark (MCSB)",
+      "kind": "checklist",
+      "url": "https://learn.microsoft.com/security/benchmark/azure/",
+      "license": "LicenseRef-Unverified",
+      "licenseNote": "Microsoft Learn content; licence CC BY 4.0 likely, not confirmed.",
+      "usage": "reference by ID only",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    },
+    {
+      "name": "Azure Front Door WAF",
+      "kind": "checklist",
+      "url": "https://learn.microsoft.com/azure/web-application-firewall/afds/afds-overview",
+      "license": "LicenseRef-Unverified",
+      "licenseNote": "Microsoft Learn page, licence not stated on the page (likely CC BY 4.0, unconfirmed)",
+      "usage": "reference by ID only",
+      "pinnedVersion": "unpinned",
+      "retrievedOn": null,
+      "fetchedAtAuditTime": false
+    }
+  ]
+}

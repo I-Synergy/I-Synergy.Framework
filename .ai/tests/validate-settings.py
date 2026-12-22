@@ -58,6 +58,9 @@ LEGACY_HOOK_COMMANDS = (
     "python -c",
 )
 
+# Bash rule command -> cmdlet that its PowerShell rule names (rules on a cmdlet also match its aliases).
+POWERSHELL_ALIASES = {"iwr": "invoke-webrequest"}
+
 HOOK_SCRIPT_PATTERN = re.compile(r"\.ai/scripts/hooks/[\w.-]+\.py")
 
 
@@ -201,6 +204,32 @@ def test_settings_json() -> bool:
     else:
         print("  FAIL: permissions.deny should contain Bash(rm -rf:*)")
         passed = False
+
+    # A Bash rule does not cover the PowerShell tool, so every guarded command needs both.
+    ask = permissions.get("ask", [])
+    missing = []
+    for name, rules in (("deny", deny), ("ask", ask)):
+        covered = {str(r)[len("PowerShell("):-1].rstrip(" *").lower() for r in rules if str(r).startswith("PowerShell(")}
+        for rule in rules:
+            match = re.fullmatch(r"Bash\((.+?):\*\)", str(rule))
+            if not match:
+                continue
+            command = match.group(1).lower()
+            command = "remove-item" if command.startswith("rm ") else POWERSHELL_ALIASES.get(command, command)
+            if not any(c == command or (command == "remove-item" and c.startswith(command)) for c in covered):
+                missing.append(f"{name}: {rule}")
+    if missing:
+        print(f"  FAIL: Bash rules without a PowerShell(...) counterpart: {missing}")
+        passed = False
+    else:
+        print("  PASS: every Bash deny and ask rule has a PowerShell counterpart")
+
+    unanchored = {"Read(.env)", "Read(.env.*)", "Read(*.pfx)", "Read(*.p8)"} - set(deny)
+    if unanchored:
+        print(f"  FAIL: permissions.deny lacks rules that hold at any depth: {sorted(unanchored)}")
+        passed = False
+    else:
+        print("  PASS: secret files are denied at any depth")
 
     return passed
 

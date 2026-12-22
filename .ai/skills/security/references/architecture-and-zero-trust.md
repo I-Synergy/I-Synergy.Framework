@@ -131,7 +131,8 @@ public sealed class DataContext : DbContext
     // builder.Services.AddDbContext<DataContext>(options => options.UseNpgsql(
     //     builder.Configuration.GetConnectionString("Default"),
     //     npgsql => npgsql.EnableRetryOnFailure(maxRetryCount: 3)));
-    // Keep the password in the secret store and require TLS (SSL Mode=Require) in the connection string.
+    // Keep the password in the secret store and require TLS with certificate validation
+    // (SSL Mode=VerifyFull) in the connection string.
     public DataContext(DbContextOptions<DataContext> options) : base(options)
     {
     }
