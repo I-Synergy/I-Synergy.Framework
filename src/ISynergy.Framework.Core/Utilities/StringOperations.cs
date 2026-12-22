@@ -30,23 +30,54 @@ public static class StringOperations
     }
 
     /// <summary>
-    /// Converts to csv.
+    /// Converts the items to one line of comma separated, quoted values.
     /// </summary>
     /// <param name="items">The items.</param>
-    /// <returns>System.String.</returns>
-    public static string ToCsv(params string[] items)
+    /// <returns>The CSV line.</returns>
+    /// <remarks>
+    /// Embedded quotes are doubled. An item that a spreadsheet would evaluate as a formula (it starts with
+    /// <c>=</c>, <c>+</c>, <c>-</c>, <c>@</c>, a tab or a carriage return, and is not a number) is prefixed with
+    /// an apostrophe. Use <see cref="ToCsv(bool, string[])"/> to keep such items unchanged.
+    /// </remarks>
+    public static string ToCsv(params string[] items) => ToCsv(true, items);
+
+    /// <summary>
+    /// Converts the items to one line of comma separated, quoted values.
+    /// </summary>
+    /// <param name="neutralizeFormulas">
+    /// <c>true</c> to prefix items that a spreadsheet would evaluate as a formula with an apostrophe; pass
+    /// <c>false</c> only when the output is not opened in a spreadsheet or every item is trusted.
+    /// </param>
+    /// <param name="items">The items.</param>
+    /// <returns>The CSV line.</returns>
+    public static string ToCsv(bool neutralizeFormulas, params string[] items)
     {
         var sb = new StringBuilder(255);
 
         foreach (var i in items.EnsureNotNull())
         {
             sb.Append('"');
-            sb.Append(i);
+            var item = i ?? string.Empty;
+            if (neutralizeFormulas && IsFormula(item))
+                sb.Append('\'');
+            sb.Append(item.Replace("\"", "\"\""));
             sb.Append('"');
             sb.Append(',');
         }
 
         return sb.ToString().Chop();
+    }
+
+    private static bool IsFormula(string item)
+    {
+        if (item.Length == 0 || item[0] is not ('=' or '+' or '-' or '@' or '\t' or '\r'))
+            return false;
+
+        // Signed numbers such as "-12.5" or "+3" are data, not formulas.
+        const NumberStyles styles = NumberStyles.Float | NumberStyles.AllowThousands;
+        return item[0] is not ('+' or '-')
+            || !(double.TryParse(item, styles, CultureInfo.InvariantCulture, out _)
+                || double.TryParse(item, styles, CultureInfo.CurrentCulture, out _));
     }
 
     /// <summary>

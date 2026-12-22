@@ -8,7 +8,7 @@ namespace ISynergy.Framework.UI.Services;
 /// <remarks>
 /// Shell-opening a file runs its default handler, so executable and script types must never be opened
 /// from downloaded or user-supplied paths. The default blocklist covers executables, scripts, installers,
-/// shortcuts and control panel items. Apps that need to open one of these types explicitly pass it to the
+/// disk images, shortcuts, control panel items, macro-enabled Office documents and web content such as HTML and SVG. Apps that need to open one of these types explicitly pass it to the
 /// allowed list in the constructor, which overrides the blocklist for that extension only. Apps can add
 /// further blocked types through the additional blocked list in the constructor.
 /// </remarks>
@@ -23,7 +23,23 @@ public sealed class ShellOpenPolicy
         ".vbs", ".vbe", ".vb", ".js", ".jse", ".ws", ".wsf", ".wsc", ".wsh", ".hta", ".sct", ".sh", ".bash",
         ".msi", ".msp", ".mst", ".msix", ".msixbundle", ".appx", ".appxbundle", ".msc",
         ".lnk", ".url", ".website", ".appref-ms", ".application", ".gadget", ".diagcab", ".diagpkg",
-        ".jar", ".reg", ".inf", ".scf", ".isp", ".ins", ".xbap", ".xll",
+        ".jar", ".jnlp", ".reg", ".inf", ".scf", ".isp", ".ins", ".xbap", ".xll",
+        // Scripts for other interpreters and shells.
+        ".py", ".pyw", ".pyc", ".pyz", ".pyzw", ".pl", ".rb", ".php", ".ps2", ".ps2xml", ".psc2", ".pssc",
+        ".zsh", ".ksh", ".csh", ".fish", ".command", ".tool", ".scpt", ".applescript",
+        // Installers, packages and application shortcuts.
+        ".appinstaller", ".msu", ".ppkg", ".app", ".pkg", ".mpkg", ".deb", ".rpm", ".apk", ".appimage", ".run",
+        ".workflow", ".desktop", ".webloc", ".inetloc", ".fileloc", ".terminal", ".mobileconfig", ".flatpakref",
+        // Disk images and sandbox configurations.
+        ".iso", ".img", ".dmg", ".vhd", ".vhdx", ".wsb",
+        // Settings, search, theme and help files that can start programs or remote requests.
+        ".settingcontent-ms", ".library-ms", ".search-ms", ".searchconnector-ms", ".theme", ".themepack",
+        ".deskthemepack", ".chm", ".hlp", ".iqy", ".rqy", ".dqy", ".oqy", ".slk",
+        // Macro-enabled Office documents, add-ins and databases.
+        ".docm", ".dotm", ".xlsm", ".xltm", ".xlsb", ".xlam", ".xla", ".pptm", ".potm", ".ppsm", ".ppam", ".ppa",
+        ".sldm", ".wll", ".ade", ".adp", ".accda", ".accdb", ".accde", ".accdr", ".mda", ".mdb", ".mde",
+        // Web content, which runs script when opened in a browser.
+        ".html", ".htm", ".xhtml", ".xht", ".shtml", ".mht", ".mhtml", ".svg", ".svgz",
     ];
 
     private readonly HashSet<string> _blockedExtensions;
