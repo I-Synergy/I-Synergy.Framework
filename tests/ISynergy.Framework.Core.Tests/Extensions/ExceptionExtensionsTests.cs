@@ -84,21 +84,67 @@ namespace ISynergy.Framework.Core.Extensions
         }
 
         [TestMethod]
-        public void SanitizeSensitiveData_InputExceedsMaxLength_ReturnsUnchanged()
+        public void SanitizeSensitiveData_LargeInput_IsStillSanitized()
         {
-            // Build an input larger than MaxSanitizeInputLength (64,000)
-            var sb = new System.Text.StringBuilder(65_000);
-            sb.Append('x', 65_000);
-            // Embed a connection string that would normally be redacted
-            sb.Append("ConnectionString=my-secret-db-connection");
-            var input = sb.ToString();
+            var input = new string('x', 65_000) + " ConnectionString=my-db-connection-value";
 
             var result = ExceptionExtensions.SanitizeSensitiveData(input);
 
-            // Should be returned unchanged — too large to process
-            Assert.AreEqual(input, result);
-            Assert.Contains("my-secret-db-connection", result,
-                "Large input should skip sanitization entirely, leaving sensitive data intact.");
+            Assert.DoesNotContain("my-db-connection-value", result);
+            Assert.Contains("[REDACTED]", result);
+        }
+
+        [TestMethod]
+        [DataRow(9_990)]
+        [DataRow(15_990)]
+        [DataRow(19_995)]
+        [DataRow(127_990)]
+        public void SanitizeSensitiveData_ValueAtInternalBoundary_IsFullyRedacted(int position)
+        {
+            var value = string.Concat(Enumerable.Repeat("v4lue", 40));
+            var input = new string('.', position) + " password=" + value + " " + new string('.', 20_000);
+
+            var result = ExceptionExtensions.SanitizeSensitiveData(input);
+
+            Assert.DoesNotContain("v4lue", result);
+        }
+
+        [TestMethod]
+        [DataRow("Authorization: Bearer 0paqueT0kenValue", "0paqueT0kenValue")]
+        [DataRow("{\"password\":\"sample value\"}", "sample value")]
+        [DataRow("{ \"client_secret\" : \"abc123value\" }", "abc123value")]
+        [DataRow("{\\\"refresh_token\\\":\\\"abc123value\\\"}", "abc123value")]
+        [DataRow("Password='my sample phrase'", "sample phrase")]
+        [DataRow("password=\"my sample phrase\"", "sample phrase")]
+        [DataRow("access_token=abc123value", "abc123value")]
+        [DataRow("refresh_token=abc123value&x=1", "abc123value")]
+        [DataRow("client_secret=abc123value", "abc123value")]
+        [DataRow("AccountName=a;AccountKey=QUJDREVGR0hJSktM==;", "QUJDREVG")]
+        [DataRow("Endpoint=sb://a/;SharedAccessSignature=sv=1&se=2&sig=abc123value;", "abc123value")]
+        [DataRow("https://a/b?sv=1&sig=abc123value%3D&se=2", "abc123value")]
+        public void SanitizeSensitiveData_CredentialFormats_AreRedacted(string input, string value)
+        {
+            var result = ExceptionExtensions.SanitizeSensitiveData(input);
+
+            Assert.DoesNotContain(value, result);
+            Assert.Contains("[REDACTED]", result);
+            Assert.AreEqual(result, ExceptionExtensions.SanitizeSensitiveData(result));
+        }
+
+        [TestMethod]
+        public void SanitizeSensitiveData_JsonValue_KeepsStructure()
+        {
+            var result = ExceptionExtensions.SanitizeSensitiveData("{\"password\":\"sample\",\"name\":\"x\"}");
+
+            Assert.AreEqual("{\"password\":\"[REDACTED]\",\"name\":\"x\"}", result);
+        }
+
+        [TestMethod]
+        public void SanitizeSensitiveData_BearerFollowedByWord_IsUnchanged()
+        {
+            const string input = "Bearer authentication failed";
+
+            Assert.AreEqual(input, ExceptionExtensions.SanitizeSensitiveData(input));
         }
 
         [TestMethod]
