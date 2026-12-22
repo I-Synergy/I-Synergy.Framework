@@ -227,7 +227,7 @@ To read everything for one stream, archived segments included, use the reader. I
 return await reader.GetFullHistoryAsync(tenantId, nameof(Order), orderId, cancellationToken);
 ```
 
-Blob paths are `{streamType}/{streamId}/{versionFrom}-{versionTo}.json`. Azure uses one container per tenant, named by the lowercase tenant GUID. S3 uses one bucket per tenant, named `{bucketNamePrefix}-{tenantId}`; the prefix must be lowercase letters, digits and hyphens, and short enough for the 63-character bucket limit (at most 26 characters). The prefix is not validated in code.
+Blob paths are `{streamType}/{streamId}/{versionFrom}-{versionTo}.json`. Azure uses one container per tenant, named by the lowercase tenant GUID. S3 uses one bucket per tenant, named `{bucketNamePrefix}-{tenantId}`; `AddS3EventArchiveStorage(prefix, o => o.ExpectedBucketOwner = accountId)` makes S3 refuse object reads and writes on a bucket that another account owns. The prefix must be lowercase letters, digits and hyphens, and short enough for the 63-character bucket limit (at most 26 characters). The prefix is not validated in code.
 
 ## Behavior that surprises
 

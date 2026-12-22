@@ -6,6 +6,7 @@ using Amazon.Runtime;
 using Amazon.S3;
 using ISynergy.Framework.EventSourcing.Enumerations;
 using ISynergy.Framework.EventSourcing.Models;
+using ISynergy.Framework.EventSourcing.Storage.S3.Options;
 using ISynergy.Framework.EventSourcing.Storage.S3.Serialization;
 using ISynergy.Framework.EventSourcing.Storage.S3.Services;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -30,6 +31,8 @@ public class S3EventArchiveStorageTransportTests
 
         public bool DenyBucketCreation { get; set; }
 
+        public List<string?> ObjectRequestOwners { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = Uri.UnescapeDataString(request.RequestUri!.AbsolutePath.Trim('/'));
@@ -47,6 +50,8 @@ public class S3EventArchiveStorageTransportTests
                 CreatedBuckets.Add(path);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
             }
+
+            ObjectRequestOwners.Add(request.Headers.TryGetValues("x-amz-expected-bucket-owner", out var owners) ? owners.Single() : null);
 
             if (request.Method == HttpMethod.Put)
             {
@@ -126,7 +131,7 @@ public class S3EventArchiveStorageTransportTests
             "{}", null, new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero), null)
     ];
 
-    private static (S3EventArchiveStorage Storage, InMemoryS3Service Service, AmazonS3Client Client) CreateStorage()
+    private static (S3EventArchiveStorage Storage, InMemoryS3Service Service, AmazonS3Client Client) CreateStorage(string? expectedBucketOwner = null)
     {
         var service = new InMemoryS3Service();
         var config = new AmazonS3Config
@@ -138,7 +143,22 @@ public class S3EventArchiveStorageTransportTests
         };
         var client = new AmazonS3Client(new BasicAWSCredentials("fake-access-key", "fake-secret-key"), config);
 
-        return (new S3EventArchiveStorage(client, "archive", NullLogger<S3EventArchiveStorage>.Instance), service, client);
+        return (new S3EventArchiveStorage(client, "archive", NullLogger<S3EventArchiveStorage>.Instance,
+            new S3EventArchiveStorageOptions { ExpectedBucketOwner = expectedBucketOwner }), service, client);
+    }
+
+    [TestMethod]
+    [DataRow("111122223333")]
+    [DataRow(null)]
+    public async Task ObjectRequests_ExpectedBucketOwner_IsSentOnUploadAndDownload(string? owner)
+    {
+        var (storage, service, client) = CreateStorage(owner);
+        using var _ = client;
+
+        var key = await storage.UploadEventsAsync(TenantId, "Order", StreamId, 1, 2, Events, TestContext.CancellationToken);
+        await storage.DownloadEventsAsync(TenantId, key, TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(new[] { owner, owner }, service.ObjectRequestOwners);
     }
 
     [TestMethod]

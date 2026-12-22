@@ -28,6 +28,12 @@ services.AddEventArchiving(configuration, aggregateFactories);
 
 For MinIO or other S3-compatible providers, set `ServiceUrl` and `ForcePathStyle = true` on `AmazonS3Config`.
 
+To refuse buckets that another AWS account owns, set the expected owner:
+
+```csharp
+services.AddS3EventArchiveStorage("archive", options => options.ExpectedBucketOwner = "111122223333");
+```
+
 ## Tenant isolation
 
 Each tenant receives its own bucket: `{bucketNamePrefix}-{tenantId}` (e.g. `archive-a1b2c3d4-...`).
