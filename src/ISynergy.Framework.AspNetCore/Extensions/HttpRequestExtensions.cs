@@ -141,10 +141,9 @@ public static class HttpRequestExtensions
         }
 
         // Copy the request headers
-        foreach (var header in request.Headers.EnsureNotNull())
+        foreach (var header in request.Headers.EnsureNotNull().Where(header => !connectionHeaders.Contains(header.Key)))
         {
-            if (!connectionHeaders.Contains(header.Key))
-                CopyProxyHeader(result, header, allowCredentials);
+            CopyProxyHeader(result, header, allowCredentials);
         }
 
         result.Headers.Host = uri.Authority;

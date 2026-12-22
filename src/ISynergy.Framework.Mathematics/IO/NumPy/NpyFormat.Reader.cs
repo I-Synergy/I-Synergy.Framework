@@ -313,6 +313,10 @@ public static partial class NpyFormat
         return matrix;
     }
 
+    // A null string is stored as a zero byte followed by bytes that all have the maximum value.
+    private static bool IsNullString(byte[] buffer) =>
+        buffer[0] == byte.MinValue && !buffer.AsSpan(1).ContainsAnyExcept(byte.MaxValue);
+
     [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private static Array readStringMatrix(BinaryReader reader, Array matrix, int bytes)
     {
@@ -325,21 +329,10 @@ public static partial class NpyFormat
         {
             ReadExactly(reader, buffer, bytes);
 
-            if (buffer[0] == byte.MinValue)
+            if (IsNullString(buffer))
             {
-                var isNull = true;
-                for (var i = 1; i < buffer.Length; i++)
-                    if (buffer[i] != byte.MaxValue)
-                    {
-                        isNull = false;
-                        break;
-                    }
-
-                if (isNull)
-                {
-                    matrix.SetValue(null, true, p);
-                    continue;
-                }
+                matrix.SetValue(null, true, p);
+                continue;
             }
 
             // Find the null terminator within the buffer bounds so we never read past it.
@@ -460,6 +453,19 @@ public static partial class NpyFormat
         }
     }
 
+    // Bounds the arrays that a jagged load allocates for a shape that holds no elements.
+    private static void ValidateEmptyShape(int[] shape)
+    {
+        long outer = 1;
+        foreach (var dimension in shape.Where(dimension => dimension != 0))
+        {
+            outer *= dimension;
+            if (outer > MaxEmptyShapeElements)
+                throw new InvalidDataException(
+                    $"The NumPy shape of an empty array has dimensions whose product exceeds {MaxEmptyShapeElements}.");
+        }
+    }
+
     /// <summary>
     /// Rejects a negative dimension, or a shape that needs more bytes than the stream still holds, before any array is allocated.
     /// A stream that cannot seek has no known length, so its declared size is capped by <see cref="MaxNonSeekableStreamBytes"/>.
@@ -485,18 +491,7 @@ public static partial class NpyFormat
         // bound the other dimensions. Jagged arrays still allocate one array per entry of the outer dimensions.
         if (shape.Contains(0))
         {
-            long outer = 1;
-            foreach (var dimension in shape)
-            {
-                if (dimension == 0)
-                    continue;
-
-                outer *= dimension;
-                if (outer > MaxEmptyShapeElements)
-                    throw new InvalidDataException(
-                        $"The NumPy shape of an empty array has dimensions whose product exceeds {MaxEmptyShapeElements}.");
-            }
-
+            ValidateEmptyShape(shape);
             return;
         }
 

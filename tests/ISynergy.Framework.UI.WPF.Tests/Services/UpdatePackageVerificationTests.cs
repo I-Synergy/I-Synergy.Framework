@@ -1,9 +1,11 @@
 using ISynergy.Framework.UI.Services;
+using System.IO;
 using System.Security.Cryptography;
 
-namespace ISynergy.Framework.UI.Tests.Services;
+namespace ISynergy.Framework.UI.WPF.Services;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class UpdatePackageVerificationTests
 {
     private static readonly byte[] Content = [1, 2, 3, 4];

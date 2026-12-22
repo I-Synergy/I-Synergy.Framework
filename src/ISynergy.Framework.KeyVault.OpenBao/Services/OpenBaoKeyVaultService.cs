@@ -50,15 +50,13 @@ internal sealed class OpenBaoKeyVaultService(IVaultClient vaultClient) : IKeyVau
 
     private static void ValidateSegments(string value, string paramName)
     {
-        ArgumentNullException.ThrowIfNull(value, paramName);
+        if (value is null)
+            throw new ArgumentNullException(paramName);
 
         if (value.AsSpan().ContainsAny(ForbiddenCharacters) || value.Any(char.IsControl))
             throw new ArgumentException("The value must not contain '%', '?', '#', '\\' or control characters.", paramName);
 
-        foreach (var segment in value.Split('/'))
-        {
-            if (string.IsNullOrWhiteSpace(segment) || segment.Trim() is "." or "..")
-                throw new ArgumentException("The value must not contain empty, '.' or '..' segments.", paramName);
-        }
+        if (value.Split('/').Any(segment => string.IsNullOrWhiteSpace(segment) || segment.Trim() is "." or ".."))
+            throw new ArgumentException("The value must not contain empty, '.' or '..' segments.", paramName);
     }
 }

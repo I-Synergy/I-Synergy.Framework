@@ -102,14 +102,16 @@ public static class ExceptionExtensions
 
         var redactions = new List<(int Start, int End, string Text)>();
 
-        for (var start = 0; ; start += SanitizeWindowLength - SanitizeWindowOverlap)
-        {
-            var length = Math.Min(SanitizeWindowLength, input.Length - start);
-            CollectRedactions(input.Substring(start, length), start, redactions);
+        var start = 0;
+        int end;
 
-            if (start + length >= input.Length)
-                break;
+        do
+        {
+            end = Math.Min(start + SanitizeWindowLength, input.Length);
+            CollectRedactions(input.Substring(start, end - start), start, redactions);
+            start += SanitizeWindowLength - SanitizeWindowOverlap;
         }
+        while (end < input.Length);
 
         return redactions.Count == 0 ? input : ApplyRedactions(input, redactions);
     }
