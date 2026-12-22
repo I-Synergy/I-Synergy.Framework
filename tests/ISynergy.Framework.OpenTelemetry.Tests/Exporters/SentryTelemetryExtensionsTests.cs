@@ -5,6 +5,7 @@ using ISynergy.Framework.OpenTelemetry.Sentry.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using OpenTelemetry;
@@ -15,7 +16,7 @@ using System.Text.Json.Serialization;
 namespace ISynergy.Framework.OpenTelemetry.Exporters.Tests;
 
 /// <summary>
-/// Regression tests for <see cref="SentryTelemetryExtensions.AddSentryExporter"/>.
+/// Regression tests for <see cref="SentryTelemetryExtensions.AddSentryExporter(TelemetryBuilder, Action{SentryOptions}?)"/>.
 /// </summary>
 /// <remarks>
 /// Registering the KeyValuePair converter on <see cref="JsonSerializerOptions.Default"/> threw
@@ -25,6 +26,7 @@ namespace ISynergy.Framework.OpenTelemetry.Exporters.Tests;
 /// generation that boots the host.
 /// </remarks>
 [TestClass]
+[DoNotParallelize]
 public class SentryTelemetryExtensionsTests
 {
     private static readonly JsonSerializerOptions CachedJsonOptions = new();
@@ -85,6 +87,38 @@ public class SentryTelemetryExtensionsTests
 
         Assert.AreSame(builder, result);
         Assert.IsFalse(SentrySdk.IsEnabled, "Sentry must stay disabled when no DSN is configured.");
+    }
+
+    [TestMethod]
+    [DataRow(false, false, false)]
+    [DataRow(true, false, true)]
+    [DataRow(false, true, true)]
+    public void AddSentryExporter_LoggedError_RunsBeforeSendAndTagsAttributesOnlyWhenAsked(
+        bool includeAttributes, bool sendDefaultPii, bool expectTag)
+    {
+        var services = new ServiceCollection();
+        var builder = new TelemetryBuilder(
+            services.AddOpenTelemetry(), new ConfigurationBuilder().Build(), new Mock<IInfoService>().Object);
+        var events = new List<SentryEvent>();
+
+        builder.AddSentryExporter(
+            options =>
+            {
+                options.Dsn = TestDsn;
+                options.SendDefaultPii = sendDefaultPii;
+                options.SetBeforeSend(e =>
+                {
+                    events.Add(e);
+                    return null; // Drop the event, so nothing leaves the process.
+                });
+            },
+            includeAttributes);
+
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<ILoggerFactory>().CreateLogger("test").LogError("Order {OrderNumber} failed", "A-1");
+
+        var sent = events.Single(e => e.Logger == "test");
+        Assert.AreEqual(expectTag, sent.Tags.ContainsKey("OrderNumber"));
     }
 
     [TestMethod]
