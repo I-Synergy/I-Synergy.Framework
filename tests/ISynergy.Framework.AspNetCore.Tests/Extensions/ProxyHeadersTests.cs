@@ -33,6 +33,39 @@ public class ProxyHeadersTests
     }
 
     [TestMethod]
+    public void CreateProxyHttpRequest_HeadersNamedInConnection_AreNotForwarded()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Headers.Connection = "close, X-Connection-Only";
+        context.Request.Headers["X-Connection-Only"] = "1";
+        context.Request.Headers["X-Custom"] = "kept";
+
+        var request = context.CreateProxyHttpRequest(new Uri("https://backend.local/resource"));
+
+        Assert.IsFalse(request.Headers.Contains("X-Connection-Only"));
+        Assert.IsTrue(request.Headers.Contains("X-Custom"));
+    }
+
+    [TestMethod]
+    [DataRow("https://backend.local/resource", false, true)]
+    [DataRow("http://backend.local/resource", false, false)]
+    [DataRow("http://localhost/resource", false, true)]
+    [DataRow("http://127.0.0.1/resource", false, true)]
+    [DataRow("http://backend.local/resource", true, true)]
+    public void CreateProxyHttpRequest_Credentials_FollowTheTargetScheme(string target, bool allowHttp, bool forwarded)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Headers.Authorization = "Bearer token";
+        var uri = new Uri(target);
+
+        var request = context.CreateProxyHttpRequest(uri, true, [uri.Host], allowHttp);
+
+        Assert.AreEqual(forwarded, request.Headers.Contains("Authorization"));
+    }
+
+    [TestMethod]
     public async Task SendProxiedHttpRequestAsync_HopByHopResponseHeaders_AreNotCopied()
     {
         var context = new DefaultHttpContext();
@@ -41,7 +74,8 @@ public class ProxyHeadersTests
         {
             Content = new StringContent("body")
         };
-        response.Headers.TryAddWithoutValidation("Connection", "close");
+        response.Headers.TryAddWithoutValidation("Connection", "close, X-Connection-Only");
+        response.Headers.TryAddWithoutValidation("X-Connection-Only", "1");
         response.Headers.TryAddWithoutValidation("Keep-Alive", "timeout=5");
         response.Headers.TryAddWithoutValidation("X-Custom", "kept");
 
@@ -49,6 +83,7 @@ public class ProxyHeadersTests
 
         Assert.IsFalse(context.Response.Headers.ContainsKey("Connection"));
         Assert.IsFalse(context.Response.Headers.ContainsKey("Keep-Alive"));
+        Assert.IsFalse(context.Response.Headers.ContainsKey("X-Connection-Only"));
         Assert.AreEqual("kept", context.Response.Headers["X-Custom"].ToString());
     }
 }
