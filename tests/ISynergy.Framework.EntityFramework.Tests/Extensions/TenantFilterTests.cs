@@ -1,3 +1,5 @@
+// Covers the obsolete delegate overload of ApplyTenantFilters.
+#pragma warning disable CS0618
 using ISynergy.Framework.EntityFramework.Entities;
 using ISynergy.Framework.EntityFramework.Fixtures;
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +75,22 @@ public class TenantFilterTests
         var forSecond = await second.TestTenantEntities.ToListAsync(TestContext.CancellationToken);
 
         Assert.IsTrue(forSecond.All(e => e.TenantId == TenantA), "The cached model reads the first context's tenant.");
+    }
+
+    [TestMethod]
+    public async Task ApplyTenantFilters_ContextOverloadOverScopedSource_FollowsEachContextsSource()
+    {
+        var options = NewOptions();
+        SeedBothTenants(options);
+
+        using (var first = new TestDataContextWithContextTenantFilter(options) { CurrentTenantId = TenantA })
+            _ = await first.TestTenantEntities.ToListAsync(TestContext.CancellationToken);
+
+        // Built after the model was cached for the first context.
+        using var second = new TestDataContextWithContextTenantFilter(options) { CurrentTenantId = TenantB };
+        var rows = await second.TestTenantEntities.ToListAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(TenantB, rows.Single().TenantId);
     }
 
     [TestMethod]

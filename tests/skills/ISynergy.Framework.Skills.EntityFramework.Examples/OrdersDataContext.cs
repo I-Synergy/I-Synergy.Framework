@@ -10,6 +10,8 @@ public sealed class OrdersDataContext(DbContextOptions<OrdersDataContext> option
 {
     public DbSet<Order> Orders => Set<Order>();
 
+    public Guid CurrentTenantId => AmbientTenant.Id;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -18,7 +20,7 @@ public sealed class OrdersDataContext(DbContextOptions<OrdersDataContext> option
         modelBuilder.ApplyDecimalPrecision("decimal(18, 4)");
         modelBuilder.ApplyVersioning();
         modelBuilder.ApplySoftDeleteFilters();
-        modelBuilder.ApplyTenantFilters(() => AmbientTenant.Id);
+        modelBuilder.ApplyTenantFilters(this, context => context.CurrentTenantId);
 #endregion
 
 #region entity-framework.configuration

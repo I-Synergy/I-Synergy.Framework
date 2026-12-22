@@ -81,6 +81,9 @@ public class ApplicationDbContext : DbContext
         _contextService = contextService;
     }
 
+    // Read by the tenant filter on the context that runs each query
+    public Guid CurrentTenantId => _contextService.GetContext<AppContext>().TenantId;
+
     public DbSet<Product> Products { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<AuditLog> AuditLogs { get; set; }
@@ -99,8 +102,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder.ApplySoftDeleteFilters();
 
         // Apply tenant filters for multi-tenant entities
-        modelBuilder.ApplyTenantFilters(() =>
-            _contextService.GetContext<AppContext>().TenantId);
+        modelBuilder.ApplyTenantFilters(this, context => context.CurrentTenantId);
 
         // Apply entity configurations from assemblies
         modelBuilder.ApplyModelBuilderConfigurations(new[]
@@ -224,9 +226,10 @@ public class Invoice : BaseTenantEntity
 // Configure tenant filtering in DbContext
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    // Get tenant ID from scoped context
-    modelBuilder.ApplyTenantFilters(() =>
-        _contextService.GetContext<AppContext>().TenantId);
+    // Pass the context, so that each instance filters by its own tenant. CurrentTenantId is a property of the
+    // context that reads the scoped tenant source. EF Core builds the model once per context type, so a delegate
+    // over an injected service would keep the service of the first context.
+    modelBuilder.ApplyTenantFilters(this, context => context.CurrentTenantId);
 }
 
 // All queries automatically filter by tenant
@@ -423,8 +426,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
     modelBuilder.ApplySoftDeleteFilters();
 
     // Tenant filter (combines with soft delete automatically)
-    modelBuilder.ApplyTenantFilters(() =>
-        _contextService.GetContext<AppContext>().TenantId);
+    modelBuilder.ApplyTenantFilters(this, context => context.CurrentTenantId);
 
     // Queries now filter by both tenant and soft delete
     // SELECT * FROM Products WHERE TenantId = @tenantId AND IsDeleted = 0
@@ -562,8 +564,7 @@ dotnet ef migrations add AddTenantIdToProducts
 // 3. Update DbContext to apply tenant filters
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    modelBuilder.ApplyTenantFilters(() =>
-        _contextService.GetContext<AppContext>().TenantId);
+    modelBuilder.ApplyTenantFilters(this, context => context.CurrentTenantId);
 }
 
 // 4. Populate TenantId for existing data
