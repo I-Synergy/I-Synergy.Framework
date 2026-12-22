@@ -61,7 +61,7 @@ internal class AzureStorageService : IStorageService
     /// </summary>
     /// <param name="request">The upload parameters, see <see cref="UploadFileRequest"/>.</param>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
-    /// <returns>Uri.</returns>
+    /// <returns>The blob URI without a query string, unless <see cref="AzureStorageOptions.IncludeQueryInReturnedUri"/> is set.</returns>
     /// <exception cref="RequestFailedException">The blob already exists and <see cref="UploadFileRequest.Overwrite"/> is <c>false</c>.</exception>
     public async Task<Uri> UploadFileAsync(UploadFileRequest request, CancellationToken cancellationToken = default)
     {
@@ -92,7 +92,7 @@ internal class AzureStorageService : IStorageService
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        return blobClient.Uri;
+        return GetReturnUri(blobClient.Uri);
     }
 
     /// <summary>
@@ -131,7 +131,7 @@ internal class AzureStorageService : IStorageService
     /// <param name="filename">The filename.</param>
     /// <param name="folder">The folder.</param>
     /// <param name="cancellationToken">The cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
-    /// <returns>Uri.</returns>
+    /// <returns>The blob URI without a query string, unless <see cref="AzureStorageOptions.IncludeQueryInReturnedUri"/> is set.</returns>
     /// <remarks>
     /// The blob is replaced in one overwriting upload and is created when it does not exist. The
     /// previous blob is not deleted first, so its snapshots are kept.
@@ -161,7 +161,7 @@ internal class AzureStorageService : IStorageService
                 cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
-        return blobClient.Uri;
+        return GetReturnUri(blobClient.Uri);
     }
 
     /// <summary>
@@ -191,6 +191,15 @@ internal class AzureStorageService : IStorageService
             return false;
         }
     }
+
+    /// <summary>
+    /// Returns the blob address for the caller. The query string is removed, because with a shared access signature it
+    /// is a credential; <see cref="AzureStorageOptions.IncludeQueryInReturnedUri"/> keeps it.
+    /// </summary>
+    private Uri GetReturnUri(Uri blobUri) =>
+        _options.IncludeQueryInReturnedUri || string.IsNullOrEmpty(blobUri.Query)
+            ? blobUri
+            : new Uri(blobUri.GetLeftPart(UriPartial.Path));
 
     /// <summary>
     /// Creates a container client using the first available authentication mechanism:

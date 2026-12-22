@@ -114,7 +114,7 @@ await mail.SendEmailAsync(message, cancellationToken);
 
 ## Behavior that surprises
 
-- `ContentType` `text/plain` sends a plain-text body. Any other value, including empty, sends HTML. Escape user input before you put it in `Message` when the body is HTML.
+- A `ContentType` with the media type `text/plain` sends a plain-text body; parameters such as `charset=utf-8` are ignored. Any other value, including empty, sends HTML. Escape user input before you put it in `Message` when the body is HTML.
 - `Tag` is set on `MailMessage` but no provider reads it.
 - The constructor copies the recipient list, so later changes to your list are not sent.
 - Microsoft 365 throws the Graph SDK's exceptions (`ODataError` and the HTTP errors) on failure and returns `true` on success. Catch them at the call site.

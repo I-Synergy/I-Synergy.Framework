@@ -65,6 +65,13 @@ public class AzureStorageOptions
     public string? ManagedIdentityClientId { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the URI returned by an upload or update keeps its query string.
+    /// Defaults to <c>false</c>. With a shared access signature the query string is a credential that grants the
+    /// rights of the signature to anyone who holds the URI.
+    /// </summary>
+    public bool IncludeQueryInReturnedUri { get; set; }
+
+    /// <summary>
     /// Attempts to resolve the Blob Storage service endpoint used for identity-based authentication.
     /// </summary>
     /// <param name="serviceUri">The resolved service URI when the method returns <c>true</c>.</param>

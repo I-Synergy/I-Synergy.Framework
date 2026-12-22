@@ -72,5 +72,6 @@ public static class ServiceCollectionExtensions
         o.AccountKey = s.GetNullableString(nameof(AzureStorageOptions.AccountKey), o.AccountKey);
         o.ServiceEndpoint = s.GetNullableString(nameof(AzureStorageOptions.ServiceEndpoint), o.ServiceEndpoint);
         o.ManagedIdentityClientId = s.GetNullableString(nameof(AzureStorageOptions.ManagedIdentityClientId), o.ManagedIdentityClientId);
+        o.IncludeQueryInReturnedUri = s.GetParsable(nameof(AzureStorageOptions.IncludeQueryInReturnedUri), o.IncludeQueryInReturnedUri);
     }
 }

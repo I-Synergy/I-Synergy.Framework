@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Azure.Messaging.ServiceBus;
 using ISynergy.Framework.MessageBus.Azure.Options.Queue;
 using ISynergy.Framework.MessageBus.Azure.Services.Queue;
@@ -146,5 +148,35 @@ public class SubscriberServiceBusHandlingTests
         // The processor's own DisposeAsync also closes it, so only "at least once" is asserted for the first one.
         first.Verify(p => p.CloseAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
         second.Verify(p => p.CloseAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task MessageHandler_ValidationThrows_DeadLettersIt()
+    {
+        var subscriber = CreateSubscriber();
+        subscriber.Validate = _ => throw new NullReferenceException();
+        var (args, receiver) = Delivery(ValidBody());
+
+        await subscriber.HandleMessageAsync(args);
+
+        Assert.AreEqual(1, DeadLetterCount(receiver));
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Test-only type info with a custom factory; the tests are not trimmed or AOT published.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Test-only type info with a custom factory; the tests are not trimmed or AOT published.")]
+    [TestMethod]
+    public async Task MessageHandler_DeserializationThrowsNonJsonException_DeadLettersIt()
+    {
+        var typeInfo = JsonTypeInfo.CreateJsonTypeInfo<TestMessage>(new JsonSerializerOptions());
+        typeInfo.CreateObject = () => throw new ArgumentNullException("content");
+        var subscriber = new ScriptedServiceBusSubscriber(
+            OptionsX.Create(new AzureSubscriberOptions { QueueName = "queue", ConnectionString = UnreachableConnectionString }),
+            NullLogger<SubscriberServiceBus<TestMessage, AzureSubscriberOptions>>.Instance,
+            typeInfo);
+        var (args, receiver) = Delivery("{}"u8.ToArray());
+
+        await subscriber.HandleMessageAsync(args);
+
+        Assert.AreEqual(1, DeadLetterCount(receiver));
     }
 }

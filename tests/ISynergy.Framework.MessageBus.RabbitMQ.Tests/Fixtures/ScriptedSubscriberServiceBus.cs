@@ -25,7 +25,9 @@ internal sealed class ScriptedSubscriberServiceBus : SubscriberServiceBus<TestMe
 
     public override Task<bool> ProcessDataAsync(TestMessage queueMessage) => Process(queueMessage);
 
-    public override bool ValidateMessage(TestMessage message) => message is not null;
+    public Func<TestMessage, bool> Validate { get; set; } = message => message is not null;
+
+    public override bool ValidateMessage(TestMessage message) => Validate(message);
 
     public Task SettleAsync(IChannel channel, BasicDeliverEventArgs args) => HandleDeliveryAsync(channel, args);
 }

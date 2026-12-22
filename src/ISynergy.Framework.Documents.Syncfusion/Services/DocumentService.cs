@@ -10,6 +10,7 @@ using Syncfusion.DocIO.DLS;
 using Syncfusion.DocIORenderer;
 using Syncfusion.XlsIO;
 using System.Collections;
+using System.Data;
 
 namespace ISynergy.Framework.Documents.Syncfusion.Services;
 
@@ -60,7 +61,15 @@ internal class DocumentService : IDocumentService
             using var engine = new ExcelEngine();
             workbook = engine.Excel.Workbooks.Create(1);
 
+            // Values that would be read as a formula are kept out of the import and written as text afterwards.
+            var textCells = spreadsheetRequest.AllowFormulas ? [] : ExtractTextCells(table);
+
             workbook.Worksheets[0].ImportDataTable(table, true, 1, 1);
+
+            // Row 1 holds the column headers, so data row 0 is sheet row 2.
+            foreach (var (row, column, text) in textCells)
+                workbook.Worksheets[0].Range[row + 2, column + 1].Text = text;
+
             workbook.Worksheets[0].UsedRange.AutofitColumns();
             workbook.Worksheets[0].UsedRange.WrapText = true;
 
@@ -80,6 +89,43 @@ internal class DocumentService : IDocumentService
 
         result.Position = 0;
         return Task.FromResult(result);
+    }
+
+    /// <summary>
+    /// Removes every value whose text starts with <c>=</c> from the table and returns it with its position,
+    /// so that it can be written to the sheet as text.
+    /// </summary>
+    /// <param name="table">The table to remove the values from.</param>
+    /// <returns>The zero-based row and column of each removed value, with its text.</returns>
+    private static List<(int Row, int Column, string Text)> ExtractTextCells(DataTable table)
+    {
+        var cells = new List<(int Row, int Column, string Text)>();
+
+        // ToDataTable may mark columns as required or read-only; both would block clearing a value.
+        foreach (DataColumn column in table.Columns)
+        {
+            column.ReadOnly = false;
+            column.AllowDBNull = true;
+        }
+
+        for (var row = 0; row < table.Rows.Count; row++)
+        {
+            for (var column = 0; column < table.Columns.Count; column++)
+            {
+                var value = table.Rows[row][column];
+                if (value is DBNull)
+                    continue;
+
+                var text = value.ToString();
+                if (text is null || !text.StartsWith('='))
+                    continue;
+
+                cells.Add((row, column, text));
+                table.Rows[row][column] = DBNull.Value;
+            }
+        }
+
+        return cells;
     }
 
     /// <summary>

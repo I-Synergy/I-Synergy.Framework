@@ -179,7 +179,8 @@ return type is not null && analyzer.IsType(content, "pdf");
 ```
 
 - `FileTypeAnalyzer` loads the embedded definitions. `CustomFileTypeAnalyzer` takes the JSON definitions as a `string` or `Stream`, or a file path with an `Encoding`. A custom definition with an empty signature never matches.
-- `DetectType(byte[], extension)` checks the signature of matching types, then falls back to ASCII or UTF-8 text, and returns `null` when nothing matches. An empty array throws `ArgumentException`.
+- `DetectType` reports readable content that matches no signature as `text/plain` only when the requested extension is a text type (such as `txt`, `csv`, `json`, `xml`, `html`, `md`, or a defined `text/*` type); otherwise it returns `null`. Set `AllowTextFallbackForAnyExtension = true` on the analyzer for the earlier behavior.
+- `DetectType(byte[], extension)` checks the signature of matching types, then, for a text extension only, falls back to ASCII or UTF-8 text, and returns `null` when nothing matches. An empty array throws `ArgumentException`.
 - `DetectType(Stream, ...)` accepts non-seekable streams. It reads the stream to its end and refuses more than 50 MB; a seekable stream is rewound before and after.
 - `IsType` accepts an extension, an alias or a MIME type. `DetectType` and `GetMimeTypeByExtension` accept an extension or an alias; all three compare exactly, ignoring case.
 

@@ -108,4 +108,18 @@ public class ServiceCollectionExtensionsTests
         Assert.AreEqual("DocumentService", first.GetType().Name);
         Assert.AreSame(first, second);
     }
+
+    [TestMethod]
+    [DataRow("false", false)]
+    [DataRow("true", true)]
+    public void AddDocumentsIntegration_EnableTelemetrySetting_IsBound(string configured, bool expected)
+    {
+        var services = new ServiceCollection();
+        services.AddDocumentsIntegration(CreateConfiguration("SyncfusionLicenseOptions:EnableTelemetry", configured));
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+
+        var options = provider.GetRequiredService<IOptions<SyncfusionLicenseOptions>>().Value;
+
+        Assert.AreEqual(expected, options.EnableTelemetry);
+    }
 }

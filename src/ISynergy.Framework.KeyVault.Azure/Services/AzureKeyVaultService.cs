@@ -13,7 +13,7 @@ namespace ISynergy.Framework.KeyVault.Azure.Services;
 /// so a read of <c>app</c> never returns the fields of <c>app/db</c> or <c>app-db</c>. A secret without these tags
 /// (written by earlier versions) is matched by name prefix, which cannot tell a path from a key that contains a dash;
 /// it is returned as before. A secret stored under the name of the path alone (<c>{mountPoint}--{path}</c>) is still
-/// read, and is returned under the key <c>value</c>.
+/// read when it carries no tags, and is returned under the key <c>value</c>.
 /// </summary>
 internal sealed partial class AzureKeyVaultService(SecretClient secretClient) : IKeyVaultService
 {
@@ -39,7 +39,7 @@ internal sealed partial class AzureKeyVaultService(SecretClient secretClient) : 
                 continue;
 
             string key;
-            if (properties.Tags.ContainsKey(PathTag))
+            if (IsTagged(properties))
             {
                 // Tagged field: match the exact address it was written for, never by name parsing.
                 if (!TryGetExactKey(properties, mountPoint, path, out key))
@@ -63,6 +63,11 @@ internal sealed partial class AzureKeyVaultService(SecretClient secretClient) : 
 
         // Secrets written by earlier versions are stored under the path name only.
         var legacy = await secretClient.GetSecretAsync(BuildSecretName(mountPoint, path), cancellationToken: cancellationToken);
+
+        // A tagged secret under this name is a field of another path and key, so for this path there is no secret.
+        if (IsTagged(legacy.Value.Properties))
+            throw new RequestFailedException(404, $"No secret was found for path '{path}' in mount point '{mountPoint}'.");
+
         return new Dictionary<string, string?> { [LegacyValueKey] = legacy.Value.Value };
     }
 
@@ -87,6 +92,9 @@ internal sealed partial class AzureKeyVaultService(SecretClient secretClient) : 
 
     public Task<IReadOnlyList<string>> ListPathsAsync(string path, string mountPoint, CancellationToken cancellationToken = default)
         => throw new NotSupportedException("Azure Key Vault does not support path listing in the same way as OpenBao.");
+
+    private static bool IsTagged(SecretProperties properties) =>
+        properties.Tags.ContainsKey(MountTag) || properties.Tags.ContainsKey(PathTag) || properties.Tags.ContainsKey(KeyTag);
 
     /// <summary>
     /// Returns true when a tagged secret was written for exactly this mount point, path and the key it carries.

@@ -9,4 +9,10 @@ public class SyncfusionLicenseOptions
     /// License key.
     /// </summary>
     public string LicenseKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether Syncfusion usage telemetry is left enabled. Defaults to <c>false</c>:
+    /// <c>AddDocumentsIntegration</c> disables it for the whole process.
+    /// </summary>
+    public bool EnableTelemetry { get; set; }
 }

@@ -1,8 +1,10 @@
 using Azure.Core;
 using Azure.Storage.Blobs;
+using ISynergy.Framework.Storage.Abstractions.Models;
 using ISynergy.Framework.Storage.Azure.Options;
 using ISynergy.Framework.Storage.Azure.Services;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Moq;
 using OptionsX = Microsoft.Extensions.Options.Options;
 
 namespace ISynergy.Framework.Storage.Azure;
@@ -105,6 +107,31 @@ public class AzureStorageServiceClientTests
 
         Assert.AreEqual("https://identity.blob.core.windows.net/mycontainer", container.Uri.AbsoluteUri.TrimEnd('/'));
     }
+
+    [TestMethod]
+    [DataRow(false, "")]
+    [DataRow(true, "?sv=2022-11-02&sig=fake")]
+    public async Task UploadAndUpdate_SharedAccessSignature_ReturnsTheQueryOnlyWhenOptedIn(bool includeQuery, string expectedQuery)
+    {
+        var blob = new Mock<BlobClient>();
+        blob.SetupGet(b => b.Uri).Returns(new Uri("https://account.blob.core.windows.net/c/a%23b.png?sv=2022-11-02&sig=fake"));
+        var container = new Mock<BlobContainerClient>();
+        container.Setup(c => c.GetBlobClient(It.IsAny<string>())).Returns(blob.Object);
+        var client = new Mock<BlobServiceClient>();
+        client.Setup(c => c.GetBlobContainerClient(It.IsAny<string>())).Returns(container.Object);
+        var service = new AzureStorageService(
+            OptionsX.Create(new AzureStorageOptions { IncludeQueryInReturnedUri = includeQuery }),
+            blobServiceClient: client.Object);
+
+        var uploaded = await service.UploadFileAsync(new UploadFileRequest("conn", "c", [1], "image/png", "a#b.png", ""), TestContext.CancellationToken);
+        var updated = await service.UpdateFileAsync("conn", "c", [1], "image/png", "a#b.png", "", TestContext.CancellationToken);
+
+        var expected = "https://account.blob.core.windows.net/c/a%23b.png" + expectedQuery;
+        Assert.AreEqual(expected, uploaded.AbsoluteUri);
+        Assert.AreEqual(expected, updated.AbsoluteUri);
+    }
+
+    public TestContext TestContext { get; set; }
 
     private sealed class FakeTokenCredential : TokenCredential
     {

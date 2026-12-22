@@ -137,7 +137,7 @@ internal class Microsoft365MailService : IMailService
         // Send the body in the type the caller declared. An empty type is treated as HTML.
         message.Body = new ItemBody
         {
-            ContentType = string.Equals(emailMessage.ContentType, "text/plain", StringComparison.OrdinalIgnoreCase)
+            ContentType = IsPlainText(emailMessage.ContentType)
                 ? BodyType.Text
                 : BodyType.Html,
             Content = emailMessage.Message
@@ -145,6 +145,14 @@ internal class Microsoft365MailService : IMailService
 
         return message;
     }
+
+    /// <summary>
+    /// Returns true when the media type is <c>text/plain</c>, ignoring parameters such as <c>charset</c>.
+    /// </summary>
+    private static bool IsPlainText(string contentType) =>
+        contentType.AsSpan(0, contentType.IndexOf(';') is var end && end >= 0 ? end : contentType.Length)
+            .Trim()
+            .Equals("text/plain", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Returns the Graph client, creating it once. The client is bound to the configured <c>Endpoint</c> option.

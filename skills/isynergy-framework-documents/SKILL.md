@@ -20,6 +20,8 @@ No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`). C
 
 Unreleased breaking change: `IDocumentService.GenerateExcelSheetAsync<T>` (and the Syncfusion implementation) carries `RequiresUnreferencedCode`. Trimmed or Native AOT applications that call it get a trim warning at the call site. Its behavior is unchanged.
 
+Unreleased breaking changes: `GenerateExcelSheetAsync` writes a value that starts with `=` as text unless `SpreadsheetRequest<T>.AllowFormulas` is `true`, and `AddDocumentsIntegration` disables Syncfusion telemetry unless `SyncfusionLicenseOptions:EnableTelemetry` is `true`.
+
 ## Register
 
 Usings for the snippets below:
@@ -49,6 +51,8 @@ Syncfusion reads the `SyncfusionLicenseOptions` section (`{prefix}SyncfusionLice
 services.AddDocumentsIntegration(configuration);
 ```
 
+`AddDocumentsIntegration` calls `Syncfusion.Telemetry.Telemetry.Disable()`, which applies to the whole process. Set `SyncfusionLicenseOptions:EnableTelemetry` to `true` to leave telemetry as Syncfusion configures it. An application that uses other Syncfusion packages without this registration must disable telemetry itself.
+
 The license is registered with Syncfusion when `IDocumentService` is first resolved. The registration is process-wide, so resolve the service before other Syncfusion controls or libraries run, or register the license yourself at startup.
 
 DYMO needs no configuration:
@@ -60,7 +64,7 @@ services.AddDymoPrinterLabelIntegration();
 
 ## Operations
 
-- `GenerateExcelSheetAsync<T>(SpreadsheetRequest<T>, cancellationToken)` returns an `.xlsx` stream. The columns are the public properties of `T`. The rows start at row 2 under a header row; the sheet is auto-fitted and text is wrapped.
+- `GenerateExcelSheetAsync<T>(SpreadsheetRequest<T>, cancellationToken)` returns an `.xlsx` stream. The columns are the public properties of `T`. The rows start at row 2 under a header row; the sheet is auto-fitted and text is wrapped. A value that starts with `=` is written as text; set `AllowFormulas` on the request to write formulas, only when the whole data set is trusted.
 - `GenerateDocumentAsync<TDocument, TDetails>(DocumentRequest<TDocument, TDetails>, exportAsPdf, cancellationToken)` returns a `.docx` stream, or a PDF when `exportAsPdf` is `true`.
 
 <!-- example: documents.excel -->

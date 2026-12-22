@@ -19,6 +19,7 @@ No fixed version. CI versions each publish by build date (`yyyy.1MMdd.1HHmm`). C
 
 - `AddAzureMessageBusSubscribeIntegration<TMessage>` and `AddRabbitMQMessageBusSubscribeIntegration<TMessage>` are replaced by the `<TMessage, TImplementation>` overloads. `TImplementation` is a concrete subclass of the subscriber base.
 - `SubscriberServiceBus<TEntity, TOption>`, `AzureSubscriberOptions`, `AzureQueueOptionBase`, `IAzureQueueOption` and `RabbitMQSubscriberOptions` are public.
+- The RabbitMQ subscriber refuses plain `amqp://` to a non-loopback host unless `AllowInsecureTransport` is set, like the publisher.
 - The subscriber implementation is registered once. `ISubscriberServiceBus<T>` and `IPublisherServiceBus<T>` forward to it.
 
 ## Message type
@@ -89,7 +90,7 @@ services.AddAzureMessageBusPublishIntegration<OrderPlacedMessage>(configuration,
 services.AddAzureMessageBusSubscribeIntegration<OrderPlacedMessage, OrderPlacedAzureSubscriber>(configuration, OrderMessageJsonContext.Default.OrderPlacedMessage);
 ```
 
-RabbitMQ reads the `RabbitMQPublisherOptions` and `RabbitMQSubscriberOptions` sections: `ConnectionString` (an `amqp://` URI, required), `QueueName` (required), and the optional `ExchangeName` and `ExchangeType` (default `direct`). The queue is declared durable; with an exchange it is bound with the queue name as routing key. The publisher refuses a plain `amqp://` URI to a host other than `localhost` or a loopback address with `ArgumentException`, because credentials and messages would travel unencrypted. Use `amqps://`, or set `AllowInsecureTransport` to `true` (a breaking change: earlier versions accepted any scheme) to opt in on a trusted network. The exception never includes the connection string. The subscriber does not apply this check yet.
+RabbitMQ reads the `RabbitMQPublisherOptions` and `RabbitMQSubscriberOptions` sections: `ConnectionString` (an `amqp://` URI, required), `QueueName` (required), and the optional `ExchangeName` and `ExchangeType` (default `direct`). The queue is declared durable; with an exchange it is bound with the queue name as routing key. The publisher and the subscriber refuse a plain `amqp://` URI to a host other than `localhost` or a loopback address with `ArgumentException`, because credentials and messages would travel unencrypted. Use `amqps://`, or set `AllowInsecureTransport` to `true` (a breaking change: earlier versions accepted any scheme) to opt in on a trusted network. The exception never includes the connection string. Both options classes have their own `AllowInsecureTransport`. The check runs in the constructor.
 
 ```json
 {
@@ -195,8 +196,8 @@ await subscriber.UnSubscribeFromMessageBusAsync(cancellationToken);
 | `ProcessDataAsync` returns `true` | Completed | Acknowledged |
 | `ProcessDataAsync` returns `false` | Dead-lettered | Requeued once; rejected without requeue if it fails again |
 | `ProcessDataAsync` throws | Abandoned by the processor; redelivered until the queue's maximum delivery count, then dead-lettered by the broker. The processor keeps running | Requeued once; rejected without requeue if it fails again |
-| `ValidateMessage` returns `false`, or the body is `null` | Dead-lettered with reason `ValidationFailed` | Rejected without requeue at once |
-| The body is not valid JSON | Dead-lettered with reason `DeserializationFailed` | Rejected without requeue at once |
+| `ValidateMessage` returns `false` or throws, or the body is `null` | Dead-lettered with reason `ValidationFailed` | Rejected without requeue at once |
+| The body cannot be deserialized (invalid JSON, or the message type throws) | Dead-lettered with reason `DeserializationFailed` | Rejected without requeue at once |
 
 Delivery is at least once. A message can be processed twice after a redelivery or a lost acknowledgement, so make processing idempotent. Neither publisher sets a message id, so the broker cannot detect duplicates.
 

@@ -65,6 +65,21 @@ public class MailServiceMessageTests
     }
 
     [TestMethod]
+    [DataRow("text/plain; charset=utf-8", BodyType.Text)]
+    [DataRow("TEXT/PLAIN ;charset=us-ascii", BodyType.Text)]
+    [DataRow("text/html; charset=utf-8", BodyType.Html)]
+    [DataRow("text/plainx", BodyType.Html)]
+    public void BuildMessage_ContentTypeWithParameters_UsesTheMediaType(string contentType, BodyType expected)
+    {
+        var mail = CreateMessage();
+        mail.ContentType = contentType;
+
+        var message = Microsoft365MailService.BuildMessage(mail, CreateOptions());
+
+        Assert.AreEqual(expected, message.Body!.ContentType);
+    }
+
+    [TestMethod]
     public void GetOrCreateGraphClient_Called_ReturnsTheSameClient()
     {
         var service = new Microsoft365MailService(OptionsX.Create(CreateOptions()), new StaticTokenCredential());

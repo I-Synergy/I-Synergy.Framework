@@ -214,6 +214,29 @@ public class AzureKeyVaultServiceTests
         Assert.AreEqual("mail", result["host"]);
     }
 
+    [TestMethod]
+    [DataRow("tenants/globex")]
+    [DataRow("tenants-globex")]
+    public async Task GetSecretAsync_NameBelongsToAFieldOfAnotherPath_ThrowsNotFound(string path)
+    {
+        await _service.SetSecretAsync("tenants", new Dictionary<string, object> { ["globex"] = "value" }, "secret", TestContext.CancellationToken);
+
+        var exception = await Assert.ThrowsExactlyAsync<RequestFailedException>(
+            () => _service.GetSecretAsync(path, "secret", TestContext.CancellationToken));
+
+        Assert.AreEqual(404, exception.Status);
+    }
+
+    [TestMethod]
+    public async Task GetSecretAsync_PartiallyTaggedSecret_IsNotMatchedByPrefix()
+    {
+        _client.Secrets["secret--app-db-user"] = "other";
+        _client.TagsByName["secret--app-db-user"] = new Dictionary<string, string> { ["isynergy-key"] = "user" };
+
+        await Assert.ThrowsExactlyAsync<RequestFailedException>(
+            () => _service.GetSecretAsync("app", "secret", TestContext.CancellationToken));
+    }
+
     public TestContext TestContext { get; set; }
 
     /// <summary>

@@ -175,5 +175,6 @@ public static class ServiceCollectionExtensions
         o.QueueName = s.GetString(nameof(RabbitMQSubscriberOptions.QueueName), o.QueueName);
         o.ExchangeName = s.GetString(nameof(RabbitMQSubscriberOptions.ExchangeName), o.ExchangeName);
         o.ExchangeType = s.GetString(nameof(RabbitMQSubscriberOptions.ExchangeType), o.ExchangeType);
+        o.AllowInsecureTransport = s.GetParsable(nameof(RabbitMQSubscriberOptions.AllowInsecureTransport), o.AllowInsecureTransport);
     }
 }

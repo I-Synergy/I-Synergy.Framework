@@ -3,6 +3,7 @@ using ISynergy.Framework.Documents.Syncfusion.Options;
 using ISynergy.Framework.Documents.Syncfusion.Services;
 using OptionsX = Microsoft.Extensions.Options.Options;
 using Syncfusion.DocIO.DLS;
+using Syncfusion.XlsIO;
 using System.Diagnostics.CodeAnalysis;
 
 namespace ISynergy.Framework.Documents.Syncfusion.Tests.Services;
@@ -76,6 +77,39 @@ public class DocumentServiceTests
 
         Assert.AreEqual(0, result.Position);
         Assert.IsGreaterThan(0, result.Length);
+    }
+
+    [TestMethod]
+    [DataRow("=1+2")]
+    [DataRow("=SUM(A1:A2)")]
+    [DataRow("=(")]
+    [DataRow("+1+2")]
+    [DataRow("-1+2")]
+    [DataRow("@SUM(A1:A2)")]
+    public async Task GenerateExcelSheetAsync_ValueStartingWithEquals_IsWrittenAsText(string value)
+    {
+        var service = CreateService();
+        var request = new SpreadsheetRequest<Row> { FileName = "rows", DataSet = [new Row { Name = "Alice" }, new Row { Name = value }] };
+
+        using var result = await service.GenerateExcelSheetAsync(request, TestContext.CancellationToken);
+
+        using var engine = new ExcelEngine();
+        var sheet = engine.Excel.Workbooks.Open(result).Worksheets[0];
+        Assert.IsFalse(sheet.Range["A3"].HasFormula);
+        Assert.AreEqual(value, sheet.Range["A3"].Text);
+        Assert.AreEqual("Alice", sheet.Range["A2"].Text);
+    }
+
+    [TestMethod]
+    public async Task GenerateExcelSheetAsync_FormulasAllowed_WritesAFormula()
+    {
+        var service = CreateService();
+        var request = new SpreadsheetRequest<Row> { FileName = "rows", AllowFormulas = true, DataSet = [new Row { Name = "=1+2" }] };
+
+        using var result = await service.GenerateExcelSheetAsync(request, TestContext.CancellationToken);
+
+        using var engine = new ExcelEngine();
+        Assert.IsTrue(engine.Excel.Workbooks.Open(result).Worksheets[0].Range["A2"].HasFormula);
     }
 
     [TestMethod]
