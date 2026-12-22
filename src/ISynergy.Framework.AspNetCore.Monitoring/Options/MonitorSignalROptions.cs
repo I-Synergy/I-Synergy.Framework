@@ -21,6 +21,13 @@ public sealed class MonitorSignalROptions
     public string? AuthenticationScheme { get; set; } = OpenIddictAuthenticationScheme;
 
     /// <summary>
+    /// Gets or sets a value indicating whether a connection is closed when the authentication that opened it expires.
+    /// Defaults to <see langword="true"/>. The expiry comes from the authentication ticket; a client reconnects with a
+    /// fresh token. Set to <see langword="false"/> to keep connections open past expiry.
+    /// </summary>
+    public bool CloseOnAuthenticationExpiration { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the claim type that carries the tenant identifier of a connected user.
     /// Set it to the same value as <c>TenantResolutionOptions.TenantIdClaimType</c> when the application uses
     /// tenant resolution with a different claim. Defaults to <see cref="Claims.TenantId"/> (<c>"tenant"</c>).

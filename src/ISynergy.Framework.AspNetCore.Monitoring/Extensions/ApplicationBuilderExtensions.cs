@@ -24,7 +24,9 @@ public static class ApplicationBuilderExtensions
 
         return app.UseEndpoints(endpoints =>
         {
-            var hub = endpoints.MapHub<MonitorHub>("/monitor");
+            var hub = endpoints.MapHub<MonitorHub>(
+                "/monitor",
+                dispatcher => dispatcher.CloseOnAuthenticationExpiration = options.CloseOnAuthenticationExpiration);
 
             if (string.IsNullOrEmpty(options.AuthenticationScheme))
                 hub.RequireAuthorization();
