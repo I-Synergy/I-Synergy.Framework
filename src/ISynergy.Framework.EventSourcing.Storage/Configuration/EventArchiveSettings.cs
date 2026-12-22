@@ -19,6 +19,7 @@ public sealed class EventArchiveSettings
     /// <summary>
     /// Maximum number of distinct streams (grouped by TenantId + StreamType + StreamId)
     /// to archive in a single job run. Prevents long-running jobs.
+    /// Streams that are skipped or fail do not count, so a run can examine more streams than this.
     /// Default: 100.
     /// </summary>
     public int BatchSize { get; set; } = 100;

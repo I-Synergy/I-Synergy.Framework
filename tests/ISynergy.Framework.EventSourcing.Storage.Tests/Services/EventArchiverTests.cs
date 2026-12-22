@@ -368,6 +368,25 @@ public class EventArchiverTests
     // ------------------------------------------------------------------ //
 
     [TestMethod]
+    public async Task ArchiveOldEventsAsync_MoreNonArchivableStreamsThanTheBatchSize_StillArchivesTheOthers()
+    {
+        var first = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var second = Guid.Parse("00000000-0000-0000-0000-000000000002");
+        var failing = Guid.Parse("00000000-0000-0000-0000-000000000003");
+        var healthy = Guid.Parse("00000000-0000-0000-0000-000000000004");
+        await SeedAsync(
+            NewEvent(first, 1, 10m, Old, aggregateType: nameof(PlainAggregate)),
+            NewEvent(second, 1, 10m, Old, aggregateType: nameof(PlainAggregate)),
+            NewEvent(failing, 1, 10m, Old, data: "not json"),
+            NewEvent(healthy, 1, 20m, Old));
+
+        var result = await CreateArchiver(batchSize: 2).ArchiveOldEventsAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(1, result.StreamsArchived);
+        Assert.AreEqual(healthy, _storage.Uploads.Single().StreamId);
+    }
+
+    [TestMethod]
     public async Task ArchiveOldEventsAsync_UploadFailsForOneStream_CountsTheErrorAndStillArchivesTheOthers()
     {
         var failing = Guid.NewGuid();

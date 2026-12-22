@@ -28,6 +28,8 @@ namespace ISynergy.Framework.EventSourcing.Storage.Services;
 /// </summary>
 public sealed class EventArchiver : IEventArchiver
 {
+    private const int MinConsecutiveUploadFailures = 100;
+
     private readonly EventSourcingDbContext _context;
     private readonly IEventArchiveStorage _storage;
     private readonly IEventTypeResolver _typeResolver;
@@ -61,64 +63,86 @@ public sealed class EventArchiver : IEventArchiver
 
         // Find distinct streams that have events before the cutoff.
         // IgnoreQueryFilters so we operate across ALL tenants.
-        var streams = await _context.Events
+        var candidates = _context.Events
             .IgnoreQueryFilters()
             .Where(e => e.Timestamp < cutoff)
             .GroupBy(e => new { e.TenantId, e.AggregateType, e.AggregateId })
             .Select(g => new { g.Key.TenantId, g.Key.AggregateType, g.Key.AggregateId })
-            // A deterministic order is required before Take: without it EF Core raises
-            // RowLimitingOperationWithoutOrderByWarning and consecutive runs may re-select the
-            // same streams, so a backlog might never drain.
+            // A deterministic order is required to page through the candidates.
             .OrderBy(s => s.TenantId)
             .ThenBy(s => s.AggregateType)
-            .ThenBy(s => s.AggregateId)
-            .Take(_settings.BatchSize)
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-        if (streams.Count == 0)
-        {
-            _logger.LogInformation("No streams eligible for archiving (cutoff: {Cutoff})", cutoff);
-            return new EventArchiveResult(0, 0, 0);
-        }
-
-        _logger.LogInformation(
-            "Archiving {Count} stream(s) with events older than {Cutoff}",
-            streams.Count, cutoff);
+            .ThenBy(s => s.AggregateId);
 
         int streamsArchived = 0;
         long eventsArchived = 0;
         int errors = 0;
+        int failedUploads = 0;
 
-        foreach (var stream in streams)
+        // Candidates that stay eligible (skipped, failed or only partly drained). Later pages start after them, so
+        // streams that cannot be archived never keep the others out of the batch.
+        int retained = 0;
+
+        while (streamsArchived < _settings.BatchSize)
         {
-            try
-            {
-                var archived = await ArchiveStreamAsync(
-                    stream.TenantId, stream.AggregateType, stream.AggregateId, cutoff, ct)
-                    .ConfigureAwait(false);
+            var streams = await candidates
+                .Skip(retained)
+                .Take(_settings.BatchSize)
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
 
-                // A stream that was skipped (no snapshot could be guaranteed) archived nothing and is not counted.
-                if (archived > 0)
-                    streamsArchived++;
+            if (streams.Count == 0)
+                break;
 
-                eventsArchived += archived;
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            foreach (var stream in streams)
             {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                errors++;
+                if (streamsArchived >= _settings.BatchSize)
+                    break;
 
-                // Discard the failed stream's staged changes (its snapshot and index row) so the next
-                // stream's SaveChanges cannot commit them without the matching archive.
+                try
+                {
+                    var (archived, remainsEligible) = await ArchiveStreamAsync(
+                        stream.TenantId, stream.AggregateType, stream.AggregateId, cutoff, ct)
+                        .ConfigureAwait(false);
+
+                    // A stream that was skipped (no snapshot could be guaranteed) archived nothing and is not counted.
+                    if (archived > 0)
+                    {
+                        streamsArchived++;
+                        failedUploads = 0;
+                    }
+
+                    if (remainsEligible)
+                        retained++;
+
+                    eventsArchived += archived;
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    errors++;
+                    retained++;
+
+                    if (ex is ArchiveUploadException)
+                        failedUploads++;
+
+                    _logger.LogError(ex,
+                        "Failed to archive stream {AggregateType}/{AggregateId} for tenant {TenantId}",
+                        stream.AggregateType, stream.AggregateId, stream.TenantId);
+                }
+
+                // Discard what this stream loaded or staged (a failed stream's snapshot and index row), so that the
+                // next stream's SaveChanges cannot commit it and a long run does not keep every event tracked.
                 _context.ChangeTracker.Clear();
 
-                _logger.LogError(ex,
-                    "Failed to archive stream {AggregateType}/{AggregateId} for tenant {TenantId}",
-                    stream.AggregateType, stream.AggregateId, stream.TenantId);
+                // Cold storage that keeps failing would otherwise make one run try every stream.
+                if (failedUploads >= Math.Max(_settings.BatchSize, MinConsecutiveUploadFailures))
+                {
+                    _logger.LogError("Archive run stopped after {Count} consecutive failed uploads.", failedUploads);
+                    return new EventArchiveResult(streamsArchived, eventsArchived, errors);
+                }
             }
         }
 
@@ -129,7 +153,10 @@ public sealed class EventArchiver : IEventArchiver
         return new EventArchiveResult(streamsArchived, eventsArchived, errors);
     }
 
-    private async Task<int> ArchiveStreamAsync(
+    /// <returns>
+    /// The number of events archived, and whether the stream still has events older than the cutoff in the hot tier.
+    /// </returns>
+    private async Task<(int Archived, bool RemainsEligible)> ArchiveStreamAsync(
         Guid tenantId,
         string aggregateType,
         Guid aggregateId,
@@ -151,7 +178,7 @@ public sealed class EventArchiver : IEventArchiver
         var toArchive = hotEvents.TakeWhile(e => e.Timestamp < cutoff).ToList();
 
         if (toArchive.Count == 0)
-            return 0;
+            return (0, hotEvents.Any(e => e.Timestamp < cutoff));
 
         var versionFrom = toArchive[0].AggregateVersion;   // list is already sorted ascending
         var versionTo = toArchive[^1].AggregateVersion;
@@ -170,14 +197,22 @@ public sealed class EventArchiver : IEventArchiver
                 "Skipping archive for stream {AggregateType}/{AggregateId} (tenant {TenantId}): " +
                 "could not guarantee a valid snapshot at version {VersionTo}.",
                 aggregateType, aggregateId, tenantId, versionTo);
-            return 0;
+            return (0, true);
         }
 
         // Upload archived events to cold storage.
-        var blobPath = await _storage.UploadEventsAsync(
-            tenantId, aggregateType, aggregateId,
-            versionFrom, versionTo, toArchive, ct)
-            .ConfigureAwait(false);
+        string blobPath;
+        try
+        {
+            blobPath = await _storage.UploadEventsAsync(
+                tenantId, aggregateType, aggregateId,
+                versionFrom, versionTo, toArchive, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            throw new ArchiveUploadException(ex);
+        }
 
         // Record the archive index entry.
         _context.ArchiveIndexes.Add(new EventArchiveIndex
@@ -201,7 +236,7 @@ public sealed class EventArchiver : IEventArchiver
             "Archived {Count} events (v{From}-v{To}) for {Type}/{Id} → {Path}",
             toArchive.Count, versionFrom, versionTo, aggregateType, aggregateId, blobPath);
 
-        return toArchive.Count;
+        return (toArchive.Count, hotEvents.Skip(toArchive.Count).Any(e => e.Timestamp < cutoff));
     }
 
     /// <summary>
@@ -333,4 +368,8 @@ public sealed class EventArchiver : IEventArchiver
         probe.RestoreState(snapshotData);
         return string.Equals(probe.GetSnapshotData(), snapshotData, StringComparison.Ordinal);
     }
+
+    /// <summary>Marks a failure of cold storage, as opposed to a failure that belongs to the stream's own data.</summary>
+    private sealed class ArchiveUploadException(Exception innerException)
+        : Exception("Uploading to cold storage failed.", innerException);
 }
