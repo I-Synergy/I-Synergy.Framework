@@ -270,6 +270,18 @@ public class AggregateRepositoryTests
     // ── Snapshot hydration ────────────────────────────────────────────────────
 
     [TestMethod]
+    public async Task LoadAsync_SnapshotOfAnotherAggregateType_IsIgnored()
+    {
+        var aggregateId = Guid.NewGuid();
+        await _store.SaveSnapshotAsync(new Models.Snapshot(
+            aggregateId, _tenantService.TenantId, "OtherAggregate", 1, "{}", DateTimeOffset.UtcNow), TestContext.CancellationToken);
+
+        var loaded = await _repository.LoadAsync(aggregateId, TestContext.CancellationToken);
+
+        Assert.IsNull(loaded);
+    }
+
+    [TestMethod]
     public async Task LoadAsync_WithSnapshotOnly_ReturnsAggregateAtSnapshotVersion()
     {
         // Arrange: save a snapshot directly (no hot events — simulates a fully archived aggregate).

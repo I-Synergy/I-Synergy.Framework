@@ -76,6 +76,15 @@ public sealed class AggregateRepository<TAggregate, TId> : IAggregateRepository<
             .GetSnapshotAsync(aggregateId, cancellationToken)
             .ConfigureAwait(false);
 
+        // A snapshot holds the state of one aggregate type and cannot restore another.
+        if (snapshot is not null && !string.Equals(snapshot.AggregateType, aggregateType, StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "Ignored the snapshot of {AggregateId}: it belongs to {SnapshotType}, not {AggregateType}.",
+                aggregateId, snapshot.AggregateType, aggregateType);
+            snapshot = null;
+        }
+
         long? fromVersion = null;
         var aggregate = new TAggregate();
 
