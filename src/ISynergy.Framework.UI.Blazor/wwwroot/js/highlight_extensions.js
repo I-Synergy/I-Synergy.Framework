@@ -1,6 +1,9 @@
 ﻿// Add Stylesheets
-hljs_addStylesheet('https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.6.0/styles/vs.min.css', 'highlight-light', null);
-hljs_addStylesheet('https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.6.0/styles/vs2015.min.css', 'highlight-dark', 'disabled');
+// The integrity values belong to the exact versions in the URLs; update both together.
+hljs_addStylesheet('https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.6.0/styles/vs.min.css', 'highlight-light', null,
+    'sha384-Ao8ogxjh8YOpD0QuD98ftM0JgunR9NBRo18vvW76DgMR3Ek/XScY5KdUdV1Ams5S');
+hljs_addStylesheet('https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.6.0/styles/vs2015.min.css', 'highlight-dark', 'disabled',
+    'sha384-BE+nmfgoK1j3fBxbLI64Jzf52Mx/QAyw+4O7GyPYevJnAyrljCoRtQkYNfCfuWPF');
 
 hljs_addInlineStylesheet(`pre[class~="snippet"] {
     --font-monospace: "courier";
@@ -9,11 +12,13 @@ hljs_addInlineStylesheet(`pre[class~="snippet"] {
     }`);
 
 // Add Scripts
-const highlight = hljs_addJavaScript('https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.6.0/highlight.min.js');
+const highlight = hljs_addJavaScript('https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.6.0/highlight.min.js',
+    'sha384-y998j0w+cOeHjdSNGsL3hnvm+lFlNBHvX+s7DRUlDNd6haj2ucIwtOrdX4nSMewo');
 
 // Add custom code
 highlight.onload = () => {
-    hljs_addJavaScript('https://cdn.jsdelivr.net/npm/highlightjs-cshtml-razor@2.1.1/dist/cshtml-razor.min.js');
+    hljs_addJavaScript('https://cdn.jsdelivr.net/npm/highlightjs-cshtml-razor@2.1.1/dist/cshtml-razor.min.js',
+        'sha384-mS0AlmntIxV6oQbN7R5cSoGms58KGyIjgUaw/R4f52so2qzxEwW2AmFWVQe10wpQ');
 
     // Switch highlight Dark/Light theme
     const theme = document.querySelector('loading-theme > fluent-design-theme');
@@ -62,9 +67,12 @@ function hljs_ColorSwitcher(isDark) {
 }
 
 // Add a <script> to the <body> element
-function hljs_addJavaScript(src) {
+function hljs_addJavaScript(src, integrity) {
     const script = document.createElement('script');
     script.type = 'text/javascript';
+    // Both must be set before the source, so the browser checks the response against the hash.
+    script.integrity = integrity;
+    script.crossOrigin = 'anonymous';
     script.src = src;
     script.async = true;
 
@@ -79,9 +87,11 @@ function hljs_addJavaScript(src) {
 }
 
 // Add a <link> to the <head> element
-function hljs_addStylesheet(src, title, disabled) {
+function hljs_addStylesheet(src, title, disabled, integrity) {
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet';
+    stylesheet.integrity = integrity;
+    stylesheet.crossOrigin = 'anonymous';
     stylesheet.href = src;
     if (title) stylesheet.title = title;
     if (disabled) stylesheet.disabled = disabled;
