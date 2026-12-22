@@ -1,12 +1,12 @@
 <!-- mermaid support -->
-<script type="text/javascript" src="https://unpkg.com/mermaid@8.5.2/dist/mermaid.min.js"
-        integrity="sha384-dV0RNdYNgPqjamYrB83Q21NNeuYk1jpKyUBkKQrT+c7krNFk4k39ktYZV4mOdMV1"
+<script type="text/javascript" src="https://unpkg.com/mermaid@12.4.1/dist/mermaid.min.js"
+        integrity="sha384-z0cuOi4jvuyyFKlaE/uufTDT1IuX+FasUgwIYWcQpTQbzihEruzZs4waB7YMxREO"
         crossorigin="anonymous"></script>
 <script>
     mermaid.initialize({
         startOnLoad: false
     });
-    mermaid.init(undefined, ".lang-mermaid");
+    mermaid.run({ querySelector: ".lang-mermaid" });
 </script>
 
 <!-- Copy code button -->

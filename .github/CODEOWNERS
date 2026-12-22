@@ -3,3 +3,8 @@
 # removed without that review.
 .github/workflows/** @IsmailHassani
 .github/CODEOWNERS @IsmailHassani
+
+# Release scripts and repository-wide build and package-source configuration.
+/scripts/ @IsmailHassani
+/Directory.* @IsmailHassani
+/nuget.config @IsmailHassani

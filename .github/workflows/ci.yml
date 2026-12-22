@@ -210,9 +210,33 @@ jobs:
         shell: pwsh
         run: python scripts/check-consumer-skills.py
 
+      # `dotnet list package --vulnerable` exits 0 even when it reports packages, so the JSON report is
+      # inspected and any finding or reported error fails the build.
       - name: Audit for vulnerable packages
         shell: pwsh
-        run: dotnet list I-Synergy.Framework.slnx package --vulnerable --include-transitive
+        run: |
+          $json = dotnet list I-Synergy.Framework.slnx package --vulnerable --include-transitive --format json | Out-String
+          if ($LASTEXITCODE -ne 0) { Write-Host $json; throw "Package audit failed with exit code $LASTEXITCODE" }
+          $report = $json | ConvertFrom-Json
+          if (@($report.projects).Count -eq 0) { throw 'Package audit returned no projects.' }
+
+          $errors = @($report.problems | Where-Object { $_.level -eq 'error' })
+          $findings = @(foreach ($project in $report.projects) {
+            foreach ($framework in $project.frameworks) {
+              foreach ($package in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
+                foreach ($vulnerability in $package.vulnerabilities) {
+                  "$($package.id) $($package.resolvedVersion) ($($vulnerability.severity)) in $(Split-Path $project.path -Leaf) [$($framework.framework)]: $($vulnerability.advisoryurl)"
+                }
+              }
+            }
+          })
+
+          $errors | ForEach-Object { Write-Host "::error::$($_.text)" }
+          $findings | Sort-Object -Unique | ForEach-Object { Write-Host "::error::$_" }
+          if ($errors.Count -gt 0 -or $findings.Count -gt 0) {
+            throw "Package audit found $($findings.Count) vulnerable reference(s) and $($errors.Count) error(s)."
+          }
+          Write-Host "No vulnerable packages in $(@($report.projects).Count) project(s)."
 
       - name: Pack
         shell: pwsh
@@ -253,15 +277,37 @@ jobs:
           }
           Write-Host "Verified $($packages.Count) package(s): each contains lib/net10.0* and lib/net11.0* assets."
 
+      # Uploaded before any installer download or test run, so the publish jobs receive the packages exactly
+      # as they were packed and verified.
+      - name: Upload NuGet packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nupkgs
+          path: |
+            packages/*.nupkg
+            packages/*.snupkg
+          if-no-files-found: error
+          retention-days: 30
+
       # The MAUI Windows tests host real MAUI controls on a WinUI message loop (WinUiTestHost), which needs the
       # Windows App SDK runtime. The runner does not have it, so those tests would report Inconclusive and
       # contribute no coverage. Best effort: if the install fails they fall back to Inconclusive as before.
+      # The installer is pinned to one servicing release (URL form from the Windows App SDK downloads archive on
+      # learn.microsoft.com; the 1.8 line matches the Microsoft.WindowsAppSDK dependency of MAUI) and is only
+      # run when it carries a valid Authenticode signature from Microsoft.
       - name: Install Windows App SDK runtime
         shell: pwsh
         continue-on-error: true
         run: |
           $installer = Join-Path $env:RUNNER_TEMP 'windowsappruntimeinstall-x64.exe'
-          Invoke-WebRequest -Uri 'https://aka.ms/windowsappsdk/1.8/latest/windowsappruntimeinstall-x64.exe' -OutFile $installer
+          Invoke-WebRequest -Uri 'https://aka.ms/windowsappsdk/1.8/1.8.260921001/windowsappruntimeinstall-x64.exe' -OutFile $installer
+
+          $signature = Get-AuthenticodeSignature -FilePath $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '^CN=Microsoft Corporation, ') {
+            Write-Host "::error::Windows App SDK installer signature check failed (status '$($signature.Status)'); not running it."
+            throw 'Windows App SDK installer signature check failed.'
+          }
+
           & $installer --quiet
           if ($LASTEXITCODE -ne 0) { throw "Windows App SDK runtime install failed with exit code $LASTEXITCODE" }
 
@@ -326,16 +372,6 @@ jobs:
           name: test-results
           path: TestResults/**
           if-no-files-found: ignore
-          retention-days: 30
-
-      - name: Upload NuGet packages
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: nupkgs
-          path: |
-            packages/*.nupkg
-            packages/*.snupkg
-          if-no-files-found: error
           retention-days: 30
 
   # Publishes the WinUI and MAUI (Windows) trim smoke apps fully trimmed, proves the output is trimmed, fails on ILLink
@@ -508,11 +544,12 @@ jobs:
       # RELEASE_TOKEN (fine-grained PAT: Contents and Workflows read/write) when the secret exists,
       # and GITHUB_TOKEN otherwise: GitHub accepted the tag for an already-merged `main` commit on
       # 2026-11-11, so the secret is a guarantee rather than a prerequisite.
+      # The checkout stores no credential; the push token is handed to the tag step only.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+          persist-credentials: false
 
       # No .NET SDK is installed in this job. It builds nothing: the packages come from the
       # `build` job's artifact, the signing tool ships self-contained, and tagging/releasing use
@@ -638,6 +675,7 @@ jobs:
         env:
           BUILD_NUMBER: ${{ needs.build.outputs.buildNumber }}
           SOURCE_VERSION: ${{ github.sha }}
+          GIT_PUSH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: >
           ./scripts/New-GitTag.ps1
           -BuildNumber $env:BUILD_NUMBER
@@ -648,7 +686,8 @@ jobs:
       - name: Create GitHub release
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          # The tag already exists (--verify-tag), so the job token's contents: write is sufficient.
+          GH_TOKEN: ${{ github.token }}
           BUILD_NUMBER: ${{ needs.build.outputs.buildNumber }}
           VERSION_PACKAGE: ${{ needs.build.outputs.versionPackage }}
         run: |

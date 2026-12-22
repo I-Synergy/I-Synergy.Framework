@@ -31,6 +31,8 @@
 		<WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
 		<AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
 		<NuGetAuditMode>all</NuGetAuditMode>
+		<!-- A package with a published advisory, direct or transitive, fails restore at every severity. -->
+		<WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
 		<!--
 			Trim and AOT analyzers run for every project so that reflection and dynamic-code usage is
 			reported instead of silently breaking under trimming or Native AOT. This only enables the

@@ -8,19 +8,19 @@
     },
     "awesome-copilot": {
       "repo": "github/awesome-copilot",
-      "ref": "main",
+      "ref": "162f673bfd07588d9b5ae48517b5327cbe93dc54",
       "resolve": "remote",
       "license": "MIT"
     },
     "aspire-skills": {
       "repo": "microsoft/aspire-skills",
-      "ref": "main",
+      "ref": "e529b608336cd41c1b1262aa76d00d9e4ef1bff8",
       "resolve": "remote",
       "license": "MIT"
     },
     "dotnet-maui": {
       "repo": "dotnet/maui-labs",
-      "ref": "main",
+      "ref": "51ee0e26511e929ef8a0f3e40f2a55366681e8cf",
       "resolve": "remote",
       "license": "MIT",
       "paths": {
@@ -39,7 +39,7 @@
     },
     "dotnet-maui-tooling": {
       "repo": "dotnet/maui-labs",
-      "ref": "main",
+      "ref": "51ee0e26511e929ef8a0f3e40f2a55366681e8cf",
       "resolve": "remote",
       "license": "MIT",
       "paths": {
@@ -54,7 +54,7 @@
     },
     "i-synergy-framework": {
       "repo": "I-Synergy/I-Synergy.Framework",
-      "ref": "main",
+      "ref": "150abf620a0a11e3b6ff469da8e53bcc5a03ea0d",
       "resolve": "remote",
       "license": "MIT",
       "paths": {
