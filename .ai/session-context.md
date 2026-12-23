@@ -19,7 +19,7 @@
 
 ## Recently Completed
 
-- **Security hardening** (branch `claude/project-thread-il2d5t`): secure-by-default changes across the libraries and CI, listed under `Security hardening` in `CHANGELOG.md`.
+- **Security hardening** (on `development`, PR 199): secure-by-default changes across the libraries and CI, listed under `Security hardening` in `CHANGELOG.md`.
 - **MasterData** (PR 195, 196): new package `I-Synergy.Framework.MasterData` with ISO-keyed countries, currencies, continents and cultures, plus dynamic collections. `Country`, `Culture` and `Currency` are removed from Core. A country has a single `Name`; `NameDutch`, `GetName` and `DisplayLanguages` are gone. See `.ai/completed/master-data-service.md`; the application migration list is the appendix of `.ai/plans/master-data-merge-layer.md`.
 - **Build warnings** (PR 194): `.ai/completed/build-warnings.md`, including the warnings left on purpose.
 - **GitHub Actions bump** (PR 193): all actions on current majors, SonarCloud skipped for Dependabot.

@@ -10,7 +10,7 @@ public sealed class OrdersDataContext(DbContextOptions<OrdersDataContext> option
 {
     public DbSet<Order> Orders => Set<Order>();
 
-    public Guid CurrentTenantId => AmbientTenant.Id;
+    public Guid CurrentTenantId { get; } = AmbientTenant.Id;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

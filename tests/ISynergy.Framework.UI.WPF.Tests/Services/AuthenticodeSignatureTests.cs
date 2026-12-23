@@ -16,7 +16,7 @@ public class AuthenticodeSignatureTests
         var names = AuthenticodeSignature.GetTrustedSignerNames(typeof(object).Assembly.Location);
 
         Assert.IsNotNull(names);
-        Assert.IsTrue(names.Any(name => name.Contains("Microsoft Corporation", StringComparison.Ordinal)));
+        Assert.Contains(name => name.Contains("Microsoft Corporation", StringComparison.Ordinal), names);
     }
 
     [TestMethod]

@@ -11,9 +11,9 @@ public class HighlightAssetIntegrityTests
     {
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "highlight_extensions.js"));
 
-        var urls = Regex.Matches(script, @"'https://[^']+'", RegexOptions.None, TimeSpan.FromSeconds(1)).Count;
-        var guarded = Regex.Matches(script, @"'https://[^']+'(?:,\s*(?:'highlight-[a-z]+'|'disabled'|null))*,\s*'sha384-[A-Za-z0-9+/=]{64}'\)",
-            RegexOptions.None, TimeSpan.FromSeconds(1)).Count;
+        var urls = Regex.Count(script, @"'https://[^']+'", RegexOptions.None, TimeSpan.FromSeconds(1));
+        var guarded = Regex.Count(script, @"'https://[^']+'(?:,\s*(?:'highlight-[a-z]+'|'disabled'|null))*,\s*'sha384-[A-Za-z0-9+/=]{64}'\)",
+            RegexOptions.None, TimeSpan.FromSeconds(1));
 
         Assert.AreEqual(4, urls);
         Assert.AreEqual(urls, guarded);

@@ -63,9 +63,11 @@ public class HealthCheckExtensionsTests
 
         using var document = JsonDocument.Parse(body);
         var names = document.RootElement.GetProperty("Info")[0].EnumerateObject().Select(p => p.Name).ToArray();
-        CollectionAssert.AreEqual(new[] { "Key", "Status", "Duration" }, names);
+        Assert.AreSequenceEqual(SummaryProperties, names);
         Assert.DoesNotContain("internal", body);
     }
+
+    private static readonly string[] SummaryProperties = ["Key", "Status", "Duration"];
 
     private sealed record CheckState(string Name)
     {
