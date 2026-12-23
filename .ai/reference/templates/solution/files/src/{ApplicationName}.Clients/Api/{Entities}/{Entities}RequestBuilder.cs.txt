@@ -35,7 +35,7 @@ namespace {ApplicationName}.Clients.Api.{Entities}
         /// </summary>
         /// <param name="pathParameters">Path parameters for the request</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public {Entities}RequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/{entities}{?api%2Dversion*}", pathParameters)
+        public {Entities}RequestBuilder(Dictionary<string, object> pathParameters, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/{entities}{?api%2Dversion*,page*,pageSize*}", pathParameters)
         {
         }
         /// <summary>
@@ -43,27 +43,26 @@ namespace {ApplicationName}.Clients.Api.{Entities}
         /// </summary>
         /// <param name="rawUrl">The raw URL to use for the request builder.</param>
         /// <param name="requestAdapter">The request adapter to use to execute the requests.</param>
-        public {Entities}RequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/{entities}{?api%2Dversion*}", rawUrl)
+        public {Entities}RequestBuilder(string rawUrl, IRequestAdapter requestAdapter) : base(requestAdapter, "{+baseurl}/{entities}{?api%2Dversion*,page*,pageSize*}", rawUrl)
         {
         }
         /// <summary>
-        /// Retrieves the list of {entities}
+        /// Retrieves one page of {entities}, ordered by name. The page size is capped at the server maximum.
         /// </summary>
-        /// <returns>A List&lt;global::{ApplicationName}.Clients.Api.Models.{Entity}&gt;</returns>
+        /// <returns>A <see cref="global::{ApplicationName}.Clients.Api.Models.{Entity}Page"/></returns>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
-        public async Task<List<global::{ApplicationName}.Clients.Api.Models.{Entity}>?> GetAsync(Action<RequestConfiguration<global::{ApplicationName}.Clients.Api.{Entities}.{Entities}RequestBuilder.{Entities}RequestBuilderGetQueryParameters>>? requestConfiguration = default, CancellationToken cancellationToken = default)
+        public async Task<global::{ApplicationName}.Clients.Api.Models.{Entity}Page?> GetAsync(Action<RequestConfiguration<global::{ApplicationName}.Clients.Api.{Entities}.{Entities}RequestBuilder.{Entities}RequestBuilderGetQueryParameters>>? requestConfiguration = default, CancellationToken cancellationToken = default)
         {
 #nullable restore
 #else
-        public async Task<List<global::{ApplicationName}.Clients.Api.Models.{Entity}>> GetAsync(Action<RequestConfiguration<global::{ApplicationName}.Clients.Api.{Entities}.{Entities}RequestBuilder.{Entities}RequestBuilderGetQueryParameters>> requestConfiguration = default, CancellationToken cancellationToken = default)
+        public async Task<global::{ApplicationName}.Clients.Api.Models.{Entity}Page> GetAsync(Action<RequestConfiguration<global::{ApplicationName}.Clients.Api.{Entities}.{Entities}RequestBuilder.{Entities}RequestBuilderGetQueryParameters>> requestConfiguration = default, CancellationToken cancellationToken = default)
         {
 #endif
             var requestInfo = ToGetRequestInformation(requestConfiguration);
-            var collectionResult = await RequestAdapter.SendCollectionAsync<global::{ApplicationName}.Clients.Api.Models.{Entity}>(requestInfo, global::{ApplicationName}.Clients.Api.Models.{Entity}.CreateFromDiscriminatorValue, default, cancellationToken).ConfigureAwait(false);
-            return collectionResult?.AsList();
+            return await RequestAdapter.SendAsync<global::{ApplicationName}.Clients.Api.Models.{Entity}Page>(requestInfo, global::{ApplicationName}.Clients.Api.Models.{Entity}Page.CreateFromDiscriminatorValue, default, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
         /// Creates the {entity} from the provided details
@@ -116,7 +115,7 @@ namespace {ApplicationName}.Clients.Api.{Entities}
             return await RequestAdapter.SendPrimitiveAsync<bool?>(requestInfo, errorMapping, cancellationToken).ConfigureAwait(false);
         }
         /// <summary>
-        /// Retrieves the list of {entities}
+        /// Retrieves one page of {entities}, ordered by name. The page size is capped at the server maximum.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
@@ -188,7 +187,7 @@ namespace {ApplicationName}.Clients.Api.{Entities}
             return new global::{ApplicationName}.Clients.Api.{Entities}.{Entities}RequestBuilder(rawUrl, RequestAdapter);
         }
         /// <summary>
-        /// Retrieves the list of {entities}
+        /// Retrieves one page of {entities}, ordered by name. The page size is capped at the server maximum.
         /// </summary>
         [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
         public partial class {Entities}RequestBuilderGetQueryParameters 
@@ -206,6 +205,14 @@ namespace {ApplicationName}.Clients.Api.{Entities}
             public string ApiVersion { get; set; }
             #pragma warning restore CS1591
 #endif
+            #pragma warning disable CS1591
+            [QueryParameter("page")]
+            public int? Page { get; set; }
+            #pragma warning restore CS1591
+            #pragma warning disable CS1591
+            [QueryParameter("pageSize")]
+            public int? PageSize { get; set; }
+            #pragma warning restore CS1591
         }
         /// <summary>
         /// Creates the {entity} from the provided details

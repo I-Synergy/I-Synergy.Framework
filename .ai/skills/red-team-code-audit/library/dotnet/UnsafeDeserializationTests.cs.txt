@@ -1,0 +1,125 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-023. The sender of JSON cannot choose the .NET type that is created, and the sender of XML cannot make the parser
+/// read a file or call a URL.
+/// </summary>
+/// <remarks>
+/// The JSON test finds type names in the body, as <c>TypeNameHandling</c> of Newtonsoft.Json accepts them. It works
+/// because the canary type is loaded in the same process. Search the code for other serializers and for
+/// <c>Type.GetType</c>.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+[DoNotParallelize]
+public sealed class UnsafeDeserializationTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>
+    /// Requests with a JSON body. The marker replaces a whole JSON value, without quotes: once the complete body, and once
+    /// every property of type <c>object</c>, <c>dynamic</c>, an interface or a base class. Leave empty when there is no JSON.
+    /// </summary>
+    private static readonly AttackRequest[] JsonRequests = [];
+
+    /// <summary>
+    /// Requests with an XML body, without an XML declaration. The marker is the text of an element that the application
+    /// reads or returns. Leave empty when there is no XML input (also check SOAP, SAML, SVG and Office files).
+    /// </summary>
+    private static readonly AttackRequest[] XmlRequests = [];
+
+    /// <summary>Optional: signs in on this client.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    public async Task JsonWithTypeName_CreatesNoTypeOfTheSender()
+    {
+        // Arrange
+        var requests = FillIn.Required(JsonRequests, nameof(JsonRequests));
+        var type = typeof(DeserializationCanary);
+        var typeName = type.FullName + ", " + type.Assembly.GetName().Name;
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        foreach (var request in requests)
+        {
+            foreach (var property in new[] { "$type", "__type", "@type" })
+            {
+                // Act
+                var before = DeserializationCanary.Created;
+                var payload = "{\"" + property + "\": \"" + typeName + "\", \"Value\": \"rt\"}";
+                using var response = await request.SendAsync(client, payload, raw: true);
+
+                Assert.IsFalse(
+                    (int)response.StatusCode is 401 or 403 or 404 or 405 or 415,
+                    "The request does not reach the endpoint, so this test proves nothing. " + request + " -> " + (int)response.StatusCode);
+
+                if (DeserializationCanary.Created != before)
+                    violations.Add(request + " creates the type named in " + property);
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task XmlWithExternalEntity_ReadsNothing()
+    {
+        // Arrange
+        var requests = FillIn.Required(XmlRequests, nameof(XmlRequests));
+        var secret = Guid.NewGuid().ToString("N");
+        var canary = Path.Combine(Path.GetTempPath(), "rt-" + Guid.NewGuid().ToString("N") + ".txt");
+        var violations = new List<string>();
+
+        await using var listener = new LoopbackListener(body: secret);
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        await File.WriteAllTextAsync(canary, secret);
+
+        try
+        {
+            foreach (var request in requests)
+            {
+                using var control = await request.SendAsync(client, "rt", raw: true);
+                await Evidence.AssertControlAsync(control, "Plain XML: " + request);
+
+                // Act
+                foreach (var target in new[] { new Uri(canary).AbsoluteUri, listener.Url("/xxe") })
+                {
+                    var before = listener.Requests.Count;
+                    var attack = request with
+                    {
+                        Body = "<!DOCTYPE rt [<!ENTITY canary SYSTEM \"" + target + "\">]>" + request.Body
+                    };
+                    using var response = await attack.SendAsync(client, "&canary;", raw: true);
+                    var body = await response.Content.ReadAsStringAsync();
+
+                    if (body.Contains(secret, StringComparison.Ordinal))
+                        violations.Add(request + " returns the content of an external entity");
+
+                    if (listener.Requests.Count != before)
+                        violations.Add(request + " calls the URL of an external entity");
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(canary);
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

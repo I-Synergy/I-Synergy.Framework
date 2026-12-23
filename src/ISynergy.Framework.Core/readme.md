@@ -654,6 +654,10 @@ public void Messenger_SendMessage_DeliversToRecipient()
 }
 ```
 
+## Redaction and CSV
+
+`ExceptionExtensions.SanitizeSensitiveData` redacts common credential formats from text of any length. `StringOperations.ToCsv` doubles embedded quotes and prefixes items that a spreadsheet would evaluate as a formula with an apostrophe; `ToCsv(false, items)` keeps them unchanged.
+
 ## Dependencies
 
 - **Microsoft.Extensions.DependencyInjection** - Dependency injection support

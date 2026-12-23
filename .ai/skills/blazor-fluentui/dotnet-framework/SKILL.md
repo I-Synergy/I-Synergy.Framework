@@ -65,7 +65,8 @@ public class OrdersController : ControllerBase
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-// Requires AddAuthentication(...).AddJwtBearer(...) and UseAuthentication() (see examples/web-api.example.cs)
+// Requires OpenIddict token validation and UseAuthentication() (see examples/web-api.example.cs).
+// OpenIddict keeps the JWT claim names, so the user id is the "sub" claim.
 var orders = app.MapGroup("/api/orders")
     .WithTags("Orders")
     .WithOpenApi()
@@ -75,7 +76,7 @@ orders.MapGet("/{id}", async (Guid id, ClaimsPrincipal user, IQuerySession sessi
 {
     var order = await session.LoadAsync<Order>(id);
     // Not owned by the caller is a 404, so other customers' orders are not revealed
-    return Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId)
+    return Guid.TryParse(user.FindFirstValue("sub"), out var callerId)
         && order is not null && order.CustomerId == callerId
         ? Results.Ok(order)
         : Results.NotFound();
@@ -87,7 +88,7 @@ orders.MapGet("/{id}", async (Guid id, ClaimsPrincipal user, IQuerySession sessi
 orders.MapPost("/", async (CreateOrderCommand cmd, ClaimsPrincipal user, IMessageBus bus) =>
 {
     // The customer is the authenticated caller, never a value from the request body
-    if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var callerId))
+    if (!Guid.TryParse(user.FindFirstValue("sub"), out var callerId))
         return Results.Unauthorized();
 
     var orderId = await bus.InvokeAsync<Guid>(cmd with { CustomerId = callerId });
@@ -204,11 +205,15 @@ public static class GetCustomerOrdersHandler
         GetCustomerOrdersQuery query,
         IQuerySession session)
     {
+        // Bound the page so one request cannot pull the whole collection
+        var page = Math.Max(query.Page, 1);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+
         var orders = await session.Query<Order>()
             .Where(o => o.CustomerId == query.CustomerId)
             .OrderByDescending(o => o.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
         var total = await session.Query<Order>()
@@ -217,8 +222,8 @@ public static class GetCustomerOrdersHandler
         return new PagedResult<OrderDto>(
             orders.Select(OrderDto.FromEntity),
             total,
-            query.Page,
-            query.PageSize
+            page,
+            pageSize
         );
     }
 }
@@ -695,7 +700,7 @@ public sealed class TestAuthHandler(
             return Task.FromResult(AuthenticateResult.NoResult());
 
         var identity = new ClaimsIdentity(
-            new[] { new Claim(ClaimTypes.NameIdentifier, customerId.ToString()) },
+            new[] { new Claim("sub", customerId.ToString()) },
             SchemeName);
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);
         return Task.FromResult(AuthenticateResult.Success(ticket));

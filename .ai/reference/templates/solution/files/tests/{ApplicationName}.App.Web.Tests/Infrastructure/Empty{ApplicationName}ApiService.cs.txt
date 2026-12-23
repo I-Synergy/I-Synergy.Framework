@@ -1,0 +1,32 @@
+using {ApplicationName}.Abstractions.Services;
+using {ApplicationName}.Common.Constants;
+using {ApplicationName}.Common.Enumerations;
+using {ApplicationName}.Models;
+
+namespace {ApplicationName}.Web.Tests.Infrastructure;
+
+/// <summary>
+/// Stands in for the API. It holds no {entities} and refuses nothing, so a page renders without a running API.
+/// </summary>
+internal sealed class Empty{ApplicationName}ApiService : I{ApplicationName}ApiService
+{
+    /// <inheritdoc />
+    public Task<{Entity}Page> Get{Entities}Async(int page = 1, int pageSize = PagingLimits.DefaultPageSize, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new {Entity}Page([], page, pageSize, 0));
+
+    /// <inheritdoc />
+    public Task<{Entity}?> Get{Entity}ByIdAsync(Guid {entity}Id, CancellationToken cancellationToken = default) =>
+        Task.FromResult<{Entity}?>(null);
+
+    /// <inheritdoc />
+    public Task<Guid> Create{Entity}Async(string name, string? description, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Guid.NewGuid());
+
+    /// <inheritdoc />
+    public Task<bool> Update{Entity}Async(Guid {entity}Id, string name, string? description, {Entity}Status status, CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
+
+    /// <inheritdoc />
+    public Task<bool> Delete{Entity}Async(Guid {entity}Id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
+}

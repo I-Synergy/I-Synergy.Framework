@@ -185,6 +185,34 @@
     ]
   },
   {
+    "template": "files/src/{ApplicationName}.App.Web/Extensions/ForwardedHeadersExtensions.cs.txt",
+    "output": "src/{ApplicationName}.App.Web/Extensions/ForwardedHeadersExtensions.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/src/{ApplicationName}.App.Web/Extensions/RateLimitingExtensions.cs.txt",
+    "output": "src/{ApplicationName}.App.Web/Extensions/RateLimitingExtensions.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/src/{ApplicationName}.App.Web/Extensions/SameOriginExtensions.cs.txt",
+    "output": "src/{ApplicationName}.App.Web/Extensions/SameOriginExtensions.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/src/{ApplicationName}.App.Web/Extensions/SecurityHeadersExtensions.cs.txt",
+    "output": "src/{ApplicationName}.App.Web/Extensions/SecurityHeadersExtensions.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
     "template": "files/src/{ApplicationName}.App.Web/Extensions/ServiceCollectionExtensions.cs.txt",
     "output": "src/{ApplicationName}.App.Web/Extensions/ServiceCollectionExtensions.cs",
     "when": [
@@ -192,8 +220,22 @@
     ]
   },
   {
+    "template": "files/src/{ApplicationName}.App.Web/Extensions/StartupGuardExtensions.cs.txt",
+    "output": "src/{ApplicationName}.App.Web/Extensions/StartupGuardExtensions.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
     "template": "files/src/{ApplicationName}.App.Web/HealthChecks/ApiHealthCheck.cs.txt",
     "output": "src/{ApplicationName}.App.Web/HealthChecks/ApiHealthCheck.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/src/{ApplicationName}.App.Web/HealthChecks/HealthProbeStartupFilter.cs.txt",
+    "output": "src/{ApplicationName}.App.Web/HealthChecks/HealthProbeStartupFilter.cs",
     "when": [
       "web"
     ]
@@ -335,6 +377,20 @@
   {
     "template": "files/src/{ApplicationName}.App/Platforms/Android/MainApplication.cs.txt",
     "output": "src/{ApplicationName}.App/Platforms/Android/MainApplication.cs",
+    "when": [
+      "maui"
+    ]
+  },
+  {
+    "template": "files/src/{ApplicationName}.App/Platforms/Android/Resources/xml/backup_rules.xml.txt",
+    "output": "src/{ApplicationName}.App/Platforms/Android/Resources/xml/backup_rules.xml",
+    "when": [
+      "maui"
+    ]
+  },
+  {
+    "template": "files/src/{ApplicationName}.App/Platforms/Android/Resources/xml/data_extraction_rules.xml.txt",
+    "output": "src/{ApplicationName}.App/Platforms/Android/Resources/xml/data_extraction_rules.xml",
     "when": [
       "maui"
     ]
@@ -650,6 +706,11 @@
     "when": []
   },
   {
+    "template": "files/src/{ApplicationName}.Clients/Api/Models/{Entity}Page.cs.txt",
+    "output": "src/{ApplicationName}.Clients/Api/Models/{Entity}Page.cs",
+    "when": []
+  },
+  {
     "template": "files/src/{ApplicationName}.Clients/Api/Models/{Entity}Status.cs.txt",
     "output": "src/{ApplicationName}.Clients/Api/Models/{Entity}Status.cs",
     "when": []
@@ -687,6 +748,11 @@
   {
     "template": "files/src/{ApplicationName}.Common/Constants/DatabaseConstants.cs.txt",
     "output": "src/{ApplicationName}.Common/Constants/DatabaseConstants.cs",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Common/Constants/PagingLimits.cs.txt",
+    "output": "src/{ApplicationName}.Common/Constants/PagingLimits.cs",
     "when": []
   },
   {
@@ -734,6 +800,13 @@
   {
     "template": "files/src/{ApplicationName}.Data.Postgres/DataContextFactory.cs.txt",
     "output": "src/{ApplicationName}.Data.Postgres/DataContextFactory.cs",
+    "when": [
+      "postgres"
+    ]
+  },
+  {
+    "template": "files/src/{ApplicationName}.Data.Postgres/Extensions/ConnectionStringExtensions.cs.txt",
+    "output": "src/{ApplicationName}.Data.Postgres/Extensions/ConnectionStringExtensions.cs",
     "when": [
       "postgres"
     ]
@@ -856,6 +929,11 @@
   {
     "template": "files/src/{ApplicationName}.Data/{ApplicationName}.Data.csproj.txt",
     "output": "src/{ApplicationName}.Data/{ApplicationName}.Data.csproj",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Domains/DomainRefusalException.cs.txt",
+    "output": "src/{ApplicationName}.Domains/DomainRefusalException.cs",
     "when": []
   },
   {
@@ -999,6 +1077,11 @@
     "when": []
   },
   {
+    "template": "files/src/{ApplicationName}.Models/{Entity}Page.cs.txt",
+    "output": "src/{ApplicationName}.Models/{Entity}Page.cs",
+    "when": []
+  },
+  {
     "template": "files/src/{ApplicationName}.Resources/Properties/Resources.Designer.cs.txt",
     "output": "src/{ApplicationName}.Resources/Properties/Resources.Designer.cs",
     "when": []
@@ -1024,8 +1107,43 @@
     "when": []
   },
   {
+    "template": "files/src/{ApplicationName}.Service.Api/Extensions/ForwardedHeadersExtensions.cs.txt",
+    "output": "src/{ApplicationName}.Service.Api/Extensions/ForwardedHeadersExtensions.cs",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Service.Api/Extensions/HealthProbeExtensions.cs.txt",
+    "output": "src/{ApplicationName}.Service.Api/Extensions/HealthProbeExtensions.cs",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Service.Api/Extensions/JsonTypeInfoExtensions.cs.txt",
+    "output": "src/{ApplicationName}.Service.Api/Extensions/JsonTypeInfoExtensions.cs",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Service.Api/Extensions/RateLimitingExtensions.cs.txt",
+    "output": "src/{ApplicationName}.Service.Api/Extensions/RateLimitingExtensions.cs",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Service.Api/Extensions/SecurityHeadersExtensions.cs.txt",
+    "output": "src/{ApplicationName}.Service.Api/Extensions/SecurityHeadersExtensions.cs",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Service.Api/Extensions/StartupGuardExtensions.cs.txt",
+    "output": "src/{ApplicationName}.Service.Api/Extensions/StartupGuardExtensions.cs",
+    "when": []
+  },
+  {
     "template": "files/src/{ApplicationName}.Service.Api/HealthChecks/DatabaseHealthCheck.cs.txt",
     "output": "src/{ApplicationName}.Service.Api/HealthChecks/DatabaseHealthCheck.cs",
+    "when": []
+  },
+  {
+    "template": "files/src/{ApplicationName}.Service.Api/HealthChecks/HealthProbeStartupFilter.cs.txt",
+    "output": "src/{ApplicationName}.Service.Api/HealthChecks/HealthProbeStartupFilter.cs",
     "when": []
   },
   {
@@ -1089,6 +1207,76 @@
     "when": []
   },
   {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/ApiClientTests.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/ApiClientTests.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/CircuitOriginTests.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/CircuitOriginTests.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/HostNameTests.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/HostNameTests.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/Infrastructure/Empty{ApplicationName}ApiService.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/Infrastructure/Empty{ApplicationName}ApiService.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/Infrastructure/WebHostFactory.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/Infrastructure/WebHostFactory.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/RateLimitTests.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/RateLimitTests.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/ResponseHeaderTests.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/ResponseHeaderTests.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/StartupGuardTests.cs.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/StartupGuardTests.cs",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/readme.md.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/readme.md",
+    "when": [
+      "web"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.App.Web.Tests/{ApplicationName}.App.Web.Tests.csproj.txt",
+    "output": "tests/{ApplicationName}.App.Web.Tests/{ApplicationName}.App.Web.Tests.csproj",
+    "when": [
+      "web"
+    ]
+  },
+  {
     "template": "files/tests/{ApplicationName}.Data.{Provider}.Tests/DataContextModelTests.cs.txt",
     "output": "tests/{ApplicationName}.Data.{Provider}.Tests/DataContextModelTests.cs",
     "when": []
@@ -1127,10 +1315,24 @@
     ]
   },
   {
+    "template": "files/tests/{ApplicationName}.Data.{Provider}.Tests/PostgresConnectionStringTests.cs.txt",
+    "output": "tests/{ApplicationName}.Data.{Provider}.Tests/PostgresConnectionStringTests.cs",
+    "when": [
+      "postgres"
+    ]
+  },
+  {
     "template": "files/tests/{ApplicationName}.Data.{Provider}.Tests/Postgres{Entity}PersistenceTests.cs.txt",
     "output": "tests/{ApplicationName}.Data.{Provider}.Tests/Postgres{Entity}PersistenceTests.cs",
     "when": [
       "postgres"
+    ]
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Data.{Provider}.Tests/SqlServerConnectionStringTests.cs.txt",
+    "output": "tests/{ApplicationName}.Data.{Provider}.Tests/SqlServerConnectionStringTests.cs",
+    "when": [
+      "sqlserver"
     ]
   },
   {
@@ -1169,6 +1371,11 @@
     "when": []
   },
   {
+    "template": "files/tests/{ApplicationName}.Domains.Tests/Infrastructure/ConcurrentDeleteInterceptor.cs.txt",
+    "output": "tests/{ApplicationName}.Domains.Tests/Infrastructure/ConcurrentDeleteInterceptor.cs",
+    "when": []
+  },
+  {
     "template": "files/tests/{ApplicationName}.Domains.Tests/Infrastructure/TestDatabase.cs.txt",
     "output": "tests/{ApplicationName}.Domains.Tests/Infrastructure/TestDatabase.cs",
     "when": []
@@ -1196,6 +1403,76 @@
   {
     "template": "files/tests/{ApplicationName}.Service.Tests/HealthEndpointTests.cs.txt",
     "output": "tests/{ApplicationName}.Service.Tests/HealthEndpointTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/AnonymousAccessTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/AnonymousAccessTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/CrossOriginTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/CrossOriginTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/ForwardedHeaderTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/ForwardedHeaderTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/HostNameTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/HostNameTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/MalformedInputTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/MalformedInputTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/MassAssignmentTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/MassAssignmentTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/RateLimitVariantTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/RateLimitVariantTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/ResponseHeaderTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/ResponseHeaderTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/SafeEnumConverterTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/SafeEnumConverterTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/ScannerPaths.txt.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/ScannerPaths.txt",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/ScannerProbeTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/ScannerProbeTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/SecurityTestHost.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/SecurityTestHost.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/Security/UndefinedEnumTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/Security/UndefinedEnumTests.cs",
+    "when": []
+  },
+  {
+    "template": "files/tests/{ApplicationName}.Service.Tests/StartupGuardTests.cs.txt",
+    "output": "tests/{ApplicationName}.Service.Tests/StartupGuardTests.cs",
     "when": []
   },
   {

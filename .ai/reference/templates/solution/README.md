@@ -92,12 +92,15 @@ Group semantics:
 4. Plural names for collections of a kind (`Domains`, `Entities`, `Models`, `Features/{Entities}/`), `Service.Api` stays singular.
 5. Generated code must build with the bare .NET 11 SDK for every project except the MAUI head.
 6. XML docs on public types and members (CS1591 is suppressed in `Directory.Build.props`, but the template shows the standard).
+7. Safe outside Development without a choice nobody made: a setting only the deployer knows (`AllowedHosts`, trusted proxies, an authorization policy) stays empty and is refused or ignored at startup, never defaulted to "everyone". `validate-scaffold.py` checks the settings that no generated test can reach.
+8. Lock files are not shipped, because the packages depend on the chosen options. `RestorePackagesWithLockFile` creates them on the first restore. A package reference must not depend on the configuration, or Debug and Release would need different lock files; the AppHost and MAUI projects opt out.
+9. Container images are pinned by digest. The PostgreSQL digest appears in the AppHost and in the test fixture and must be the same.
 
 ## Kiota client and build order
 
 `src/{ApplicationName}.Clients/Api/` ships as templates: the Kiota output for the sample entity, tokenised. It is the only source of the client in a fresh render, and it solves the ordering problem that a fresh build would otherwise hit (`App.Shared` uses `ApiClient`, but only the API's Debug build generates it).
 
-- `{ApplicationName}.Clients` references `{ApplicationName}.Service.Api` with `ReferenceOutputAssembly="false"`. The API's Debug build, which regenerates the client, finishes before the client compiles. The reference adds no assembly dependency.
+- `{ApplicationName}.Clients` references `{ApplicationName}.Service.Api` with `ReferenceOutputAssembly="false"`. The API's Debug build, which regenerates the client, finishes before the client compiles. The reference adds no assembly dependency. `Private="false"` keeps the API's `appsettings.json` out of the web head, which otherwise fails to publish (NETSDK1152).
 - The client reads `Api/` at compile time through `Directory.GetFiles` in a target, not through a wildcard item. MSBuild's file-enumeration cache can hold a listing taken before the regeneration, which gave a stale compile item in testing.
 - The templates are the Debug output for `Item`, aligned against the output for `Product`: a word that differs between the two runs became a token, and a word Kiota fixes stayed literal (the collection indexer is always named `Item`).
 - A fresh render compiles with no generator run, in Debug and in Release. A Debug build regenerates `Api/` from `openapi/{ApplicationName}.Service.Api.json`; a route change adds or removes generated files, and the next build compiles them.

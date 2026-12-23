@@ -149,15 +149,15 @@ return await store.GetEventsForAggregateAsync(nameof(Order), orderId, cancellati
 
 The event store (`AppendEventAsync`, `AppendEventsAsync`, `SaveSnapshotAsync`) and the archive reader (`GetFullHistoryAsync`) take a `tenantId` argument and bypass the EF Core tenant filter. Before they read or write, they check that `tenantId` is the ambient tenant of `ITenantService`. The check is set with `ConfigureEventSourcingTenantGuard`:
 
-- `Ambient` (the default): a `tenantId` that differs from the ambient tenant throws `UnauthorizedAccessException`, unless a system scope is open. When there is no ambient tenant (`Guid.Empty`), the call is allowed and a warning is logged once per process.
-- `Strict`: as `Ambient`, and a call with no ambient tenant and no system scope is also refused. This is planned as the default for the next major version.
+- `Strict` (the default): a `tenantId` that differs from the ambient tenant throws `UnauthorizedAccessException`, and so does a call with no ambient tenant (`Guid.Empty`), unless a system scope is open.
+- `Ambient`: opt-in for migration. A different tenant is refused, but a call with no ambient tenant is allowed and a warning is logged once per process.
 - `Off`: the old behaviour, with no check. Use it only while a host migrates.
 
 The exception message never names a tenant. A concurrency conflict or a snapshot conflict shows the stored version only to the ambient tenant that owns the stream; any other caller gets a message without versions.
 
 <!-- example: event-sourcing.tenant-guard -->
 ```csharp
-services.ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Strict);
+services.ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Ambient);
 ```
 
 Cross-tenant work (a projection, an administrative tool) opens an `EventSourcingSystemScope`. It is an `IDisposable` held in an `AsyncLocal`, so it flows into the awaited calls inside it and is restored when disposed. Its opening is logged with the reason, which must not contain personal data or tenant identifiers. Do not open a system scope in code that serves a user request:
@@ -172,7 +172,7 @@ using (EventSourcingSystemScope.Begin("order history projection", logger))
 
 `EventArchiver` is a trusted cross-tenant job and is not guarded. Run it from a host that owns its schedule, never from a request.
 
-Upgrade notes: `EventStore` keeps its four-argument constructor (mode `Ambient`) and gains a five-argument one that takes an `EventSourcingTenantGuard`. `EventArchiveReader` now takes an `EventSourcingTenantGuard` as its third constructor argument; constructing it by hand must pass one. Registration through DI is unchanged.
+Upgrade notes: Workers, seeders and projections that run without a tenant must open a system scope or set the tenant with `TenantContext.Use`. `EventStore` keeps its four-argument constructor (mode `Strict`) and gains a five-argument one that takes an `EventSourcingTenantGuard`. `EventArchiveReader` now takes an `EventSourcingTenantGuard` as its third constructor argument; constructing it by hand must pass one. Registration through DI is unchanged.
 
 ## Archive old events
 
@@ -187,7 +187,7 @@ The archive moves events older than the retention window to blob storage. It wri
 }
 ```
 
-`RetentionDays` (default 180) selects events by timestamp. `BatchSize` (default 100) caps the number of streams per run. Archive downloads take the storage path that the archive recorded, and they reject any path that is not a plain relative path: empty or over 1024 characters, a leading `/`, `..` or `.` or empty segments, backslashes, a `:`, `?`, `#`, or a control character. Such a path throws `ArgumentException` before any request is sent. Register the blob provider, then the archive, then run the job on a schedule:
+`RetentionDays` (default 180) selects events by timestamp. `BatchSize` (default 100) caps the number of streams archived per run; a stream that is skipped or fails does not count, so the run goes on to the next one. A run stops after 100 consecutive failed uploads (or `BatchSize`, when that is larger). Archive downloads take the storage path that the archive recorded, and they reject any path that is not a plain relative path: empty or over 1024 characters, a leading `/`, `..` or `.` or empty segments, backslashes, a `:`, `?`, `#`, or a control character. Such a path throws `ArgumentException` before any request is sent. Register the blob provider, then the archive, then run the job on a schedule:
 
 <!-- example: event-sourcing.archive-azure -->
 ```csharp
@@ -227,7 +227,7 @@ To read everything for one stream, archived segments included, use the reader. I
 return await reader.GetFullHistoryAsync(tenantId, nameof(Order), orderId, cancellationToken);
 ```
 
-Blob paths are `{streamType}/{streamId}/{versionFrom}-{versionTo}.json`. Azure uses one container per tenant, named by the lowercase tenant GUID. S3 uses one bucket per tenant, named `{bucketNamePrefix}-{tenantId}`; the prefix must be lowercase letters, digits and hyphens, and short enough for the 63-character bucket limit (at most 26 characters). The prefix is not validated in code.
+Blob paths are `{streamType}/{streamId}/{versionFrom}-{versionTo}.json`. Azure uses one container per tenant, named by the lowercase tenant GUID. S3 uses one bucket per tenant, named `{bucketNamePrefix}-{tenantId}`; `AddS3EventArchiveStorage(prefix, o => o.ExpectedBucketOwner = accountId)` makes S3 refuse object reads and writes on a bucket that another account owns. The prefix must be lowercase letters, digits and hyphens, and short enough for the 63-character bucket limit (at most 26 characters). The prefix is not validated in code.
 
 ## Behavior that surprises
 
@@ -237,6 +237,7 @@ Blob paths are `{streamType}/{streamId}/{versionFrom}-{versionTo}.json`. Azure u
 - **Concurrency.** `AppendEventAsync` and `AppendEventsAsync` check the current version before inserting. A race that passes the check is stopped by the unique index on `(TenantId, AggregateId, AggregateVersion)`, and the loser gets an EF Core `DbUpdateException`, not the `InvalidOperationException` of the check. Catch both when retrying a command.
 - **Saving is atomic.** `SaveAsync` appends the uncommitted events with `IEventStore.AppendEventsAsync`, which writes them in one save: all are stored or none is. A failed save leaves the aggregate `Version` unchanged, so the same instance can be saved again once the cause is fixed. The `IEventStore` default of `AppendEventsAsync` appends one event at a time and is not atomic; a custom store should override it.
 - **Tenants.** `AggregateRepository` writes with `ITenantService.TenantId`, and the hot-tier reads are filtered by the same value. `IEventStore.AppendEventAsync` takes the tenant explicitly. The archive job runs across all tenants and passes each row's tenant to the storage provider. Azure and S3 use one container or bucket per tenant, so the tenant must reach the storage provider with each archived segment.
+- **Snapshots are per aggregate type.** `AggregateRepository.LoadAsync` ignores a snapshot whose `AggregateType` is not the name of the aggregate it loads, and logs a warning. A snapshot you save yourself must use `typeof(TAggregate).Name`.
 - **Unknown event types on load** are skipped and logged as a warning. The aggregate then loads without that event; check the log after an event type is renamed or removed.
 - **`SaveSnapshotAsync`** replaces the stored snapshot for the snapshot's own `TenantId` and `AggregateId`, not the ambient tenant. It throws `InvalidOperationException` when the stored snapshot is at a higher version. A snapshot older than the archived boundary still makes loads miss the events between its version and the boundary, so call it outside the archiver only when you hold the authoritative state.
 - **Archive runs are not locked.** Two runs at the same time collide on the database (unique index, primary key, or concurrency) and the loser logs errors. Run one archive job per database.

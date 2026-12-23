@@ -1,0 +1,195 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Sends malformed bodies and parameters to the {Entities} endpoints. Every answer must be a client error, never a server
+/// error, and must not contain a .NET type name or a stack trace.
+/// </summary>
+/// <remarks>
+/// The store is the in-memory provider, so a value that only a real database refuses must be refused by validation, as the
+/// NUL character is.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class MalformedInputTests
+{
+    private static readonly string[] LeakMarkers =
+    [
+        "Exception",
+        "   at ",
+        "System.",
+        "{ApplicationName}."
+    ];
+
+    private static readonly (string Name, string Body, string ContentType)[] Bodies =
+    [
+        ("number as name", "{\"name\":12}", "application/json"),
+        ("object as name", "{\"name\":{\"a\":1}}", "application/json"),
+        ("text as identifier", "{\"{entity}Id\":\"x\",\"status\":\"Draft\"}", "application/json"),
+        ("null name", "{\"name\":null}", "application/json"),
+        ("truncated document", "{\"name\":\"A", "application/json"),
+        ("empty body", "", "application/json"),
+        ("null document", "null", "application/json"),
+        ("array document", "[]", "application/json"),
+        ("plain string document", "\"text\"", "application/json"),
+        ("unpaired surrogate", "{\"name\":\"\\ud800\"}", "application/json"),
+        ("oversized name", "{\"name\":\"" + new string('a', 100_000) + "\"}", "application/json"),
+        ("deep nesting", "{\"name\":\"A\",\"extra\":" + new string('[', 5_000) + new string(']', 5_000) + "}", "application/json"),
+        ("form content type", "name=A", "application/x-www-form-urlencoded"),
+        ("xml content type", "<name>A</name>", "application/xml")
+    ];
+
+    private static readonly string[] BadParameters =
+    [
+        "/{entities}?page=abc",
+        "/{entities}?page=99999999999999999999",
+        "/{entities}?pageSize=1.5",
+        "/{entities}?page=%00",
+        "/{entities}/not-a-guid",
+        "/{entities}?api-version=abc",
+        "/{entities}?api-version=99.0"
+    ];
+
+    private static readonly string[] ExtremeParameters =
+    [
+        "/{entities}?page=2147483647&pageSize=2147483647",
+        "/{entities}?page=-2147483648&pageSize=-2147483648"
+    ];
+
+    [TestMethod]
+    [DataRow("Development")]
+    [DataRow("Production")]
+    public async Task MalformedBodies_AreRefusedAsClientErrors(string environment)
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory(environment);
+        using var client = factory.CreateClient();
+        var violations = new List<string>();
+
+        // Act
+        foreach (var method in new[] { HttpMethod.Post, HttpMethod.Put })
+        {
+            foreach (var (name, body, contentType) in Bodies)
+            {
+                using var request = new HttpRequestMessage(method, "/{entities}")
+                {
+                    Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body))
+                };
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+
+                using var response = await client.SendAsync(request);
+                await InspectAsync(environment, method + " " + name, response, violations);
+            }
+        }
+
+        // Assert
+        Assert.AreEqual(0, violations.Count, string.Join("; ", violations));
+    }
+
+    [TestMethod]
+    [DataRow("Development")]
+    [DataRow("Production")]
+    public async Task MalformedParameters_AreRefusedAsClientErrors(string environment)
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory(environment);
+        using var client = factory.CreateClient();
+        var violations = new List<string>();
+
+        // Act
+        foreach (var path in BadParameters)
+        {
+            using var response = await client.GetAsync(path);
+            await InspectAsync(environment, path, response, violations);
+        }
+
+        // An extreme but well-formed number is clamped, so success is a correct answer. A server error is not.
+        foreach (var path in ExtremeParameters)
+        {
+            using var response = await client.GetAsync(path);
+
+            if ((int)response.StatusCode >= 500)
+                violations.Add(path + " -> " + (int)response.StatusCode);
+        }
+
+        // Assert
+        Assert.AreEqual(0, violations.Count, string.Join("; ", violations));
+    }
+
+    [TestMethod]
+    [DataRow("Name")]
+    [DataRow("Description")]
+    public async Task NulCharacter_IsRefusedByValidation(string field)
+    {
+        // Arrange: PostgreSQL cannot store this character, so a body that passes validation would end in a server error.
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+        using var created = await client.PostAsJsonAsync("/{entities}", new { name = "Original" });
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+        var name = field == "Name" ? "a\0b" : "Valid";
+        var description = field == "Description" ? "a\0b" : "Valid";
+
+        // Act
+        using var create = await client.PostAsJsonAsync("/{entities}", new { name, description });
+        using var update = await client.PutAsJsonAsync("/{entities}", new { {entity}Id = id, name, description, status = "Active" });
+
+        // Assert
+        foreach (var response in new[] { create, update })
+        {
+            Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.IsTrue(problem.GetProperty("errors").TryGetProperty(field, out _), "The refusal does not name " + field + ".");
+        }
+    }
+
+    [TestMethod]
+    public async Task OversizedBody_IsRefusedBeforeItIsRead()
+    {
+        // Arrange: only a real listener enforces the limit.
+        using var client = SecurityTestHost.StartListener("Production", out var factory);
+        await using var host = factory;
+        var body = "{\"name\":\"A\",\"description\":\"" + new string('a', 2 * 1024 * 1024) + "\"}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/{entities}")
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
+        };
+
+        // The listener closes the connection of a body it refuses. This header makes the client wait for the answer.
+        request.Headers.ExpectContinue = true;
+
+        // Act
+        using var response = await client.SendAsync(request);
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
+    private static async Task InspectAsync(
+        string environment,
+        string label,
+        HttpResponseMessage response,
+        List<string> violations,
+        CancellationToken cancellationToken = default)
+    {
+        var status = (int)response.StatusCode;
+
+        if (status is < 400 or >= 500)
+            violations.Add(label + " -> " + status);
+
+        // Development shows the developer exception page by design, so the text is inspected in Production only.
+        if (environment == "Development")
+            return;
+
+        var text = await response.Content.ReadAsStringAsync(cancellationToken);
+        var marker = LeakMarkers.FirstOrDefault(candidate => text.Contains(candidate, StringComparison.Ordinal));
+
+        if (marker is not null)
+            violations.Add(label + " -> body contains '" + marker + "'");
+    }
+}

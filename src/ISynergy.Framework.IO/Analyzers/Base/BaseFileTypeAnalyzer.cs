@@ -39,6 +39,18 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
     /// </summary>
     private readonly FileTypeInfo utf8FileTypeWithBOM = new() { Name = "UTF-8 Text with BOM", Extension = TxtExtension, MimeType = TextPlainMimeType, Signature = null };
 
+    private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        TxtExtension, "text", "asc", "ascii", "utf8", "utf8bom", "csv", "tsv", "log", "md", "json", "xml", "html", "htm", "css", "svg", "yaml", "yml", "ini"
+    };
+
+    /// <summary>
+    /// Gets or sets a value indicating whether <c>DetectType</c> reports readable content as plain text for any
+    /// requested extension. Defaults to <c>false</c>: the plain-text result is only returned when the requested
+    /// extension is a text type, so text content is not accepted as, for example, an image.
+    /// </summary>
+    public bool AllowTextFallbackForAnyExtension { get; set; }
+
     /// <summary>
     /// Initializes a <see cref="BaseFileTypeAnalyzer" /> with the provided json definition.
     /// </summary>
@@ -120,6 +132,9 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
         if (matchedType is not null)
             return matchedType;
 
+        if (!AllowTextFallbackForAnyExtension && !IsTextExtension(extension))
+            return null;
+
         if (IsAscii(fileContent))
             return asciiFileType;
 
@@ -188,6 +203,15 @@ public class BaseFileTypeAnalyzer : IFileTypeAnalyzer
         !string.IsNullOrEmpty(extension) &&
         (type.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase) ||
          type.Aliases is { } aliases && aliases.Contains(extension, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Determines whether the extension names a text format: a well-known text extension, or a defined type with a
+    /// <c>text/*</c> MIME type.
+    /// </summary>
+    private bool IsTextExtension(string extension) =>
+        !string.IsNullOrEmpty(extension) &&
+        (TextExtensions.Contains(extension) ||
+         AvailableTypes.Any(t => MatchesExtension(t, extension) && t.MimeType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
     /// Determines whether [is matching type] [the specified input].

@@ -1,0 +1,107 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection;
+using {ApplicationName}.Common.Constants;
+
+namespace {ApplicationName}.Service.Api.Extensions;
+
+/// <summary>
+/// Registers the named API rate-limit policy. Every caller has its own fixed window, and a rejected request is
+/// answered 429 Too Many Requests with a Retry-After header.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A caller is its authenticated subject when the request carries one, and its remote IP address otherwise. An IPv6
+/// address is grouped by its /64 prefix, because one host usually owns a whole /64. The address is the one of the
+/// connection, or the one a trusted proxy forwards. Behind a proxy that is not listed in the settings of
+/// <see cref="ForwardedHeadersExtensions"/>, every anonymous caller has the address of the proxy and shares one window.
+/// </para>
+/// <para>
+/// The limiter lives in one process. Each replica allows the full limit, so a limit shared by several replicas needs a
+/// shared store.
+/// </para>
+/// </remarks>
+public static class RateLimitingExtensions
+{
+    private const int PermitsPerWindow = 1000;
+    private const int Ipv6PrefixBytes = 8; // a /64 prefix is the first 8 bytes of the address
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Adds the rate limiter with the named <see cref="RateLimits.Api"/> policy.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same service collection, so calls can be chained.</returns>
+    public static IServiceCollection AddApiRateLimiting(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = static (context, cancellationToken) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    var seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+                    context.HttpContext.Response.Headers["Retry-After"] = seconds.ToString(CultureInfo.InvariantCulture);
+                }
+
+                return ValueTask.CompletedTask;
+            };
+
+            options.AddPolicy<string>(RateLimits.Api, static context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ResolveCallerKey(context),
+                    static _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = PermitsPerWindow,
+                        Window = Window,
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    }));
+        });
+
+        return services;
+    }
+
+    /// <summary>
+    /// Returns the partition key of the caller: the subject for an authenticated request, otherwise the client address.
+    /// </summary>
+    /// <param name="context">The request being limited.</param>
+    /// <returns>A key that is unique per subject, or per IP address (IPv6 at /64) for anonymous requests.</returns>
+    internal static string ResolveCallerKey(HttpContext context)
+    {
+        var subject = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? context.User.FindFirst("sub")?.Value;
+
+        if (!string.IsNullOrWhiteSpace(subject))
+            return "user:" + subject;
+
+        var address = context.Connection.RemoteIpAddress;
+        if (address is null)
+            return "ip:unknown";
+
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+        else if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            address = MaskToPrefix(address);
+
+        return "ip:" + address.ToString();
+    }
+
+    private static IPAddress MaskToPrefix(IPAddress address)
+    {
+        var bytes = address.GetAddressBytes();
+
+        for (var index = Ipv6PrefixBytes; index < bytes.Length; index++)
+            bytes[index] = 0;
+
+        return new IPAddress(bytes);
+    }
+}

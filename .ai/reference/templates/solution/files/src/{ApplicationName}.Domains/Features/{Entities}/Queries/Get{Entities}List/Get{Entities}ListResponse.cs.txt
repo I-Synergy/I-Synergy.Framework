@@ -1,7 +1,7 @@
 namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
 /// <summary>
-/// Response containing the {entities}, ordered by name.
+/// Response containing one page of {entities}, with the paging values the server applied.
 /// </summary>
-/// <param name="{Entities}">The {entities} as models.</param>
-public sealed record Get{Entities}ListResponse(IReadOnlyList<Models.{Entity}> {Entities});
+/// <param name="Page">The page of {entities}, as models.</param>
+public sealed record Get{Entities}ListResponse(Models.{Entity}Page Page);

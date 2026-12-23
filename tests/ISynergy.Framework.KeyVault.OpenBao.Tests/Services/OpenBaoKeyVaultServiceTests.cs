@@ -95,5 +95,48 @@ public class OpenBaoKeyVaultServiceTests
         Assert.Contains("key2", paths.ToList());
     }
 
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("/app")]
+    [DataRow("app//db")]
+    [DataRow("app/./db")]
+    [DataRow("app/../db")]
+    [DataRow("app/%2e%2e/db")]
+    [DataRow("app?version=1")]
+    [DataRow("app#db")]
+    [DataRow("app\\db")]
+    [DataRow("app\ndb")]
+    public async Task Operations_InvalidPathOrMountPoint_ThrowBeforeAnyRequest(string value)
+    {
+        var data = new Dictionary<string, object> { ["key"] = "value" };
+        var token = TestContext.CancellationToken;
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.GetSecretAsync(value, "secret", token));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.GetSecretAsync("app", value, token));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.SetSecretAsync(value, data, "secret", token));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.SetSecretAsync("app", data, value, token));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.ListPathsAsync("app", value, token));
+
+        // An empty path lists the root, and a single trailing slash is the folder form that a listing returns.
+        if (value.Length > 0)
+            await Assert.ThrowsExactlyAsync<ArgumentException>(() => _service.ListPathsAsync(value, "secret", token));
+
+        Assert.IsEmpty(_mockKvV2.Invocations);
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("app/")]
+    public async Task ListPathsAsync_RootOrFolderForm_IsSent(string path)
+    {
+        _mockKvV2
+            .Setup(kv => kv.ReadSecretPathsAsync(path, "secret", It.IsAny<string>()))
+            .ReturnsAsync(new Secret<ListInfo> { Data = new ListInfo { Keys = ["key1"] } });
+
+        var paths = await _service.ListPathsAsync(path, "secret", TestContext.CancellationToken);
+
+        Assert.HasCount(1, paths);
+    }
+
     public TestContext TestContext { get; set; }
 }

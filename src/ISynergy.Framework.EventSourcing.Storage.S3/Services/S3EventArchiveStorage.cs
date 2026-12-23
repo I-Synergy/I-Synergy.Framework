@@ -3,6 +3,7 @@ using Amazon.S3.Model;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.EventSourcing.Models;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
+using ISynergy.Framework.EventSourcing.Storage.S3.Options;
 using ISynergy.Framework.EventSourcing.Storage.S3.Serialization;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
@@ -22,6 +23,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
     private readonly AmazonS3Client _client;
     private readonly string _bucketNamePrefix;
     private readonly ILogger<S3EventArchiveStorage> _logger;
+    private readonly string? _expectedBucketOwner;
     private readonly ConcurrentDictionary<string, bool> _ensuredBuckets = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance of <see cref="S3EventArchiveStorage"/>.</summary>
@@ -40,7 +42,22 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         AmazonS3Client client,
         string bucketNamePrefix,
         ILogger<S3EventArchiveStorage> logger)
+        : this(client, bucketNamePrefix, logger, new S3EventArchiveStorageOptions())
     {
+    }
+
+    /// <summary>Initializes a new instance of <see cref="S3EventArchiveStorage"/> with options.</summary>
+    /// <param name="client">Pre-configured <see cref="AmazonS3Client"/>.</param>
+    /// <param name="bucketNamePrefix">The prefix of every per-tenant bucket name.</param>
+    /// <param name="logger">Logger.</param>
+    /// <param name="options">The storage options.</param>
+    public S3EventArchiveStorage(
+        AmazonS3Client client,
+        string bucketNamePrefix,
+        ILogger<S3EventArchiveStorage> logger,
+        S3EventArchiveStorageOptions options)
+    {
+        Argument.IsNotNull(options);
         Argument.IsNotNull(client);
         Argument.IsNotNullOrEmpty(bucketNamePrefix);
         Argument.IsNotNull(logger);
@@ -48,6 +65,7 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         _client = client;
         _bucketNamePrefix = bucketNamePrefix;
         _logger = logger;
+        _expectedBucketOwner = options.ExpectedBucketOwner;
     }
 
     /// <inheritdoc />
@@ -74,7 +92,8 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
             Key = key,
             InputStream = new MemoryStream(Encoding.UTF8.GetBytes(json)),
             ContentType = "application/json",
-            AutoCloseStream = true
+            AutoCloseStream = true,
+            ExpectedBucketOwner = _expectedBucketOwner
         };
 
         await _client.PutObjectAsync(request, ct).ConfigureAwait(false);
@@ -99,7 +118,8 @@ public sealed class S3EventArchiveStorage : IEventArchiveStorage
         var request = new GetObjectRequest
         {
             BucketName = bucketName,
-            Key = storagePath
+            Key = storagePath,
+            ExpectedBucketOwner = _expectedBucketOwner
         };
 
         using var response = await _client.GetObjectAsync(request, ct).ConfigureAwait(false);

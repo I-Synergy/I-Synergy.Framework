@@ -43,8 +43,8 @@ Audits project documentation against actual codebase conventions and enforces ha
 #### 3b. Subagent delegation
    - `AGENTS.md` has a HARD RULE subagent delegation section naming what the main conversation may/may not do
    - Agent rosters in `AGENTS.md` and `README.md` list every agent in `.ai/agents/` — no Model column; the tier lives in the agent's own frontmatter
-   - `model:` frontmatter in `.ai/agents/*.md` is always a tier alias (`sonnet` or `haiku`) — never a concrete model name
-   - Docs (`AGENTS.md`, `README.md`) hardcode no concrete model names — the `model:` tier alias in each agent's frontmatter names a tier slot (e.g., `sonnet` or `haiku`), and the concrete model bound to that tier is chosen by the backend runtime outside this repository
+   - `model:` frontmatter in `.ai/agents/*.md` is always a tier alias (`opus`, `sonnet` or `haiku`) — never a concrete model name
+   - Docs (`AGENTS.md`, `README.md`) hardcode no concrete model names — the `model:` tier alias in each agent's frontmatter names a tier slot (e.g., `opus`, `sonnet` or `haiku`), and the concrete model bound to that tier is chosen by the backend runtime outside this repository
 
 #### 3c. Junctions to supported tools
    - `.ai/skills/` and `.ai/agents/` are mirrored by links (Windows junctions / Unix symlinks) into `.claude/`, `.github/` and `.agents/`
@@ -148,7 +148,7 @@ Audits project documentation against actual codebase conventions and enforces ha
 | 1 | Progress files mandatory in AGENTS.md | PASS/FAIL | ... |
 | 2 | Subagent delegation HARD RULE in AGENTS.md | PASS/FAIL | ... |
 | 3 | Agent rosters list every `.ai/agents/` agent (no Model column) | PASS/FAIL | ... |
-| 4 | Agent `model:` frontmatter uses tier aliases (`sonnet`/`haiku`) | PASS/FAIL | ... |
+| 4 | Agent `model:` frontmatter uses tier aliases (`opus`/`sonnet`/`haiku`) | PASS/FAIL | ... |
 | 5 | Docs hardcode no concrete model names | PASS/FAIL | ... |
 | 6 | .claude/settings.json has hooks and plansDirectory | PASS/FAIL | ... |
 | 7 | Junctions to .ai/skills/ and .ai/agents/ resolve correctly | PASS/FAIL | ... |

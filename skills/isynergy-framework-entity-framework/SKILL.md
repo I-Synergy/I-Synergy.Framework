@@ -50,14 +50,14 @@ All helpers are `ModelBuilder` extensions in `ISynergy.Framework.EntityFramework
 modelBuilder.ApplyDecimalPrecision("decimal(18, 4)");
 modelBuilder.ApplyVersioning();
 modelBuilder.ApplySoftDeleteFilters();
-modelBuilder.ApplyTenantFilters(() => AmbientTenant.Id);
+modelBuilder.ApplyTenantFilters(this, context => context.CurrentTenantId);
 ```
 
 - `ApplyDecimalPrecision(string = "decimal(38, 10)")` sets the column type of every `decimal` and `decimal?` property that has no column type yet. It keeps a precision configured earlier.
 - `ApplyVersioning()` gives every `IEntity` (not marked `[IgnoreVersioning]`) a default `Version` of 1. It does not make `Version` a concurrency token. Add that yourself (see below).
 - `ApplySoftDeleteFilters()` adds the query filter `!IsDeleted` to every `IEntity` not marked `[IgnoreSoftDelete]`. `Remove` still deletes the row; set `IsDeleted` yourself.
-- `ApplyTenantFilters(Func<Guid>)` adds the query filter `tenantId() != Guid.Empty && TenantId == tenantId()` to every `ITenantEntity`. An empty tenant matches no rows, so rows stored with `Guid.Empty` are never visible to a tenantless context. The delegate is called on each query, but the model is built once per context type, so whatever the delegate captures is fixed at that first build.
-- `ApplyTenantFilters(this, context => context.CurrentTenantId)` (call it from `OnModelCreating` with `this`) reads the tenant from the context instance that runs each query, so each context filters by its own tenant. Use it when the tenant belongs to the context.
+- `ApplyTenantFilters(Func<Guid>)` is obsolete. It adds the query filter `tenantId() != Guid.Empty && TenantId == tenantId()` to every `ITenantEntity`. An empty tenant matches no rows, so rows stored with `Guid.Empty` are never visible to a tenantless context. The delegate is called on each query, but the model is built once per context type, so whatever the delegate captures is fixed at that first build.
+- `ApplyTenantFilters(this, context => context.CurrentTenantId)` (call it from `OnModelCreating` with `this`) applies the same filter, and reads the tenant from the context instance that runs each query, so each context filters by its own tenant. `CurrentTenantId` is a property of your context, for example one that returns the tenant of an injected scoped service.
 
 Configuration classes:
 
@@ -134,7 +134,7 @@ return await dataContext.Orders
 
 ## Behavior that surprises
 
-- Tenant delegate lifetime: EF Core caches the model per context type, so `OnModelCreating` runs once and the delegate's target is kept for the life of the model. A delegate that captures a scoped tenant source keeps the first context's source for every later context, so a second tenant sees the first tenant's rows. The delegate overload is safe only with ambient state (a static or `AsyncLocal` value). Use the context overload for a tenant held by the context.
+- Tenant delegate lifetime: EF Core caches the model per context type, so `OnModelCreating` runs once and the delegate's target is kept for the life of the model. A delegate that captures a scoped tenant source keeps the first context's source for every later context, so a second tenant sees the first tenant's rows. The delegate overload is safe only with ambient state (a static or `AsyncLocal` value), and is obsolete (CS0618). Use the context overload.
 - EF Core keeps one unnamed query filter per entity type. A later unnamed `HasQueryFilter(...)` in your own `OnModelCreating` replaces the filter these helpers set, and the tenant or soft-delete filter is silently lost. Call the helpers last, or use named filters.
 - The tenant filter applies to queries only. Set `TenantId` from the current tenant when you insert, and check it in your own code before saving.
 - `IgnoreSoftDeleteAttribute` and `IgnoreVersioningAttribute` are class-level opt-outs for the two helpers above.
@@ -147,6 +147,6 @@ return await dataContext.Orders
 
 - Each entity declares its key, and sets its own audit fields.
 - Helpers are called in `OnModelCreating`, after `base.OnModelCreating`, and no unnamed `HasQueryFilter` follows them.
-- A tenant held by a scoped service or the context uses the context overload. The delegate overload reads only ambient state.
+- The tenant filter uses the context overload, not the obsolete delegate overload.
 - Every update of a concurrency-token row increments `Version`.
 - Paged queries are ordered.

@@ -1,0 +1,143 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-024. The API accepts only an unexpired token with the right issuer, audience, algorithm and signature.
+/// </summary>
+/// <remarks>
+/// The host must trust a key that the test owns. Configure a test key through <c>AuditHost.ProductionSettings</c>,
+/// and leave the validation settings of the application as they are: those are what this test checks.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class JwtValidationTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>A request that needs a valid token and nothing more.</summary>
+    private static readonly AttackRequest? ProtectedRequest = null;
+
+    /// <summary>The issuer the application trusts.</summary>
+    private static readonly string Issuer = "";
+
+    /// <summary>The audience of this API.</summary>
+    private static readonly string Audience = "";
+
+    /// <summary>The algorithm of the test key, for example <c>HS256</c>, <c>RS256</c> or <c>ES256</c>.</summary>
+    private static readonly string Algorithm = "";
+
+    /// <summary>Signs with the test key the host trusts.</summary>
+    private static readonly Func<byte[], byte[]>? Sign = null;
+
+    /// <summary>For RS256 and ES256: the public key in PEM format, to test algorithm confusion. Otherwise null.</summary>
+    private static readonly string? PublicKeyPem = null;
+
+    /// <summary>Other claims the request needs, for example <c>scope</c> or a tenant.</summary>
+    private static readonly Dictionary<string, object> ExtraClaims = new() { ["sub"] = "acme-user" };
+
+    /// <summary>The value of <c>typ</c> in the header. Use <c>at+jwt</c> when the API requires it.</summary>
+    private static readonly string TokenType = "JWT";
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    public async Task InvalidTokens_AreRefused()
+    {
+        // Arrange
+        var request = FillIn.Required(ProtectedRequest, nameof(ProtectedRequest));
+        var sign = FillIn.Required(Sign, nameof(Sign));
+        FillIn.Required(Issuer, nameof(Issuer));
+        FillIn.Required(Audience, nameof(Audience));
+        FillIn.Required(Algorithm, nameof(Algorithm));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        var valid = Create(sign);
+        using var control = await request.WithBearer(valid).SendAsync(client);
+        await Evidence.AssertControlAsync(control, "Valid token: " + request);
+
+        // Act
+        using var anonymous = await request.SendAsync(client);
+
+        if (!Evidence.IsAccessDenied(anonymous))
+            violations.Add("a request without a token answers " + (int)anonymous.StatusCode);
+
+        foreach (var (name, token) in InvalidTokens(valid, sign))
+        {
+            using var response = await request.WithBearer(token).SendAsync(client);
+
+            if (!Evidence.IsAccessDenied(response))
+                violations.Add(name + " answers " + (int)response.StatusCode);
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    private static IEnumerable<(string Name, string Token)> InvalidTokens(string valid, Func<byte[], byte[]> sign)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var parts = valid.Split('.');
+        var signature = Base64Url.DecodeFromChars(parts[2]);
+        signature[0] ^= 0xFF;
+
+        yield return ("an expired token", Create(sign, claims =>
+        {
+            claims["iat"] = now.AddHours(-3).ToUnixTimeSeconds();
+            claims["nbf"] = now.AddHours(-3).ToUnixTimeSeconds();
+            claims["exp"] = now.AddHours(-2).ToUnixTimeSeconds();
+        }));
+        yield return ("a token that is not valid yet", Create(sign, claims =>
+        {
+            claims["nbf"] = now.AddHours(2).ToUnixTimeSeconds();
+            claims["exp"] = now.AddHours(3).ToUnixTimeSeconds();
+        }));
+        yield return ("a token without an expiry", Create(sign, claims => claims.Remove("exp")));
+        yield return ("a token of another issuer", Create(sign, claims => claims["iss"] = "https://evil.example"));
+        yield return ("a token without an issuer", Create(sign, claims => claims.Remove("iss")));
+        yield return ("a token for another audience", Create(sign, claims => claims["aud"] = "another-api"));
+        yield return ("a token without an audience", Create(sign, claims => claims.Remove("aud")));
+        yield return ("a token with a changed signature", parts[0] + "." + parts[1] + "." + Base64Url.EncodeToString(signature));
+        yield return ("a token without a signature", parts[0] + "." + parts[1] + ".");
+
+        var otherClaims = Create(sign, claims => claims["sub"] = "another-user").Split('.')[1];
+        yield return ("a token with changed claims", parts[0] + "." + otherClaims + "." + parts[2]);
+
+        foreach (var none in new[] { "none", "None", "NONE" })
+            yield return ("a token with algorithm " + none, Create(_ => [], algorithm: none));
+
+        var strangerKey = RandomNumberGenerator.GetBytes(64);
+        yield return ("a token signed with an unknown key", Create(content => HMACSHA256.HashData(strangerKey, content), algorithm: "HS256"));
+
+        if (PublicKeyPem is not null)
+        {
+            var publicKey = Encoding.UTF8.GetBytes(PublicKeyPem);
+            yield return ("a token signed with the public key as an HMAC secret",
+                Create(content => HMACSHA256.HashData(publicKey, content), algorithm: "HS256"));
+        }
+    }
+
+    private static string Create(
+        Func<byte[], byte[]> sign,
+        Action<Dictionary<string, object>>? change = null,
+        string? algorithm = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var claims = new Dictionary<string, object>(ExtraClaims)
+        {
+            ["iss"] = Issuer,
+            ["aud"] = Audience,
+            ["iat"] = now.ToUnixTimeSeconds(),
+            ["nbf"] = now.AddMinutes(-1).ToUnixTimeSeconds(),
+            ["exp"] = now.AddMinutes(10).ToUnixTimeSeconds()
+        };
+        change?.Invoke(claims);
+
+        var header = new Dictionary<string, object> { ["alg"] = algorithm ?? Algorithm, ["typ"] = TokenType };
+        return TestToken.Create(header, claims, sign);
+    }
+}

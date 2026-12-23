@@ -154,10 +154,14 @@ The sender signs `{timestamp}.{raw body}` with HMAC-SHA256, sends the timestamp 
 namespace {ApplicationName}.Services.Endpoints;
 
 using System.Text.Json;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 public static class WebhookEndpoints
 {
+    // Largest webhook body accepted. Provider payloads are small; anything bigger is refused before it is buffered.
+    private const int MaxBodyBytes = 64 * 1024;
+
     public static void MapWebhookEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/webhooks")
@@ -171,10 +175,21 @@ public static class WebhookEndpoints
             ILogger<Program> logger,
             CancellationToken cancellationToken) =>
         {
-            // Read the raw bytes first: the signature covers exactly what the sender transmitted
-            using var buffer = new MemoryStream();
-            await request.Body.CopyToAsync(buffer, cancellationToken);
-            var rawBody = buffer.ToArray();
+            // Read the raw bytes first: the signature covers exactly what the sender transmitted. The read stops one
+            // byte past the limit, whether or not the sender declared a length.
+            var buffer = new byte[MaxBodyBytes + 1];
+            var length = 0;
+            int read;
+            while (length < buffer.Length
+                && (read = await request.Body.ReadAsync(buffer.AsMemory(length), cancellationToken)) > 0)
+            {
+                length += read;
+            }
+
+            if (length > MaxBodyBytes)
+                return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+
+            var rawBody = buffer.AsSpan(0, length).ToArray();
 
             // Validate the timestamp window and the HMAC over timestamp + raw body
             if (!processor.ValidateSignature(rawBody, timestamp, signature))
@@ -187,23 +202,21 @@ public static class WebhookEndpoints
             if (payload is null)
                 return Results.BadRequest();
 
-            // Quick acknowledgment (< 3 seconds)
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    await processor.ProcessWebhookAsync(payload);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Error processing webhook");
-                }
-            });
+            // Store the event, then acknowledge (< 3 seconds). A BackgroundService reads the stored events and calls
+            // ProcessWebhookAsync in its own scope. Task.Run would lose the event on a restart, and the request's
+            // DataContext is disposed before the work ends.
+            // A repeat of an event id is acknowledged without a second store.
+            if (!await processor.StoreWebhookAsync(payload, cancellationToken))
+                logger.LogInformation("Webhook event {EventId} was already received", payload.EventId);
 
             return Results.Ok(new { received = true });
         })
         .AllowAnonymous()
         .WithName("ReceiveExternalServiceWebhook")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status413PayloadTooLarge)
         .WithOpenApi();
     }
 }
@@ -214,13 +227,19 @@ public static class WebhookEndpoints
 // File: {ApplicationName}.Infrastructure.Webhooks/WebhookProcessor.cs
 namespace {ApplicationName}.Infrastructure.Webhooks;
 
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 
 public interface IWebhookProcessor
 {
     bool ValidateSignature(byte[] rawBody, string timestamp, string signature);
+    /// <summary>
+    /// Stores the event for processing. Returns false when the event id was already received.
+    /// </summary>
+    Task<bool> StoreWebhookAsync(ExternalServiceWebhookPayload payload, CancellationToken cancellationToken);
     Task ProcessWebhookAsync(ExternalServiceWebhookPayload payload);
 }
 
@@ -251,12 +270,47 @@ public class WebhookProcessor(
         var expected = HMACSHA256.HashData(secretBytes, signedContent);
 
         Span<byte> provided = stackalloc byte[expected.Length];
-        if (!Convert.TryFromHexString(signature, provided, out var written) || written != expected.Length)
+        if (Convert.FromHexString(signature, provided, out _, out var written) != OperationStatus.Done
+            || written != expected.Length)
             return false;
 
         // Constant-time comparison: no early exit on the first differing byte
         return CryptographicOperations.FixedTimeEquals(expected, provided);
     }
+
+    public async Task<bool> StoreWebhookAsync(ExternalServiceWebhookPayload payload, CancellationToken cancellationToken)
+    {
+        // De-duplicate on the sender's event id: a retry of an event already received or processed is not stored again
+        if (await WasReceivedAsync(payload.EventId, cancellationToken))
+            return false;
+
+        dataContext.PendingWebhooks.Add(new PendingWebhook
+        {
+            EventId = payload.EventId,
+            Payload = JsonSerializer.Serialize(payload),
+            ReceivedAt = DateTimeOffset.UtcNow
+        });
+
+        try
+        {
+            await dataContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            // Two retries of one event can race past the check above. The unique index on PendingWebhooks.EventId
+            // admits one row, so the loser finds the event stored. Configure that index in the entity mapping.
+            if (await WasReceivedAsync(payload.EventId, cancellationToken))
+                return false;
+
+            // Any other database error is a failure: it is not acknowledged, so the sender retries the event
+            throw;
+        }
+    }
+
+    private async Task<bool> WasReceivedAsync(string eventId, CancellationToken cancellationToken) =>
+        await dataContext.PendingWebhooks.AnyAsync(w => w.EventId == eventId, cancellationToken)
+        || await dataContext.ProcessedWebhooks.AnyAsync(w => w.EventId == eventId, cancellationToken);
 
     public async Task ProcessWebhookAsync(ExternalServiceWebhookPayload payload)
     {

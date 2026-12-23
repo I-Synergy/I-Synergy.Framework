@@ -334,6 +334,23 @@ public class DocumentViewModel : ViewModel
 
 ### 6. Update Service
 
+An update is only launched after it has been verified. Configure at least one of `ExpectedSha256` or `ExpectedPublisher`
+in the `UpdateOptions` section; when both are set, both must pass.
+
+```json
+{
+  "UpdateOptions": {
+    "Filename": "setup.msi",
+    "VersionEndpoint": "https://example.com/version",
+    "DownloadEndpoint": "https://example.com/setup.msi",
+    "ExpectedPublisher": "Contoso Ltd"
+  }
+}
+```
+
+`ExpectedPublisher` is the common name or full subject of the certificate that signed the file; Windows must trust the
+signature. Set `AllowUnverifiedUpdates` to `true` only to launch updates without any verification.
+
 ```csharp
 using ISynergy.Framework.Mvvm.Abstractions.Services;
 

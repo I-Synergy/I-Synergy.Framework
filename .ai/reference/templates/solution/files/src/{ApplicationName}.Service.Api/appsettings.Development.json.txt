@@ -5,6 +5,7 @@
       "Microsoft.AspNetCore": "Information"
     }
   },
+  "AllowedHosts": "*",
   "Telemetry": {
     "Endpoint": "https://localhost:21214"
   }

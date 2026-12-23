@@ -1,0 +1,146 @@
+using System.Diagnostics;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-006. An existing and an unknown account get the same status, cookies, body and response time on sign-in,
+/// registration and password reset.
+/// </summary>
+/// <remarks>
+/// The timing test finds the large difference of a skipped password hash or a mail that is sent in line, not a difference
+/// of a few milliseconds. Repeat a failure on a quiet machine before reporting it.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+[DoNotParallelize]
+public sealed class AccountEnumerationTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>The sign-in (with a wrong password), registration and reset requests. The marker is the account name.</summary>
+    private static readonly AttackRequest[] AccountRequests = [];
+
+    /// <summary>The name of the account that <see cref="CreateKnownAccount"/> creates.</summary>
+    private static readonly string KnownAccount = "";
+
+    /// <summary>Creates the known account.</summary>
+    private static readonly Func<HttpClient, Task>? CreateKnownAccount = null;
+
+    /// <summary>
+    /// Returns a valid account name that does not exist. Every number must give another name, because registration
+    /// creates the account.
+    /// </summary>
+    private static readonly Func<int, string>? UnknownAccount = null;
+
+    /// <summary>Attempts per account in the timing test. Keep it below the lockout and rate limits.</summary>
+    private static readonly int Samples = 9;
+    // ===== FILL IN: end =====
+
+    /// <summary>A smaller difference between the medians is treated as noise.</summary>
+    private static readonly TimeSpan MinimumDifference = TimeSpan.FromMilliseconds(15);
+
+    [TestMethod]
+    public async Task KnownAndUnknownAccount_GetTheSameAnswer()
+    {
+        // Arrange
+        var requests = FillIn.Required(AccountRequests, nameof(AccountRequests));
+        var known = FillIn.Required(KnownAccount, nameof(KnownAccount));
+        var create = FillIn.Required(CreateKnownAccount, nameof(CreateKnownAccount));
+        var unknown = FillIn.Required(UnknownAccount, nameof(UnknownAccount));
+        var violations = new List<string>();
+
+        foreach (var request in requests)
+        {
+            await using var factory = AuditHost.CreateFactory();
+            using var client = AuditHost.CreateClient(factory, handleCookies: false);
+            await create(client);
+
+            // Act
+            var forKnown = await DescribeAsync(client, request, known);
+            var forUnknown = await DescribeAsync(client, request, unknown(0));
+
+            if (forKnown != forUnknown)
+                violations.Add(request + Environment.NewLine + "    known:   " + forKnown + Environment.NewLine + "    unknown: " + forUnknown);
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task KnownAndUnknownAccount_TakeTheSameTime()
+    {
+        // Arrange
+        var requests = FillIn.Required(AccountRequests, nameof(AccountRequests));
+        var known = FillIn.Required(KnownAccount, nameof(KnownAccount));
+        var create = FillIn.Required(CreateKnownAccount, nameof(CreateKnownAccount));
+        var unknown = FillIn.Required(UnknownAccount, nameof(UnknownAccount));
+        var violations = new List<string>();
+
+        foreach (var request in requests)
+        {
+            await using var factory = AuditHost.CreateFactory();
+            using var client = AuditHost.CreateClient(factory, handleCookies: false);
+            await create(client);
+            await MeasureAsync(client, request, unknown(0));
+
+            var knownTimes = new List<TimeSpan>();
+            var unknownTimes = new List<TimeSpan>();
+
+            // Act: the two are interleaved, so a busy moment on the machine affects both.
+            for (var sample = 1; sample <= Samples; sample++)
+            {
+                knownTimes.Add(await MeasureAsync(client, request, known));
+                unknownTimes.Add(await MeasureAsync(client, request, unknown(sample)));
+            }
+
+            var forKnown = Median(knownTimes);
+            var forUnknown = Median(unknownTimes);
+            var slowest = forKnown > forUnknown ? forKnown : forUnknown;
+            var difference = (forKnown - forUnknown).Duration();
+
+            if (difference > MinimumDifference && difference > slowest / 3)
+            {
+                violations.Add(request + " median known " + forKnown.TotalMilliseconds.ToString("F1") + " ms, unknown "
+                    + forUnknown.TotalMilliseconds.ToString("F1") + " ms");
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    private static async Task<string> DescribeAsync(
+        HttpClient client,
+        AttackRequest request,
+        string account,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await request.SendAsync(client, account, cancellationToken: cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var location = response.Headers.Location?.ToString() ?? "-";
+        var cookies = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? string.Join(",", values.Select(value => value.Split('=')[0]).Order())
+            : "-";
+
+        return (int)response.StatusCode + " location " + Evidence.Normalise(location, account) + " cookies " + cookies
+            + " body " + Evidence.Normalise(body, account);
+    }
+
+    private static async Task<TimeSpan> MeasureAsync(
+        HttpClient client,
+        AttackRequest request,
+        string account,
+        CancellationToken cancellationToken = default)
+    {
+        var started = Stopwatch.GetTimestamp();
+        using var response = await request.SendAsync(client, account, cancellationToken: cancellationToken);
+        return Stopwatch.GetElapsedTime(started);
+    }
+
+    private static TimeSpan Median(IEnumerable<TimeSpan> values)
+    {
+        var sorted = values.Order().ToList();
+        return sorted[sorted.Count / 2];
+    }
+}

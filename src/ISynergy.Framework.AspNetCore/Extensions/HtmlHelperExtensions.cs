@@ -165,7 +165,7 @@ public static class HtmlHelperExtensions
         return string.Join(" ", formatted);
     }
 
-    private static bool IsValidAttributeName(string name)
+    internal static bool IsValidAttributeName(string name)
     {
         if (string.IsNullOrEmpty(name) || !(char.IsAsciiLetter(name[0]) || name[0] is '_' or ':'))
             return false;

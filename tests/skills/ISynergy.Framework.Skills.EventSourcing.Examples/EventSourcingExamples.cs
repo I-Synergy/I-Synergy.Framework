@@ -97,7 +97,7 @@ internal static class EventSourcingExamples
     public static void ConfigureTenantGuard(IServiceCollection services)
     {
 #region event-sourcing.tenant-guard
-        services.ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Strict);
+        services.ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Ambient);
 #endregion
     }
 

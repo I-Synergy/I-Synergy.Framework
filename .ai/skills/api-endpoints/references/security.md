@@ -5,13 +5,14 @@
 ```csharp
 var app = builder.Build();
 
-app.EnsureSecureStartup();                 // refuses to start outside Development without a default policy
+app.EnsureSecureStartup();                 // refuses to start outside Development without host names and a default policy
 
+app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();                      // the document is served in Development only
 app.UseHttpsRedirection();                 // 1. HTTPS first
-app.UseHealthChecks("/health", new HealthCheckOptions { Predicate = r => r.Tags.Contains("live") });  // probes before auth
 app.UseCors();                             // 2. only when a browser calls the API directly
 app.UseAuthentication();                   // 3. identifies the caller
 app.UseRateLimiter();                      // 4. partitions by that identity
@@ -22,7 +23,7 @@ app.Map{Entity}Endpoints();
 app.Run();
 ```
 
-The order is fixed. Authentication runs before the rate limiter so the limit is per caller, not per shared proxy address. The probes run before authentication so a default authorization policy cannot fail them. The web head has no rate limiter and uses `UseHttpsRedirection`, `UseAuthentication`, `UseAuthorization`, then `UseAntiforgery`.
+The order is fixed. Authentication runs before the rate limiter so the limit is per caller, not per shared proxy address. A startup filter answers the health probes before this pipeline, so a default authorization policy cannot fail them. The order of the web head is in critical rule 23.
 
 ## Input Validation
 
@@ -67,10 +68,17 @@ public static class ValidationExtensions
             var results = new List<ValidationResult>();
             if (!Validator.TryValidateObject(argument, new ValidationContext(argument), results, true))
             {
-                return TypedResults.ValidationProblem(
-                    results.ToDictionary(
-                        r => r.MemberNames.FirstOrDefault() ?? "Error",
-                        r => new[] { r.ErrorMessage! }));
+                // Group by member, so two errors on one member are reported together instead of throwing on a duplicate key.
+                var errors = results
+                    .SelectMany(result => result.MemberNames.DefaultIfEmpty(string.Empty)
+                        .Select(member => (Member: member, Message: result.ErrorMessage ?? "The value is not valid.")))
+                    .GroupBy(entry => entry.Member, StringComparer.Ordinal)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => group.Select(entry => entry.Message).ToArray(),
+                        StringComparer.Ordinal);
+
+                return TypedResults.ValidationProblem(errors);
             }
 
             return await next(context);
@@ -96,7 +104,7 @@ One named policy, `RateLimits.Api` (`"api"`), is registered by `AddApiRateLimiti
 - The partition is the authenticated subject when the request has one, otherwise the remote IP address (IPv6 grouped by /64).
 - Each partition is a fixed window of 1000 requests per minute, with no queue.
 - A rejected request gets `429 Too Many Requests` and a `Retry-After` header. Every route declares `.Produces(StatusCodes.Status429TooManyRequests)`.
-- Forwarded headers are not read. A deployment behind a proxy configures forwarded-header handling before it relies on the address partition.
+- Forwarded headers are read only from the proxies in `ForwardedHeaders:KnownProxies` and `ForwardedHeaders:KnownNetworks`. A deployment behind a proxy lists that proxy before it relies on the address partition.
 - The limiter is per process. Replicas each allow the full limit.
 
 ```csharp
@@ -143,12 +151,12 @@ Mandatory for all environments. Aspire handles TLS at the infrastructure level, 
 ## Exposure and Start-Up
 
 - The AppHost declares no external endpoints. The API and the web head bind to localhost; a deployment publishes them through its own ingress.
-- `app.EnsureSecureStartup()` runs once after `builder.Build()`. Outside Development the host refuses to start unless `AuthorizationOptions.FallbackPolicy` is configured or `Security:AllowAnonymous` is `true`. The scaffold sets neither, so a deployment must choose one.
+- `app.EnsureSecureStartup()` runs once after `builder.Build()`. Outside Development the host refuses to start unless `AllowedHosts` lists the real host names, and `AuthorizationOptions.FallbackPolicy` is configured with a usable scheme or `Security:AllowAnonymous` is `true`. The scaffold sets neither, so a deployment must choose one.
 - The OpenAPI document is mapped in Development only.
 
 ## Authorization
 
-The scaffold registers no authentication scheme and routes declare no authorization of their own. A deployment adds a scheme and sets the default policy:
+The scaffold registers no authentication scheme, and its sample routes hold no owned data and declare no authorization of their own. A route group over owned data calls `RequireAuthorization()`. A deployment adds a scheme and sets the default policy:
 
 ```csharp
 builder.Services.AddAuthorization(options =>
@@ -173,10 +181,15 @@ group.MapGet("accounts", GetAccountsAsync)
 
 **Anti-forgery (for cookie-based auth):**
 ```csharp
+// Program.cs: the client sends the token in this header
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-TOKEN");
+
 group.MapPost("verify/accept", VerifyAcceptAsync)
     .RequireAuthorization(options => options.RequireAuthenticatedUser())
-    .ValidateAntiforgeryToken();
+    .ValidateAntiforgery();
 ```
+
+`ValidateAntiforgery` is the endpoint filter in `.ai/patterns/api-patterns.md` (Anti-Forgery Protection). Minimal APIs have no built-in `ValidateAntiforgeryToken()`, and `UseAntiforgery()` alone rejects only form posts.
 
 ## Quick Checklist
 

@@ -1,0 +1,48 @@
+using System.Text.RegularExpressions;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// Works out where a browser goes for a <c>Location</c> value. Browsers drop tabs and line breaks, read a backslash as
+/// a slash and accept missing or extra slashes, so <see cref="Uri"/> alone reports hostile values as local.
+/// </summary>
+internal static partial class BrowserTarget
+{
+    /// <summary>
+    /// Returns the host the browser contacts, a scheme such as <c>javascript:</c> for a value that is not HTTP, or null
+    /// when the browser stays on the same site.
+    /// </summary>
+    public static string? ExternalTarget(string location)
+    {
+        var value = location.Replace("\t", string.Empty).Replace("\r", string.Empty).Replace("\n", string.Empty)
+            .Trim().Replace('\\', '/');
+
+        var absolute = AbsoluteHttp().Match(value);
+
+        if (absolute.Success)
+            return HostOf(absolute.Groups["authority"].Value);
+
+        var scheme = Scheme().Match(value);
+
+        if (scheme.Success)
+            return scheme.Value.ToLowerInvariant();
+
+        return value.StartsWith("//", StringComparison.Ordinal)
+            ? HostOf(value.TrimStart('/').Split('/', '?', '#')[0])
+            : null;
+    }
+
+    private static string HostOf(string authority)
+    {
+        var host = authority[(authority.LastIndexOf('@') + 1)..];
+        var port = host.LastIndexOf(':');
+
+        return (port > host.LastIndexOf(']') ? host[..port] : host).ToLowerInvariant();
+    }
+
+    [GeneratedRegex(@"^https?:/*(?<authority>[^/?#]*)", RegexOptions.IgnoreCase)]
+    private static partial Regex AbsoluteHttp();
+
+    [GeneratedRegex(@"^[a-z][a-z0-9+.\-]*:", RegexOptions.IgnoreCase)]
+    private static partial Regex Scheme();
+}

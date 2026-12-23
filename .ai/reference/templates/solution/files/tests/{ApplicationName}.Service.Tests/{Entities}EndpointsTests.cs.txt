@@ -1,7 +1,9 @@
 using System.Net;
+using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Common.Constants;
 
 namespace {ApplicationName}.Service.Tests;
 
@@ -66,10 +68,10 @@ public sealed class {Entities}EndpointsTests
         // Assert
         Assert.AreEqual(HttpStatusCode.OK, listResponse.StatusCode, $"Unexpected list status. Body: {listBody}");
 
-        var items = JsonSerializer.Deserialize<JsonElement>(listBody);
-        Assert.AreEqual(JsonValueKind.Array, items.ValueKind, "The list endpoint did not return an array.");
+        var page = JsonSerializer.Deserialize<JsonElement>(listBody);
+        Assert.AreEqual(JsonValueKind.Object, page.ValueKind, "The list endpoint did not return a page object.");
         Assert.IsTrue(
-            items.EnumerateArray().Any(row => row.GetProperty("name").GetString() == "Listed"),
+            page.GetProperty("items").EnumerateArray().Any(row => row.GetProperty("name").GetString() == "Listed"),
             $"The created row {id} was not in the list: {listBody}");
     }
 
@@ -118,5 +120,91 @@ public sealed class {Entities}EndpointsTests
         // Assert
         Assert.AreEqual(HttpStatusCode.NoContent, deleteResponse.StatusCode);
         Assert.AreEqual(HttpStatusCode.NotFound, getResponse.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task List_PageSizeAboveTheMaximum_IsReducedToTheServerMaximum()
+    {
+        // Arrange
+        await using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/{entities}?pageSize=500");
+        var body = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"Unexpected list status. Body: {body}");
+
+        var page = JsonSerializer.Deserialize<JsonElement>(body);
+        Assert.AreEqual(PagingLimits.MaxPageSize, page.GetProperty("pageSize").GetInt32(), "The page size was not capped.");
+    }
+
+    [TestMethod]
+    public async Task List_PageBeyondTheData_IsEmptyAndKeepsTheTotal()
+    {
+        // Arrange
+        await using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        using var createResponse = await client.PostAsJsonAsync("/{entities}", new { name = "Paged", description = "Only row" });
+        Assert.AreEqual(HttpStatusCode.Created, createResponse.StatusCode);
+
+        // Act
+        using var response = await client.GetAsync("/{entities}?page=99&pageSize=10");
+        var body = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"Unexpected list status. Body: {body}");
+
+        var page = JsonSerializer.Deserialize<JsonElement>(body);
+        Assert.AreEqual(0, page.GetProperty("items").GetArrayLength(), "A page past the data was not empty.");
+        Assert.AreEqual(1, page.GetProperty("totalCount").GetInt32(), "The total did not count the stored row.");
+    }
+
+    [TestMethod]
+    public async Task List_BeyondTheWindowLimit_IsRejectedWith429AndRetryAfter()
+    {
+        // Arrange: the api policy allows 1000 requests per window for each caller.
+        await using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        // Act: the 1001st request from this caller is the first one the limiter rejects.
+        HttpResponseMessage? rejected = null;
+        var sent = 0;
+        while (rejected is null && sent < 1001)
+        {
+            sent++;
+            var response = await client.GetAsync("/{entities}");
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                rejected = response;
+            else
+                response.Dispose();
+        }
+
+        // Assert
+        Assert.IsNotNull(rejected, "The limiter did not reject a request within 1001 attempts.");
+        Assert.AreEqual(1001, sent, "The limiter rejected a request before or after the 1000-request window.");
+        Assert.IsTrue(rejected.Headers.Contains("Retry-After"), "The rejection carries no Retry-After header.");
+        rejected.Dispose();
+    }
+
+    [TestMethod]
+    public async Task Update_UnknownStatus_IsRefusedAsBadRequest()
+    {
+        // Arrange: the enum converter refuses an undefined member while the body is bound, before the handler runs.
+        await using var factory = new CustomWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.PutAsJsonAsync("/{entities}", new
+        {
+            {entity}Id = Guid.NewGuid(),
+            name = "Odd",
+            status = "NotAStatus"
+        });
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

@@ -94,7 +94,7 @@ internal class SendGridMailService : IMailService
         };
 
         // Send the body in the type the caller declared. An empty type is treated as HTML.
-        if (string.Equals(emailMessage.ContentType, "text/plain", StringComparison.OrdinalIgnoreCase))
+        if (IsPlainText(emailMessage.ContentType))
             msg.PlainTextContent = emailMessage.Message;
         else
             msg.HtmlContent = emailMessage.Message;
@@ -104,4 +104,12 @@ internal class SendGridMailService : IMailService
         // SendGrid answers an accepted message with 202 Accepted, so any 2xx status is a success.
         return (int)response.StatusCode is >= 200 and <= 299;
     }
+
+    /// <summary>
+    /// Returns true when the media type is <c>text/plain</c>, ignoring parameters such as <c>charset</c>.
+    /// </summary>
+    private static bool IsPlainText(string contentType) =>
+        contentType.AsSpan(0, contentType.IndexOf(';') is var end && end >= 0 ? end : contentType.Length)
+            .Trim()
+            .Equals("text/plain", StringComparison.OrdinalIgnoreCase);
 }

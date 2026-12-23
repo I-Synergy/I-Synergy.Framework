@@ -199,16 +199,15 @@ dotnet run
 1. **Create SignalR Hub** (`Hubs/DataHub.cs`):
 
 ```csharp
-public class DataHub : Hub
-{
-    public async Task SendUpdate(string message)
-    {
-        await Clients.All.SendAsync("ReceiveUpdate", message);
-    }
-}
+// Administrators only (requires AddAuthentication). The hub has no public methods, so a connected client cannot send.
+// Only the server sends, through IHubContext.
+[Authorize(Roles = "Administrator")]
+public class DataHub : Hub;
 ```
 
 2. **Copy example** to `Pages/Dashboard.razor`
+
+   `TokenStore` in the example is your own service that returns the signed-in user's access token. The hub refuses a connection without it.
 
 3. **Add background service** for data generation (`Services/DataGeneratorService.cs`):
 
@@ -223,7 +222,7 @@ public class DataGeneratorService : BackgroundService
         {
             var data = GenerateRandomData();
             await _hubContext.Clients.All.SendAsync("ReceiveData", data);
-            await Task.Delay(2000); // Update every 2 seconds
+            await Task.Delay(2000, stoppingToken); // Update every 2 seconds
         }
     }
 }
@@ -276,7 +275,7 @@ app.MapHub<DataHub>("/datahub");
     protected override async Task OnInitializedAsync()
     {
         hubConnection = new HubConnectionBuilder()
-            .WithUrl(Navigation.ToAbsoluteUri("/datahub"))
+            .WithUrl(Navigation.ToAbsoluteUri("/datahub"), options => options.AccessTokenProvider = TokenStore.GetAccessTokenAsync)
             .WithAutomaticReconnect()
             .Build();
 
@@ -447,7 +446,7 @@ private HubConnection? hubConnection;
 protected override async Task OnInitializedAsync()
 {
     hubConnection = new HubConnectionBuilder()
-        .WithUrl(Navigation.ToAbsoluteUri("/hub"))
+        .WithUrl(Navigation.ToAbsoluteUri("/hub"), options => options.AccessTokenProvider = TokenStore.GetAccessTokenAsync)
         .WithAutomaticReconnect()
         .Build();
 

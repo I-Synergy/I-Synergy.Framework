@@ -1,0 +1,133 @@
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-016. Input never becomes part of a SQL or NoSQL query. The test sends pairs that differ only in a condition that
+/// is always true or always false. Text that stays text gives the same answer twice; text that reaches the query does not.
+/// </summary>
+/// <remarks>
+/// Run this against the real database provider: the EF Core in-memory provider runs no SQL. Without a database server,
+/// use <c>Optional/SqliteStore.cs.txt</c>, which runs SQL on a temporary file, and name SQLite in the report. The payloads
+/// only read. An
+/// injection that changes neither the answer nor the status (blind, time based) is not found, so also search the code for
+/// <c>FromSqlRaw</c>, <c>ExecuteSqlRaw</c>, <c>SqlQueryRaw</c> and <c>CommandText</c>.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed partial class InjectionTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Read requests with text input that reaches a query: filters, search, sort columns, identifiers.</summary>
+    private static readonly AttackRequest[] QueryRequests = [];
+
+    /// <summary>A value every query request accepts, for the control request. It does not have to find anything.</summary>
+    private static readonly string PlainValue = "acme";
+
+    /// <summary>
+    /// Read requests with a JSON body for a document database. The marker replaces a whole JSON value, without quotes:
+    /// <c>{"name": [[payload]]}</c>. Leave empty when the application has no document database.
+    /// </summary>
+    private static readonly AttackRequest[] DocumentQueryRequests = [];
+
+    /// <summary>Creates a few rows, so that a condition that is always true returns something. Signs in when needed.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+
+    /// <summary>Set to true after confirming that the host in this test runs SQL: the real provider, or SqliteStore.</summary>
+    private static readonly bool UsesRealDatabase = false;
+    // ===== FILL IN: end =====
+
+    private static readonly (string True, string False)[] TextPairs =
+    [
+        ("zz' OR '1'='1", "zz' OR '1'='2"),
+        ("zz' OR 1=1-- ", "zz' OR 1=2-- "),
+        ("zz') OR ('1'='1", "zz') OR ('1'='2"),
+        ("zz%' OR '1%'='1", "zz%' OR '1%'='2"),
+        ("0 OR 1=1", "0 OR 1=2"),
+        ("(CASE WHEN 1=1 THEN 1 ELSE 0 END)", "(CASE WHEN 1=2 THEN 1 ELSE 0 END)"),
+        ("zz' || '1'=='1", "zz' || '1'=='2")
+    ];
+
+    private static readonly (string True, string False)[] DocumentPairs =
+    [
+        ("""{"$ne": "zz-none"}""", """{"$eq": "zz-none"}"""),
+        ("""{"$gt": ""}""", """{"$lt": ""}"""),
+        ("""{"$regex": ".*"}""", """{"$regex": "^zz-none$"}""")
+    ];
+
+    [TestMethod]
+    public async Task TextInput_NeverChangesTheQuery()
+    {
+        var requests = FillIn.Required(QueryRequests, nameof(QueryRequests));
+        await AssertPairsAnswerAlikeAsync(requests, TextPairs, raw: false, PlainValue, "zz'\"");
+    }
+
+    [TestMethod]
+    public async Task DocumentInput_NeverBecomesAnOperator()
+    {
+        var requests = FillIn.Required(DocumentQueryRequests, nameof(DocumentQueryRequests));
+        await AssertPairsAnswerAlikeAsync(requests, DocumentPairs, raw: true, "\"" + PlainValue + "\"", """{"$zz": 1}""");
+    }
+
+    private static async Task AssertPairsAnswerAlikeAsync(
+        AttackRequest[] requests,
+        (string True, string False)[] pairs,
+        bool raw,
+        string plain,
+        string broken,
+        CancellationToken cancellationToken = default)
+    {
+        // Arrange
+        var prepare = FillIn.Required(Prepare, nameof(Prepare));
+
+        if (!UsesRealDatabase)
+            Assert.Inconclusive("Not run: the in-memory provider runs no SQL. Use the real provider or SqliteStore.");
+
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+        await prepare(client);
+
+        foreach (var request in requests)
+        {
+            using var control = await request.SendAsync(client, plain, raw, cancellationToken);
+            await Evidence.AssertControlAsync(control, "Plain value: " + request, cancellationToken);
+
+            // Act: a loose quote or an unknown operator must not cause a server or database error.
+            using var response = await request.SendAsync(client, broken, raw, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if ((int)response.StatusCode >= 500 || DatabaseError().IsMatch(body))
+                violations.Add(request + " with " + broken + " causes an error (" + (int)response.StatusCode + ")");
+
+            foreach (var (whenTrue, whenFalse) in pairs)
+            {
+                if (await AnswerAsync(client, request, whenTrue, raw, cancellationToken)
+                    != await AnswerAsync(client, request, whenFalse, raw, cancellationToken))
+                {
+                    violations.Add(request + " answers differently to " + whenTrue + " and " + whenFalse);
+                }
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    private static async Task<string> AnswerAsync(
+        HttpClient client,
+        AttackRequest request,
+        string payload,
+        bool raw,
+        CancellationToken cancellationToken)
+    {
+        using var response = await request.SendAsync(client, payload, raw, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        return (int)response.StatusCode + " " + Evidence.Normalise(body, payload);
+    }
+
+    [GeneratedRegex("syntax error|unclosed quotation|unterminated|SqlException|SqliteException|PostgresException|NpgsqlException|ORA-\\d{5}|MongoCommandException|unknown (top level )?operator", RegexOptions.IgnoreCase)]
+    private static partial Regex DatabaseError();
+}

@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using ISynergy.Framework.MessageBus.RabbitMQ.Options.Queue;
 using ISynergy.Framework.MessageBus.RabbitMQ.Services.Queue;
 using ISynergy.Framework.MessageBus.RabbitMQ.Tests.Fixtures;
@@ -131,5 +133,41 @@ public class SubscriberServiceBusDeliveryTests
         await CreateSubscriber().SettleAsync(channel.Object, Delivery(redelivered: false, "not json"u8.ToArray()));
 
         channel.Verify(c => c.BasicNackAsync(DeliveryTag, false, false, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task SettleAsync_ValidationThrows_RejectsWithoutRequeue()
+    {
+        var channel = CreateChannel();
+        var subscriber = CreateSubscriber();
+        subscriber.Validate = _ => throw new NullReferenceException();
+
+        await subscriber.SettleAsync(channel.Object, Delivery(redelivered: false));
+
+        channel.Verify(c => c.BasicNackAsync(DeliveryTag, false, false, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task SettleAsync_DeserializationThrowsNonJsonException_RejectsWithoutRequeue()
+    {
+        var channel = CreateChannel();
+        var options = MsOptions.Options.Create(new RabbitMQSubscriberOptions { ConnectionString = "amqp://localhost", QueueName = "test-queue" });
+        var subscriber = new ScriptedSubscriberServiceBus(
+            options,
+            NullLogger<SubscriberServiceBus<TestMessage, RabbitMQSubscriberOptions>>.Instance,
+            ThrowingTypeInfo());
+
+        await subscriber.SettleAsync(channel.Object, Delivery(redelivered: false, "{}"u8.ToArray()));
+
+        channel.Verify(c => c.BasicNackAsync(DeliveryTag, false, false, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Test-only type info with a custom factory; the tests are not trimmed or AOT published.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Test-only type info with a custom factory; the tests are not trimmed or AOT published.")]
+    private static JsonTypeInfo<TestMessage> ThrowingTypeInfo()
+    {
+        var typeInfo = JsonTypeInfo.CreateJsonTypeInfo<TestMessage>(new JsonSerializerOptions());
+        typeInfo.CreateObject = () => throw new ArgumentNullException("content");
+        return typeInfo;
     }
 }

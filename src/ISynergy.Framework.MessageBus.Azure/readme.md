@@ -35,3 +35,5 @@ services.AddAzureMessageBusSubscribeIntegration<OrderMessage, OrderSubscriber>(c
 
 The subscriber is registered as a singleton and is resolved as `ISubscriberServiceBus<OrderMessage>`. Its constructor only
 validates the options; the connection to Azure Service Bus is opened by `SubscribeToMessageBusAsync`.
+
+A message that cannot be deserialized, or whose validation returns `false` or throws, is dead-lettered.

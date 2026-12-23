@@ -272,6 +272,8 @@ SCAFFOLD_BUILD_SMOKE=1 python3 .ai/tests/validate-scaffold.py
 **What it checks:**
 - `PROJECT_OWNED` and `TEMPLATE_OWNED` cover the expected paths, and classification is correct
 - A dry run writes nothing; new template files are copied; project-owned files are never touched
+- New workflows, scripts and tests are added only after approval, are listed and skipped with `--non-interactive`, and are never run before approval
+- The commit of the template is printed without `--ref`; binary files and line endings arrive unchanged
 - Three-tier skill completeness (`.ai/skills/` through to `.claude/skills/` and `.github/skills/`)
 
 **Run individually:**

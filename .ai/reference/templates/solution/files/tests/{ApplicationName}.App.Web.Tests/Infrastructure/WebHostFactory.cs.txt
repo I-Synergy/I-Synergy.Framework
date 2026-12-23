@@ -1,0 +1,44 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using {ApplicationName}.Abstractions.Services;
+using {ApplicationName}.Extensions;
+
+namespace {ApplicationName}.Web.Tests.Infrastructure;
+
+/// <summary>
+/// Boots the real web head in Production, with the local host names accepted, anonymous access allowed and no API behind it.
+/// </summary>
+/// <param name="configure">Changes to the host, applied last.</param>
+internal sealed class WebHostFactory(Action<IWebHostBuilder>? configure = null) : WebApplicationFactory<Program>
+{
+    /// <inheritdoc />
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Production");
+        builder.UseSetting(StartupGuardExtensions.AllowedHostsKey, "localhost;127.0.0.1");
+        builder.UseSetting(StartupGuardExtensions.AllowAnonymousKey, "true");
+
+        // Nothing listens on this address. The readiness probe reports the API as unreachable.
+        builder.UseSetting("HttpClientSettings:BaseAddress", "http://127.0.0.1:9");
+        builder.ConfigureTestServices(services =>
+            services.AddScoped<I{ApplicationName}ApiService, Empty{ApplicationName}ApiService>());
+
+        configure?.Invoke(builder);
+    }
+
+    /// <summary>
+    /// Starts the head on a free loopback port and returns a client that shows the first answer of the head itself. The
+    /// in-process server has no client address and sends no Server header, so those tests need a real listener.
+    /// </summary>
+    /// <returns>The client. The caller owns it.</returns>
+    public HttpClient StartListener()
+    {
+        UseKestrel(0);
+        StartServer();
+
+        var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false };
+        return new HttpClient(handler) { BaseAddress = ClientOptions.BaseAddress };
+    }
+}

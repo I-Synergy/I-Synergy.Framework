@@ -1,12 +1,10 @@
 using System.Reflection;
-using System.Threading.RateLimiting;
+using System.Text.Json.Serialization.Metadata;
 using Asp.Versioning;
 using ISynergy.Framework.AspNetCore.Extensions;
 using ISynergy.Framework.Core.Services;
 using ISynergy.Framework.OpenTelemetry.ApplicationInsights.Extensions;
 using ISynergy.Framework.OpenTelemetry.Extensions;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
@@ -23,6 +21,18 @@ using {ApplicationName}.Service.Api.HealthChecks;
 using {ApplicationName}.Services.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ===== SERVER =====
+// No Server header, and a body limit that fits the largest request model. An endpoint that accepts files raises the
+// limit for itself.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 1024 * 1024;
+});
+
+// Client addresses in forwarded headers are used only when a configured proxy sends them.
+builder.AddTrustedForwardedHeaders();
 
 // ===== TELEMETRY =====
 var mainAssembly = Assembly.GetAssembly(typeof(Program)) ?? throw new InvalidOperationException("Unable to load main assembly");
@@ -97,26 +107,36 @@ builder.Services.Add{Provider}{ApplicationName}DataContext(builder.Configuration
 {{/if}}
 
 // ===== EXCEPTION HANDLING =====
-builder.Services.AddProblemDetails();
+// A body that cannot be read is reported by the framework with the name of the .NET type it expected. The message is
+// replaced, so a response never names internal types. Binding errors carry a JSON path as their key, which starts with $.
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = static context =>
+{
+    if (context.ProblemDetails is not HttpValidationProblemDetails problem)
+        return;
+
+    foreach (var key in problem.Errors.Keys.Where(static key => key.StartsWith('$')).ToList())
+        problem.Errors[key] = ["The value is not valid."];
+});
 
 // ===== HEALTH CHECKS =====
 // "live" marks the self check, which is a constant. "db" marks the database check.
-// /health serves "live" only; /health/ready serves "live" and "db".
+// /health serves "live" only; /health/ready serves "live" and "db" (see HealthProbeStartupFilter).
 builder.Services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"])
     .AddCheck<DatabaseHealthCheck>("database", tags: ["db"], timeout: DatabaseHealthCheck.Timeout);
+builder.Services.AddHealthProbes();
+
+// ===== AUTHENTICATION AND AUTHORIZATION =====
+// No authentication scheme is registered. The services are registered so that the middleware order below stays
+// fixed when a scheme is added. The deployment sets the default authorization policy; the startup guard further
+// down refuses to start outside Development without one that a registered scheme can serve (or without
+// Security:AllowAnonymous=true).
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
 
 // ===== RATE LIMITING =====
-builder.Services.AddRateLimiter(options =>
-{
-    options.AddFixedWindowLimiter(RateLimits.Api, config =>
-    {
-        config.PermitLimit = 1000;
-        config.Window = TimeSpan.FromMinutes(1);
-        config.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        config.QueueLimit = 0;
-    });
-});
+// The named "api" policy is attached to every endpoint group. Each caller has its own window (see RateLimitingExtensions).
+builder.Services.AddApiRateLimiting();
 
 // ===== RESPONSE COMPRESSION (opt-in, off) =====
 // Compression is not registered by default. Enabling it on a response that combines a secret with
@@ -323,13 +343,27 @@ builder.Services.AddOpenApi(options =>
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.Converters.Add(new SafeEnumConverterFactory());
+
+    // The read models derive from a UI base model. Its members are not part of the API contract.
+    options.SerializerOptions.TypeInfoResolver = options.SerializerOptions.TypeInfoResolver?
+        .WithAddedModifier(JsonTypeInfoExtensions.RemoveBaseModelMembers);
 });
 
 // ===== PIPELINE =====
 var app = builder.Build();
 
+// Refuses to start outside Development unless the accepted host names are listed, and a default authorization policy is
+// configured or Security:AllowAnonymous is true. It runs before the pipeline is configured and before any database work.
+app.EnsureSecureStartup();
+
+app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
-app.MapOpenApi();
+
+// The OpenAPI document is served in Development only. The Debug build writes it with the Development environment
+// (OpenApiGenerationEnvironment in the project file), so Kiota regeneration is not affected.
+if (app.Environment.IsDevelopment())
+    app.MapOpenApi();
 
 // HSTS is sent only outside Development. The HTTPS redirect applies in every environment.
 if (!app.Environment.IsDevelopment())
@@ -337,29 +371,21 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Order is fixed: authentication identifies the caller, the rate limiter partitions by that identity, and
+// authorization decides. Reordering these breaks per-caller limits or lets unauthenticated calls past the policy.
+app.UseAuthentication();
 app.UseRateLimiter();
-
-// ===== HEALTH PROBES =====
-// /health is liveness: only the "live" check runs, so the answer does no I/O.
-// /health/ready is readiness: the "live" and "db" checks run, so a database outage fails this path.
-app.UseHealthChecks("/health", new HealthCheckOptions
-{
-    Predicate = static registration => registration.Tags.Contains("live")
-});
-
-app.UseHealthChecks("/health/ready", new HealthCheckOptions
-{
-    Predicate = static registration => registration.Tags.Contains("live") || registration.Tags.Contains("db")
-});
+app.UseAuthorization();
 
 // Root probe for hosting platforms that request "/" by default. It is kept out of the OpenAPI document.
-app.MapGet("/", () => TypedResults.Ok()).ExcludeFromDescription();
+app.MapGet("/", () => TypedResults.Ok()).ExcludeFromDescription().AllowAnonymous();
 
 app.Map{Entities}Endpoints();
 
-// Skip database initialization when the app is hosted by the OpenAPI document generator, which must not
-// require a reachable database.
-if (!IsOpenApiDocumentGeneration())
+// The schema is brought up to date at startup in Development only. Other environments apply migrations in a
+// deployment step that runs under a schema-owner identity (see the Data project readme); this API never runs DDL
+// there. Document generation is skipped as well, because it must not require a reachable database.
+if (app.Environment.IsDevelopment() && !IsOpenApiDocumentGeneration())
     await DatabaseInitializer.InitializeAsync(app.Services);
 
 app.Run();

@@ -17,9 +17,24 @@ public class UpdateOptions
     public int ApplicationId { get; set; }
 
     /// <summary>
-    /// Optional hexadecimal SHA-256 digest of the update file. When set, the downloaded file is hashed and
-    /// the update is rejected and deleted on mismatch. A hash check is not a substitute for Authenticode
-    /// signature verification of the update binary, which remains a recommended follow-up.
+    /// Hexadecimal SHA-256 digest of the update file. When set, the downloaded file is hashed and
+    /// the update is rejected and deleted on mismatch.
     /// </summary>
     public string? ExpectedSha256 { get; set; }
+
+    /// <summary>
+    /// Common name or full certificate subject of the publisher that must have signed the update file. When set,
+    /// the file must carry an Authenticode signature that Windows trusts and that belongs to this publisher.
+    /// </summary>
+    /// <remarks>
+    /// An update is launched only when <see cref="ExpectedSha256"/> or this property is configured, unless
+    /// <see cref="AllowUnverifiedUpdates"/> is set. When both are configured, both checks must pass.
+    /// </remarks>
+    public string? ExpectedPublisher { get; set; }
+
+    /// <summary>
+    /// Allows an update to be launched when neither <see cref="ExpectedSha256"/> nor <see cref="ExpectedPublisher"/>
+    /// is configured. The default is <c>false</c>. Configured checks are still enforced.
+    /// </summary>
+    public bool AllowUnverifiedUpdates { get; set; }
 }

@@ -20,9 +20,15 @@ public static class SentryTelemetryExtensions
     /// Adds the Sentry exporter to the telemetry pipeline.
     /// </summary>
     /// <param name="telemetryBuilder">The telemetry builder.</param>
-    /// <param name="telemetryExporterOptions">Optional action to configure exporter options.</param>
+    /// <param name="telemetryExporterOptions">
+    /// Optional action to configure the Sentry options. It runs on the options the SDK is started with, so every
+    /// setting applies, including callbacks such as <c>SetBeforeSend</c>.
+    /// </param>
     /// <returns>The telemetry builder for chaining.</returns>
     /// <remarks>
+    /// <para>
+    /// Log attributes are sent as event tags only when <c>SendDefaultPii</c> is <c>true</c>.
+    /// </para>
     /// <para>
     /// <strong>AOT/Trimming notice:</strong> <c>SentrySdk.Init</c> and the Sentry SDK may use reflection
     /// internally and may not be fully AOT-annotated depending on the Sentry package version in use.
@@ -33,7 +39,26 @@ public static class SentryTelemetryExtensions
     /// </remarks>
     public static TelemetryBuilder AddSentryExporter(
         this TelemetryBuilder telemetryBuilder,
-        Action<SentryOptions>? telemetryExporterOptions = null)
+        Action<SentryOptions>? telemetryExporterOptions = null) =>
+        telemetryBuilder.AddSentryExporter(telemetryExporterOptions, includeLogAttributes: false);
+
+    /// <summary>
+    /// Adds the Sentry exporter to the telemetry pipeline, choosing whether log attributes are sent.
+    /// </summary>
+    /// <param name="telemetryBuilder">The telemetry builder.</param>
+    /// <param name="telemetryExporterOptions">Action to configure the Sentry options, or <c>null</c>.</param>
+    /// <param name="includeLogAttributes">
+    /// <c>true</c> to send each log attribute of an Error or Critical record as an event tag. Attributes are also sent
+    /// when <c>SendDefaultPii</c> is <c>true</c>.
+    /// </param>
+    /// <returns>The telemetry builder for chaining.</returns>
+    /// <remarks>
+    /// The AOT and trimming notice of the other overload applies.
+    /// </remarks>
+    public static TelemetryBuilder AddSentryExporter(
+        this TelemetryBuilder telemetryBuilder,
+        Action<SentryOptions>? telemetryExporterOptions,
+        bool includeLogAttributes)
     {
         Argument.IsNotNull(telemetryBuilder);
 
@@ -62,24 +87,21 @@ public static class SentryTelemetryExtensions
         if (string.IsNullOrWhiteSpace(options.Dsn))
             return telemetryBuilder;
 
-        SentrySdk.Init(sentryOptions =>
-        {
-            options.Map(sentryOptions);
+        // Register a custom JSON converter for KeyValuePair<,>. System.Text.Json cannot
+        // serialize KeyValuePair natively (its constructor parameter names are null).
+        // On iOS, the device context collected by Sentry contains KeyValuePair<string, bool>
+        // values that would otherwise cause a NotSupportedException during serialization.
+        //
+        // This goes through Sentry's own registration point rather than
+        // JsonSerializerOptions.Default: that instance is created read-only, so
+        // Converters.Add on it throws InvalidOperationException ("...is read-only or has
+        // already been used in serialization or deserialization") and faults every host
+        // startup that configures a DSN.
+        options.AddJsonConverter(new KeyValuePairJsonConverterFactory());
+        options.UseOtlp();
 
-            // Register a custom JSON converter for KeyValuePair<,>. System.Text.Json cannot
-            // serialize KeyValuePair natively (its constructor parameter names are null).
-            // On iOS, the device context collected by Sentry contains KeyValuePair<string, bool>
-            // values that would otherwise cause a NotSupportedException during serialization.
-            //
-            // This goes through Sentry's own registration point rather than
-            // JsonSerializerOptions.Default: that instance is created read-only, so
-            // Converters.Add on it throws InvalidOperationException ("...is read-only or has
-            // already been used in serialization or deserialization") and faults every host
-            // startup that configures a DSN.
-            sentryOptions.AddJsonConverter(new KeyValuePairJsonConverterFactory());
-
-            sentryOptions.UseOtlp();
-        });
+        // The SDK starts with the instance the caller configured, so no setting is lost in a copy.
+        SentrySdk.Init(options);
 
         telemetryBuilder.OpenTelemetryBuilder.WithTracing(tracerProviderBuilder =>
         {
@@ -96,32 +118,9 @@ public static class SentryTelemetryExtensions
         {
             // Check if there's a specific extension method for OpenTelemetry logging
             // If not available, add a processor to convert logs to Sentry events
-            loggerProviderBuilder.AddProcessor(new OpenTelemetryLogProcessor());
+            loggerProviderBuilder.AddProcessor(new OpenTelemetryLogProcessor(includeLogAttributes || options.SendDefaultPii));
         });
 
         return telemetryBuilder;
-    }
-
-    /// <summary>
-    /// Maps <see cref="SentryOptions"/> properties from <paramref name="source"/> to <paramref name="target"/>
-    /// using explicit property assignments instead of reflection, making this method AOT-safe.
-    /// </summary>
-    /// <param name="source">The source options to copy from.</param>
-    /// <param name="target">The target options to copy to.</param>
-    private static void Map(this SentryOptions source, SentryOptions target)
-    {
-        target.Dsn = source.Dsn;
-        target.Environment = source.Environment;
-        target.Release = source.Release;
-        target.SampleRate = source.SampleRate;
-        target.TracesSampleRate = source.TracesSampleRate;
-        target.MaxBreadcrumbs = source.MaxBreadcrumbs;
-        target.Debug = source.Debug;
-        target.AttachStacktrace = source.AttachStacktrace;
-        target.SendDefaultPii = source.SendDefaultPii;
-        target.IsGlobalModeEnabled = source.IsGlobalModeEnabled;
-        target.DeduplicateMode = source.DeduplicateMode;
-        target.MaxQueueItems = source.MaxQueueItems;
-        target.ShutdownTimeout = source.ShutdownTimeout;
     }
 }

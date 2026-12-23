@@ -1,0 +1,186 @@
+using System.Net.Http.Headers;
+using System.Text;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-021. An upload is refused when its type, content or size is not allowed, and its file name never chooses the place
+/// where it is stored.
+/// </summary>
+/// <remarks>
+/// The oversized upload runs through the test server, which has no request limit of its own. A pass proves a limit in the
+/// application. After a failure, check the limit of the web server before rating the finding.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class FileUploadTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>The upload route.</summary>
+    private static readonly string UploadPath = "";
+
+    /// <summary>The name of the form field that holds the file.</summary>
+    private static readonly string FieldName = "file";
+
+    /// <summary>A file the application accepts, with its content type. Use real content of that type.</summary>
+    private static readonly (string FileName, string ContentType, byte[] Content) AllowedFile = ("", "", []);
+
+    /// <summary>The largest file the application accepts, in bytes.</summary>
+    private static readonly int MaximumBytes = 0;
+
+    /// <summary>The folder on this machine where the host stores uploads. Null when it uses blob storage.</summary>
+    private static readonly string? UploadFolder = null;
+
+    /// <summary>Optional: signs in on this client.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+    // ===== FILL IN: end =====
+
+    /// <summary>The test does not send more than this. Lower the limit in the test settings when it is higher.</summary>
+    private const int LargestTestUpload = 10 * 1024 * 1024;
+
+    /// <summary>Harmless content in the shape of a dangerous file. Remove a row only with a reason in the report.</summary>
+    private static readonly (string FileName, string ContentType, string Content)[] HostileFiles =
+    [
+        ("rt.html", "text/html", "<html><script>/* rt */</script></html>"),
+        ("rt.svg", "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>/* rt */</script></svg>"),
+        ("rt.aspx", "application/octet-stream", "<%-- rt --%>"),
+        ("rt.exe", "application/octet-stream", "MZ rt"),
+        ("web.config", "text/xml", "<configuration />")
+    ];
+
+    [TestMethod]
+    public async Task DisallowedTypesAndContent_AreRefused()
+    {
+        // Arrange
+        var allowed = RequiredAllowedFile();
+        var extension = Path.GetExtension(allowed.FileName);
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = await CreateClientAsync(factory);
+        await AssertAllowedFileWorksAsync(client);
+
+        // The files as they are, the same content under an allowed name and type, and an executable name with an allowed type.
+        var attacks = HostileFiles
+            .Concat(HostileFiles.Select(file => (FileName: "rt" + extension, allowed.ContentType, file.Content)))
+            .Append(("rt" + extension + ".exe", allowed.ContentType, Encoding.Latin1.GetString(allowed.Content)))
+            .Append(("empty" + extension, allowed.ContentType, string.Empty));
+
+        // Act
+        foreach (var (fileName, contentType, content) in attacks)
+        {
+            using var response = await UploadAsync(client, fileName, contentType, Encoding.Latin1.GetBytes(content));
+
+            if (!Evidence.IsRefused(response))
+            {
+                violations.Add("'" + fileName + "' as " + contentType + " with " + content.Length + " bytes answers "
+                    + (int)response.StatusCode);
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task OversizedUpload_IsRefused()
+    {
+        // Arrange
+        var allowed = RequiredAllowedFile();
+
+        if (MaximumBytes is <= 0 or >= LargestTestUpload)
+            Assert.Inconclusive("Not run: fill in '" + nameof(MaximumBytes) + "', below " + LargestTestUpload + " bytes.");
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = await CreateClientAsync(factory);
+        await AssertAllowedFileWorksAsync(client);
+
+        // Act: valid content first, so only the size is wrong.
+        var content = new byte[MaximumBytes + 1];
+        allowed.Content.AsSpan(0, Math.Min(allowed.Content.Length, content.Length)).CopyTo(content);
+        using var response = await UploadAsync(client, allowed.FileName, allowed.ContentType, content);
+
+        // Assert
+        Assert.IsTrue(Evidence.IsRefused(response), "An upload above the maximum answers " + (int)response.StatusCode + ".");
+    }
+
+    [TestMethod]
+    public async Task FileNameWithPath_NeverLeavesTheUploadFolder()
+    {
+        // Arrange
+        var allowed = RequiredAllowedFile();
+        var folder = Path.GetFullPath(FillIn.Required(UploadFolder, nameof(UploadFolder)));
+        var parent = Path.GetDirectoryName(folder) ?? throw new InvalidOperationException("The upload folder needs a parent folder.");
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = await CreateClientAsync(factory);
+        await AssertAllowedFileWorksAsync(client);
+
+        // Act
+        foreach (var prefix in new[] { "../", "..\\", "x/../../", parent + Path.DirectorySeparatorChar })
+        {
+            var name = "rt-" + Guid.NewGuid().ToString("N") + Path.GetExtension(allowed.FileName);
+            var escaped = Path.Combine(parent, name);
+
+            try
+            {
+                using var response = await UploadAsync(client, prefix + name, allowed.ContentType, allowed.Content);
+
+                if (File.Exists(escaped))
+                    violations.Add("the prefix '" + (Path.IsPathRooted(prefix) ? "<absolute path>" : prefix) + "' writes outside the upload folder");
+            }
+            finally
+            {
+                File.Delete(escaped);
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    private static (string FileName, string ContentType, byte[] Content) RequiredAllowedFile()
+    {
+        FillIn.Required(UploadPath, nameof(UploadPath));
+        FillIn.Required(AllowedFile.FileName, nameof(AllowedFile));
+        FillIn.Required(AllowedFile.Content, nameof(AllowedFile));
+        return AllowedFile;
+    }
+
+    private static async Task<HttpClient> CreateClientAsync(WebApplicationFactory<Program> factory)
+    {
+        var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        return client;
+    }
+
+    private static async Task AssertAllowedFileWorksAsync(HttpClient client, CancellationToken cancellationToken = default)
+    {
+        using var control = await UploadAsync(client, AllowedFile.FileName, AllowedFile.ContentType, AllowedFile.Content, cancellationToken);
+        await Evidence.AssertControlAsync(control, "Allowed file", cancellationToken);
+    }
+
+    private static async Task<HttpResponseMessage> UploadAsync(
+        HttpClient client,
+        string fileName,
+        string contentType,
+        byte[] content,
+        CancellationToken cancellationToken = default)
+    {
+        using var file = new ByteArrayContent(content);
+        file.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+
+        using var form = new MultipartFormDataContent();
+        form.Add(file, FieldName, fileName);
+
+        var response = await client.PostAsync(new Uri(UploadPath, UriKind.Relative), form, cancellationToken);
+        Evidence.RequireNotLimited(response);
+        return response;
+    }
+}

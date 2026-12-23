@@ -1,0 +1,55 @@
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Web.Tests.Infrastructure;
+
+namespace {ApplicationName}.Web.Tests;
+
+/// <summary>
+/// Verifies the headers that limit what a browser does with a page.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ResponseHeaderTests
+{
+    [TestMethod]
+    public async Task Page_CarriesOnePolicyAndDoesNotNameTheServer()
+    {
+        // Arrange
+        await using var factory = new WebHostFactory();
+        using var client = factory.StartListener();
+
+        // Act
+        using var response = await client.GetAsync("/{entities}");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.IsFalse(response.Headers.Contains("Server"), "The answer names the server software.");
+        Assert.AreEqual("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.AreEqual("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+
+        var policy = response.Headers.GetValues("Content-Security-Policy").Single();
+        StringAssert.Contains(policy, "default-src 'self'");
+        StringAssert.Contains(policy, "frame-ancestors 'self'");
+        Assert.IsFalse(policy.Contains("unsafe", StringComparison.Ordinal), "The policy allows inline code: " + policy);
+        Assert.IsFalse(policy.Contains("localhost", StringComparison.Ordinal), "The policy holds the development sources: " + policy);
+    }
+
+    [TestMethod]
+    public async Task Cookies_OverHttps_AreSecure()
+    {
+        // Arrange: the page with the form sets the antiforgery cookie.
+        await using var factory = new WebHostFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+
+        // Act
+        using var response = await client.GetAsync("/{entities}");
+        var cookies = response.Headers.TryGetValues("Set-Cookie", out var values) ? values.ToList() : [];
+
+        // Assert
+        Assert.IsTrue(cookies.Count > 0, "The page set no cookie, so nothing was verified.");
+        Assert.IsTrue(
+            cookies.All(cookie => cookie.Contains("; secure", StringComparison.OrdinalIgnoreCase)),
+            "A cookie can travel over plain HTTP.");
+    }
+}

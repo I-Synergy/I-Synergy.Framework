@@ -66,6 +66,7 @@ public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServic
 
         Argument.IsNotNullOrEmpty(_option.ConnectionString);
         Argument.IsNotNullOrEmpty(_option.QueueName);
+        EnsureSecureTransport(_option);
 
         _logger = logger;
         _jsonTypeInfo = jsonTypeInfo;
@@ -92,12 +93,20 @@ public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServic
 
         Argument.IsNotNullOrEmpty(_option.ConnectionString);
         Argument.IsNotNullOrEmpty(_option.QueueName);
+        EnsureSecureTransport(_option);
 
         _logger = logger;
 
         var jsonOptions = DefaultJsonSerializers.CreateWeb();
         _deserialize = body => JsonSerializer.Deserialize<TEntity>(body, jsonOptions);
     }
+
+    private static void EnsureSecureTransport(TOption option) =>
+        RabbitMQTransportSecurity.EnsureSecureTransport(
+            option.ConnectionString,
+            option is RabbitMQSubscriberOptions subscriberOptions && subscriberOptions.AllowInsecureTransport,
+            nameof(RabbitMQSubscriberOptions),
+            nameof(option));
 
     /// <inheritdoc />
     public abstract Task<bool> ProcessDataAsync(TEntity queueMessage);
@@ -195,18 +204,21 @@ public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServic
     internal async Task HandleDeliveryAsync(IChannel channel, BasicDeliverEventArgs args)
     {
         TEntity? data;
+        bool isValid;
         try
         {
             data = _deserialize(args.Body.ToArray());
+            isValid = data is not null && ValidateMessage(data);
         }
-        catch (JsonException ex)
+        // Message constructors and validators can throw any exception type; an unsettled delivery would block the consumer.
+        catch (Exception ex)
         {
-            _logger.LogError(ex, "Message from queue {QueueName} is not valid JSON; rejecting it.", _option.QueueName);
+            _logger.LogError(ex, "Message from queue {QueueName} could not be read or validated; rejecting it.", _option.QueueName);
             await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
             return;
         }
 
-        if (data is null || !ValidateMessage(data))
+        if (!isValid)
         {
             _logger.LogWarning("Message validation failed for queue {QueueName}; rejecting it.", _option.QueueName);
             await channel.BasicNackAsync(args.DeliveryTag, multiple: false, requeue: false).ConfigureAwait(false);
@@ -215,7 +227,7 @@ public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServic
 
         try
         {
-            if (await ProcessDataAsync(data).ConfigureAwait(false))
+            if (await ProcessDataAsync(data!).ConfigureAwait(false))
             {
                 await channel.BasicAckAsync(args.DeliveryTag, multiple: false).ConfigureAwait(false);
                 return;

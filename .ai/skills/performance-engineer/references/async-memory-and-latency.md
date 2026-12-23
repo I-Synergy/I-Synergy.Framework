@@ -7,18 +7,19 @@ Async-all-the-way, `ValueTask` and `ConfigureAwait` guidance, allocation-reducti
 ### Async All the Way
 ```csharp
 // ❌ BAD - Blocking on async
-public {Entity}Response Get{Entity}(Guid id)
+public {Entity}Response Get{Entity}(Guid id, Guid ownerId)
 {
-    return Get{Entity}Async(id).Result; // DEADLOCK RISK!
+    return Get{Entity}Async(id, ownerId).Result; // DEADLOCK RISK!
 }
 
 // ✅ GOOD - Async all the way
 public async Task<{Entity}Response?> Get{Entity}Async(
     Guid id,
+    Guid ownerId, // from the validated token; a foreign row answers as a missing row
     CancellationToken cancellationToken = default)
 {
     var {entity} = await dataContext.{Entities}
-        .FirstOrDefaultAsync(b => b.{Entity}Id == id, cancellationToken);
+        .FirstOrDefaultAsync(b => b.{Entity}Id == id && b.OwnerId == ownerId, cancellationToken);
 
     return {entity} is null ? null : new {Entity}Response({entity}.{Entity}Id, {entity}.Name, {entity}.Amount);
 }
@@ -29,18 +30,21 @@ public async Task<{Entity}Response?> Get{Entity}Async(
 // ✅ GOOD - Use ValueTask for frequently-called methods
 public async ValueTask<{Entity}Response?> GetCached{Entity}Async(
     Guid {entity}Id,
+    Guid ownerId,
     CancellationToken cancellationToken = default)
 {
-    // Check cache (often completes synchronously)
-    if (_memoryCache.TryGetValue({entity}Id, out {Entity}Response? cached))
+    // Check cache (often completes synchronously). The owner is part of the key: a key on the id alone would
+    // serve one owner's row to another.
+    var cacheKey = ({entity}Id, ownerId);
+    if (_memoryCache.TryGetValue(cacheKey, out {Entity}Response? cached))
         return cached;
 
     // Load from database
     var {entity} = await dataContext.{Entities}
-        .FirstOrDefaultAsync(b => b.{Entity}Id == {entity}Id, cancellationToken);
+        .FirstOrDefaultAsync(b => b.{Entity}Id == {entity}Id && b.OwnerId == ownerId, cancellationToken);
 
     var response = {entity} is null ? null : new {Entity}Response({entity}.{Entity}Id, {entity}.Name, {entity}.Amount);
-    if (response is not null) _memoryCache.Set({entity}Id, response);
+    if (response is not null) _memoryCache.Set(cacheKey, response);
 
     return response;
 }
@@ -49,20 +53,20 @@ public async ValueTask<{Entity}Response?> GetCached{Entity}Async(
 ### ConfigureAwait Guidelines
 ```csharp
 // For library code (not application code)
-public async Task<{Entity}Response> Get{Entity}Async(Guid id)
+public async Task<{Entity}Response> Get{Entity}Async(Guid id, Guid ownerId)
 {
     var {entity} = await dataContext.{Entities}
-        .FirstOrDefaultAsync(b => b.{Entity}Id == id)
+        .FirstOrDefaultAsync(b => b.{Entity}Id == id && b.OwnerId == ownerId)
         .ConfigureAwait(false); // Only in library code
 
     return {entity} is null ? null : new {Entity}Response({entity}.{Entity}Id, {entity}.Name, {entity}.Amount);
 }
 
 // For application code (ASP.NET Core), DON'T use ConfigureAwait
-public async Task<{Entity}Response?> Get{Entity}Async(Guid id)
+public async Task<{Entity}Response?> Get{Entity}Async(Guid id, Guid ownerId)
 {
     var {entity} = await dataContext.{Entities}
-        .FirstOrDefaultAsync(b => b.{Entity}Id == id);
+        .FirstOrDefaultAsync(b => b.{Entity}Id == id && b.OwnerId == ownerId);
     // No ConfigureAwait needed in ASP.NET Core
 
     return {entity} is null ? null : new {Entity}Response({entity}.{Entity}Id, {entity}.Name, {entity}.Amount);

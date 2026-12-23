@@ -127,7 +127,7 @@ Read `references/secrets-and-health.md` — secret handling in pipelines and the
 
 3. **Using :latest Tag**
    - ❌ `FROM mcr.microsoft.com/dotnet/sdk:latest`
-   - ✅ `FROM mcr.microsoft.com/dotnet/sdk:10.0`
+   - ✅ `FROM mcr.microsoft.com/dotnet/sdk:11.0`
 
 4. **No Rollback Strategy**
    - ❌ Direct deployment to production

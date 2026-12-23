@@ -42,20 +42,24 @@ builder.Services.AddOpenIddict()
     })
     .AddServer(options =>
     {
-        options.SetTokenEndpointUris("/connect/token");
+        options.SetAuthorizationEndpointUris("/connect/authorize")
+            .SetTokenEndpointUris("/connect/token");
 
         // No password grant: clients use the authorization code flow with PKCE
         options.AllowAuthorizationCodeFlow()
             .AllowRefreshTokenFlow()
             .RequireProofKeyForCodeExchange();
 
-        options.AddEncryptionKey(new SymmetricSecurityKey(
-            Convert.FromBase64String(configuration["OpenIddict:EncryptionKey"]!)));
+        // Two certificates from Key Vault. Tokens are signed with an asymmetric key: OpenIddict requires one, and
+        // a service that validates tokens then holds only the public key.
+        options.AddEncryptionCertificate(X509CertificateLoader.LoadPkcs12(
+            Convert.FromBase64String(configuration["OpenIddict:EncryptionCertificate"]!), password: null));
 
-        options.AddSigningKey(new SymmetricSecurityKey(
-            Convert.FromBase64String(configuration["OpenIddict:SigningKey"]!)));
+        options.AddSigningCertificate(X509CertificateLoader.LoadPkcs12(
+            Convert.FromBase64String(configuration["OpenIddict:SigningCertificate"]!), password: null));
 
         options.UseAspNetCore()
+            .EnableAuthorizationEndpointPassthrough()
             .EnableTokenEndpointPassthrough();
     })
     .AddValidation(options =>
@@ -125,20 +129,46 @@ public sealed class TransferFundsCommandHandler(
         TransferFundsCommand command,
         CancellationToken cancellationToken = default)
     {
-        // Business rules
-        var sourceAccount = await dataContext.Accounts.FirstOrDefaultAsync(
-            account => account.AccountId == command.SourceAccountId, cancellationToken);
-
-        if (sourceAccount is null)
-            throw new AccountNotFoundException(command.SourceAccountId);
-
-        if (sourceAccount.Balance < command.Amount)
-            throw new InsufficientFundsException("Insufficient funds for transfer");
+        // A negative amount would move money the other way
+        if (command.Amount <= 0m)
+            throw new BusinessRuleException("The amount must be greater than zero");
 
         if (command.Amount > 10000m)
             throw new BusinessRuleException("Transfers over $10,000 require approval");
 
-        // Proceed with transfer
+        // Only the caller's own account. The endpoint sets command.UserId from the token, never from the body.
+        var sourceAccount = await dataContext.Accounts.FirstOrDefaultAsync(
+            account => account.AccountId == command.SourceAccountId && account.OwnerId == command.UserId,
+            cancellationToken);
+
+        if (sourceAccount is null)
+            throw new AccountNotFoundException(command.SourceAccountId);
+
+        var targetAccount = await dataContext.Accounts.FirstOrDefaultAsync(
+            account => account.AccountId == command.TargetAccountId, cancellationToken);
+
+        if (targetAccount is null || targetAccount.AccountId == sourceAccount.AccountId)
+            throw new AccountNotFoundException(command.TargetAccountId);
+
+        if (sourceAccount.Balance < command.Amount)
+            throw new InsufficientFundsException("Insufficient funds for transfer");
+
+        sourceAccount.Balance -= command.Amount;
+        targetAccount.Balance += command.Amount;
+
+        try
+        {
+            // Account.RowVersion is a concurrency token ([Timestamp]). Without it, two parallel transfers
+            // both pass the balance check and the same money is spent twice.
+            await dataContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new BusinessRuleException("The account changed during the transfer. Try again.");
+        }
+
+        logger.LogInformation("Transferred from {SourceAccountId}", sourceAccount.AccountId);
+        return new TransferFundsResponse(sourceAccount.AccountId);
     }
 }
 ```
@@ -154,26 +184,83 @@ app.MapPost("/fetch", async (string url) =>
     return await client.GetStringAsync(url); // ❌ Dangerous!
 });
 
-// ✅ CORRECT - Allowlist hosts, HTTPS only, no redirects, no private addresses
-app.MapPost("/fetch", async (string url) =>
+// ✅ CORRECT - Allowlist hosts, HTTPS only, no redirects, and connect only to an address that was checked
+app.MapPost("/fetch", async (string url, CancellationToken cancellationToken) =>
 {
     var allowedDomains = new[] { "api.example.com", "trusted-service.com" };
 
-    if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-        return Results.BadRequest("Only absolute HTTPS URLs are allowed");
+    if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort)
+        return Results.BadRequest("Only absolute HTTPS URLs on port 443 are allowed");
 
     if (!allowedDomains.Contains(uri.Host, StringComparer.OrdinalIgnoreCase))
         return Results.BadRequest("Domain not allowed");
 
-    // IsPrivateAddress rejects 10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1 and fc00::/7
-    var addresses = await Dns.GetHostAddressesAsync(uri.Host);
-    if (addresses.Any(IsPrivateAddress))
-        return Results.BadRequest("Host resolves to a private address");
+    try
+    {
+        return Results.Text(await OutboundFetch.Client.GetStringAsync(uri, cancellationToken));
+    }
+    catch (HttpRequestException)
+    {
+        return Results.Problem("The URL could not be fetched", statusCode: StatusCodes.Status502BadGateway);
+    }
+}).RequireAuthorization();
 
-    // Do not follow redirects: a redirect can point at an internal address
-    using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-    return await client.GetStringAsync(uri);
-});
+public static class OutboundFetch
+{
+    public static readonly HttpClient Client = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false, // a redirect can point at an internal address
+        UseProxy = false,          // a proxy resolves the name itself, outside the check below
+        ConnectCallback = ConnectToPublicAddressAsync
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(10),
+        MaxResponseContentBufferSize = 1024 * 1024
+    };
+
+    private static readonly IPNetwork[] BlockedNetworks =
+    [
+        IPNetwork.Parse("0.0.0.0/8"), IPNetwork.Parse("10.0.0.0/8"), IPNetwork.Parse("100.64.0.0/10"),
+        IPNetwork.Parse("127.0.0.0/8"), IPNetwork.Parse("169.254.0.0/16"), IPNetwork.Parse("172.16.0.0/12"),
+        IPNetwork.Parse("192.0.0.0/24"), IPNetwork.Parse("192.168.0.0/16"), IPNetwork.Parse("198.18.0.0/15"),
+        IPNetwork.Parse("224.0.0.0/4"), IPNetwork.Parse("240.0.0.0/4"), // multicast, reserved and broadcast
+        IPNetwork.Parse("::/96"), IPNetwork.Parse("fc00::/7"),          // ::, ::1 and IPv4-compatible; unique local
+        IPNetwork.Parse("fe80::/9"), IPNetwork.Parse("ff00::/8"),       // link-local and site-local; multicast
+        IPNetwork.Parse("64:ff9b::/96"), IPNetwork.Parse("64:ff9b:1::/48"), // NAT64 embeds an IPv4 address
+        IPNetwork.Parse("2001::/32"), IPNetwork.Parse("2002::/16")      // Teredo and 6to4 embed one too
+    ];
+
+    public static bool IsPublicAddress(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+            address = address.MapToIPv4();
+
+        return !BlockedNetworks.Any(network => network.Contains(address));
+    }
+
+    // Resolve once, check, then connect to the checked addresses. A check before the request is not enough:
+    // the client resolves the name again, and the second answer can be a private address (DNS rebinding).
+    private static async ValueTask<Stream> ConnectToPublicAddressAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken cancellationToken)
+    {
+        var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
+        if (addresses.Length == 0 || !addresses.All(IsPublicAddress))
+            throw new HttpRequestException("The host does not resolve to a public address");
+
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(addresses, context.DnsEndPoint.Port, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+}
 ```
 
 ### 8. Security Misconfiguration
@@ -181,16 +268,14 @@ app.MapPost("/fetch", async (string url) =>
 // ✅ CORRECT - Security headers
 app.Use(async (context, next) =>
 {
-    context.Response.Headers.Add("X-Content-Type-Options", "nosniff");
-    context.Response.Headers.Add("X-Frame-Options", "DENY");
-    context.Response.Headers.Add("X-XSS-Protection", "1; mode=block");
-    context.Response.Headers.Add("Referrer-Policy", "no-referrer");
-    context.Response.Headers.Add(
-        "Content-Security-Policy",
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'");
-    context.Response.Headers.Add(
-        "Strict-Transport-Security",
-        "max-age=31536000; includeSubDomains");
+    // Assign, do not Add: Add throws when the header is already set. No X-XSS-Protection: browsers dropped the
+    // filter, and it caused leaks of its own. The Content-Security-Policy replaces it.
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers["Content-Security-Policy"] =
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'";
+    context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
 
     await next();
 });
@@ -247,7 +332,8 @@ builder.Services.AddHttpClient("external-api", client =>
 // Validate responses
 public async Task<ExternalData> FetchExternalDataAsync(string id)
 {
-    var response = await _httpClient.GetAsync($"/data/{id}");
+    // Escape the value: an id such as "../admin" must not change the path
+    var response = await _httpClient.GetAsync($"/data/{Uri.EscapeDataString(id)}");
 
     if (!response.IsSuccessStatusCode)
     {

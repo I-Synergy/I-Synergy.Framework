@@ -17,6 +17,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- Copied next to the tests: source paths are not available in deterministic CI builds. -->
+		<None Include="..\..\src\ISynergy.Framework.UI.Blazor\wwwroot\js\highlight_extensions.js" Link="TestData\highlight_extensions.js" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<ProjectReference Include="..\..\src\ISynergy.Framework.UI.Blazor\ISynergy.Framework.UI.Blazor.csproj" />
 	</ItemGroup>
 

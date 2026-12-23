@@ -424,11 +424,15 @@ public class GetCustomerOrdersQueryHandler
         GetCustomerOrdersQuery query,
         IQuerySession session)
     {
+        // Bound the page so one request cannot pull the whole collection
+        var page = Math.Max(query.Page, 1);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+
         var orders = await session.Query<Order>()
             .Where(o => o.CustomerId == query.CustomerId)
             .OrderByDescending(o => o.CreatedAt)
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
         var total = await session.Query<Order>()
@@ -437,8 +441,8 @@ public class GetCustomerOrdersQueryHandler
         return new PagedResult<OrderDto>(
             orders.Select(OrderDto.FromEntity),
             total,
-            query.Page,
-            query.PageSize
+            page,
+            pageSize
         );
     }
 }

@@ -15,6 +15,10 @@ public static partial class NpyFormat
 {
     private const long DefaultMaxNonSeekableStreamBytes = 268_435_456;
 
+    // Bounds the arrays created for a shape that holds no data, such as (n, 0), and the rank of any shape.
+    private const long MaxEmptyShapeElements = 1_000_000;
+    private const int MaxRank = 32;
+
     private static long maxNonSeekableStreamBytes = DefaultMaxNonSeekableStreamBytes;
 
     /// <summary>
@@ -309,6 +313,10 @@ public static partial class NpyFormat
         return matrix;
     }
 
+    // A null string is stored as a zero byte followed by bytes that all have the maximum value.
+    private static bool IsNullString(byte[] buffer) =>
+        buffer[0] == byte.MinValue && !buffer.AsSpan(1).ContainsAnyExcept(byte.MaxValue);
+
     [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private static Array readStringMatrix(BinaryReader reader, Array matrix, int bytes)
     {
@@ -321,21 +329,10 @@ public static partial class NpyFormat
         {
             ReadExactly(reader, buffer, bytes);
 
-            if (buffer[0] == byte.MinValue)
+            if (IsNullString(buffer))
             {
-                var isNull = true;
-                for (var i = 1; i < buffer.Length; i++)
-                    if (buffer[i] != byte.MaxValue)
-                    {
-                        isNull = false;
-                        break;
-                    }
-
-                if (isNull)
-                {
-                    matrix.SetValue(null, true, p);
-                    continue;
-                }
+                matrix.SetValue(null, true, p);
+                continue;
             }
 
             // Find the null terminator within the buffer bounds so we never read past it.
@@ -391,6 +388,10 @@ public static partial class NpyFormat
             throw new NotSupportedException("Fortran-order (column-major) NumPy format is not supported.");
 
         shape = parseShape(readHeaderValue(header, "'shape': (", ')'));
+
+        // Only string dtypes can declare a width of zero; no element of that width holds data.
+        if (bytes <= 0)
+            throw new InvalidDataException($"Invalid NumPy element size {bytes} in dtype '{type}'.");
 
         ValidateShape(reader, shape, bytes);
     }
@@ -452,17 +453,30 @@ public static partial class NpyFormat
         }
     }
 
+    // Bounds the arrays that a jagged load allocates for a shape that holds no elements.
+    private static void ValidateEmptyShape(int[] shape)
+    {
+        long outer = 1;
+        foreach (var dimension in shape.Where(dimension => dimension != 0))
+        {
+            outer *= dimension;
+            if (outer > MaxEmptyShapeElements)
+                throw new InvalidDataException(
+                    $"The NumPy shape of an empty array has dimensions whose product exceeds {MaxEmptyShapeElements}.");
+        }
+    }
+
     /// <summary>
     /// Rejects a negative dimension, or a shape that needs more bytes than the stream still holds, before any array is allocated.
     /// A stream that cannot seek has no known length, so its declared size is capped by <see cref="MaxNonSeekableStreamBytes"/>.
     /// </summary>
     private static void ValidateShape(BinaryReader reader, int[] shape, int elementSize)
     {
-        foreach (var dimension in shape)
-        {
-            if (dimension < 0)
-                throw new InvalidDataException($"Invalid NumPy shape dimension {dimension}: must not be negative.");
-        }
+        if (shape.Length > MaxRank)
+            throw new InvalidDataException($"The NumPy shape has more than {MaxRank} dimensions.");
+
+        if (Array.Find(shape, dimension => dimension < 0) is var negative and < 0)
+            throw new InvalidDataException($"Invalid NumPy shape dimension {negative}: must not be negative.");
 
         var nonSeekableLimit = MaxNonSeekableStreamBytes;
 
@@ -470,9 +484,13 @@ public static partial class NpyFormat
         if (elementSize > nonSeekableLimit)
             throw new InvalidDataException($"The NumPy element size {elementSize} bytes exceeds the {nonSeekableLimit} byte limit.");
 
-        // An array with a zero-length dimension holds no elements and needs no data.
+        // An array with a zero-length dimension holds no elements and needs no data, so the data length does not
+        // bound the other dimensions. Jagged arrays still allocate one array per entry of the outer dimensions.
         if (shape.Contains(0))
+        {
+            ValidateEmptyShape(shape);
             return;
+        }
 
         var seekable = reader.BaseStream.CanSeek;
         var available = seekable

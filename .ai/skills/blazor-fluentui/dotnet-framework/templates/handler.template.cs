@@ -216,10 +216,14 @@ public class Get{{EntityNamePlural}}Handler
 
     public async Task<PagedResult<{{EntityName}}Response>> Handle(Get{{EntityNamePlural}}Query query)
     {
+        // Bound the page so one request cannot pull the whole collection
+        var page = Math.Max(query.Page, 1);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+
         _logger.LogInformation(
             "Retrieving {{EntityNamePlural}} - Page: {Page}, PageSize: {PageSize}",
-            query.Page,
-            query.PageSize);
+            page,
+            pageSize);
 
         // Build query
         // Only the caller's own entities
@@ -251,8 +255,8 @@ public class Get{{EntityNamePlural}}Handler
 
         // Apply pagination
         var items = await queryable
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(x => new {{EntityName}}Response(
                 x.Id,
                 x.{{PropertyName}},
@@ -269,8 +273,8 @@ public class Get{{EntityNamePlural}}Handler
         return new PagedResult<{{EntityName}}Response>(
             items,
             totalCount,
-            query.Page,
-            query.PageSize);
+            page,
+            pageSize);
     }
 }
 

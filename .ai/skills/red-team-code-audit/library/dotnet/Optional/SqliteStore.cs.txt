@@ -1,0 +1,59 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// Replaces the store of an EF Core context by a temporary SQLite file, so that queries run as SQL without a database
+/// server. Set <c>AuditHost.TestServices = SqliteStore.Use&lt;DataContext&gt;</c>.
+/// </summary>
+/// <remarks>
+/// Needs the package <c>Microsoft.EntityFrameworkCore.Sqlite</c> in the test project. SQLite finds text that is built
+/// into a query and shows races that the in-memory provider hides. It is not the production provider: raw SQL for
+/// PostgreSQL or SQL Server can fail on it, and it accepts values that those refuse, such as a NUL character. Say in the
+/// report which provider the test used.
+/// </remarks>
+internal static class SqliteStore
+{
+    /// <summary>Points the context to a new file and creates its tables when the host starts.</summary>
+    public static void Use<TContext>(IServiceCollection services)
+        where TContext : DbContext
+    {
+        services.RemoveAll<DbContextOptions<TContext>>();
+        services.RemoveAll<IDbContextOptionsConfiguration<TContext>>();
+
+        services.AddSingleton<StoreFile>();
+        services.AddDbContext<TContext>(
+            (provider, options) => options.UseSqlite("Data Source=" + provider.GetRequiredService<StoreFile>().FullName),
+            contextLifetime: ServiceLifetime.Scoped,
+            optionsLifetime: ServiceLifetime.Singleton);
+        services.AddTransient<IStartupFilter, CreateTables<TContext>>();
+    }
+
+    private sealed class StoreFile : IDisposable
+    {
+        public string FullName { get; } = Path.Combine(Path.GetTempPath(), "rt-" + Guid.NewGuid().ToString("N") + ".db");
+
+        public void Dispose()
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(FullName);
+        }
+    }
+
+    private sealed class CreateTables<TContext>(IServiceScopeFactory scopes) : IStartupFilter
+        where TContext : DbContext
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+        {
+            using var scope = scopes.CreateScope();
+            scope.ServiceProvider.GetRequiredService<TContext>().Database.EnsureCreated();
+            return next;
+        }
+    }
+}

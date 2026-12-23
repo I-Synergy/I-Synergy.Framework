@@ -90,36 +90,12 @@ internal class PublisherServiceBus<TQueueMessage, TOption> : IPublisherServiceBu
     /// </summary>
     /// <param name="option">The publisher options to check.</param>
     /// <exception cref="ArgumentException">The connection string uses plain AMQP to a non-loopback host without opt-in.</exception>
-    internal static void EnsureSecureTransport(TOption option)
-    {
-        var allowInsecure = option is RabbitMQPublisherOptions publisherOptions && publisherOptions.AllowInsecureTransport;
-        if (allowInsecure)
-            return;
-
-        // An unparsable connection string is left to the RabbitMQ client, so this check does not change its error reporting.
-        if (!Uri.TryCreate(option.ConnectionString, UriKind.Absolute, out var uri))
-            return;
-
-        if (!string.Equals(uri.Scheme, "amqp", StringComparison.OrdinalIgnoreCase))
-            return;
-
-        if (IsLoopbackHost(uri.Host))
-            return;
-
-        throw new ArgumentException(
-            "The RabbitMQ connection string uses plain amqp:// to a non-loopback host, which sends credentials and messages unencrypted. " +
-            "Use amqps:// or set RabbitMQPublisherOptions.AllowInsecureTransport to true to opt in.",
+    internal static void EnsureSecureTransport(TOption option) =>
+        RabbitMQTransportSecurity.EnsureSecureTransport(
+            option.ConnectionString,
+            option is RabbitMQPublisherOptions publisherOptions && publisherOptions.AllowInsecureTransport,
+            nameof(RabbitMQPublisherOptions),
             nameof(option));
-    }
-
-    private static bool IsLoopbackHost(string host)
-    {
-        var trimmed = host.Trim('[', ']');
-        if (string.Equals(trimmed, "localhost", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        return System.Net.IPAddress.TryParse(trimmed, out var address) && System.Net.IPAddress.IsLoopback(address);
-    }
 
     private async Task EnsureConnectionAsync()
     {

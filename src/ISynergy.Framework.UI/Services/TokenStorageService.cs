@@ -250,17 +250,30 @@ public class TokenStorageService : ITokenStorageService
         editor?.PutString(key, encrypted);
         editor?.Apply();
 #elif IOS || MACCATALYST
-        // Remove + Add is the update path: the re-added item carries the same accessibility class.
-        var record = new SecRecord(SecKind.GenericPassword)
-        {
-            Service = _infoService.ProductName,
-            Account = key,
-            ValueData = NSData.FromString(value),
-            Accessible = SecAccessible.AfterFirstUnlockThisDeviceOnly
-        };
+        // Remove + Add is the update path: the re-added item carries the same accessibility class. The removal
+        // matches on service and account only, so that it finds the stored item whatever its value is.
+        using (var existing = CreateKeychainQuery(key))
+            SecKeyChain.Remove(existing);
 
-        SecKeyChain.Remove(record);
-        SecKeyChain.Add(record);
+        using var record = CreateKeychainQuery(key);
+        record.ValueData = NSData.FromString(value);
+        record.Accessible = SecAccessible.AfterFirstUnlockThisDeviceOnly;
+
+        var status = SecKeyChain.Add(record);
+        if (status == SecStatusCode.DuplicateItem)
+        {
+            using var query = CreateKeychainQuery(key);
+            using var changes = new SecRecord
+            {
+                ValueData = NSData.FromString(value),
+                Accessible = SecAccessible.AfterFirstUnlockThisDeviceOnly
+            };
+            status = SecKeyChain.Update(query, changes);
+        }
+
+        // Failures propagate to SaveTokensAsync, which logs them once through its exception filter.
+        if (status != SecStatusCode.Success)
+            throw new InvalidOperationException($"The keychain did not store the value for key '{key}': {status}.");
 #else
         WarnSecureStorageUnavailableOnce();
         _ = key;
@@ -288,12 +301,8 @@ public class TokenStorageService : ITokenStorageService
         editor?.Remove(key);
         editor?.Apply();
 #elif IOS || MACCATALYST
-        var record = new SecRecord(SecKind.GenericPassword)
-        {
-            Service = _infoService.ProductName,
-            Account = key
-        };
-        SecKeyChain.Remove(record);
+        using var query = CreateKeychainQuery(key);
+        SecKeyChain.Remove(query);
 #else
         WarnSecureStorageUnavailableOnce();
         _ = key;
@@ -312,6 +321,14 @@ public class TokenStorageService : ITokenStorageService
             _logger.LogWarning("Secure token storage is not available on this platform. Tokens are not persisted and do not survive a restart.");
         }
     }
+#endif
+
+#if IOS || MACCATALYST
+    private SecRecord CreateKeychainQuery(string key) => new(SecKind.GenericPassword)
+    {
+        Service = _infoService.ProductName,
+        Account = key
+    };
 #endif
 
 #if ANDROID

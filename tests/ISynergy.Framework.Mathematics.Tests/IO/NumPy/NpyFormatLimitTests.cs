@@ -220,6 +220,44 @@ public class NpyFormatLimitTests
         Assert.ThrowsExactly<InvalidDataException>(() => _ = dictionary["values.npy"]);
     }
 
+    [TestMethod]
+    [DataRow("{'descr': '|S0', 'fortran_order': False, 'shape': (6000, 6000), }", DisplayName = "ZeroWidthString")]
+    public void LoadMatrix_ZeroElementSize_ThrowsWithoutLargeAllocation(string header)
+    {
+        var bytes = Npy(header, new byte[16]);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.ThrowsExactly<InvalidDataException>(() => NpyFormat.LoadMatrix(bytes));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.IsLessThan(16L * 1024 * 1024, allocated, $"Loading allocated {allocated} bytes before failing.");
+    }
+
+    [TestMethod]
+    [DataRow("(10000000, 0)", DisplayName = "LargeOuterDimension")]
+    [DataRow("(100000, 100000, 0)", DisplayName = "LargeOuterProduct")]
+    public void LoadJagged_EmptyShapeWithLargeOuterDimensions_ThrowsWithoutLargeAllocation(string shape)
+    {
+        var bytes = Npy($"{{'descr': '<f8', 'fortran_order': False, 'shape': {shape}, }}", Array.Empty<byte>());
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.ThrowsExactly<InvalidDataException>(() => NpyFormat.LoadJagged(bytes));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.IsLessThan(16L * 1024 * 1024, allocated, $"Loading allocated {allocated} bytes before failing.");
+    }
+
+    [TestMethod]
+    public void LoadMatrix_SmallEmptyShape_ReturnsEmptyArray()
+    {
+        var bytes = Npy("{'descr': '<f8', 'fortran_order': False, 'shape': (3, 0), }", Array.Empty<byte>());
+
+        var loaded = (double[,])NpyFormat.LoadMatrix(bytes);
+
+        Assert.AreEqual(3, loaded.GetLength(0));
+        Assert.AreEqual(0, loaded.GetLength(1));
+    }
+
     private static byte[] ZipWithEntry(string name, byte[] content)
     {
         using var stream = new MemoryStream();

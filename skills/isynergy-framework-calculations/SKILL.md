@@ -25,6 +25,7 @@ Breaking changes in the `Unreleased` section of CHANGELOG.md that affect these l
 - Mathematics: the `double[]` `Distance` overloads of `Euclidean`, `Manhattan`, `SquareEuclidean`, `WeightedEuclidean` and `WeightedSquareEuclidean` throw `ArgumentException` for vectors of different lengths. The NumPy readers throw `InvalidDataException` for a negative dimension or for data shorter than the header declares.
 - Physics: an unknown unit symbol throws `ArgumentException`, not `InvalidOperationException`.
 - Mathematics: `OctaveEnvironment` and `REnvironment` members are renamed (`pi` becomes `Pi`, `eps` becomes `Eps`, the protected `Mat.matrix` becomes `Elements`). `Matrix.GetNumberOfBytes` sizes struct elements by their managed size, so a struct with one `bool` is 1 byte. `NpzDictionary` and `NpzDictionary<T>` carry `RequiresUnreferencedCode` and `RequiresDynamicCode`.
+- Mathematics: `MatReader` throws `InvalidDataException` for lengths or dimensions that do not match the data, for nesting deeper than 100 levels and when compressed data exceeds `MatReader.MaxDecompressedBytes` (default 256 MiB). `NpyFormat` rejects a zero element size, more than 32 dimensions, and an empty shape whose other dimensions multiply to more than 1,000,000.
 - Physics: no signature change; `EnumExtensions.GetSymbol` reads the member field and is annotated `PublicFields`.
 
 ## Financial
@@ -134,6 +135,7 @@ Further behavior that surprises:
 - `Generator.Random` is a `System.Random`, not a cryptographic generator; use `SecretUtility` from the Core package for secrets. `Generator.Seed` is process-wide and changes the seed of every thread's generator.
 - `CholeskyDecomposition` reads only the triangle named by its `valueType` argument (upper by default) and does not check symmetry, so a non-symmetric matrix decomposes without an error. Check symmetry yourself.
 - The NumPy readers support only version 1.0 headers, little-endian data and C order. A seekable stream is bounded by the bytes it still holds; a stream that cannot seek (such as a zip entry) is capped by the process-wide `NpyFormat.MaxNonSeekableStreamBytes` (default 256 MiB), and the setter rejects values of zero or less. An `NpzDictionary` key is the entry name with the extension, so `"arr_0.npy"`, not `"arr_0"`.
+- `MatReader` checks every declared length and dimension against the data before allocating. It decompresses at most `MatReader.MaxDecompressedBytes` per reader (default 256 MiB, process-wide setting); raise it only for trusted files.
 - Load `.npy`, `.npz` and `.mat` files only from sources you trust.
 - The NumPy dictionaries carry trim and Native AOT attributes; do not use them in a trimmed or Native AOT app.
 

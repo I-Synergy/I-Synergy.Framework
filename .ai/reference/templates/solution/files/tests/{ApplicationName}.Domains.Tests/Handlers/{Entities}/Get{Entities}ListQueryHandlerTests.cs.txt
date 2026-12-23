@@ -1,3 +1,4 @@
+using {ApplicationName}.Common.Constants;
 using {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entities}List;
 using {ApplicationName}.Domains.Tests.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -8,13 +9,13 @@ namespace {ApplicationName}.Domains.Tests.Handlers.{Entities};
 // Traces: US-<Domain>-NNN (placeholder; fill in when the story exists, see .ai/reference/traceability.md).
 // Tag each test method with [TestCategory("AC-<Domain>-NNN.n")] once its acceptance criterion is declared.
 /// <summary>
-/// Verifies that the list query returns every stored row.
+/// Verifies the paged list query: the rows it returns, the paging values it applies, and the server maximum.
 /// </summary>
 [TestClass]
 public sealed class Get{Entities}ListQueryHandlerTests
 {
     [TestMethod]
-    public async Task HandleAsync_MultipleRows_ReturnsEveryRowAsAModel()
+    public async Task HandleAsync_MultipleRows_ReturnsEveryRowOnOnePage()
     {
         // Arrange
         using var db = new TestDatabase();
@@ -26,17 +27,17 @@ public sealed class Get{Entities}ListQueryHandlerTests
             NullLogger<Get{Entities}ListQueryHandler>.Instance);
 
         // Act
-        var result = await handler.HandleAsync(new Get{Entities}ListQuery());
+        var result = await handler.HandleAsync(new Get{Entities}ListQuery(Page: 1, PageSize: PagingLimits.DefaultPageSize));
 
-        // Assert: the order is the handler's own business and is not pinned here.
-        Assert.AreEqual(3, result.{Entities}.Count);
+        // Assert: the order of equal-size rows is checked by the paging tests below, so this one compares sets.
+        Assert.AreEqual(3, result.Page.TotalCount);
         CollectionAssert.AreEquivalent(
             new[] { firstId, secondId, thirdId },
-            result.{Entities}.Select(model => model.{Entity}Id).ToArray());
+            result.Page.Items.Select(model => model.{Entity}Id).ToArray());
     }
 
     [TestMethod]
-    public async Task HandleAsync_NoRows_ReturnsAnEmptyList()
+    public async Task HandleAsync_NoRows_ReturnsAnEmptyPage()
     {
         // Arrange
         using var db = new TestDatabase();
@@ -45,10 +46,88 @@ public sealed class Get{Entities}ListQueryHandlerTests
             NullLogger<Get{Entities}ListQueryHandler>.Instance);
 
         // Act
-        var result = await handler.HandleAsync(new Get{Entities}ListQuery());
+        var result = await handler.HandleAsync(new Get{Entities}ListQuery(Page: 1, PageSize: PagingLimits.DefaultPageSize));
 
         // Assert
-        Assert.IsNotNull(result.{Entities});
-        Assert.AreEqual(0, result.{Entities}.Count);
+        Assert.IsNotNull(result.Page.Items);
+        Assert.AreEqual(0, result.Page.Items.Count);
+        Assert.AreEqual(0, result.Page.TotalCount);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_SecondPage_ReturnsTheNextRowsInNameOrder()
+    {
+        // Arrange
+        using var db = new TestDatabase();
+        foreach (var name in new[] { "A", "B", "C", "D", "E" })
+            await {Entity}TestData.AddAsync(db.Context, name: name);
+        var handler = new Get{Entities}ListQueryHandler(
+            db.Context,
+            NullLogger<Get{Entities}ListQueryHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new Get{Entities}ListQuery(Page: 2, PageSize: 2));
+
+        // Assert
+        Assert.AreEqual(2, result.Page.Page);
+        Assert.AreEqual(2, result.Page.PageSize);
+        Assert.AreEqual(5, result.Page.TotalCount);
+        CollectionAssert.AreEqual(
+            new[] { "C", "D" },
+            result.Page.Items.Select(model => model.Name).ToArray());
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_PageBeyondTheData_ReturnsAnEmptyPageWithTheTotal()
+    {
+        // Arrange
+        using var db = new TestDatabase();
+        await {Entity}TestData.AddAsync(db.Context, name: "Only");
+        var handler = new Get{Entities}ListQueryHandler(
+            db.Context,
+            NullLogger<Get{Entities}ListQueryHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new Get{Entities}ListQuery(Page: 50, PageSize: 10));
+
+        // Assert
+        Assert.AreEqual(0, result.Page.Items.Count);
+        Assert.AreEqual(1, result.Page.TotalCount);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_PageSizeAboveTheMaximum_IsReducedToTheMaximum()
+    {
+        // Arrange
+        using var db = new TestDatabase();
+        await {Entity}TestData.AddAsync(db.Context, name: "Alpha");
+        var handler = new Get{Entities}ListQueryHandler(
+            db.Context,
+            NullLogger<Get{Entities}ListQueryHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new Get{Entities}ListQuery(Page: 1, PageSize: 10_000));
+
+        // Assert
+        Assert.AreEqual(PagingLimits.MaxPageSize, result.Page.PageSize);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_PageBelowOne_IsReadAsTheFirstPage()
+    {
+        // Arrange
+        using var db = new TestDatabase();
+        await {Entity}TestData.AddAsync(db.Context, name: "Alpha");
+        var handler = new Get{Entities}ListQueryHandler(
+            db.Context,
+            NullLogger<Get{Entities}ListQueryHandler>.Instance);
+
+        // Act
+        var result = await handler.HandleAsync(new Get{Entities}ListQuery(Page: 0, PageSize: 0));
+
+        // Assert: a zero page size is raised to one row, so the page is never empty by construction.
+        Assert.AreEqual(1, result.Page.Page);
+        Assert.AreEqual(1, result.Page.PageSize);
+        Assert.AreEqual(1, result.Page.Items.Count);
     }
 }

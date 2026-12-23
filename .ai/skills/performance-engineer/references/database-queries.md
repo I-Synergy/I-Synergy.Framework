@@ -123,6 +123,10 @@ public async Task<PagedResult<{Entity}Response>> Get{Entities}Paged(
     int pageSize = 20,
     CancellationToken cancellationToken = default)
 {
+    // Bound the page: the caller chooses these values
+    pageNumber = Math.Max(pageNumber, 1);
+    pageSize = Math.Clamp(pageSize, 1, PagingLimits.MaxPageSize);
+
     var totalCount = await _context.{Entities}.CountAsync(cancellationToken);
 
     var {entities} = await _context.{Entities}

@@ -9,6 +9,5 @@
     "DefaultTags": {
       "Application": "{ApplicationName}.Service.Api"
     }
-  },
-  "AllowedHosts": "*"
+  }
 }

@@ -202,6 +202,9 @@ public static class WpfAppBuilderExtensions
             options.VersionEndpoint = updateSection[nameof(UpdateOptions.VersionEndpoint)];
             options.DownloadEndpoint = updateSection[nameof(UpdateOptions.DownloadEndpoint)];
             options.ExpectedSha256 = updateSection[nameof(UpdateOptions.ExpectedSha256)];
+            options.ExpectedPublisher = updateSection[nameof(UpdateOptions.ExpectedPublisher)];
+            if (bool.TryParse(updateSection[nameof(UpdateOptions.AllowUnverifiedUpdates)], out var allowUnverified))
+                options.AllowUnverifiedUpdates = allowUnverified;
             if (int.TryParse(updateSection[nameof(UpdateOptions.ApplicationId)], out var applicationId))
                 options.ApplicationId = applicationId;
         });

@@ -35,3 +35,11 @@ services.AddRabbitMQMessageBusSubscribeIntegration<OrderMessage, OrderSubscriber
 
 The subscriber is registered as a singleton and is resolved as `ISubscriberServiceBus<OrderMessage>`. Its constructor only
 validates the options; the connection to the broker is opened by `SubscribeToMessageBusAsync`.
+
+## Transport security
+
+The publisher and the subscriber refuse a plain `amqp://` connection string to a host other than `localhost` or a
+loopback address. Use `amqps://`, or set `AllowInsecureTransport` to `true` in `RabbitMQPublisherOptions` or
+`RabbitMQSubscriberOptions` for a broker on a trusted network.
+
+A delivery that cannot be deserialized, or whose validation returns `false` or throws, is rejected without requeue.

@@ -1048,13 +1048,30 @@ public class NotificationHub(IGroupMembershipService memberships) : Hub
 {
     private const int MaxGroupNameLength = 64;
 
+    // The claim your token carries for the tenant. Read on the server, never taken from the client.
+    private const string TenantClaim = "organization_id";
+
+    public override async Task OnConnectedAsync()
+    {
+        var tenant = Context.User?.FindFirst(TenantClaim)?.Value;
+        if (tenant is not null)
+            await Groups.AddToGroupAsync(Context.ConnectionId, tenant);
+
+        await base.OnConnectedAsync();
+    }
+
+    // Only an administrator may notify a whole tenant, and only the administrator's own tenant.
+    [Authorize(Roles = "Administrator")]
     public async Task SendNotification(string message)
     {
         if (string.IsNullOrWhiteSpace(message) || message.Length > 500)
             throw new HubException("Message must be 1 to 500 characters.");
 
+        var tenant = Context.User?.FindFirst(TenantClaim)?.Value
+            ?? throw new HubException("The caller has no tenant.");
+
         var sender = Context.User?.Identity?.Name ?? "Unknown";
-        await Clients.All.SendAsync("ReceiveNotification", sender, message);
+        await Clients.Group(tenant).SendAsync("ReceiveNotification", sender, message);
     }
 
     // Adds the caller to a group only when the server says the caller is a member. Any other name is refused.
@@ -1129,6 +1146,7 @@ app.MapHub<NotificationHub>("/notificationhub");
         await hubConnection.StartAsync();
     }
 
+    // The hub refuses this call unless the caller is an administrator
     private async Task SendNotification()
     {
         if (hubConnection is not null)

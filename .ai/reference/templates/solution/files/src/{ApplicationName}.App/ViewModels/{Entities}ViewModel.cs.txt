@@ -35,7 +35,9 @@ public class {Entities}ViewModel : ViewModelNavigation<object>
         _navigationService = navigationService;
 
         SelectItemCommand = new AsyncRelayCommand<{Entity}>((item, cancellationToken) => OpenDetailAsync(item, cancellationToken));
-        RetryCommand = new AsyncRelayCommand(cancellationToken => LoadAsync(cancellationToken));
+        RetryCommand = new AsyncRelayCommand(cancellationToken => LoadAsync(PageNumber, cancellationToken));
+        NextPageCommand = new AsyncRelayCommand(cancellationToken => NextPageAsync(cancellationToken));
+        PreviousPageCommand = new AsyncRelayCommand(cancellationToken => PreviousPageAsync(cancellationToken));
     }
 
     /// <inheritdoc />
@@ -75,6 +77,45 @@ public class {Entities}ViewModel : ViewModelNavigation<object>
     /// <summary>Gets a value indicating whether the list is loaded and holds no rows.</summary>
     public bool IsEmpty => !IsLoading && !HasError && {Entities}.Count == 0;
 
+    /// <summary>Gets the one-based number of the page that is shown.</summary>
+    public int PageNumber
+    {
+        get => GetValue<int>();
+        set => SetValue(value);
+    }
+
+    /// <summary>Gets the page size that the server applied.</summary>
+    public int PageSize
+    {
+        get => GetValue<int>();
+        set => SetValue(value);
+    }
+
+    /// <summary>Gets the number of rows across all pages, as counted by the server.</summary>
+    public int TotalCount
+    {
+        get => GetValue<int>();
+        set => SetValue(value);
+    }
+
+    /// <summary>Gets the number of pages. At least one page is always reported.</summary>
+    public int PageCount => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(TotalCount / (double)PageSize));
+
+    /// <summary>Gets the text that shows the current page, for example "Page 1 of 3".</summary>
+    public string PageStatus => string.Format(_commonServices.LanguageService.GetString("PageStatus"), PageNumber, PageCount);
+
+    /// <summary>Gets a value indicating whether there is an earlier page to show.</summary>
+    public bool CanGoPrevious => PageNumber > 1;
+
+    /// <summary>Gets a value indicating whether there is a later page to show.</summary>
+    public bool CanGoNext => PageNumber < PageCount;
+
+    /// <summary>Gets the command that shows the previous page.</summary>
+    public AsyncRelayCommand PreviousPageCommand { get; }
+
+    /// <summary>Gets the command that shows the next page.</summary>
+    public AsyncRelayCommand NextPageCommand { get; }
+
     /// <summary>Gets the command that opens the detail page of a row.</summary>
     public AsyncRelayCommand<{Entity}> SelectItemCommand { get; }
 
@@ -94,22 +135,28 @@ public class {Entities}ViewModel : ViewModelNavigation<object>
     }
 
     /// <summary>
-    /// Loads the {entities} from the API. A failure is shown in <see cref="ErrorMessage"/>; it does not escape.
+    /// Loads one page of {entities} from the API. A failure is shown in <see cref="ErrorMessage"/>; it does not escape.
+    /// The page number changes only when its load succeeds, so a failed page change leaves the shown page as it was.
     /// </summary>
+    /// <param name="page">The one-based page to load.</param>
     /// <param name="cancellationToken">A token that cancels the request.</param>
-    /// <returns>A task that completes when the list is loaded or the failure is shown.</returns>
-    private async Task LoadAsync(CancellationToken cancellationToken = default)
+    /// <returns>A task that completes when the page is loaded or the failure is shown.</returns>
+    private async Task LoadAsync(int page = 1, CancellationToken cancellationToken = default)
     {
         IsLoading = true;
         ErrorMessage = null;
 
         try
         {
-            var items = await _apiService.Get{Entities}Async(cancellationToken);
+            var result = await _apiService.Get{Entities}Async(Math.Max(1, page), cancellationToken: cancellationToken);
 
             {Entities}.Clear();
-            foreach (var item in items)
+            foreach (var item in result.Items)
                 {Entities}.Add(item);
+
+            PageNumber = result.Page;
+            PageSize = result.PageSize;
+            TotalCount = result.TotalCount;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -123,7 +170,31 @@ public class {Entities}ViewModel : ViewModelNavigation<object>
         {
             IsLoading = false;
             RaisePropertyChanged(nameof(IsEmpty));
+            RaisePropertyChanged(nameof(PageCount));
+            RaisePropertyChanged(nameof(PageStatus));
+            RaisePropertyChanged(nameof(CanGoPrevious));
+            RaisePropertyChanged(nameof(CanGoNext));
         }
+    }
+
+    /// <summary>
+    /// Shows the previous page of {entities}, when there is one.
+    /// </summary>
+    /// <param name="cancellationToken">The token of the command.</param>
+    /// <returns>A task that completes when the page is shown or the failure is reported.</returns>
+    private Task PreviousPageAsync(CancellationToken cancellationToken = default)
+    {
+        return CanGoPrevious ? LoadAsync(PageNumber - 1, cancellationToken) : Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Shows the next page of {entities}, when there is one.
+    /// </summary>
+    /// <param name="cancellationToken">The token of the command.</param>
+    /// <returns>A task that completes when the page is shown or the failure is reported.</returns>
+    private Task NextPageAsync(CancellationToken cancellationToken = default)
+    {
+        return CanGoNext ? LoadAsync(PageNumber + 1, cancellationToken) : Task.CompletedTask;
     }
 
     /// <summary>

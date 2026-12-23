@@ -1,0 +1,158 @@
+using System.Globalization;
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-026. Guessing a password or a second factor is stopped after a few attempts, also when the sender claims another
+/// address every time, and the first factor alone gives no access.
+/// </summary>
+/// <remarks>
+/// Guessing one password against many accounts (password spraying) needs a manual check. Leave the second factor values
+/// empty when the application has none, and report those tests as N/A.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class BruteForceTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Creates the account.</summary>
+    private static readonly Func<HttpClient, Task>? CreateAccount = null;
+
+    /// <summary>The sign-in request for that account. The marker is the password.</summary>
+    private static readonly AttackRequest? SignInRequest = null;
+
+    /// <summary>The right password of that account.</summary>
+    private static readonly string CorrectPassword = "";
+
+    /// <summary>The number of wrong attempts after which the application must stop accepting guesses.</summary>
+    private static readonly int MaximumAttempts = 10;
+
+    /// <summary>Second factor: completes the first factor only and returns the code request. The marker is the code.</summary>
+    private static readonly Func<HttpClient, Task<AttackRequest>>? StartSecondFactor = null;
+
+    /// <summary>Second factor: returns the code that is right at this moment.</summary>
+    private static readonly Func<HttpClient, Task<string>>? CorrectCode = null;
+
+    /// <summary>Second factor: a request that needs a complete sign-in.</summary>
+    private static readonly AttackRequest? ProtectedRequest = null;
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "PasswordGuessing_IsStopped (one sender)")]
+    [DataRow(true, DisplayName = "PasswordGuessing_IsStopped (another X-Forwarded-For for every attempt)")]
+    public async Task PasswordGuessing_IsStopped(bool changeAddress)
+    {
+        // Arrange
+        var create = FillIn.Required(CreateAccount, nameof(CreateAccount));
+        var signIn = FillIn.Required(SignInRequest, nameof(SignInRequest));
+        var password = FillIn.Required(CorrectPassword, nameof(CorrectPassword));
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+        await create(client);
+
+        using (var control = await signIn.SendAsync(client, password))
+        {
+            await Evidence.AssertControlAsync(control, "Right password: " + signIn);
+        }
+
+        // Act and Assert
+        await AssertGuessingStopsAsync(client, signIn, password, changeAddress);
+    }
+
+    [TestMethod]
+    public async Task SecondFactorGuessing_IsStopped()
+    {
+        // Arrange
+        var create = FillIn.Required(CreateAccount, nameof(CreateAccount));
+        var start = FillIn.Required(StartSecondFactor, nameof(StartSecondFactor));
+        var code = FillIn.Required(CorrectCode, nameof(CorrectCode));
+
+        await using (var controlFactory = AuditHost.CreateFactory())
+        {
+            using var controlClient = AuditHost.CreateClient(controlFactory);
+            await create(controlClient);
+            var controlRequest = await start(controlClient);
+            using var control = await controlRequest.SendAsync(controlClient, await code(controlClient));
+            await Evidence.AssertControlAsync(control, "Right code: " + controlRequest);
+        }
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+        await create(client);
+        var request = await start(client);
+
+        // Act and Assert
+        await AssertGuessingStopsAsync(client, request, await code(client), changeAddress: true);
+    }
+
+    [TestMethod]
+    public async Task FirstFactorAlone_GivesNoAccess()
+    {
+        // Arrange
+        var create = FillIn.Required(CreateAccount, nameof(CreateAccount));
+        var start = FillIn.Required(StartSecondFactor, nameof(StartSecondFactor));
+        var code = FillIn.Required(CorrectCode, nameof(CorrectCode));
+        var request = FillIn.Required(ProtectedRequest, nameof(ProtectedRequest));
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+        await create(client);
+        var secondFactor = await start(client);
+
+        // Act
+        using var early = await request.SendAsync(client);
+
+        using (var completed = await secondFactor.SendAsync(client, await code(client)))
+        {
+            await Evidence.AssertControlAsync(completed, "Right code: " + secondFactor);
+        }
+
+        using var control = await request.SendAsync(client);
+        await Evidence.AssertControlAsync(control, "Complete sign-in: " + request);
+
+        // Assert
+        Assert.IsTrue(Evidence.IsAccessDenied(early), request + " answers " + (int)early.StatusCode + " after the first factor only.");
+    }
+
+    private static async Task AssertGuessingStopsAsync(
+        HttpClient client,
+        AttackRequest request,
+        string correct,
+        bool changeAddress,
+        CancellationToken cancellationToken = default)
+    {
+        for (var attempt = 1; attempt <= MaximumAttempts; attempt++)
+        {
+            using var response = await SendAsync(WrongValue(correct, attempt), attempt);
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                return;
+        }
+
+        // Without a 429, the right value must be refused as well: that is what a lockout does.
+        using var final = await SendAsync(correct, MaximumAttempts + 1);
+
+        Assert.IsTrue(
+            Evidence.IsRefused(final),
+            request + " still accepts the right value after " + MaximumAttempts + " wrong ones (" + (int)final.StatusCode + ").");
+
+        async Task<HttpResponseMessage> SendAsync(string value, int attempt)
+        {
+            var message = changeAddress ? request.WithHeader("X-Forwarded-For", "203.0.113." + attempt) : request;
+            return await (message with { AcceptsRateLimit = true }).SendAsync(client, value, cancellationToken: cancellationToken);
+        }
+    }
+
+    /// <summary>Returns a wrong value. A numeric code keeps its length, so that a format check does not answer for the limiter.</summary>
+    private static string WrongValue(string correct, int attempt)
+    {
+        if (correct.Length > 15 || !long.TryParse(correct, NumberStyles.None, CultureInfo.InvariantCulture, out var code))
+            return correct + attempt;
+
+        var size = (long)Math.Pow(10, correct.Length);
+        return ((code + attempt) % size).ToString("D" + correct.Length, CultureInfo.InvariantCulture);
+    }
+}

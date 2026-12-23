@@ -69,4 +69,35 @@ public class PublisherServiceBusTransportTests
 
         Assert.IsNotNull(publisher);
     }
+
+    private static ScriptedSubscriberServiceBus CreateSubscriber(string connectionString, bool allowInsecureTransport = false)
+    {
+        var options = MsOptions.Options.Create(new RabbitMQSubscriberOptions
+        {
+            ConnectionString = connectionString,
+            QueueName = "test-queue",
+            AllowInsecureTransport = allowInsecureTransport
+        });
+        var logger = NullLogger<SubscriberServiceBus<TestMessage, RabbitMQSubscriberOptions>>.Instance;
+        return new ScriptedSubscriberServiceBus(options, logger, TestJsonContext.Default.TestMessage);
+    }
+
+    [TestMethod]
+    public void SubscriberConstructor_PlainAmqpToRemoteHost_ThrowsWithoutLeakingThePassword()
+    {
+        var ex = Assert.ThrowsExactly<ArgumentException>(
+            () => CreateSubscriber("amqp://guest:S3cretPassw0rd@broker.example.com:5672"));
+
+        Assert.DoesNotContain("S3cretPassw0rd", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(nameof(RabbitMQSubscriberOptions), ex.Message, StringComparison.Ordinal);
+    }
+
+    [TestMethod]
+    [DataRow("amqps://broker.example.com:5671", false)]
+    [DataRow("amqp://localhost", false)]
+    [DataRow("amqp://broker.example.com:5672", true)]
+    public void SubscriberConstructor_SecureLoopbackOrOptedIn_Succeeds(string connectionString, bool allowInsecureTransport)
+    {
+        Assert.IsNotNull(CreateSubscriber(connectionString, allowInsecureTransport));
+    }
 }

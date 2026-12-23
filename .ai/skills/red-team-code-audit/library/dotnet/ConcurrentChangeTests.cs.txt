@@ -1,0 +1,98 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-047. Callers that delete or change the same object at the same time get an answer such as 404 or 409, never a
+/// server error.
+/// </summary>
+/// <remarks>
+/// A race is a matter of timing: a failure is proof, a pass is not. Run it on the real database provider or with
+/// <c>Optional/SqliteStore.cs.txt</c> when possible. Lost updates need a manual check: read the object twice, change it
+/// twice, and see whether the second change silently removes the first.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ConcurrentChangeTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Optional: signs this client in as a caller who may create, change and delete the object.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+
+    /// <summary>Creates an object and returns its identifier.</summary>
+    private static readonly Func<HttpClient, Task<string>>? CreateObject = null;
+
+    /// <summary>The request that deletes the object. The marker is the identifier.</summary>
+    private static readonly AttackRequest? DeleteRequest = null;
+
+    /// <summary>The request that changes the object, or null when it cannot be changed. The marker is the identifier.</summary>
+    private static readonly AttackRequest? UpdateRequest = null;
+    // ===== FILL IN: end =====
+
+    private const int Rounds = 25;
+    private const int ParallelRequests = 8;
+
+    [TestMethod]
+    public async Task ParallelDeletes_CauseNoServerError()
+    {
+        var delete = FillIn.Required(DeleteRequest, nameof(DeleteRequest));
+        await AssertNoServerErrorAsync([delete]);
+    }
+
+    [TestMethod]
+    public async Task ParallelChangesAndDeletes_CauseNoServerError()
+    {
+        var delete = FillIn.Required(DeleteRequest, nameof(DeleteRequest));
+        var update = FillIn.Required(UpdateRequest, nameof(UpdateRequest));
+        await AssertNoServerErrorAsync([update, delete]);
+    }
+
+    private static async Task AssertNoServerErrorAsync(AttackRequest[] requests, CancellationToken cancellationToken = default)
+    {
+        // Arrange
+        var create = FillIn.Required(CreateObject, nameof(CreateObject));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        foreach (var request in requests)
+        {
+            using var control = await request.SendAsync(client, await create(client), cancellationToken: cancellationToken);
+            await Evidence.AssertControlAsync(control, "One caller: " + request, cancellationToken);
+        }
+
+        for (var round = 1; round <= Rounds; round++)
+        {
+            var id = await create(client);
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            // Act
+            var attempts = Enumerable.Range(0, ParallelRequests).Select(async number =>
+            {
+                var request = requests[number % requests.Length];
+                await start.Task;
+
+                try
+                {
+                    using var response = await request.SendAsync(client, id, cancellationToken: cancellationToken);
+                    return (int)response.StatusCode >= 500 ? request + " answers " + (int)response.StatusCode : null;
+                }
+                catch (Exception exception) when (exception is not UnitTestAssertException and not OperationCanceledException)
+                {
+                    // Without an exception handler the test server passes the exception on. A running server answers 500.
+                    return request + " throws " + exception.GetType().Name;
+                }
+            }).ToList();
+
+            start.SetResult();
+            violations.AddRange((await Task.WhenAll(attempts)).OfType<string>());
+        }
+
+        // Assert
+        Evidence.AssertNone([.. violations.GroupBy(violation => violation).Select(group => group.Count() + " x " + group.Key)]);
+    }
+}

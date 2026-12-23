@@ -143,7 +143,7 @@ public static class ServiceCollectionExtensions
 
     /// <summary>
     /// Configures the tenant guard that checks caller-supplied tenant identifiers. Without this call the guard runs in
-    /// <see cref="ISynergy.Framework.EventSourcing.Enumerations.TenantGuardModes.Ambient"/> mode.
+    /// <see cref="ISynergy.Framework.EventSourcing.Enumerations.TenantGuardModes.Strict"/> mode.
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="configure">Sets the options, for example <c>o =&gt; o.Mode = TenantGuardModes.Strict</c>.</param>

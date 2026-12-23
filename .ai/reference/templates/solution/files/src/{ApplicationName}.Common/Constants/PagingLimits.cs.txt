@@ -1,0 +1,13 @@
+namespace {ApplicationName}.Common.Constants;
+
+/// <summary>
+/// Bounds for the paged list queries. The server applies them, so every caller gets the same limits.
+/// </summary>
+public static class PagingLimits
+{
+    /// <summary>The page size used when a caller does not ask for one.</summary>
+    public const int DefaultPageSize = 20;
+
+    /// <summary>The largest page the server returns. A larger request is reduced to this value.</summary>
+    public const int MaxPageSize = 100;
+}

@@ -1,0 +1,47 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Npgsql;
+using {ApplicationName}.Data.Extensions;
+
+namespace {ApplicationName}.Data.{Provider}.Tests;
+
+/// <summary>
+/// Verifies that a connection to a remote PostgreSQL server uses verified TLS unless the connection string says otherwise.
+/// Nothing connects.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class PostgresConnectionStringTests
+{
+    [TestMethod]
+    [DataRow("Host=db.example.com;Username=app;Password=x;Database=d")] // the form that the published AppHost writes
+    [DataRow("Host=10.0.0.4;Username=app;Password=x")]
+    [DataRow("Host=localhost.example.com;Username=app;Password=x")]
+    [DataRow("Host=localhost,db.example.com;Username=app;Password=x")]
+    public void RemoteHostWithoutAnSslMode_RequiresVerifiedTls(string connectionString)
+    {
+        var settings = new NpgsqlConnectionStringBuilder(connectionString.WithVerifiedTls());
+
+        Assert.AreEqual(SslMode.VerifyFull, settings.SslMode);
+        Assert.AreEqual("x", settings.Password, "The other settings must be kept.");
+    }
+
+    [TestMethod]
+    [DataRow("Host=db.example.com;SSL Mode=Disable", SslMode.Disable)]
+    [DataRow("Host=db.example.com;SslMode=Require", SslMode.Require)]
+    [DataRow("Host=db.example.com;ssl mode=Prefer", SslMode.Prefer)]
+    public void ExplicitSslMode_IsKept(string connectionString, SslMode expected)
+    {
+        Assert.AreEqual(expected, new NpgsqlConnectionStringBuilder(connectionString.WithVerifiedTls()).SslMode);
+    }
+
+    [TestMethod]
+    [DataRow("Host=localhost;Port=5432;Username=postgres;Password=x")] // the local Aspire container
+    [DataRow("Host=127.0.0.1;Port=5432")]
+    [DataRow("Host=::1")]
+    [DataRow("Host=localhost:5433")]
+    [DataRow("Host=/var/run/postgresql")]
+    public void LocalServer_KeepsTheConnectionString(string connectionString)
+    {
+        Assert.AreEqual(connectionString, connectionString.WithVerifiedTls());
+    }
+}

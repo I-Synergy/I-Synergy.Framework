@@ -50,7 +50,7 @@ services.AddAzureStorageIntegration(configuration);
 }
 ```
 
-Keys: `ServiceEndpoint`, `AccountName`, `AccountKey`, `ConnectionString`, `ManagedIdentityClientId`. The first authentication that applies is used:
+Keys: `ServiceEndpoint`, `AccountName`, `AccountKey`, `ConnectionString`, `ManagedIdentityClientId`, `IncludeQueryInReturnedUri` (default `false`). The first authentication that applies is used:
 
 1. A `BlobServiceClient` already in DI (for example from Aspire). All other keys are ignored.
 2. Identity, when `ServiceEndpoint` is set or `AccountName` is set without `AccountKey`. The endpoint is `ServiceEndpoint` or `https://{AccountName}.blob.core.windows.net`. The credential is the one passed to the registration, else a managed identity for `ManagedIdentityClientId`, else `DefaultAzureCredential`.
@@ -139,6 +139,7 @@ await storage.RemoveFileAsync(DefaultConnection, DocumentsContainer, InvoiceFile
 - Containers: Azure creates the container (private access) when an upload or an update runs, so the identity needs permission to create containers. Download and remove never create it, and remove returns `false` when the container is missing. S3 never creates a bucket; uploading to a missing bucket throws.
 - Folders are key prefixes. Pass `""` or `null` for the root and no leading slash. Both providers turn `\` into `/` and drop empty, `.` and `..` segments, so pass either separator. Azure Blob Storage treats `\` and `/` as different characters, so a blob that an earlier version wrote with `\` (on Windows, through `Path.Combine`) has a different name from the one the service now uses. Reads, updates and removes of that file look for the `/` name: `DownloadFileAsync` throws, `RemoveFileAsync` returns `false`, and `UpdateFileAsync` writes a second blob next to the old one. Copy each such blob to its `/` name and delete the old one before relying on the new name.
 - Both providers return a `Uri` whose path escapes the name, so `#`, `?` and `%` in a file name are safe.
+- Azure returns the `Uri` without a query string. With a shared access signature the query is a credential; set `AzureStorageOptions:IncludeQueryInReturnedUri` to `true` only when callers must receive it (a breaking change: earlier versions always returned it). Without it, the returned `Uri` alone does not grant access to a private blob.
 - One registration gives one account; the container or bucket comes from each call. `TryAdd` means a second provider registration is ignored silently, so register one provider only.
 - Services read `IOptions<T>`, a snapshot. Configuration changes need a restart.
 

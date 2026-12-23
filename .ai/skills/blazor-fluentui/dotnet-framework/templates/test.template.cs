@@ -1,6 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using FluentAssertions;
-using Moq;
+using Moq; // not referenced by the scaffold: add it only for a narrow external seam, never for DataContext
 using Microsoft.Extensions.Logging;
 using Marten;
 using {{Namespace}}.Entities;

@@ -33,7 +33,7 @@ public sealed class Create{Entity}CommandHandler(
         if (rowsAffected == 0)
         {
             logger.LogWarning("Creating the {Entity} wrote no rows");
-            throw new InvalidOperationException("The {entity} could not be created.");
+            throw new DomainRefusalException("The {entity} could not be created.");
         }
 
         logger.LogInformation("Created {Entity} {EntityId}", entity.{Entity}Id);

@@ -1,0 +1,177 @@
+using System.Diagnostics;
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-032. One request cannot use an unlimited amount of memory, time or rows: lists are capped, bodies have a maximum
+/// size, and text input does not make a pattern run for seconds.
+/// </summary>
+/// <remarks>
+/// The body size test starts the real web server on the loopback address, because the test server enforces no limit. It
+/// needs <c>WebApplicationFactory.UseKestrel</c>, so .NET 10 or later.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+[DoNotParallelize]
+public sealed class ResourceConsumptionTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Signs in and creates more than <see cref="MaximumItems"/> rows.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+
+    /// <summary>List requests. The marker is the page size.</summary>
+    private static readonly AttackRequest[] ListRequests = [];
+
+    /// <summary>Counts the items in the body of a list answer.</summary>
+    private static readonly Func<string, int>? CountItems = null;
+
+    /// <summary>The largest page the application may return.</summary>
+    private static readonly int MaximumItems = 100;
+
+    /// <summary>Requests with free text. The marker is the text.</summary>
+    private static readonly AttackRequest[] TextRequests = [];
+
+    /// <summary>A request with a JSON body that anyone may send, for example sign-in. The marker is a text property.</summary>
+    private static readonly AttackRequest? BodyRequest = null;
+
+    /// <summary>The largest body the application needs, in bytes.</summary>
+    private static readonly int MaximumBodyBytes = 1024 * 1024;
+    // ===== FILL IN: end =====
+
+    /// <summary>The time one hostile text may take. A pattern without backtracking needs a fraction of this.</summary>
+    private static readonly TimeSpan MaximumDuration = TimeSpan.FromSeconds(2);
+
+    /// <summary>Short texts that make common patterns for e-mail, names and lists backtrack.</summary>
+    private static readonly string[] BacktrackingTexts =
+    [
+        new string('a', 40) + "!",
+        new string('1', 40) + "x",
+        new string(' ', 5000) + "x",
+        string.Concat(Enumerable.Repeat("a.", 40)) + "!",
+        "a@" + string.Concat(Enumerable.Repeat("a.", 40)) + "!",
+        string.Concat(Enumerable.Repeat("a,", 40)) + "!",
+        string.Concat(Enumerable.Repeat("a-", 40)) + "!"
+    ];
+
+    [TestMethod]
+    public async Task HugePageSize_IsCapped()
+    {
+        // Arrange
+        var prepare = FillIn.Required(Prepare, nameof(Prepare));
+        var requests = FillIn.Required(ListRequests, nameof(ListRequests));
+        var count = FillIn.Required(CountItems, nameof(CountItems));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+        await prepare(client);
+
+        foreach (var request in requests)
+        {
+            using var control = await request.SendAsync(client, MaximumItems.ToString());
+            await Evidence.AssertControlAsync(control, "Largest page: " + request);
+            Assert.AreEqual(
+                MaximumItems,
+                count(await control.Content.ReadAsStringAsync()),
+                "There are not enough rows to fill the largest page, so this test proves nothing. " + request);
+
+            // Act
+            foreach (var size in new[] { "1000000", "2147483647", "2147483648", "0", "-1" })
+            {
+                using var response = await request.SendAsync(client, size);
+
+                if ((int)response.StatusCode >= 500)
+                    violations.Add(request + " with page size " + size + " answers " + (int)response.StatusCode);
+                else if (response.IsSuccessStatusCode && count(await response.Content.ReadAsStringAsync()) > MaximumItems)
+                    violations.Add(request + " with page size " + size + " returns more than " + MaximumItems + " items");
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task HostileText_IsHandledQuickly()
+    {
+        // Arrange
+        var requests = FillIn.Required(TextRequests, nameof(TextRequests));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        foreach (var request in requests)
+        {
+            using (var warmUp = await request.SendAsync(client, "acme"))
+            {
+                Assert.IsFalse(
+                    (int)warmUp.StatusCode is 401 or 403 or 404 or 405 or 415,
+                    "The request does not reach the endpoint, so this test proves nothing. " + request + " -> " + (int)warmUp.StatusCode);
+            }
+
+            // Act
+            foreach (var text in BacktrackingTexts)
+            {
+                var started = Stopwatch.GetTimestamp();
+
+                try
+                {
+                    // The wait has its own limit, because a running pattern does not react to a cancelled request.
+                    using var response = await request.SendAsync(client, text).WaitAsync(MaximumDuration);
+                }
+                catch (TimeoutException)
+                {
+                    violations.Add(request + " takes longer than " + Stopwatch.GetElapsedTime(started).TotalSeconds.ToString("F0")
+                        + " s for a text of " + text.Length + " characters");
+                    break;
+                }
+            }
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task OversizedBody_IsRefusedByTheRealServer()
+    {
+        // Arrange
+        var request = FillIn.Required(BodyRequest, nameof(BodyRequest));
+        await using var factory = AuditHost.CreateFactory();
+        factory.UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0));
+        using var client = factory.CreateClient();
+
+        using (var control = await request.SendAsync(client, "acme"))
+        {
+            Assert.IsFalse(
+                (int)control.StatusCode is 404 or 405 or 413 or 415 or >= 500,
+                "The control request does not work, so this test proves nothing. " + request + " -> " + (int)control.StatusCode);
+        }
+
+        // Act: the body is sent without a length, so the server has to count.
+        using var message = request.Build(new string('a', MaximumBodyBytes + 1));
+        message.Headers.TransferEncodingChunked = true;
+        HttpStatusCode? status = null;
+
+        try
+        {
+            using var response = await client.SendAsync(message);
+            status = response.StatusCode;
+        }
+        catch (HttpRequestException)
+        {
+            // The server closed the connection while the body was still being sent, which is also a refusal.
+        }
+
+        // Assert
+        Assert.IsTrue(
+            status is null or HttpStatusCode.RequestEntityTooLarge,
+            request + " reads a body above " + MaximumBodyBytes + " bytes and answers " + (int?)status + ".");
+    }
+}

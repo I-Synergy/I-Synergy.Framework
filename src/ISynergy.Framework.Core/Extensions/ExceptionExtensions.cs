@@ -39,34 +39,49 @@ public static class ExceptionExtensions
 
     private static readonly TimeSpan _regexTimeout = TimeSpan.FromMilliseconds(100);
 
-    // Maximum input length for regex sanitization to prevent catastrophic backtracking
-    // on very large inputs like full stack traces with embedded connection strings.
-    private const int MaxSanitizeInputLength = 64_000;
+    // Input is scanned in overlapping windows, so that the time limit applies to a bounded amount of text and a value
+    // on a window boundary is still seen whole. The overlap must exceed the longest possible match.
+    private const int SanitizeWindowLength = 16_000;
+    private const int SanitizeWindowOverlap = 6_000;
 
-    // Patterns for sensitive data that should be sanitized.
-    // IMPORTANT: all quantifiers must be bounded to avoid runaway backtracking.
-    private static readonly Regex[] _sensitivePatterns = new[]
-    {
+    private const string SecretKeys =
+        "password|passwd|pwd|pass|access[_-]?token|refresh[_-]?token|id[_-]?token|token|client[_-]?secret|" +
+        "secret[_-]?key|secret|x-api-key|api[_-]?key|private[_-]?key|AccountKey|SharedAccessKey|" +
+        "SharedAccessSignature|SharedSecret|sig";
+
+    private const RegexOptions PatternOptions = RegexOptions.Compiled | RegexOptions.IgnoreCase;
+
+    // Patterns for sensitive data that should be sanitized. A group named "value" marks the part that is redacted;
+    // without it, everything after the first ':' or '=' of the match is redacted.
+    // IMPORTANT: all quantifiers on values must be bounded to avoid runaway backtracking.
+    private static readonly Regex[] _sensitivePatterns =
+    [
         // Connection strings — keywords followed by = value.
         // \b prevents partial matches (e.g. "ServerName" matching "Server").
-        // {1,300} upper bound on the value avoids quadratic scan on long lines.
-        new Regex(@"(?i)\b(ConnectionString|Connection\s+String|Data\s+Source|Server|Initial\s+Catalog|Database|User\s+ID|User\s+Id|UID|Pwd|Password|Integrated\s+Security|Trusted_Connection)\s*=\s*[^;,\s]{1,300}", RegexOptions.Compiled | RegexOptions.IgnoreCase, _regexTimeout),
+        new Regex(@"\b(ConnectionString|Connection\s+String|Data\s+Source|Server|Initial\s+Catalog|Database|User\s+ID|User\s+Id|UID|Pwd|Password|Integrated\s+Security|Trusted_Connection)\s*=\s*[^;,\s]{1,4000}", PatternOptions, _regexTimeout),
         // Passwords and tokens — key:value or key=value pairs.
         // Longer alternatives come first so "password" is tried before the prefix "pass".
-        // \b boundaries and {1,300} upper bound prevent runaway scans.
-        new Regex(@"(?i)\b(password|passwd|accesstoken|pass|token|bearer|apikey|secret|pwd|key)\s*[:=]\s*['""]?[^'""\s]{1,300}['""]?", RegexOptions.Compiled | RegexOptions.IgnoreCase, _regexTimeout),
+        new Regex(@"\b(password|passwd|accesstoken|pass|token|bearer|apikey|secret|pwd|key)\s*[:=]\s*['""]?[^'""\s]{1,4000}['""]?", PatternOptions, _regexTimeout),
+        // OAuth, storage account and shared access credentials.
+        new Regex(@"\b(?:access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|AccountKey|SharedAccessKey|SharedSecret|sig)\s*[:=]\s*(?<value>[^'""\s;,&]{1,4000})", PatternOptions, _regexTimeout),
+        new Regex(@"\bSharedAccessSignature\s*=\s*(?<value>[^'""\s;]{1,4000})", PatternOptions, _regexTimeout),
+        // Bearer credentials in authorization headers. Short plain words are left alone ("Bearer authentication").
+        new Regex(@"\bBearer\s+(?<value>(?![A-Za-z]{1,19}(?![A-Za-z0-9._~+/=-]))[A-Za-z0-9._~+/=-]{8,4000})", PatternOptions, _regexTimeout),
+        // Quoted values, which may contain spaces and separators.
+        new Regex(@"\b(?:" + SecretKeys + @"|key|User\s+ID|UID|ConnectionString)\s*[:=]\s*(?:""[^""\r\n]{0,4000}""|'[^'\r\n]{0,4000}')", PatternOptions, _regexTimeout),
+        // Quoted keys, as in JSON, including JSON that is itself escaped inside a string.
+        new Regex(@"\\?[""'](?:" + SecretKeys + @")\\?[""']\s*[:=]\s*(?:\\""(?<value>[^""\\]{0,4000})\\""|""(?<value>(?:[^""\\]|\\.){0,4000})""|'(?<value>[^'\\]{0,4000})'|(?<value>[^\s,;{}\[\]""'\\]{1,4000}))", PatternOptions, _regexTimeout),
         // API keys and secrets — base64-looking values.
-        // {20,500} upper bound prevents scanning indefinitely through long base64 blobs.
-        new Regex(@"(?i)\b(api[_-]?key|secret[_-]?key|private[_-]?key|public[_-]?key)\s*[:=]\s*['""]?[A-Za-z0-9+/=]{20,500}['""]?", RegexOptions.Compiled | RegexOptions.IgnoreCase, _regexTimeout),
+        new Regex(@"\b(api[_-]?key|secret[_-]?key|private[_-]?key|public[_-]?key)\s*[:=]\s*['""]?[A-Za-z0-9+/=]{20,500}['""]?", PatternOptions, _regexTimeout),
         // JWT tokens — three base64url segments separated by dots.
         // {10,200} upper bound per segment prevents catastrophic backtracking when
         // "eyJ" appears but no valid JWT follows (e.g. in long stack traces).
-        new Regex(@"(?i)\b(eyJ[A-Za-z0-9_-]{10,200}\.[A-Za-z0-9_-]{10,200}\.[A-Za-z0-9_-]{10,200})", RegexOptions.Compiled, _regexTimeout),
+        new Regex(@"\b(eyJ[A-Za-z0-9_-]{10,200}\.[A-Za-z0-9_-]{10,200}\.[A-Za-z0-9_-]{10,200})", PatternOptions, _regexTimeout),
         // File paths with usernames (Windows)
-        new Regex(@"(?i)(C:\\Users\\)[^\\]{1,200}", RegexOptions.Compiled, _regexTimeout),
+        new Regex(@"(C:\\Users\\)[^\\]{1,200}", PatternOptions, _regexTimeout),
         // File paths with usernames (Unix)
-        new Regex(@"(?i)(/home/|/Users/)[^/]{1,200}", RegexOptions.Compiled, _regexTimeout),
-    };
+        new Regex(@"(/home/|/Users/)[^/]{1,200}", PatternOptions, _regexTimeout),
+    ];
 
     private const string SanitizedValue = "[REDACTED]";
     private static readonly char[] anyOf = new[] { ':', '=' };
@@ -76,42 +91,92 @@ public static class ExceptionExtensions
     /// </summary>
     /// <param name="input">The input string to sanitize.</param>
     /// <returns>Sanitized string with sensitive data replaced.</returns>
+    /// <remarks>
+    /// Input of any length is sanitized. A part of the input that cannot be scanned within the time limit is
+    /// replaced entirely.
+    /// </remarks>
     public static string SanitizeSensitiveData(string input)
     {
         if (string.IsNullOrEmpty(input))
             return input;
 
-        // Skip regex sanitization for very large inputs to prevent timeout.
-        // Exception messages with full stack traces can exceed this threshold,
-        // and running unbounded regex over them risks RegexMatchTimeoutException.
-        if (input.Length > MaxSanitizeInputLength)
-            return input;
+        var redactions = new List<(int Start, int End, string Text)>();
 
-        var sanitized = input;
+        var start = 0;
+        int end;
+
+        do
+        {
+            end = Math.Min(start + SanitizeWindowLength, input.Length);
+            CollectRedactions(input.Substring(start, end - start), start, redactions);
+            start += SanitizeWindowLength - SanitizeWindowOverlap;
+        }
+        while (end < input.Length);
+
+        return redactions.Count == 0 ? input : ApplyRedactions(input, redactions);
+    }
+
+    private static void CollectRedactions(string window, int offset, List<(int Start, int End, string Text)> redactions)
+    {
         foreach (var pattern in _sensitivePatterns)
         {
             try
             {
-                sanitized = pattern.Replace(sanitized, match =>
-                {
-                    // Preserve the key part but redact the value
-                    var matchValue = match.Value;
-                    var colonOrEqualsIndex = matchValue.IndexOfAny(anyOf);
-                    if (colonOrEqualsIndex > 0 && colonOrEqualsIndex < matchValue.Length - 1)
-                    {
-                        return string.Concat(matchValue.AsSpan(0, colonOrEqualsIndex + 1), " ", SanitizedValue);
-                    }
-                    return SanitizedValue;
-                });
+                foreach (Match match in pattern.Matches(window))
+                    redactions.Add(GetRedaction(match, offset));
             }
             catch (RegexMatchTimeoutException)
             {
-                // If the pattern times out on a very long/complex input, skip it and continue.
-                // Returning the partially-sanitized string is safer than propagating the exception.
+                // What could not be scanned cannot be shown to be safe.
+                redactions.Add((offset, offset + window.Length, SanitizedValue));
+                return;
             }
         }
+    }
 
-        return sanitized;
+    private static (int Start, int End, string Text) GetRedaction(Match match, int offset)
+    {
+        var start = offset + match.Index;
+        var end = start + match.Length;
+
+        var value = match.Groups["value"];
+        if (value.Success)
+            return (offset + value.Index, offset + value.Index + value.Length, SanitizedValue);
+
+        // Preserve the key part but redact the value
+        var separator = match.Value.IndexOfAny(anyOf);
+        if (separator > 0 && separator < match.Length - 1)
+            return (start + separator + 1, end, " " + SanitizedValue);
+
+        return (start, end, SanitizedValue);
+    }
+
+    // Replaces the union of the ranges; where ranges overlap, the text of the one that starts first is used.
+    private static string ApplyRedactions(string input, List<(int Start, int End, string Text)> redactions)
+    {
+        redactions.Sort((left, right) => left.Start != right.Start ? left.Start.CompareTo(right.Start) : right.End.CompareTo(left.End));
+
+        var result = new StringBuilder(input.Length);
+        var copied = 0;
+        var current = redactions[0];
+
+        foreach (var next in redactions.Skip(1))
+        {
+            if (next.Start < current.End)
+            {
+                current.End = Math.Max(current.End, next.End);
+                continue;
+            }
+
+            result.Append(input, copied, current.Start - copied).Append(current.Text);
+            copied = current.End;
+            current = next;
+        }
+
+        result.Append(input, copied, current.Start - copied).Append(current.Text);
+        result.Append(input, current.End, input.Length - current.End);
+
+        return result.ToString();
     }
 
     /// <summary>

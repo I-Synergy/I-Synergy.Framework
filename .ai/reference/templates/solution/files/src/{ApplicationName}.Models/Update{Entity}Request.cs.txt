@@ -5,7 +5,8 @@ namespace {ApplicationName}.Models;
 
 /// <summary>
 /// Request body that updates one {Entity}. The type is not positional, and its annotations sit on its
-/// properties, so <c>.WithValidation&lt;Update{Entity}Request&gt;()</c> evaluates them.
+/// properties, so <c>.WithValidation&lt;Update{Entity}Request&gt;()</c> evaluates them. Text with a NUL character is
+/// refused, because PostgreSQL cannot store it and would fail the request with a server error.
 /// </summary>
 public sealed record Update{Entity}Request
 {
@@ -14,13 +15,18 @@ public sealed record Update{Entity}Request
 
     /// <summary>Gets the new display name, required and at most 100 characters.</summary>
     [Required, MaxLength(100)]
+    [RegularExpression(@"^[^\x00]*$", ErrorMessage = "The value contains a character that is not allowed.")]
     public string Name { get; init; } = string.Empty;
 
     /// <summary>Gets the new optional description, at most 500 characters.</summary>
     [MaxLength(500)]
+    [RegularExpression(@"^[^\x00]*$", ErrorMessage = "The value contains a character that is not allowed.")]
     public string? Description { get; init; }
 
-    /// <summary>Gets the new lifecycle state. Undefined values fail validation.</summary>
+    /// <summary>
+    /// Gets the new lifecycle state. A body without it is refused, so an update never resets the state by accident.
+    /// Undefined values fail validation.
+    /// </summary>
     [EnumDataType(typeof({Entity}Status))]
-    public {Entity}Status Status { get; init; } = {Entity}Status.Draft;
+    public required {Entity}Status Status { get; init; }
 }

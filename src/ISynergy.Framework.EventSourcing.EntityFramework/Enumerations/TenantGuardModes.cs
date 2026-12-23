@@ -9,15 +9,15 @@ namespace ISynergy.Framework.EventSourcing.Enumerations;
 public enum TenantGuardModes
 {
     /// <summary>
-    /// The default. A caller whose tenant identifier differs from the ambient tenant is refused, unless a
+    /// A caller whose tenant identifier differs from the ambient tenant is refused, unless a
     /// <see cref="ISynergy.Framework.EventSourcing.EntityFramework.Services.EventSourcingSystemScope"/> is open.
     /// When no ambient tenant exists (<c>Guid.Empty</c>), the call is allowed and a warning is logged once per process.
     /// </summary>
     Ambient = 0,
 
     /// <summary>
-    /// As <see cref="Ambient"/>, and also refuses calls when no ambient tenant exists and no system scope is open.
-    /// This is the planned default for the next major version.
+    /// The default. As <see cref="Ambient"/>, and also refuses calls when no ambient tenant exists and no system
+    /// scope is open.
     /// </summary>
     Strict = 1,
 

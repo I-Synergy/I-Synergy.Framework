@@ -6,6 +6,7 @@ fails with the script's output if it exits non-zero. This gives VS Code
 Test Explorer one clickable entry per suite without rewriting the scripts.
 """
 
+import os
 import subprocess
 import sys
 import shutil
@@ -535,3 +536,92 @@ def test_traceability_fixture_regression(tmp_path):
     assert "old-stories.md -- legacy mode: 0 of 1 stories carry identifiers" in output, (
         f"a legacy story document is no longer reported:\n{output}"
     )
+
+
+# ─── migrate-to-ai.py: an original is deleted only when its bytes are in .ai/ ─
+
+MIGRATE_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "migrate-to-ai.py"
+
+
+def _migrate(root: Path, *options: str) -> subprocess.CompletedProcess:
+    # PYTHONUTF8 is off on purpose: the script must work on a console with a legacy code page.
+    env = {key: value for key, value in os.environ.items() if key not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+    return subprocess.run([sys.executable, str(MIGRATE_SCRIPT), "--root", str(root), *options],
+                          capture_output=True, encoding="utf-8", errors="replace", env=env)
+
+
+def _migration_repo(root: Path) -> dict:
+    files = {
+        ".claude/settings.json": b"{}\n",
+        ".claude/plans/conflict.md": b"only copy, see .claude/plans/\n",
+        ".ai/plans/conflict.md": b"other text\n",
+        ".claude/plans/same.md": b"same .claude/plans/ text\n",
+        ".ai/plans/same.md": b"same .claude/plans/ text\n",
+        ".claude/plans/deep/new.md": b"new\n",
+        ".claude/session-context.md": b"context\n",
+    }
+    for rel, data in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(data)
+    return files
+
+
+def test_migration_keeps_a_conflicting_original(tmp_path):
+    files = _migration_repo(tmp_path)
+    result = _migrate(tmp_path, "--apply")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "1 CONFLICT(S)" in result.stdout
+    assert (tmp_path / ".claude/plans/conflict.md").read_bytes() == files[".claude/plans/conflict.md"]
+    assert (tmp_path / ".ai/plans/conflict.md").read_bytes() == b"other text\n"
+    # Everything that is safe in .ai/ is moved. An identical file counts, although step 2 then rewrites its paths.
+    assert (tmp_path / ".ai/plans/deep/new.md").read_bytes() == b"new\n"
+    assert (tmp_path / ".ai/session-context.md").is_file()
+    remaining = sorted(p.relative_to(tmp_path / ".claude").as_posix()
+                       for p in (tmp_path / ".claude").rglob("*") if p.is_file())
+    assert remaining == ["plans/conflict.md", "settings.json"]
+
+
+def test_migration_dry_run_reports_the_same_conflict_and_writes_nothing(tmp_path):
+    files = _migration_repo(tmp_path)
+    result = _migrate(tmp_path)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert ".claude/plans/conflict.md" in result.stdout.split("CONFLICT(S)")[1]
+    found = {p.relative_to(tmp_path).as_posix(): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    assert found == files
+
+
+def test_migration_without_conflict_succeeds(tmp_path):
+    _migration_repo(tmp_path)
+    (tmp_path / ".claude/plans/conflict.md").unlink()
+    result = _migrate(tmp_path, "--apply")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (tmp_path / ".claude/plans").exists()
+
+
+def test_migration_never_follows_or_deletes_a_link(tmp_path):
+    root, outside = tmp_path / "repo", tmp_path / "outside"
+    _migration_repo(root)
+    (root / ".claude/plans/conflict.md").unlink()
+    outside.mkdir()
+    (outside / "keep.md").write_text("keep\n", encoding="utf-8")
+    (root / ".claude/skills/deep").mkdir(parents=True)
+    links = [root / ".claude/patterns", root / ".claude/skills/deep/linked", root / ".ai/reference"]
+    for link in links:
+        if sys.platform == "win32":
+            import _winapi
+            _winapi.CreateJunction(str(outside), str(link))
+        else:
+            link.symlink_to(outside, target_is_directory=True)
+    (root / ".claude/reference").mkdir()
+    (root / ".claude/reference/x.md").write_text("x\n", encoding="utf-8")
+
+    result = _migrate(root, "--apply")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "behind a link" in result.stdout
+    assert sorted(p.name for p in outside.iterdir()) == ["keep.md"]
+    assert all(link.exists() for link in links)
+    assert (root / ".claude/reference/x.md").is_file()

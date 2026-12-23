@@ -38,7 +38,7 @@ public sealed class EventStore : IEventStore
 
     /// <summary>
     /// Initializes a new instance of <see cref="EventStore"/> with the default tenant guard
-    /// (<see cref="ISynergy.Framework.EventSourcing.Enumerations.TenantGuardModes.Ambient"/>).
+    /// (<see cref="ISynergy.Framework.EventSourcing.Enumerations.TenantGuardModes.Strict"/>).
     /// </summary>
     public EventStore(
         EventSourcingDbContext context,

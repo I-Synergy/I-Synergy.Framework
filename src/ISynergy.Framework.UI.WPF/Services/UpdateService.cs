@@ -65,7 +65,9 @@ internal class UpdateService : IUpdateService
     /// </summary>
     /// <remarks>
     /// Only the file downloaded by this call is launched. If the download fails, an exception is thrown and
-    /// nothing is executed.
+    /// nothing is executed. The file must pass the configured <see cref="UpdateOptions.ExpectedSha256"/> and
+    /// <see cref="UpdateOptions.ExpectedPublisher"/> checks; when neither is configured the update is refused
+    /// unless <see cref="UpdateOptions.AllowUnverifiedUpdates"/> is set.
     /// </remarks>
     public async Task DownloadAndInstallUpdateAsync()
     {
@@ -74,9 +76,27 @@ internal class UpdateService : IUpdateService
 
         var updatePath = await GetUpdateAsync(_updateOptions.ApplicationId);
 
-        // The update file was downloaded from a configured HTTPS endpoint, verified against the optional
-        // ExpectedSha256, and written to the system temp directory, so using the shell to execute it is expected behavior.
-        Process.Start(new ProcessStartInfo(updatePath) { UseShellExecute = true });
+        try
+        {
+            // Held until the file is launched, so it cannot be changed or replaced after it was verified.
+            using var verifiedFile = new FileStream(updatePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            UpdatePackageVerification.Verify(
+                updatePath,
+                ParseExpectedSha256(_updateOptions.ExpectedSha256),
+                _updateOptions.ExpectedPublisher,
+                _updateOptions.AllowUnverifiedUpdates,
+                AuthenticodeSignature.GetTrustedSignerNames);
+
+            // The update file was downloaded from a configured HTTPS endpoint and verified, so using the shell
+            // to execute it is expected behavior.
+            Process.Start(new ProcessStartInfo(updatePath) { UseShellExecute = true });
+        }
+        catch (InvalidOperationException)
+        {
+            TryDeleteFile(updatePath);
+            throw;
+        }
     }
 
     private async Task<bool> CheckVersionAsync(CancellationToken cancellationToken = default)
@@ -126,7 +146,7 @@ internal class UpdateService : IUpdateService
     /// The file is only present at the returned path when this call downloaded it successfully.
     /// </summary>
     /// <param name="applicationId">The application identifier.</param>
-    /// <returns>The full path of the downloaded and verified update file.</returns>
+    /// <returns>The full path of the downloaded update file.</returns>
     protected async Task<string> GetUpdateAsync(int applicationId)
     {
         if (string.IsNullOrEmpty(_updateOptions.Filename))
@@ -136,6 +156,7 @@ internal class UpdateService : IUpdateService
         var targetPath = ResolveUpdatePath(_updateOptions.Filename);
         var downloadUri = ValidateHttpsEndpoint(_updateOptions.DownloadEndpoint, nameof(UpdateOptions.DownloadEndpoint));
         var expectedHash = ParseExpectedSha256(_updateOptions.ExpectedSha256);
+        UpdatePackageVerification.EnsureConfigured(expectedHash, _updateOptions.ExpectedPublisher, _updateOptions.AllowUnverifiedUpdates);
 
         if (!await NetworkUtility.IsInternetConnectionAvailable())
             throw CreateCannotInstallUpdateException();
@@ -167,7 +188,7 @@ internal class UpdateService : IUpdateService
             }
 
             if (expectedHash is not null)
-                VerifySha256(temporaryPath, expectedHash);
+                UpdatePackageVerification.VerifySha256(temporaryPath, expectedHash);
 
             File.Move(temporaryPath, targetPath, overwrite: true);
             return targetPath;
@@ -232,16 +253,6 @@ internal class UpdateService : IUpdateService
             throw new InvalidOperationException("ExpectedSha256 must be a hexadecimal SHA-256 digest.");
 
         return hash;
-    }
-
-    private static void VerifySha256(string path, byte[] expectedHash)
-    {
-        byte[] actualHash;
-        using (var stream = File.OpenRead(path))
-            actualHash = SHA256.HashData(stream);
-
-        if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
-            throw new InvalidOperationException("The downloaded update does not match the expected SHA-256 digest.");
     }
 
     private static void TryDeleteFile(string path)

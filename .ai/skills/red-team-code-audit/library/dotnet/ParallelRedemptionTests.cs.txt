@@ -1,0 +1,66 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-011. A one-time code can be redeemed once, even when many requests arrive at the same time.
+/// </summary>
+/// <remarks>
+/// Run this against the real database provider. The EF Core in-memory provider has no transactions and no unique
+/// indexes, so a result on that provider says nothing. A race is a matter of timing: a failure is proof, a pass is not,
+/// so also read the code for the atomic update or the unique index that prevents the race.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ParallelRedemptionTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Creates one new code and returns the request that redeems it, with the authorization it needs.</summary>
+    private static readonly Func<HttpClient, Task<AttackRequest>>? CreateRedemption = null;
+
+    /// <summary>Set to true after confirming that the host in this test uses the real database provider.</summary>
+    private static readonly bool UsesRealDatabase = false;
+    // ===== FILL IN: end =====
+
+    private const int Rounds = 10;
+    private const int ParallelRequests = 20;
+
+    [TestMethod]
+    public async Task OneTimeCode_RedeemedInParallel_SucceedsOnce()
+    {
+        // Arrange
+        var create = FillIn.Required(CreateRedemption, nameof(CreateRedemption));
+
+        if (!UsesRealDatabase)
+            Assert.Inconclusive("Not run: the in-memory provider cannot show a race. Use the real provider.");
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+        var violations = new List<string>();
+
+        for (var round = 1; round <= Rounds; round++)
+        {
+            var request = await create(client);
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            // Act
+            var attempts = Enumerable.Range(0, ParallelRequests).Select(async _ =>
+            {
+                await start.Task;
+                using var response = await request.SendAsync(client);
+                return response.IsSuccessStatusCode;
+            }).ToList();
+
+            start.SetResult();
+            var successes = (await Task.WhenAll(attempts)).Count(success => success);
+
+            Assert.AreNotEqual(0, successes, "No request redeemed the code, so this test proves nothing. " + request);
+
+            if (successes > 1)
+                violations.Add("round " + round + ": the code was redeemed " + successes + " times");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

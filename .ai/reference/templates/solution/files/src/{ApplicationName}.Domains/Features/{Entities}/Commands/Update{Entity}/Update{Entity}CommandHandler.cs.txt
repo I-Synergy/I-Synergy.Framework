@@ -32,7 +32,15 @@ public sealed class Update{Entity}CommandHandler(
         entity.Description = command.Description;
         entity.Status = command.Status;
 
-        await dataContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dataContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // Another request deleted the row after it was read.
+            throw new ResourceNotFoundException("The {entity} was not found.", exception);
+        }
 
         logger.LogInformation("Updated {Entity} {EntityId}", command.{Entity}Id);
         return new Update{Entity}Response(true);

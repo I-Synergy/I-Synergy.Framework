@@ -1,0 +1,10 @@
+namespace {ApplicationName}.Models;
+
+/// <summary>
+/// One page of {entities}, with the paging values the server applied.
+/// </summary>
+/// <param name="Items">The {entities} on this page, ordered by name and then by identifier.</param>
+/// <param name="Page">The one-based page number that was served.</param>
+/// <param name="PageSize">The page size that was applied, after the server maximum.</param>
+/// <param name="TotalCount">The number of {entities} across all pages.</param>
+public sealed record {Entity}Page(IReadOnlyList<{Entity}> Items, int Page, int PageSize, int TotalCount);

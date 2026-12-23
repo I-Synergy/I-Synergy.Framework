@@ -1,0 +1,138 @@
+using System.Net;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Service.Api.Extensions;
+
+namespace {ApplicationName}.Service.Tests;
+
+/// <summary>
+/// Covers the startup guard. Development starts with no authorization configured. Any other environment refuses to
+/// start unless the accepted host names are listed, and a default authorization policy with a usable scheme is set or
+/// anonymous access is allowed on purpose.
+/// </summary>
+[TestClass]
+public sealed class StartupGuardTests
+{
+    [TestMethod]
+    public async Task Development_WithoutAuthorization_Starts()
+    {
+        // Arrange
+        await using var factory = CreateFactory("Development");
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/health");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    public void Production_WithoutAuthorization_RefusesToStart()
+    {
+        // Arrange
+        using var factory = CreateFactory("Production");
+
+        // Act
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            factory.CreateClient();
+        });
+
+        // Assert: the message names the switch an operator must set.
+        StringAssert.Contains(exception.Message, StartupGuardExtensions.AllowAnonymousKey);
+    }
+
+    [TestMethod]
+    public async Task Production_WithAnonymousAccessAllowed_Starts()
+    {
+        // Arrange
+        await using var factory = CreateFactory("Production", builder =>
+            builder.UseSetting(StartupGuardExtensions.AllowAnonymousKey, "true"));
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/health");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    [TestCategory("Security")]
+    [DataRow("")]
+    [DataRow("*")]
+    [DataRow("app.example.com;*")]
+    [DataRow("[::]")]
+    public void Production_WithoutNamedHosts_RefusesToStart(string allowedHosts)
+    {
+        // Arrange: anonymous access is allowed, so only the host names can stop the start-up.
+        using var factory = CreateFactory("Production", builder => builder
+            .UseSetting(StartupGuardExtensions.AllowAnonymousKey, "true")
+            .UseSetting(StartupGuardExtensions.AllowedHostsKey, allowedHosts));
+
+        // Act
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            factory.CreateClient();
+        });
+
+        // Assert
+        StringAssert.Contains(exception.Message, StartupGuardExtensions.AllowedHostsKey);
+    }
+
+    [TestMethod]
+    public async Task Production_WithDefaultFallbackPolicyAndScheme_Starts()
+    {
+        // Arrange
+        await using var factory = CreateFactory("Production", builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+                services.AddAuthorization(RequireSignedInUser);
+            }));
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/{entities}");
+
+        // Assert: the scheme answers the anonymous caller.
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    [TestCategory("Security")]
+    public void Production_WithDefaultFallbackPolicyButNoScheme_RefusesToStart()
+    {
+        // Arrange: such a host would answer every request with a server error.
+        using var factory = CreateFactory("Production", builder =>
+            builder.ConfigureTestServices(services => services.AddAuthorization(RequireSignedInUser)));
+
+        // Act
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            factory.CreateClient();
+        });
+
+        // Assert
+        StringAssert.Contains(exception.Message, "authentication scheme");
+    }
+
+    private static void RequireSignedInUser(AuthorizationOptions options) =>
+        options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+
+    private static WebApplicationFactory<Program> CreateFactory(string environment, Action<IWebHostBuilder>? configure = null)
+    {
+        return new CustomWebApplicationFactory().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment(environment);
+            builder.UseSetting(StartupGuardExtensions.AllowedHostsKey, "localhost");
+            configure?.Invoke(builder);
+        });
+    }
+}

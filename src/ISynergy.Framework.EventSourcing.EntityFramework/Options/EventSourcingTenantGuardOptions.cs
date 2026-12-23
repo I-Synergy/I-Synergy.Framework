@@ -8,7 +8,8 @@ namespace ISynergy.Framework.EventSourcing.EntityFramework.Options;
 public sealed class EventSourcingTenantGuardOptions
 {
     /// <summary>
-    /// Gets or sets the guard mode. The default is <see cref="TenantGuardModes.Ambient"/>.
+    /// Gets or sets the guard mode. The default is <see cref="TenantGuardModes.Strict"/>: a call without an ambient
+    /// tenant needs an <see cref="Services.EventSourcingSystemScope"/>.
     /// </summary>
-    public TenantGuardModes Mode { get; set; } = TenantGuardModes.Ambient;
+    public TenantGuardModes Mode { get; set; } = TenantGuardModes.Strict;
 }

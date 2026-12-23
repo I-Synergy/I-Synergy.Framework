@@ -24,15 +24,13 @@
  */
 
 using System.Security.Claims;
-using System.Text;
 using Marten;
 using Marten.Events;
 using Marten.Events.Aggregation;
 using Marten.Events.Projections;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.IdentityModel.Tokens;
+using OpenIddict.Validation.AspNetCore;
 using Wolverine;
 
 // ============================================================================
@@ -44,33 +42,26 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 
-// Configure JWT authentication. Required settings throw at startup; there are no fallback values.
-var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secretKey = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]
-    ?? throw new InvalidOperationException("JwtSettings:SecretKey is required (user secrets or environment variable)."));
-if (secretKey.Length < 32)
-    throw new InvalidOperationException("JwtSettings:SecretKey must be at least 32 bytes (256 bits).");
-var jwtIssuer = jwtSettings["Issuer"]
-    ?? throw new InvalidOperationException("JwtSettings:Issuer is required.");
-var jwtAudience = jwtSettings["Audience"]
-    ?? throw new InvalidOperationException("JwtSettings:Audience is required.");
-
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+// Validate access tokens with OpenIddict. Tokens are issued by OpenIddict in the identity service (authorization code
+// flow with PKCE); this API only validates them, so no signing secret is configured here.
+// Required settings throw at startup; there are no fallback values.
+// Packages: OpenIddict.Validation.AspNetCore and OpenIddict.Validation.SystemNetHttp.
+builder.Services.AddOpenIddict()
+    .AddValidation(options =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(secretKey),
-            ValidateIssuer = true,
-            ValidIssuer = jwtIssuer,
-            ValidateAudience = true,
-            ValidAudience = jwtAudience,
-            ClockSkew = TimeSpan.Zero
-        };
+        options.SetIssuer(builder.Configuration["Identity:Authority"]
+            ?? throw new InvalidOperationException("Identity:Authority is required."));
+        options.AddAudiences(builder.Configuration["Identity:Audience"]
+            ?? throw new InvalidOperationException("Identity:Audience is required."));
+        options.UseSystemNetHttp();
+        options.UseAspNetCore();
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthentication(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+
+// Shipping and completing an order is warehouse work: a customer must not mark an order as shipped
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("Fulfilment", policy => policy.RequireRole("Fulfilment"));
 
 // Product prices come from the server-side catalog. Clients never send unit prices.
 builder.Services.AddSingleton<IProductPriceCatalog, InMemoryProductPriceCatalog>();
@@ -454,11 +445,10 @@ public record OrderItemRequest(
 
 public record ShipOrderCommand(
     Guid OrderId,
-    string CustomerId,
     string ShippingAddress,
     string TrackingNumber);
 
-public record CompleteOrderCommand(Guid OrderId, string CustomerId);
+public record CompleteOrderCommand(Guid OrderId);
 
 public record CancelOrderCommand(Guid OrderId, string CustomerId, string Reason);
 
@@ -552,8 +542,8 @@ public class ShipOrderHandler
 
         // Load aggregate from event stream
         var aggregate = await _session.Events.AggregateStreamAsync<OrderAggregate>(command.OrderId);
-        // Not found and not owned by the caller both return false (404), so order IDs cannot be probed
-        if (aggregate == null || aggregate.CustomerId != command.CustomerId)
+        // No owner check: the endpoint admits the Fulfilment role only, and it handles every customer's orders
+        if (aggregate == null)
         {
             _logger.LogWarning("Order not found: {OrderId}", command.OrderId);
             return false;
@@ -596,7 +586,7 @@ public class CompleteOrderHandler
         _logger.LogInformation("Completing order: {OrderId}", command.OrderId);
 
         var aggregate = await _session.Events.AggregateStreamAsync<OrderAggregate>(command.OrderId);
-        if (aggregate == null || aggregate.CustomerId != command.CustomerId) return false;
+        if (aggregate == null) return false;
 
         try
         {
@@ -632,6 +622,7 @@ public class CancelOrderHandler
         _logger.LogInformation("Cancelling order: {OrderId}", command.OrderId);
 
         var aggregate = await _session.Events.AggregateStreamAsync<OrderAggregate>(command.OrderId);
+        // Not found and not owned by the caller both return false (404), so order IDs cannot be probed
         if (aggregate == null || aggregate.CustomerId != command.CustomerId) return false;
 
         try
@@ -671,11 +662,15 @@ public static class OrderEndpoints
 
         group.MapPost("/{id:guid}/ship", ShipOrder)
             .WithName("ShipOrder")
-            .Produces(StatusCodes.Status200OK);
+            .RequireAuthorization("Fulfilment")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden);
 
         group.MapPost("/{id:guid}/complete", CompleteOrder)
             .WithName("CompleteOrder")
-            .Produces(StatusCodes.Status200OK);
+            .RequireAuthorization("Fulfilment")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status403Forbidden);
 
         group.MapPost("/{id:guid}/cancel", CancelOrder)
             .WithName("CancelOrder")
@@ -710,20 +705,18 @@ public static class OrderEndpoints
     private static async Task<IResult> ShipOrder(
         Guid id,
         [FromBody] ShipOrderCommand command,
-        ClaimsPrincipal user,
         IMessageBus messageBus)
     {
-        command = command with { OrderId = id, CustomerId = GetCustomerId(user) };
+        command = command with { OrderId = id };
         var success = await messageBus.InvokeAsync<bool>(command);
         return success ? Results.Ok() : Results.NotFound();
     }
 
     private static async Task<IResult> CompleteOrder(
         Guid id,
-        ClaimsPrincipal user,
         IMessageBus messageBus)
     {
-        var command = new CompleteOrderCommand(id, GetCustomerId(user));
+        var command = new CompleteOrderCommand(id);
         var success = await messageBus.InvokeAsync<bool>(command);
         return success ? Results.Ok() : Results.NotFound();
     }
@@ -781,9 +774,10 @@ public static class OrderEndpoints
         return aggregate != null ? Results.Ok(aggregate) : Results.NotFound();
     }
 
+    // OpenIddict keeps the JWT claim names, so the user id is the "sub" claim.
     // Returns an empty string when the claim is missing; no order has an empty owner, so the check fails closed
     private static string GetCustomerId(ClaimsPrincipal user) =>
-        user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        user.FindFirst("sub")?.Value ?? string.Empty;
 }
 
 // ============================================================================
@@ -809,7 +803,7 @@ public static class OrderEndpoints
  * Response: "22222222-2222-2222-2222-222222222222"
  *
  *
- * Example 2: Ship the order
+ * Example 2: Ship the order (the token needs the Fulfilment role)
  *
  * POST /api/orders/22222222-2222-2222-2222-222222222222/ship
  * {

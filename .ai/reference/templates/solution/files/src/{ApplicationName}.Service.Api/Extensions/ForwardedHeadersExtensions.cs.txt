@@ -1,0 +1,100 @@
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace {ApplicationName}.Service.Api.Extensions;
+
+/// <summary>
+/// Reads the client address and scheme from forwarded headers, but only from proxies that the deployment names.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Hosting platforms set <c>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</c> (Aspire writes it into a published project). By
+/// itself that setting makes ASP.NET Core trust the headers of every sender, so a caller could choose its own address and
+/// escape the rate limit. Here the setting trusts nobody: without a configured proxy the headers are ignored.
+/// </para>
+/// <para>
+/// <c>ForwardedHeaders:KnownProxies</c> lists addresses and <c>ForwardedHeaders:KnownNetworks</c> lists CIDR ranges, both
+/// separated by semicolons. Name only the proxies that connect to this host directly or through each other.
+/// </para>
+/// </remarks>
+public static class ForwardedHeadersExtensions
+{
+    /// <summary>The configuration key with the addresses of the trusted proxies.</summary>
+    public const string KnownProxiesKey = "ForwardedHeaders:KnownProxies";
+
+    /// <summary>The configuration key with the networks, in CIDR notation, that hold only trusted proxies.</summary>
+    public const string KnownNetworksKey = "ForwardedHeaders:KnownNetworks";
+
+    /// <summary>The host setting behind <c>ASPNETCORE_FORWARDEDHEADERS_ENABLED</c>.</summary>
+    public const string PlatformSettingKey = "FORWARDEDHEADERS_ENABLED";
+
+    /// <summary>
+    /// Replaces the trusted proxies of the forwarded-headers middleware with the configured ones.
+    /// </summary>
+    /// <param name="builder">The application builder.</param>
+    /// <returns>The same builder, so calls can be chained.</returns>
+    public static WebApplicationBuilder AddTrustedForwardedHeaders(this WebApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        // PostConfigure runs after the platform setting has cleared the trusted lists.
+        builder.Services.AddOptions<ForwardedHeadersOptions>().PostConfigure<IConfiguration>(static (options, configuration) =>
+        {
+            options.KnownProxies.Clear();
+            options.KnownIPNetworks.Clear();
+
+            foreach (var proxy in Split(configuration[KnownProxiesKey]))
+                options.KnownProxies.Add(IPAddress.Parse(proxy));
+
+            foreach (var entry in Split(configuration[KnownNetworksKey]))
+            {
+                var network = System.Net.IPNetwork.Parse(entry);
+
+                if (network.PrefixLength == 0)
+                    throw new InvalidOperationException(KnownNetworksKey + " must not contain a network that covers every address.");
+
+                options.KnownIPNetworks.Add(network);
+            }
+
+            // Empty lists mean "trust every sender" to the middleware, so it is switched off instead. The hop count needs
+            // no limit: the middleware stops at the first address that is not a trusted proxy.
+            var hasTrustedProxy = options.KnownProxies.Count > 0 || options.KnownIPNetworks.Count > 0;
+            options.ForwardedHeaders = hasTrustedProxy
+                ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+                : ForwardedHeaders.None;
+            options.ForwardLimit = null;
+        });
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Adds the forwarded-headers middleware, and logs an error when the platform expects it but no proxy is trusted. The
+    /// production log level hides a warning.
+    /// </summary>
+    /// <param name="app">The built application.</param>
+    /// <returns>The same application, so calls can be chained.</returns>
+    public static WebApplication UseTrustedForwardedHeaders(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        if (app.Configuration.GetValue<bool>(PlatformSettingKey)
+            && string.IsNullOrWhiteSpace(app.Configuration[KnownProxiesKey])
+            && string.IsNullOrWhiteSpace(app.Configuration[KnownNetworksKey]))
+        {
+            app.Logger.LogError(
+                "The platform enables forwarded headers, but no trusted proxy is configured, so they are ignored and every " +
+                "caller behind the proxy shares one address. Set " + KnownProxiesKey + " or " + KnownNetworksKey + ".");
+        }
+
+        app.UseForwardedHeaders();
+        return app;
+    }
+
+    private static string[] Split(string? value) =>
+        (value ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}

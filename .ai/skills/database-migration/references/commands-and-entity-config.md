@@ -93,6 +93,8 @@ dotnet ef migrations bundle --project src/{ApplicationName}.Data.{Provider} --st
 ./migrate.exe --connection "$MIGRATOR_CONNECTION_STRING"   # the schema-owner identity, from the secret store
 ```
 
+For PostgreSQL, put `SSL Mode=VerifyFull` in that connection string: the bundle uses it as given and does not add the secure default of the API.
+
 Build the bundle in the release pipeline and run it before the new API version starts. Apply it to a live database only after the user confirms the target (see `.ai/skills/database-migration/SKILL.md` for the review gate).
 
 ## Entity Configuration Pattern

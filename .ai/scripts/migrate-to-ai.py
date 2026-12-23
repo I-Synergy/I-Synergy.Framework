@@ -10,6 +10,10 @@ Usage:
     python migrate-to-ai.py              # dry run — shows what would change
     python migrate-to-ai.py --apply      # apply changes
     python migrate-to-ai.py --apply --no-delete   # migrate but keep .claude/ content
+
+A file in .claude/ is deleted only when the same bytes are in .ai/. A file whose destination has other
+content is a conflict: it is listed and kept, and the exit code is 1. Links and junctions are never
+followed, written through or deleted. A dry run reports the same conflicts and exit code.
 """
 
 import argparse
@@ -59,26 +63,86 @@ def needs_migration(root: Path) -> bool:
     return bool(items - KEEP_IN_CLAUDE)
 
 
-def collect_moves(root: Path) -> list[tuple[Path, Path]]:
-    """Return list of (src, dst) pairs for all files to move."""
+def is_link(path: Path) -> bool:
+    """True for a symbolic link or a Windows junction. Neither is followed."""
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)  # Python 3.12+
+    if is_junction is not None:
+        return bool(is_junction())
+    try:
+        return bool(getattr(os.lstat(path), "st_file_attributes", 0) & 0x400)  # reparse point
+    except OSError:
+        return False
+
+
+def link_on_path(root: Path, path: Path) -> bool:
+    """True when any part of path below root is a link."""
+    current = root
+    for part in path.relative_to(root).parts:
+        current = current / part
+        if is_link(current):
+            return True
+    return False
+
+
+def collect_moves(root: Path) -> tuple[list[tuple[Path, Path]], list[Path]]:
+    """Return the (src, dst) pairs to move and the links under .claude/, which are left alone."""
     claude = root / ".claude"
     ai = root / ".ai"
-    moves = []
+    moves: list[tuple[Path, Path]] = []
+    links: list[Path] = []
 
     for name in CONTENT_DIRS:
         src = claude / name
-        if src.exists():
-            for f in src.rglob("*"):
-                if f.is_file():
-                    rel = f.relative_to(claude)
-                    moves.append((f, ai / rel))
+        if is_link(src):
+            links.append(src)
+        elif src.is_dir():
+            for dirpath, dirnames, filenames in os.walk(src, followlinks=False):
+                base = Path(dirpath)
+                links += [base / d for d in dirnames if is_link(base / d)]
+                dirnames[:] = sorted(d for d in dirnames if not is_link(base / d))
+                for filename in sorted(filenames):
+                    path = base / filename
+                    if is_link(path):
+                        links.append(path)
+                    else:
+                        moves.append((path, ai / path.relative_to(claude)))
 
     for name in CONTENT_FILES:
         src = claude / name
-        if src.is_file():
+        if is_link(src):
+            links.append(src)
+        elif src.is_file():
             moves.append((src, ai / name))
 
-    return moves
+    return moves, links
+
+
+def classify_move(root: Path, src: Path, dst: Path) -> str:
+    """'copy', 'identical', or the reason the original must be kept."""
+    if link_on_path(root, dst):
+        return "the destination is behind a link"
+    if dst.is_file():
+        return "identical" if dst.read_bytes() == src.read_bytes() else "the destination has other content"
+    parent = dst.parent
+    while parent != root and not parent.exists():
+        parent = parent.parent
+    if dst.exists() or not parent.is_dir():
+        return "the destination is not a file"
+    return "copy"
+
+
+def remove_empty_dirs(directory: Path) -> bool:
+    """Remove directory and its empty subdirectories. Links and files are never removed."""
+    if is_link(directory) or not directory.is_dir():
+        return False
+    for child in list(directory.iterdir()):
+        remove_empty_dirs(child)
+    if any(directory.iterdir()):
+        return False
+    directory.rmdir()
+    return True
 
 
 def update_text(content: str) -> tuple[str, int]:
@@ -154,6 +218,9 @@ def main():
     parser.add_argument("--root", default=".", help="Repo root directory (default: auto-detect)")
     args = parser.parse_args()
 
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # the output holds non-ASCII signs
+
     dry_run = not args.apply
     root = find_repo_root(Path(args.root))
 
@@ -171,22 +238,35 @@ def main():
     ai_dir = root / ".ai"
 
     # ── Step 1: Copy files ────────────────────────────────────────────────────
-    moves = collect_moves(root)
+    # The comparison happens here, before step 2 rewrites paths inside .ai/.
+    moves, links = collect_moves(root)
+    removable: list[Path] = []  # originals whose content is in .ai/, byte for byte
+    conflicts: list[tuple[Path, str]] = []
     print(f"Step 1: Copy {len(moves)} files from .claude/ to .ai/")
     for src, dst in moves:
-        rel = src.relative_to(root / ".claude")
-        if dst.exists():
-            print(f"  SKIP (exists): .ai/{rel}")
-        else:
+        rel = src.relative_to(root / ".claude").as_posix()
+        outcome = classify_move(root, src, dst)
+        if outcome == "identical":
+            print(f"  SAME: .ai/{rel}")
+        elif outcome == "copy":
             print(f"  COPY: .claude/{rel} → .ai/{rel}")
             if not dry_run:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
+                if dst.read_bytes() != src.read_bytes():
+                    outcome = "the copy could not be verified"
+        if outcome in ("identical", "copy"):
+            removable.append(src)
+        else:
+            print(f"  CONFLICT: .claude/{rel} is kept ({outcome})")
+            conflicts.append((src, outcome))
+    for link in links:
+        print(f"  LINK: {link.relative_to(root).as_posix()} is left alone (never followed or deleted)")
 
     # Create gitkeep for empty dirs
     for name in CONTENT_DIRS:
         gitkeep = ai_dir / name / ".gitkeep"
-        if not gitkeep.exists():
+        if not link_on_path(root, gitkeep) and not gitkeep.exists():
             print(f"  CREATE: .ai/{name}/.gitkeep")
             if not dry_run:
                 (ai_dir / name).mkdir(parents=True, exist_ok=True)
@@ -199,7 +279,7 @@ def main():
         total_replacements = 0
         updated_files = []
         for f in ai_dir.rglob("*"):
-            if f.is_file():
+            if f.is_file() and not link_on_path(root, f):
                 count = update_file(f, dry_run=False)
                 if count:
                     updated_files.append((f.relative_to(root), count))
@@ -257,24 +337,17 @@ def main():
     if args.no_delete:
         print("Step 6: Skipping deletion (--no-delete)")
     else:
-        deleted = []
-        claude_dir = root / ".claude"
-        for name in CONTENT_DIRS:
-            target = claude_dir / name
-            if target.exists():
-                deleted.append(f".claude/{name}/")
-                if not dry_run:
-                    shutil.rmtree(target)
-        for name in CONTENT_FILES:
-            target = claude_dir / name
-            if target.exists():
-                deleted.append(f".claude/{name}")
-                if not dry_run:
-                    target.unlink()
-        if deleted:
-            print(f"Step 6: {'Would delete' if dry_run else 'Deleted'} from .claude/:")
-            for d in deleted:
-                print(f"  {d}")
+        # Only originals that are safe in .ai/ are deleted, one by one. A directory goes only when it is empty.
+        for src in removable:
+            if not dry_run:
+                src.unlink()
+        if not dry_run:
+            for name in CONTENT_DIRS:
+                remove_empty_dirs(root / ".claude" / name)
+        if removable:
+            print(f"Step 6: {'Would delete' if dry_run else 'Deleted'} from .claude/ ({len(removable)} files with a copy in .ai/):")
+            for src in removable:
+                print(f"  {src.relative_to(root).as_posix()}")
         else:
             print("Step 6: Nothing to delete from .claude/")
 
@@ -290,6 +363,13 @@ def main():
         print("Migration complete.")
         print(f"  .claude/ now contains: {', '.join(p.name for p in (root / '.claude').iterdir())}")
         print(f"  .ai/ directories:      {', '.join(sorted(p.name for p in ai_dir.iterdir() if p.is_dir()))}")
+
+    if conflicts:
+        print()
+        print(f"{len(conflicts)} CONFLICT(S): these originals are not in .ai/ and are kept. Merge them by hand:")
+        for src, reason in conflicts:
+            print(f"  {src.relative_to(root).as_posix()} ({reason})")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

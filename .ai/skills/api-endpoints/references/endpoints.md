@@ -214,8 +214,10 @@ builder.Services.AddAuthorization();
 builder.Services.AddApiRateLimiting();    // the "api" policy, partitioned per caller
 
 var app = builder.Build();
-app.EnsureSecureStartup();                 // refuses to start outside Development without a default policy
+app.EnsureSecureStartup();                 // refuses to start outside Development without host names and a default policy
 
+app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
 app.UseAuthentication();

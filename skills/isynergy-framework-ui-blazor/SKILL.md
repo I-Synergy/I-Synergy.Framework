@@ -164,6 +164,10 @@ return assets.GetAsync("/content/terms.html", useCache: false);
 
 - `IFormFactorService` returns `"Web"`, and its platform value is the OS version of the process. On Blazor Server that is the server's OS.
 
+## Highlighting assets
+
+`_content/I-Synergy.Framework.UI.Blazor/js/highlight_extensions.js` loads highlight.js 11.6.0 and the Razor grammar from `cdn.jsdelivr.net` with subresource integrity, so a response that differs from the pinned version is not applied. A content security policy must allow that host.
+
 ## Scope
 
 This skill covers the bootstrapper, the Application base, the View base, command binding, theme and the interop helpers. It is not exhaustive: the navigation menu base, the cookie consent model, the Fluent UI integration (not a dependency of this library) and the samples are not covered.

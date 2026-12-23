@@ -7,10 +7,11 @@ Validates the solution scaffold (.ai/scripts/scaffold-solution.py and
   2. Render matrix: project set per flag combination, solution file, markers, encoding, idempotency
   3. Template rules on every rendered .cs file (one type per file, naming, CancellationToken, docs ...)
   4. Central package management, audit properties, tool manifest, SDK pin
-  5. Forbidden terms over shipped paths and over every rendered file
-  6. Command-line negative tests (exit codes, no stack traces)
-  7. Provenance: the shipped manifest names no source and no reference project
-  8. Build smoke (opt-in: SCAFFOLD_BUILD_SMOKE=1, needs dotnet 11.0.100; never builds the MAUI head)
+  5. Secure defaults that no generated test can reach (host names, lock files, publish, images, database firewall, backup)
+  6. Forbidden terms over shipped paths and over every rendered file
+  7. Command-line negative tests (exit codes, no stack traces)
+  8. Provenance: the shipped manifest names no source and no reference project
+  9. Build smoke (opt-in: SCAFFOLD_BUILD_SMOKE=1, needs dotnet 11.0.100; never builds the MAUI head)
 
 Renders go to .ai/tmp/validate-scaffold-<pid>/ and are removed afterwards.
 """
@@ -25,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 if sys.platform == "win32":
@@ -117,6 +119,8 @@ def expected_projects(name, db, flags):
     if "sqlite-device" in flags:
         src.add("Data.Sqlite")
     tests = {f"Data.{provider}.Tests", "Domains.Tests", "Service.Tests"}
+    if "web" in flags:
+        tests.add("App.Web.Tests")
     return ({f"{name}.{p}" for p in src}, {f"{name}.{p}" for p in tests})
 
 
@@ -260,6 +264,17 @@ def test_template_integrity():
     c.verify("entries are sorted by output (ordinal) with unique outputs",
              ([] if outputs == sorted(outputs) else ["manifest is not sorted by output"])
              + [f"duplicate output {o}" for o in set(outputs) if outputs.count(o) > 1])
+
+    canonical = ROOT / ".ai" / "skills" / "red-team-code-audit" / "library" / "paths" / "scanner-paths.txt"
+    security = TEMPLATE_ROOT / "files" / "tests" / "{ApplicationName}.Service.Tests" / "Security"
+    copy = security / "ScannerPaths.txt.txt"
+    c.verify("the scanner path list equals the canonical list in the red-team library",
+             [] if canonical.is_file() and copy.is_file() and canonical.read_bytes() == copy.read_bytes()
+             else ["copy the canonical scanner-paths.txt over the scaffold copy"])
+    problems = [] if any(security.glob("*Tests.cs.txt")) else ["no security test template found"]
+    problems += [f"{p.name}: lacks [TestCategory(\"Security\")]" for p in sorted(security.glob("*Tests.cs.txt"))
+                 if '[TestCategory("Security")]' not in read_text(p)]
+    c.verify("every security test template carries the Security category", problems)
 
     known = set(sc.FLAG_HELP) | set(sc.DATABASES)
     problems = [f"{e.template}: unknown flag {f}" for e in entries for f in e.when + e.when_any if f not in known]
@@ -624,6 +639,92 @@ def test_package_management():
     return c.ok
 
 
+ANDROID_DATA_DOMAINS = {"root", "file", "database", "sharedpref", "external",
+                        "device_root", "device_file", "device_database", "device_sharedpref"}
+IMAGE_DIGEST = re.compile(r"\b[0-9a-f]{64}\b")
+# Names that only the output for the sample entity contains.
+SAMPLE_ENTITY_CODE = re.compile(r"(?:Create|Update)ItemRequest|ItemsRequestBuilder|ItemsItem|Api\.Items|<Item>")
+
+
+def excluded_domains(element):
+    return {e.get("domain") for e in element.iter("exclude") if e.get("path") == "."} if element is not None else set()
+
+
+def test_secure_defaults():
+    print("\nTEST 5: Secure defaults that no generated test can reach")
+    print("-" * 40)
+    c = Check()
+    for key, spec in MATRIX.items():
+        directory, code, _ = get_render(key)
+        if code != 0:
+            c.verify(f"{key}: render available", ["render failed"])
+            continue
+        print(f"  [{key}]")
+        src = directory / "src"
+        name = spec["name"]
+
+        problems = []
+        for head in ("Service.Api", "App.Web"):
+            for path in sorted((src / f"{name}.{head}").glob("appsettings*.json")):
+                hosts = json.loads(path.read_text(encoding="utf-8-sig")).get("AllowedHosts")
+                if path.name != "appsettings.Development.json" and hosts:
+                    problems.append(f"{rel(path, directory)}: AllowedHosts is '{hosts}'; only a deployment knows the host names")
+        c.verify(f"{key}: no accepted host names are shipped outside Development", problems)
+
+        build_props = (directory / "Directory.Build.props").read_text(encoding="utf-8")
+        problems = [] if re.search(r"<RestorePackagesWithLockFile>\s*true\s*<", build_props) else ["RestorePackagesWithLockFile is not true"]
+        for csproj in sorted(directory.rglob("*.csproj")):
+            if csproj.stem in (f"{name}.App", f"{name}.AppHost"):
+                continue
+            text = csproj.read_text(encoding="utf-8")
+            if "RestorePackagesWithLockFile" in text:
+                problems.append(f"{rel(csproj, directory)}: overrides RestorePackagesWithLockFile")
+            if re.search(r"<PackageReference[^>]*\$\(Configuration\)", text):
+                problems.append(f"{rel(csproj, directory)}: a package depends on the configuration, so the lock file does too")
+        c.verify(f"{key}: packages are locked, with one lock file for every configuration", problems)
+
+        client = (src / f"{name}.Clients" / f"{name}.Clients.csproj").read_text(encoding="utf-8")
+        c.verify(f"{key}: the client keeps the API files out of its consumers (web publish)",
+                 [] if re.search(r"<ProjectReference[^>]*Service\.Api\.csproj[^>]*Private=\"false\"", client) else ["Private=\"false\" missing"])
+
+        if spec["entity"] != "Item":
+            c.verify(f"{key}: no name of the sample entity is left in the code",
+                     [f"{rel(p, directory)}: {m.group(0)}" for ext in ("*.cs", "*.razor") for p in sorted(directory.rglob(ext))
+                      for m in [SAMPLE_ENTITY_CODE.search(p.read_text(encoding="utf-8-sig"))] if m])
+
+        images = {}
+        if "apphost" in spec["flags"]:
+            apphost = (src / f"{name}.AppHost" / "Program.cs").read_text(encoding="utf-8")
+            problems = []
+            images["AppHost"] = set(IMAGE_DIGEST.findall(apphost))
+            if "WithImageSHA256(" not in apphost or not images["AppHost"]:
+                problems.append("the database image is not pinned by digest")
+            rule = "SqlFirewallRule" if spec["db"] == "sqlserver" else "PostgreSqlFlexibleServerFirewallRule"
+            if not re.search(rf"OfType<{rule}>\(\)[\s\S]*?infrastructure\.Remove\(rule\)", apphost):
+                problems.append(f"the default {rule}, which admits every Azure subscription, is not removed")
+            c.verify(f"{key}: the AppHost pins the database image and publishes a closed database", problems)
+        if spec["db"] == "postgres":
+            fixture = next(directory.rglob("PostgresServer.cs")).read_text(encoding="utf-8")
+            images["test fixture"] = set(IMAGE_DIGEST.findall(fixture))
+            c.verify(f"{key}: the test fixture runs the pinned image of the AppHost",
+                     [] if images["test fixture"] and images["test fixture"] == images.get("AppHost", images["test fixture"])
+                     else [f"digests differ or are missing: {images}"])
+
+        if "maui" in spec["flags"]:
+            android = src / f"{name}.App" / "Platforms" / "Android"
+            application = ET.parse(android / "AndroidManifest.xml").getroot().find("application")
+            ns = "{http://schemas.android.com/apk/res/android}"
+            want = {"allowBackup": "false", "dataExtractionRules": "@xml/data_extraction_rules", "fullBackupContent": "@xml/backup_rules"}
+            problems = [f"android:{k} is {application.get(ns + k)}" for k, v in want.items() if application.get(ns + k) != v]
+            xml = android / "Resources" / "xml"
+            rules = ET.parse(xml / "data_extraction_rules.xml").getroot()
+            for label, element in (("cloud-backup", rules.find("cloud-backup")), ("device-transfer", rules.find("device-transfer")),
+                                   ("backup_rules.xml", ET.parse(xml / "backup_rules.xml").getroot())):
+                problems += [f"{label} does not exclude {d}" for d in sorted(ANDROID_DATA_DOMAINS - excluded_domains(element))]
+            c.verify(f"{key}: Android app data stays on the device", problems)
+    return c.ok
+
+
 def shipped_files():
     files = []
     for entry in SHIPPED_PATHS:
@@ -651,7 +752,7 @@ def find_forbidden(text):
 
 
 def test_forbidden_terms():
-    print("\nTEST 5: Forbidden terms")
+    print("\nTEST 6: Forbidden terms")
     print("-" * 40)
     c = Check()
     problems, count = [], 0
@@ -679,7 +780,7 @@ def test_forbidden_terms():
 
 
 def test_cli_negative():
-    print("\nTEST 6: Command-line negative tests")
+    print("\nTEST 7: Command-line negative tests")
     print("-" * 40)
     sc = load_scaffold()
     c = Check()
@@ -748,7 +849,7 @@ def test_cli_negative():
 
 
 def test_provenance():
-    print("\nTEST 7: Provenance rule")
+    print("\nTEST 8: Provenance rule")
     print("-" * 40)
     c = Check()
     raw = (TEMPLATE_ROOT / "manifest.json").read_text(encoding="utf-8")
@@ -782,7 +883,7 @@ def find_dotnet():
 
 
 def test_build_smoke():
-    print("\nTEST 8: Build smoke (opt-in)")
+    print("\nTEST 9: Build smoke (opt-in)")
     print("-" * 40)
     if os.environ.get(SMOKE_ENV) != "1":
         print(f"  SKIP: set {SMOKE_ENV}=1 to render, restore, build and test the sqlserver+apphost solution")
@@ -850,7 +951,7 @@ def main():
     print("=" * 60)
     print("  Solution Scaffold Validation")
     print("=" * 60)
-    tests = [test_template_integrity, test_render_matrix, test_template_rules, test_package_management,
+    tests = [test_template_integrity, test_render_matrix, test_template_rules, test_package_management, test_secure_defaults,
              test_forbidden_terms, test_cli_negative, test_provenance, test_build_smoke]
     results, started = [], time.time()
     WORK_DIR.mkdir(parents=True, exist_ok=True)

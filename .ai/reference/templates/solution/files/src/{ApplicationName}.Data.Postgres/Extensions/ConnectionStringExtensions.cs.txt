@@ -1,0 +1,50 @@
+using System.Net;
+using Npgsql;
+
+namespace {ApplicationName}.Data.Extensions;
+
+/// <summary>
+/// Makes TLS the default for a PostgreSQL connection that leaves the machine.
+/// </summary>
+/// <remarks>
+/// The default of Npgsql is <c>SSL Mode=Prefer</c>: it connects without encryption, password included, when the server or
+/// somebody on the network path says that TLS is not available.
+/// </remarks>
+public static class ConnectionStringExtensions
+{
+    /// <summary>
+    /// Returns the connection string with <c>SSL Mode=VerifyFull</c> when it names a remote host and sets no SSL mode.
+    /// </summary>
+    /// <param name="connectionString">The configured connection string.</param>
+    /// <returns>
+    /// The secured connection string. An explicit SSL mode is kept, and a loopback address or Unix socket, such as the
+    /// local database container, needs none.
+    /// </returns>
+    public static string WithVerifiedTls(this string connectionString)
+    {
+        ArgumentNullException.ThrowIfNull(connectionString);
+
+        var settings = new NpgsqlConnectionStringBuilder(connectionString);
+
+        if (settings.ShouldSerialize("SSL Mode") || (settings.Host ?? string.Empty).Split(',').All(IsLocal))
+            return connectionString;
+
+        settings.SslMode = SslMode.VerifyFull;
+        return settings.ConnectionString;
+    }
+
+    /// <summary>Returns whether one entry of the host list, with or without a port, stays on this machine.</summary>
+    private static bool IsLocal(string entry)
+    {
+        var host = entry.Trim();
+
+        // A Unix socket directory, or an abstract socket.
+        if (host.StartsWith('/') || host.StartsWith('@'))
+            return true;
+
+        if (IPEndPoint.TryParse(host, out var endPoint))
+            return IPAddress.IsLoopback(endPoint.Address);
+
+        return string.Equals(host.Split(':')[0], "localhost", StringComparison.OrdinalIgnoreCase);
+    }
+}

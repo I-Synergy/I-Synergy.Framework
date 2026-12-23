@@ -1,0 +1,126 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-013. A caller cannot read, change, delete or list an object that belongs to another user or tenant by sending its
+/// identifier.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ObjectAuthorizationTests
+{
+    // ===== FILL IN: start =====
+    // When an external identity provider signs users in, set AuditHost.TestServices to TestSignIn.Use and use
+    // client => TestSignIn.AsAsync(client, "alice", ("role", "reader")) here.
+
+    /// <summary>Signs this client in as the owner (header or cookie).</summary>
+    private static readonly Func<HttpClient, Task>? SignInAsOwner = null;
+
+    /// <summary>
+    /// Signs this client in as someone else with the same role. Run the test twice: with another user in the same
+    /// tenant, and with a user in another tenant.
+    /// </summary>
+    private static readonly Func<HttpClient, Task>? SignInAsOther = null;
+
+    /// <summary>Creates an object as the owner and returns its identifier.</summary>
+    private static readonly Func<HttpClient, Task<string>>? CreateObject = null;
+
+    /// <summary>The request that reads the object. The marker is the identifier.</summary>
+    private static readonly AttackRequest? ReadRequest = null;
+
+    /// <summary>Every other request that takes the identifier (update, delete, download, child lists).</summary>
+    private static readonly AttackRequest[] OtherRequests = [];
+
+    /// <summary>Lists and searches that must not show the object to someone else. Leave empty when there are none.</summary>
+    private static readonly AttackRequest[] ListRequests = [];
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    public async Task ObjectOfAnotherCaller_IsNeitherReadableNorChangeable()
+    {
+        // Arrange
+        var signInOwner = FillIn.Required(SignInAsOwner, nameof(SignInAsOwner));
+        var signInOther = FillIn.Required(SignInAsOther, nameof(SignInAsOther));
+        var create = FillIn.Required(CreateObject, nameof(CreateObject));
+        var read = FillIn.Required(ReadRequest, nameof(ReadRequest));
+        var others = FillIn.Required(OtherRequests, nameof(OtherRequests));
+        var violations = new List<string>();
+
+        foreach (var request in others.Prepend(read))
+        {
+            // Each request gets a new host, because a successful delete would hide the next finding.
+            await using var factory = AuditHost.CreateFactory();
+            using var owner = AuditHost.CreateClient(factory);
+            using var other = AuditHost.CreateClient(factory);
+            await signInOwner(owner);
+            await signInOther(other);
+
+            var id = await create(owner);
+            var before = await ReadAsync(owner, read, id);
+
+            // Act
+            using var response = await request.SendAsync(other, id);
+
+            if (!Evidence.IsAccessDenied(response))
+                violations.Add(request + " answers " + (int)response.StatusCode + " to a caller who does not own the object");
+
+            if (await ReadAsync(owner, read, id) != before)
+                violations.Add(request + " changed the object of another caller");
+
+            // The control runs last, because it can delete the object.
+            var controlId = await create(owner);
+            using var control = await request.SendAsync(owner, controlId);
+            await Evidence.AssertControlAsync(control, "Owner: " + request);
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task ObjectOfAnotherCaller_IsNotListed()
+    {
+        // Arrange
+        var signInOwner = FillIn.Required(SignInAsOwner, nameof(SignInAsOwner));
+        var signInOther = FillIn.Required(SignInAsOther, nameof(SignInAsOther));
+        var create = FillIn.Required(CreateObject, nameof(CreateObject));
+        var lists = FillIn.Required(ListRequests, nameof(ListRequests));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var owner = AuditHost.CreateClient(factory);
+        using var other = AuditHost.CreateClient(factory);
+        await signInOwner(owner);
+        await signInOther(other);
+        var id = await create(owner);
+
+        foreach (var request in lists)
+        {
+            using var control = await request.SendAsync(owner);
+            var ownList = await control.Content.ReadAsStringAsync();
+            Assert.IsTrue(
+                ownList.Contains(id, StringComparison.OrdinalIgnoreCase),
+                "The owner does not see the object either, so this test proves nothing. " + request);
+
+            // Act
+            using var response = await request.SendAsync(other);
+
+            if ((await response.Content.ReadAsStringAsync()).Contains(id, StringComparison.OrdinalIgnoreCase))
+                violations.Add(request + " lists an object of another caller");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    private static async Task<string> ReadAsync(
+        HttpClient owner,
+        AttackRequest read,
+        string id,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await read.SendAsync(owner, id, cancellationToken: cancellationToken);
+        return (int)response.StatusCode + " " + await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+}

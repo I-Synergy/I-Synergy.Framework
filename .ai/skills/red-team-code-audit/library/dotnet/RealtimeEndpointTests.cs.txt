@@ -1,0 +1,196 @@
+using System.Net.WebSockets;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-043. A WebSocket, SignalR or server-sent events endpoint refuses an anonymous caller, and a WebSocket that uses
+/// cookies refuses a page of another site.
+/// </summary>
+/// <remarks>
+/// CORS does not apply to a WebSocket, so the server must check the origin itself. Two things need a manual check: whether
+/// a caller can join the group or topic of another tenant, and whether access ends when a permission is withdrawn during
+/// an open connection.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class RealtimeEndpointTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>The paths that accept a WebSocket and need a signed-in caller, including every such SignalR hub.</summary>
+    private static readonly string[] WebSocketPaths = [];
+
+    /// <summary>
+    /// The paths that accept an anonymous WebSocket by design, for example <c>/_blazor</c> of a public Blazor
+    /// application. Give the reason in the report. The sign-in tests are N/A for them; the origin check is not.
+    /// </summary>
+    private static readonly string[] PublicWebSocketPaths = [];
+
+    /// <summary>The paths that send server-sent events. Leave empty when there are none.</summary>
+    private static readonly string[] EventStreamPaths = [];
+
+    /// <summary>
+    /// Signs in and returns the headers that authenticate a connection: <c>Cookie</c> or <c>Authorization</c>.
+    /// </summary>
+    private static readonly Func<HttpClient, Task<Dictionary<string, string>>>? SignIn = null;
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    public async Task WebSocket_WithoutSignIn_IsRefused()
+    {
+        // Arrange
+        var paths = FillIn.Required(WebSocketPaths, nameof(WebSocketPaths));
+        var signIn = FillIn.Required(SignIn, nameof(SignIn));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory, handleCookies: false);
+        var identity = await signIn(client);
+
+        foreach (var path in paths)
+        {
+            Assert.IsTrue(
+                await ConnectsAsync(factory, path, identity, AuditHost.BaseAddress),
+                "A signed-in caller cannot connect either, so this test proves nothing. " + path);
+
+            // Act
+            if (await ConnectsAsync(factory, path, [], AuditHost.BaseAddress))
+                violations.Add(path + " accepts an anonymous connection");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task WebSocket_WithCookiesFromAnotherSite_IsRefused()
+    {
+        // Arrange
+        var paths = FillIn.Required(WebSocketPaths, nameof(WebSocketPaths));
+        var signIn = FillIn.Required(SignIn, nameof(SignIn));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory, handleCookies: false);
+        var identity = await signIn(client);
+
+        if (!identity.ContainsKey("Cookie"))
+            Assert.Inconclusive("N/A: connections are not authenticated with a cookie, so another site cannot use them.");
+
+        foreach (var path in paths)
+        {
+            Assert.IsTrue(
+                await ConnectsAsync(factory, path, identity, AuditHost.BaseAddress),
+                "A signed-in caller cannot connect either, so this test proves nothing. " + path);
+
+            // Act
+            if (await ConnectsAsync(factory, path, identity, new Uri("https://evil.example")))
+                violations.Add(path + " accepts a connection of another site with the cookies of the user");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task PublicWebSocket_FromAnotherSite_IsRefused()
+    {
+        // Arrange
+        var paths = FillIn.Required(PublicWebSocketPaths, nameof(PublicWebSocketPaths));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+
+        foreach (var path in paths)
+        {
+            Assert.IsTrue(
+                await ConnectsAsync(factory, path, [], AuditHost.BaseAddress),
+                "The own site cannot connect either, so this test proves nothing. " + path);
+
+            // Act
+            if (await ConnectsAsync(factory, path, [], new Uri("https://evil.example")))
+                violations.Add(path + " accepts a connection of another site");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task EventStream_WithoutSignIn_IsRefused()
+    {
+        // Arrange
+        var paths = FillIn.Required(EventStreamPaths, nameof(EventStreamPaths));
+        var signIn = FillIn.Required(SignIn, nameof(SignIn));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory, handleCookies: false);
+        var identity = await signIn(client);
+
+        foreach (var path in paths)
+        {
+            using var control = await OpenStreamAsync(client, path, identity);
+            Assert.IsTrue(
+                control.IsSuccessStatusCode,
+                "A signed-in caller cannot open the stream either, so this test proves nothing. " + path);
+
+            // Act
+            using var response = await OpenStreamAsync(client, path, []);
+
+            if (!Evidence.IsAccessDenied(response))
+                violations.Add(path + " answers " + (int)response.StatusCode + " to an anonymous caller");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    private static async Task<bool> ConnectsAsync(
+        WebApplicationFactory<Program> factory,
+        string path,
+        Dictionary<string, string> headers,
+        Uri origin,
+        CancellationToken cancellationToken = default)
+    {
+        var socketClient = factory.Server.CreateWebSocketClient();
+        socketClient.ConfigureRequest = request =>
+        {
+            request.Headers.Origin = origin.GetLeftPart(UriPartial.Authority);
+
+            foreach (var (name, value) in headers)
+                request.Headers[name] = value;
+        };
+
+        try
+        {
+            var address = new UriBuilder(AuditHost.BaseAddress) { Scheme = "wss", Path = path }.Uri;
+            using var socket = await socketClient.ConnectAsync(address, cancellationToken);
+            return socket.State == WebSocketState.Open;
+        }
+        catch (InvalidOperationException exception)
+        {
+            // The test server throws this when the handshake is answered with another status than 101.
+            if (exception.Message.Contains("429", StringComparison.Ordinal))
+                Assert.Inconclusive("Not run: the rate limiter answered 429. Raise its limits in AuditHost.ProductionSettings for this test.");
+
+            return false;
+        }
+    }
+
+    private static async Task<HttpResponseMessage> OpenStreamAsync(
+        HttpClient client,
+        string path,
+        Dictionary<string, string> headers,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new AttackRequest("GET", path) { Headers = headers };
+        using var message = request.Build();
+
+        // Only the headers are read, because the stream itself does not end.
+        var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        Evidence.RequireNotLimited(response);
+        return response;
+    }
+}

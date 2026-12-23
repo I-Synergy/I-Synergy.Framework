@@ -4,6 +4,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <UserSecretsId>{applicationname}-apphost</UserSecretsId>
     <IsPackable>false</IsPackable>
+    <!-- No lock file: the orchestration packages differ per operating system and are skipped in CI. This host is never deployed. -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <!--
     Package-only Aspire host on Microsoft.NET.Sdk. IsAspireHost enables the source generator that emits the
     typed Projects.* classes. AspireHostingSDKVersion must equal the Aspire.Hosting.AppHost version pinned in

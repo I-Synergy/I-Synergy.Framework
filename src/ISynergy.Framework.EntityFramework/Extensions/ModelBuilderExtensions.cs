@@ -107,6 +107,7 @@ public static class ModelBuilderExtensions
     /// </remarks>
     [RequiresUnreferencedCode("Builds EF Core model configuration through reflection and expression trees; EF Core itself is not trim compatible.")]
     [RequiresDynamicCode("Builds EF Core model configuration through expression trees and dynamic binding at run time; EF Core itself is not Native AOT compatible.")]
+    [Obsolete("The model is cached per context type, so the delegate keeps what it captured from the first context. Use ApplyTenantFilters(this, context => context.CurrentTenantId).")]
     public static ModelBuilder ApplyTenantFilters(this ModelBuilder modelBuilder, Func<Guid> tenantId)
     {
         ArgumentNullException.ThrowIfNull(tenantId);

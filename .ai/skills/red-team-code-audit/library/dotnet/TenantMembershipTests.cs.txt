@@ -1,0 +1,56 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-003. After a member is removed from a tenant, a token issued before the removal gives no access to that tenant.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class TenantMembershipTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Creates a tenant with a member and returns the member's token.</summary>
+    private static readonly Func<HttpClient, Task<string>>? SignInAsMember = null;
+
+    /// <summary>Removes that member from the tenant, as an administrator.</summary>
+    private static readonly Func<HttpClient, Task>? RemoveMember = null;
+
+    /// <summary>Requests that read or change data of the tenant, one for each kind of tenant data.</summary>
+    private static readonly AttackRequest[] TenantRequests = [];
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    public async Task OldToken_AfterRemovalFromTenant_IsRefused()
+    {
+        // Arrange
+        var signIn = FillIn.Required(SignInAsMember, nameof(SignInAsMember));
+        var remove = FillIn.Required(RemoveMember, nameof(RemoveMember));
+        var requests = FillIn.Required(TenantRequests, nameof(TenantRequests));
+        var violations = new List<string>();
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+        var token = await signIn(client);
+
+        foreach (var request in requests)
+        {
+            using var control = await request.WithBearer(token).SendAsync(client);
+            await Evidence.AssertControlAsync(control, "Member before removal: " + request);
+        }
+
+        // Act
+        await remove(client);
+
+        foreach (var request in requests)
+        {
+            using var response = await request.WithBearer(token).SendAsync(client);
+
+            if (!Evidence.IsAccessDenied(response))
+                violations.Add(request + " still answers " + (int)response.StatusCode + " to a removed member");
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

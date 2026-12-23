@@ -1,0 +1,81 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// Signs test callers in without the real identity provider. Set <c>AuditHost.TestServices = TestSignIn.Use</c>, and
+/// fill in the sign-in of a template with <c>client => TestSignIn.AsAsync(client, "alice", ("role", "reader"))</c>.
+/// </summary>
+/// <remarks>
+/// This replaces authentication and leaves authorization as it is. It proves nothing about tokens (RT-024) or sign-in
+/// (RT-025, RT-026). A policy that names its own authentication scheme does not use it. The scheme exists in the test
+/// host only: never copy this class into the application.
+/// </remarks>
+internal static class TestSignIn
+{
+    private const string SchemeName = "AuditTest";
+    private const string HeaderName = "X-Audit-Claims";
+
+    /// <summary>Makes the test scheme the default scheme of the host.</summary>
+    public static void Use(IServiceCollection services)
+    {
+        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, Handler>(SchemeName, null);
+        services.PostConfigure<AuthenticationOptions>(options =>
+        {
+            options.DefaultScheme = SchemeName;
+            options.DefaultAuthenticateScheme = SchemeName;
+            options.DefaultChallengeScheme = SchemeName;
+            options.DefaultForbidScheme = SchemeName;
+        });
+    }
+
+    /// <summary>Signs the client in as the given user, with extra claims such as a role or a tenant.</summary>
+    public static Task AsAsync(HttpClient client, string userId, params (string Type, string Value)[] claims)
+    {
+        (string Type, string Value)[] all = [("sub", userId), (ClaimTypes.NameIdentifier, userId), .. claims];
+
+        client.DefaultRequestHeaders.Remove(HeaderName);
+        client.DefaultRequestHeaders.Add(
+            HeaderName,
+            string.Join('&', all.Select(claim => Uri.EscapeDataString(claim.Type) + "=" + Uri.EscapeDataString(claim.Value))));
+
+        return Task.CompletedTask;
+    }
+
+    private sealed class Handler(
+        IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        /// <inheritdoc />
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var header = Request.Headers[HeaderName].ToString();
+
+            if (header.Length == 0)
+                return Task.FromResult(AuthenticateResult.NoResult());
+
+            var claims = new List<Claim>();
+
+            foreach (var pair in header.Split('&'))
+            {
+                var parts = pair.Split('=');
+                var type = Uri.UnescapeDataString(parts[0]);
+                var value = Uri.UnescapeDataString(parts[1]);
+                claims.Add(new Claim(type, value));
+
+                // RequireRole reads the long claim name by default.
+                if (type == "role")
+                    claims.Add(new Claim(ClaimTypes.Role, value));
+            }
+
+            var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
+        }
+    }
+}

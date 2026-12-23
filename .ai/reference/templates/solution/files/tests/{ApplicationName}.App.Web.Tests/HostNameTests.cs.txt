@@ -1,0 +1,32 @@
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Web.Tests.Infrastructure;
+
+namespace {ApplicationName}.Web.Tests;
+
+/// <summary>
+/// Verifies that the web head answers only the host names it is configured for, except on the health probes.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class HostNameTests
+{
+    [TestMethod]
+    [DataRow("/{entities}", HttpStatusCode.BadRequest)]
+    [DataRow("/health/live", HttpStatusCode.OK)]
+    [DataRow("/health/ready", HttpStatusCode.ServiceUnavailable)] // reached, and no API runs in this test
+    public async Task RequestWithAnUnlistedHost_ReachesTheProbesOnly(string path, HttpStatusCode expected)
+    {
+        // Arrange
+        await using var factory = new WebHostFactory();
+        using var client = factory.StartListener();
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Host = "10.0.0.5:8080";
+
+        // Act
+        using var response = await client.SendAsync(request);
+
+        // Assert
+        Assert.AreEqual(expected, response.StatusCode);
+    }
+}

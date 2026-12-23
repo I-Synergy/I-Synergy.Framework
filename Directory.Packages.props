@@ -65,6 +65,8 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageVersion Include="VaultSharp" Version="1.17.5.1" />
+    <!-- Referenced directly by the sample hosts to lift the older version that NSwag and Aspire bring in. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <!-- Framework-aligned packages for net10.0 -->
   <ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">

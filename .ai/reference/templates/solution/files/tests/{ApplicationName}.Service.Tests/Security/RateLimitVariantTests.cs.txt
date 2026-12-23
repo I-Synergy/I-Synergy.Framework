@@ -1,0 +1,90 @@
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies that a caller who has used up the rate limit cannot continue by writing the same route differently, or by
+/// claiming another client address in a forwarded header.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class RateLimitVariantTests
+{
+    /// <summary>The most requests sent while looking for the limit. It is above the window of the api policy.</summary>
+    private const int MaximumAttempts = 1100;
+
+    private static readonly string[] PathVariants =
+    [
+        "/{entities}",
+        "/{entities}/",
+        "/" + "{entities}".ToUpperInvariant(),
+        "/%" + ((int)"{entities}"[0]).ToString("X2") + "{entities}"[1..],
+        "/{entities}?page=2",
+        "/{entities}?api-version=1.0",
+        "/./{entities}",
+        "/x/../{entities}",
+        "/{entities}/00000000-0000-0000-0000-000000000001"
+    ];
+
+    private static readonly string[] AddressHeaders =
+    [
+        "X-Forwarded-For",
+        "X-Real-IP",
+        "X-Client-IP",
+        "True-Client-IP",
+        "CF-Connecting-IP",
+        "Forwarded"
+    ];
+
+    [TestMethod]
+    public async Task ExhaustedCaller_IsRejectedOnEveryPathVariantAndForwardedAddress()
+    {
+        // Arrange
+        using var client = SecurityTestHost.StartListener("Production", out var factory);
+        await using var host = factory;
+        var violations = new List<string>();
+
+        // Every variant must reach the API first. A variant that is not routed would prove nothing.
+        foreach (var path in PathVariants)
+        {
+            using var response = await SecurityTestHost.GetRawAsync(client, path);
+
+            if (!response.Headers.Contains("api-supported-versions"))
+                violations.Add(path + " did not reach the API route: " + (int)response.StatusCode);
+        }
+
+        // Act: use up the window of this caller.
+        var exhausted = false;
+        for (var attempt = 0; attempt < MaximumAttempts && !exhausted; attempt++)
+        {
+            using var response = await client.GetAsync("/{entities}");
+            exhausted = response.StatusCode == HttpStatusCode.TooManyRequests;
+        }
+
+        Assert.IsTrue(exhausted, "The limiter did not reject a request within " + MaximumAttempts + " attempts.");
+
+        foreach (var path in PathVariants)
+        {
+            using var response = await SecurityTestHost.GetRawAsync(client, path);
+
+            if (response.StatusCode != HttpStatusCode.TooManyRequests)
+                violations.Add(path + " -> " + (int)response.StatusCode);
+        }
+
+        foreach (var header in AddressHeaders)
+        {
+            var value = header == "Forwarded" ? "for=203.0.113.7" : "203.0.113.7";
+            using var response = await SecurityTestHost.GetRawAsync(
+                client,
+                "/{entities}",
+                request => request.Headers.TryAddWithoutValidation(header, value));
+
+            if (response.StatusCode != HttpStatusCode.TooManyRequests)
+                violations.Add(header + " -> " + (int)response.StatusCode);
+        }
+
+        // Assert
+        Assert.AreEqual(0, violations.Count, "The limit was bypassed or not reached: " + string.Join("; ", violations));
+    }
+}

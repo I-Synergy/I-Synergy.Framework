@@ -237,33 +237,30 @@ public sealed class SecurityHeadersMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
+        // Assign, do not Add: Add throws when the header is already set
         // Content Security Policy
-        context.Response.Headers.Add(
-            "Content-Security-Policy",
+        context.Response.Headers["Content-Security-Policy"] =
             "default-src 'self'; " +
             "script-src 'self'; " +
             "style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: https:; " +
             "font-src 'self'; " +
             "connect-src 'self'; " +
-            "frame-ancestors 'none'");
+            "frame-ancestors 'none'";
 
         // X-Content-Type-Options
-        context.Response.Headers.Add("X-Content-Type-Options", "nosniff");
+        context.Response.Headers["X-Content-Type-Options"] = "nosniff";
 
         // X-Frame-Options
-        context.Response.Headers.Add("X-Frame-Options", "DENY");
+        context.Response.Headers["X-Frame-Options"] = "DENY";
 
-        // X-XSS-Protection
-        context.Response.Headers.Add("X-XSS-Protection", "1; mode=block");
+        // No X-XSS-Protection: browsers dropped the filter, and it caused leaks of its own. The CSP replaces it.
 
         // Referrer-Policy
-        context.Response.Headers.Add("Referrer-Policy", "no-referrer");
+        context.Response.Headers["Referrer-Policy"] = "no-referrer";
 
         // Permissions-Policy
-        context.Response.Headers.Add(
-            "Permissions-Policy",
-            "geolocation=(), microphone=(), camera=()");
+        context.Response.Headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()";
 
         await _next(context);
     }

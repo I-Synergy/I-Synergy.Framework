@@ -4,6 +4,7 @@
       "Default": "Error"
     }
   },
+  "AllowedHosts": "",
   "Telemetry": {
     "Debug": false,
     "SamplingRatio": 1.0,

@@ -69,3 +69,6 @@ Cross-tenant work uses an explicit, scoped, logged system scope (an `IDisposable
 
 ## Escalation
 Decision needed from the user: ship the recommended Ambient default (a behaviour change for hosts that pass a tenant that differs from the ambient one), or the strictly additive opt-in B.
+
+## Changed decision: Strict is the default
+The default of `EventSourcingTenantGuardOptions.Mode` is now `Strict`, not `Ambient` as decided above. The owner asked to fix all red team findings, which include that a call without an ambient tenant was allowed by default. This settles the recorded dissent in favour of the secure default, without waiting for the next major version. It is a breaking change for hosts that call the guarded methods without a tenant: they open an `EventSourcingSystemScope`, set the tenant with `TenantContext.Use`, or set `Mode = Ambient`. The change is kept in its own commit so it can be reverted alone.

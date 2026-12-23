@@ -66,6 +66,14 @@ in the scanned assemblies, the short name. Event types in assemblies not named i
 `IEventStore.GetEventsByTypeAsync<TEvent>()` returns events of the type stored under any name the type has. The string
 overload `GetEventsByTypeAsync(string)` matches exactly one name.
 
+## Tenant guard
+
+The append, snapshot and archive-read methods take a `tenantId` argument and check it against the ambient tenant of
+`ITenantService`. The default mode is `TenantGuardModes.Strict`: a different tenant, or no ambient tenant at all, throws
+`UnauthorizedAccessException`. Background work sets its tenant with `TenantContext.Use`, or opens an
+`EventSourcingSystemScope` for cross-tenant work. `ConfigureEventSourcingTenantGuard` selects `Ambient` (allows calls
+without a tenant) or `Off`.
+
 ## Trimming and Native AOT
 
 This package is built on EF Core, which is **not** trim or Native AOT compatible, so it does not declare

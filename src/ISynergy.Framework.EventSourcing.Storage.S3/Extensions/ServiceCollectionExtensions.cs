@@ -1,6 +1,7 @@
 using Amazon.S3;
 using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.EventSourcing.Storage.Abstractions;
+using ISynergy.Framework.EventSourcing.Storage.S3.Options;
 using ISynergy.Framework.EventSourcing.Storage.S3.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -38,16 +39,35 @@ public static class ServiceCollectionExtensions
     /// <returns>The <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddS3EventArchiveStorage(
         this IServiceCollection services,
-        string bucketNamePrefix)
+        string bucketNamePrefix) =>
+        services.AddS3EventArchiveStorage(bucketNamePrefix, _ => { });
+
+    /// <summary>
+    /// Registers <see cref="S3EventArchiveStorage"/> as the <see cref="IEventArchiveStorage"/> implementation,
+    /// with options.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="bucketNamePrefix">Prefix prepended to every per-tenant bucket name.</param>
+    /// <param name="configure">Sets the options, for example the expected bucket owner.</param>
+    /// <returns>The <paramref name="services"/> for chaining.</returns>
+    public static IServiceCollection AddS3EventArchiveStorage(
+        this IServiceCollection services,
+        string bucketNamePrefix,
+        Action<S3EventArchiveStorageOptions> configure)
     {
         Argument.IsNotNull(services);
+        Argument.IsNotNull(configure);
         Argument.IsNotNullOrEmpty(bucketNamePrefix);
+
+        var options = new S3EventArchiveStorageOptions();
+        configure(options);
 
         services.AddScoped<IEventArchiveStorage>(sp =>
             new S3EventArchiveStorage(
                 sp.GetRequiredService<AmazonS3Client>(),
                 bucketNamePrefix,
-                sp.GetRequiredService<ILogger<S3EventArchiveStorage>>()));
+                sp.GetRequiredService<ILogger<S3EventArchiveStorage>>(),
+                options));
 
         return services;
     }

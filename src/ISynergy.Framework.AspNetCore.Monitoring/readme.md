@@ -49,6 +49,9 @@ app.MapHub<MonitorHub>("/hubs/monitor");
 app.Run();
 ```
 
+A hub connection is closed when the authentication that opened it expires, and the client reconnects with a fresh
+token. To keep connections open, set `MonitorSignalROptions.CloseOnAuthenticationExpiration` to `false`.
+
 ### 2. Using the Monitor Service
 
 Publish events to connected clients:

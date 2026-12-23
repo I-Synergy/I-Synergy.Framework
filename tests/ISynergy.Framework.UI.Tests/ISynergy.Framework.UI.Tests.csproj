@@ -19,5 +19,4 @@
 	<ItemGroup>
 	  <ProjectReference Include="..\..\src\ISynergy.Framework.UI\ISynergy.Framework.UI.csproj" />
 	</ItemGroup>
-
 </Project>

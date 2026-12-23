@@ -54,7 +54,7 @@ Pin the Kiota CLI version in `.config/dotnet-tools.json`:
 Setup commands:
 ```bash
 dotnet new tool-manifest          # Skip if .config/dotnet-tools.json exists
-dotnet tool install Microsoft.OpenApi.Kiota
+dotnet tool install Microsoft.OpenApi.Kiota --version 1.38.0
 dotnet tool restore               # On fresh checkout
 ```
 

@@ -25,6 +25,24 @@ public class ShellOpenPolicyTests
         Assert.IsFalse(policy.IsShellOpenAllowed(Path.Combine("C:\\Downloads", fileName)));
     }
 
+    // Bare file names, so that the result depends on the extension on every platform.
+    [TestMethod]
+    [DataRow("tool.py")]
+    [DataRow("setup.appinstaller")]
+    [DataRow("panel.settingcontent-ms")]
+    [DataRow("disk.iso")]
+    [DataRow("disk.vhdx")]
+    [DataRow("letter.docm")]
+    [DataRow("book.XLSM")]
+    [DataRow("page.html")]
+    [DataRow("image.svg")]
+    [DataRow("run.command")]
+    [DataRow("launcher.desktop")]
+    public void IsShellOpenAllowed_ActiveContentTypes_ReturnsFalse(string fileName)
+    {
+        Assert.IsFalse(new ShellOpenPolicy().IsShellOpenAllowed(fileName));
+    }
+
     [TestMethod]
     [DataRow("report.pdf")]
     [DataRow("photo.jpg")]
@@ -73,10 +91,10 @@ public class ShellOpenPolicyTests
     [TestMethod]
     public void IsShellOpenAllowed_AdditionalBlockedExtension_IsBlocked()
     {
-        var policy = new ShellOpenPolicy(additionalBlockedExtensions: [".xlsm"], allowedExtensions: null);
+        var policy = new ShellOpenPolicy(additionalBlockedExtensions: [".csv"], allowedExtensions: null);
 
-        Assert.IsFalse(policy.IsShellOpenAllowed("C:\\Downloads\\book.xlsm"));
-        Assert.IsTrue(new ShellOpenPolicy().IsShellOpenAllowed("C:\\Downloads\\book.xlsm"));
+        Assert.IsFalse(policy.IsShellOpenAllowed("C:\\Downloads\\book.csv"));
+        Assert.IsTrue(new ShellOpenPolicy().IsShellOpenAllowed("C:\\Downloads\\book.csv"));
     }
 
     [TestMethod]

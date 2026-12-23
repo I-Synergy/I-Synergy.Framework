@@ -248,15 +248,29 @@ public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServic
         {
             data = _deserialize(Encoding.UTF8.GetString(message.Body.ToArray()));
         }
-        catch (JsonException ex)
+        // Message constructors can throw any exception type, and such a message can never succeed.
+        catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Message {MessageId} is not valid JSON; dead-lettering it.", message.MessageId);
+            _logger.LogWarning(ex, "Message {MessageId} could not be deserialized; dead-lettering it.", message.MessageId);
             await arg.DeadLetterMessageAsync(message, "DeserializationFailed", ex.GetType().Name, arg.CancellationToken)
                 .ConfigureAwait(false);
             return;
         }
 
-        if (data is null || !ValidateMessage(data))
+        bool isValid;
+        try
+        {
+            isValid = data is not null && ValidateMessage(data);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Validation of message {MessageId} threw; dead-lettering it.", message.MessageId);
+            await arg.DeadLetterMessageAsync(message, "ValidationFailed", ex.GetType().Name, arg.CancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        if (!isValid)
         {
             _logger.LogWarning("Message {MessageId} failed validation; dead-lettering it.", message.MessageId);
             await arg.DeadLetterMessageAsync(message, "ValidationFailed", "The message failed validation.", arg.CancellationToken)
@@ -264,7 +278,7 @@ public abstract class SubscriberServiceBus<TEntity, TOption> : ISubscriberServic
             return;
         }
 
-        if (await ProcessDataAsync(data).ConfigureAwait(false))
+        if (await ProcessDataAsync(data!).ConfigureAwait(false))
         {
             // Now that we're done with "processing" the message, we tell the broker about that being the
             // case. The MessageReceiver.CompleteAsync operation will settle the message transfer with

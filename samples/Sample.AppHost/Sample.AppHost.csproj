@@ -22,6 +22,7 @@
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.Maui" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Aspire.Hosting" />

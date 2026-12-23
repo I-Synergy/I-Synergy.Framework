@@ -15,9 +15,10 @@
     <!--
     Build-order reference only. The client is generated from the API's OpenAPI document during the API's
     Debug build, so this project must build after that build finishes. ReferenceOutputAssembly="false"
-    adds no assembly reference.
+    adds no assembly reference. Private="false" keeps the files of the API out of the output of every project that
+    uses this client; without it, publishing the web head fails on two copies of appsettings.json (NETSDK1152).
     -->
-    <ProjectReference Include="..\{ApplicationName}.Service.Api\{ApplicationName}.Service.Api.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\{ApplicationName}.Service.Api\{ApplicationName}.Service.Api.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <!--

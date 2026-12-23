@@ -1,0 +1,46 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+
+namespace {ApplicationName}.Extensions;
+
+/// <summary>
+/// Adds the response headers that limit what a browser does with a page of the web head.
+/// </summary>
+public static class SecurityHeadersExtensions
+{
+    /// <summary>Scripts, styles and connections come from this host only, and only this host may frame a page.</summary>
+    private const string ContentSecurityPolicy =
+        "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+
+    /// <summary>The development tools connect to a local port of their own for hot reload.</summary>
+    private const string DevelopmentConnections = "; connect-src 'self' ws://localhost:* wss://localhost:* http://localhost:*";
+
+    /// <summary>
+    /// Sends <c>Content-Security-Policy</c>, <c>X-Content-Type-Options</c> and <c>Referrer-Policy</c> on every response.
+    /// The headers are written when the response starts, so an error response carries them as well.
+    /// </summary>
+    /// <param name="app">The built application.</param>
+    /// <returns>The same application, so calls can be chained.</returns>
+    public static WebApplication UseSecurityHeaders(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var policy = app.Environment.IsDevelopment() ? ContentSecurityPolicy + DevelopmentConnections : ContentSecurityPolicy;
+
+        app.Use((context, next) =>
+        {
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers.ContentSecurityPolicy = policy;
+                context.Response.Headers.XContentTypeOptions = "nosniff";
+                context.Response.Headers["Referrer-Policy"] = "no-referrer";
+                return Task.CompletedTask;
+            });
+
+            return next(context);
+        });
+
+        return app;
+    }
+}

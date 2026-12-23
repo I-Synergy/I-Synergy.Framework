@@ -17,6 +17,14 @@ namespace ISynergy.Framework.Mathematics.IO.Mat;
 /// </summary>
 public class MatNode : IEnumerable<MatNode>
 {
+    // Deepest cell, struct or matrix nesting that is read.
+    private const int MaxNestingDepth = 100;
+
+    // The largest array rank the runtime supports.
+    private const int MaxRank = 32;
+
+    private const int ReadChunkSize = 81_920;
+
     private readonly int bytes;
 
     private readonly bool compressed;
@@ -34,8 +42,11 @@ public class MatNode : IEnumerable<MatNode>
     private object value;
 
     [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
-    internal MatNode(MatReader matReader, BinaryReader reader, long offset, MatDataTag tag, bool lazy)
+    internal MatNode(MatReader matReader, BinaryReader reader, long offset, MatDataTag tag, bool lazy, int depth = 0)
     {
+        if (depth > MaxNestingDepth)
+            throw new InvalidDataException($"Malformed MAT file: elements are nested more than {MaxNestingDepth} levels deep.");
+
         // Reads one MAT data item per storage class inline, which keeps the binary layout in order.
         this.matReader = matReader;
 
@@ -53,8 +64,7 @@ public class MatNode : IEnumerable<MatNode>
 
             reader.ReadBytes(2); // ignore zlib headers
 
-            reader = new BinaryReader(new DeflateStream(reader.BaseStream,
-                CompressionMode.Decompress, true));
+            reader = CreateDecompressionReader(reader.BaseStream);
 
             readBytes += 8;
             if (!reader.Read(out tag))
@@ -88,10 +98,17 @@ public class MatNode : IEnumerable<MatNode>
         if (dimensionsTag.DataType != MatDataType.miINT32)
             throw new NotSupportedException("Invalid dimensions data type at position " + readBytes + ".");
 
+        if (dimensionsTag.NumberOfBytes < 0 || dimensionsTag.NumberOfBytes > MaxRank * sizeof(int))
+            throw new InvalidDataException($"Malformed MAT file: invalid dimensions length {dimensionsTag.NumberOfBytes} at position {readBytes}.");
+
         var numberOfDimensions = dimensionsTag.NumberOfBytes / 4;
         dimensions = new int[numberOfDimensions];
         for (var i = dimensions.Length - 1; i >= 0; i--)
+        {
             dimensions[i] = reader.ReadInt32();
+            if (dimensions[i] < 0)
+                throw new InvalidDataException($"Malformed MAT file: negative dimension at position {readBytes}.");
+        }
 
         readBytes += dimensions.Length * 4;
 
@@ -114,7 +131,7 @@ public class MatNode : IEnumerable<MatNode>
         else
         {
             readBytes += nameTag.NumberOfBytes;
-            Name = new string(reader.ReadChars(nameTag.NumberOfBytes));
+            Name = Encoding.UTF8.GetString(ReadBlock(reader, nameTag.NumberOfBytes));
             align(reader, nameTag.NumberOfBytes);
         }
 
@@ -128,9 +145,7 @@ public class MatNode : IEnumerable<MatNode>
                 throw new NotSupportedException("Invalid sparse row tag at position " + readBytes + ".");
 
             // read ir
-            var ir = new int[irTag.NumberOfBytes / 4];
-            for (var i = 0; i < ir.Length; i++)
-                ir[i] = reader.ReadInt32();
+            var ir = ReadInt32Array(reader, irTag.NumberOfBytes);
             align(reader, irTag.NumberOfBytes);
 
             readBytes += 8;
@@ -139,9 +154,7 @@ public class MatNode : IEnumerable<MatNode>
                 throw new NotSupportedException("Invalid sparse column tag at position " + readBytes + ".");
 
             // read ic
-            var ic = new int[icTag.NumberOfBytes / 4];
-            for (var i = 0; i < ic.Length; i++)
-                ic[i] = reader.ReadInt32();
+            var ic = ReadInt32Array(reader, icTag.NumberOfBytes);
             align(reader, icTag.NumberOfBytes);
             // read values
             readBytes += 8;
@@ -152,17 +165,19 @@ public class MatNode : IEnumerable<MatNode>
             matType = valuesTag.DataType;
             type = MatReader.Translate(matType);
             var typeSize = ElementSize.Of(type);
-            var length = valuesTag.NumberOfBytes / typeSize;
+            if (valuesTag.NumberOfBytes < 0 || valuesTag.NumberOfBytes % typeSize != 0)
+                throw new InvalidDataException($"Malformed MAT file: invalid sparse values length {valuesTag.NumberOfBytes} at position {readBytes}.");
+
             bytes = valuesTag.NumberOfBytes;
 
             var rawData = GetBytes(reader);
-            var array = Array.CreateInstance(type, length);
+            var array = Array.CreateInstance(type, rawData.Length / typeSize);
             Buffer.BlockCopy(rawData, 0, array, 0, rawData.Length);
             value = new MatSparse(ir, ic, array);
         }
         else if (flagsElement.Class == MatArrayType.mxCELL_CLASS)
         {
-            var readBytes2 = 0;
+            long readBytes2 = 0;
             var toRead = tag.NumberOfBytes - readBytes;
             var cellI = 0;
 
@@ -173,14 +188,17 @@ public class MatNode : IEnumerable<MatNode>
                 if (!reader.Read(out elementTag))
                     throw new NotSupportedException("Invalid element tag at position " + readBytes + ".");
 
+                if (elementTag.NumberOfBytes < 0)
+                    throw new InvalidDataException($"Malformed MAT file: negative element length at position {readBytes}.");
+
                 // Create a new node from the current position
-                var node = new MatNode(matReader, reader, offset, elementTag, false);
+                var node = new MatNode(matReader, reader, offset, elementTag, false, depth + 1);
 
                 node.Name = cellI++.ToString();
 
                 Fields.Add(node.Name, node);
 
-                readBytes2 += elementTag.NumberOfBytes + 8;
+                readBytes2 += elementTag.NumberOfBytes + 8L;
             }
         }
         else if (flagsElement.Class == MatArrayType.mxSTRUCT_CLASS)
@@ -208,13 +226,16 @@ public class MatNode : IEnumerable<MatNode>
                 throw new NotSupportedException("Unexpected struct field name data type at position " + readBytes +
                                                 ".");
 
-            var fields = fieldNameTag.NumberOfBytes / fieldNameLength;
-            var names = new string[fields];
+            if (fieldNameLength <= 0)
+                throw new InvalidDataException($"Malformed MAT file: invalid struct field name length {fieldNameLength} at position {readBytes}.");
+
+            var fieldNames = ReadBlock(reader, fieldNameTag.NumberOfBytes);
+            var names = new string[fieldNames.Length / fieldNameLength];
             for (var i = 0; i < names.Length; i++)
             {
-                var charNames = reader.ReadChars(fieldNameLength);
-                var terminator = Array.IndexOf(charNames, '\0');
-                names[i] = new string(charNames, 0, terminator);
+                var charNames = fieldNames.AsSpan(i * fieldNameLength, fieldNameLength);
+                var terminator = charNames.IndexOf((byte)0);
+                names[i] = Encoding.UTF8.GetString(terminator < 0 ? charNames : charNames[..terminator]);
             }
 
             align(reader, fieldNameTag.NumberOfBytes);
@@ -233,7 +254,7 @@ public class MatNode : IEnumerable<MatNode>
                                                     ".");
 
                 // Create a new node from the current position
-                var node = new MatNode(matReader, reader, offset, elementTag, false);
+                var node = new MatNode(matReader, reader, offset, elementTag, false, depth + 1);
 
                 node.Name = names[i];
 
@@ -261,14 +282,14 @@ public class MatNode : IEnumerable<MatNode>
                 else
                 {
                     type = MatReader.Translate(matType);
-                    var length = 1;
-                    for (var i = 0; i < dimensions.Length; i++)
-                        length *= dimensions[i];
+                    var length = GetByteCount(ElementSize.Of(type));
+                    if (length != contentsTag.SmallData_NumberOfBytes || length > 4)
+                        throw new InvalidDataException($"Malformed MAT file: the dimensions do not match the data at position {readBytes}.");
                     var array = Array.CreateInstance(type, dimensions);
                     var rawData = new byte[4];
                     for (var i = 0; i < rawData.Length; i++)
                         rawData[i] = contentsTag.SmallData_Value[i];
-                    Buffer.BlockCopy(rawData, 0, array, 0, length);
+                    Buffer.BlockCopy(rawData, 0, array, 0, (int)length);
 
                     if (matReader.Transpose)
                         array = array.Transpose();
@@ -282,12 +303,12 @@ public class MatNode : IEnumerable<MatNode>
                 if (matType == MatDataType.miMATRIX)
                 {
                     // Create a new node from the current position
-                    value = new MatNode(matReader, reader, offset, contentsTag, false);
+                    value = new MatNode(matReader, reader, offset, contentsTag, false, depth + 1);
                 }
                 else if (matType == MatDataType.miUTF8)
                 {
-                    var utf8 = reader.ReadChars(contentsTag.NumberOfBytes);
-                    value = new string(utf8);
+                    var utf8 = ReadBlock(reader, contentsTag.NumberOfBytes);
+                    value = Encoding.UTF8.GetString(utf8);
                     align(reader, utf8.Length);
                 }
                 else
@@ -308,7 +329,7 @@ public class MatNode : IEnumerable<MatNode>
     [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private byte[] GetBytes(BinaryReader reader)
     {
-        var rawData = reader.ReadBytes(bytes);
+        var rawData = ReadBlock(reader, bytes);
         align(reader, rawData.Length);
 
         if (matType == MatDataType.miINT64 || matType == MatDataType.miUINT64)
@@ -430,6 +451,75 @@ public class MatNode : IEnumerable<MatNode>
         throw new InvalidCastException();
     }
 
+    private BinaryReader CreateDecompressionReader(Stream compressedStream) =>
+        new(new MatDecompressionStream(
+            new DeflateStream(compressedStream, CompressionMode.Decompress, true), matReader));
+
+    // Returns the size of an array with the declared dimensions, or -1 when it cannot be allocated.
+    private long GetByteCount(int elementSize)
+    {
+        if (dimensions.Contains(0))
+            return 0;
+
+        long total = elementSize;
+        foreach (var dimension in dimensions)
+        {
+            total *= dimension;
+            if (total > int.MaxValue)
+                return -1;
+        }
+
+        return total;
+    }
+
+    // Reads exactly "count" bytes. The count comes from the file, so it is checked against what the source can
+    // still provide, and a source of unknown length is read in chunks so memory only grows with real data.
+    private static byte[] ReadBlock(BinaryReader reader, int count)
+    {
+        var stream = reader.BaseStream;
+        var available = stream switch
+        {
+            MatDecompressionStream decompression => decompression.Remaining,
+            { CanSeek: true } => stream.Length - stream.Position,
+            _ => long.MaxValue
+        };
+
+        if (count < 0 || count > available)
+            throw new InvalidDataException($"Malformed MAT file: an element declares {count} bytes, more than the data that is available.");
+
+        if (stream.CanSeek || count <= ReadChunkSize)
+        {
+            var buffer = new byte[count];
+            if (stream.ReadAtLeast(buffer, count, throwOnEndOfStream: false) != count)
+                throw new InvalidDataException("Malformed MAT file: the data ends early.");
+
+            return buffer;
+        }
+
+        using var collected = new MemoryStream();
+        var chunk = new byte[ReadChunkSize];
+        var remaining = count;
+        while (remaining > 0)
+        {
+            var read = stream.Read(chunk, 0, Math.Min(chunk.Length, remaining));
+            if (read == 0)
+                throw new InvalidDataException("Malformed MAT file: the data ends early.");
+
+            collected.Write(chunk, 0, read);
+            remaining -= read;
+        }
+
+        return collected.ToArray();
+    }
+
+    private static int[] ReadInt32Array(BinaryReader reader, int byteCount)
+    {
+        var raw = ReadBlock(reader, byteCount);
+        var result = new int[raw.Length / sizeof(int)];
+        Buffer.BlockCopy(raw, 0, result, 0, result.Length * sizeof(int));
+        return result;
+    }
+
     private static void align(BinaryReader reader, int rreadBytes)
     {
         var mod = rreadBytes % 8;
@@ -445,9 +535,8 @@ public class MatNode : IEnumerable<MatNode>
         if (compressed)
         {
             dataReader.BaseStream.Seek(startOffset + 8 + 2, SeekOrigin.Begin);
-            dataReader = new BinaryReader(new DeflateStream(dataReader.BaseStream,
-                CompressionMode.Decompress, true));
-            dataReader.ReadBytes(readBytes);
+            dataReader = CreateDecompressionReader(dataReader.BaseStream);
+            ReadBlock(dataReader, readBytes);
         }
         else
         {
@@ -462,6 +551,10 @@ public class MatNode : IEnumerable<MatNode>
     [RequiresDynamicCode("The element type is only known at run time, so the array type may not be pre-compiled; not supported under Native AOT.")]
     private Array read(BinaryReader reader)
     {
+        // The array is only allocated once the declared dimensions are known to match the data that is present.
+        if (GetByteCount(ElementSize.Of(type)) != bytes)
+            throw new InvalidDataException("Malformed MAT file: the dimensions do not match the data length.");
+
         var rawData = GetBytes(reader);
         var array = Array.CreateInstance(type, dimensions);
         Buffer.BlockCopy(rawData, 0, array, 0, rawData.Length);

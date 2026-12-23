@@ -1,0 +1,44 @@
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Web.Tests.Infrastructure;
+using {ApplicationName}.Common.Models;
+
+namespace {ApplicationName}.Web.Tests;
+
+/// <summary>
+/// Verifies the HTTP client that carries the calls to the API.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ApiClientTests
+{
+    [TestMethod]
+    public async Task Redirect_IsNotFollowed()
+    {
+        // Arrange: a server that redirects every call, and counts the calls that follow.
+        var followed = 0;
+        var serverBuilder = WebApplication.CreateSlimBuilder();
+        serverBuilder.Logging.ClearProviders();
+        serverBuilder.WebHost.UseUrls("http://127.0.0.1:0");
+        await using var server = serverBuilder.Build();
+        server.MapGet("/followed", () => Interlocked.Increment(ref followed));
+        server.MapFallback(() => Results.Redirect("/followed"));
+        await server.StartAsync();
+
+        await using var factory = new WebHostFactory(builder =>
+            builder.UseSetting("HttpClientSettings:BaseAddress", server.Urls.Single()));
+        using var client = factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientSettings.Name);
+
+        // Act
+        using var response = await client.GetAsync("/{entities}");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.AreEqual(0, followed, "The client followed the redirect.");
+    }
+}

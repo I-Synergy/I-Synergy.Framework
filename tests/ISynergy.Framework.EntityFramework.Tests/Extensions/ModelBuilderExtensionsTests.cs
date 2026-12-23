@@ -1,3 +1,5 @@
+// Covers the obsolete delegate overload of ApplyTenantFilters.
+#pragma warning disable CS0618
 using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.EntityFramework.Entities;
 using Microsoft.EntityFrameworkCore;

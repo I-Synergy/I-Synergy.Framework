@@ -1,0 +1,45 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+
+namespace {ApplicationName}.Extensions;
+
+/// <summary>
+/// Keeps pages of other sites from opening a circuit.
+/// </summary>
+/// <remarks>
+/// A browser does not apply the same-origin policy to a WebSocket and can send the cookies of the visitor with it. Without
+/// this check, a page of another site could open a circuit in the name of that visitor.
+/// </remarks>
+public static class SameOriginExtensions
+{
+    private const string CircuitPath = "/_blazor";
+
+    /// <summary>
+    /// Answers 403 to a circuit request whose <c>Origin</c> header names another host. A request without the header does not
+    /// come from a page in a browser.
+    /// </summary>
+    /// <param name="app">The application pipeline.</param>
+    /// <returns>The same pipeline, so calls can be chained.</returns>
+    public static IApplicationBuilder UseSameOriginCircuits(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        return app.Use(static (context, next) =>
+        {
+            var origin = context.Request.Headers.Origin.ToString();
+
+            if (origin.Length == 0 || !context.Request.Path.StartsWithSegments(CircuitPath) || IsSameHost(origin, context.Request.Host))
+                return next(context);
+
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        });
+    }
+
+    /// <summary>
+    /// Compares host and port. The scheme is left out, because a proxy that ends TLS makes this host see http.
+    /// </summary>
+    private static bool IsSameHost(string origin, HostString host) =>
+        Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+        && string.Equals(uri.Authority, host.Value, StringComparison.OrdinalIgnoreCase);
+}

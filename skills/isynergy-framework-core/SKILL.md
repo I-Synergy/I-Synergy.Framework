@@ -25,6 +25,7 @@ Breaking changes in the `Unreleased` section of CHANGELOG.md:
 - Core: `NetworkUtility.GetInternetIPAddressAsync`, `IsInternetConnectionAvailable` and `IsUrlReachableAsync` throw `OperationCanceledException` when the caller cancels; `IsUrlReachableAsync` throws `ArgumentException` for an invalid method.
 - Core: `ToDataTable` carries `RequiresUnreferencedCode`; `DefaultJsonSerializers.WithContext` no longer adds a string enum converter.
 - Globalization: the `ToStartOf*`, `ToEndOf*` and `ToStartOfDay` helpers keep the `DateTimeKind` of the input; a UTC value stays UTC.
+- Core: `ExceptionExtensions.SanitizeSensitiveData` also redacts input of any length and more credential formats. `StringOperations.ToCsv` doubles embedded quotes and prefixes formula-like items with an apostrophe.
 - IO: `DetectType` and `GetMimeTypeByExtension` match an extension or alias exactly; a partial one no longer matches.
 
 ## Register
@@ -169,6 +170,11 @@ return parameters.TryGetValue("page", out var page) ? page : null;
 - `ParseQueryString` keys are case-insensitive, a later duplicate replaces an earlier one, and a value keeps any `=` after the first. `+` is not decoded to a space.
 - `ExtractQueryParameter` returns the text after the first `=`, so base64 padding and `=` inside the value are kept. An empty value returns `null`.
 
+### Redaction and CSV
+
+- `ExceptionExtensions.SanitizeSensitiveData(text)` redacts connection string values, passwords, tokens and API keys (also as quoted or JSON values), bearer headers, storage account keys, shared access signatures and user names in file paths. It is pattern based: do not rely on it for secrets in other formats.
+- `StringOperations.ToCsv(items)` quotes every item, doubles embedded quotes and prefixes an item that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, and is not a number, with an apostrophe. `ToCsv(false, items)` keeps such items unchanged; use it only for output that no spreadsheet opens or for trusted items.
+
 ### Files
 
 <!-- example: core.file-type -->
@@ -179,7 +185,8 @@ return type is not null && analyzer.IsType(content, "pdf");
 ```
 
 - `FileTypeAnalyzer` loads the embedded definitions. `CustomFileTypeAnalyzer` takes the JSON definitions as a `string` or `Stream`, or a file path with an `Encoding`. A custom definition with an empty signature never matches.
-- `DetectType(byte[], extension)` checks the signature of matching types, then falls back to ASCII or UTF-8 text, and returns `null` when nothing matches. An empty array throws `ArgumentException`.
+- `DetectType` reports readable content that matches no signature as `text/plain` only when the requested extension is a text type (such as `txt`, `csv`, `json`, `xml`, `html`, `md`, or a defined `text/*` type); otherwise it returns `null`. Set `AllowTextFallbackForAnyExtension = true` on the analyzer for the earlier behavior.
+- `DetectType(byte[], extension)` checks the signature of matching types, then, for a text extension only, falls back to ASCII or UTF-8 text, and returns `null` when nothing matches. An empty array throws `ArgumentException`.
 - `DetectType(Stream, ...)` accepts non-seekable streams. It reads the stream to its end and refuses more than 50 MB; a seekable stream is rewound before and after.
 - `IsType` accepts an extension, an alias or a MIME type. `DetectType` and `GetMimeTypeByExtension` accept an extension or an alias; all three compare exactly, ignoring case.
 

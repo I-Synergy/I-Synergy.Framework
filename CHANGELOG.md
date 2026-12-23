@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security hardening
+
+Behaviour changes in this section are marked **[BREAKING]**.
+
+- **[BREAKING] ISynergy.Framework.EventSourcing.EntityFramework**: `EventSourcingTenantGuardOptions.Mode` now defaults to `Strict`. Migration: set the tenant with `TenantContext.Use` or open an `EventSourcingSystemScope` in background work, or call `ConfigureEventSourcingTenantGuard(o => o.Mode = TenantGuardModes.Ambient)`.
+- **[BREAKING] ISynergy.Framework.AspNetCore (`MapTelemetryHealthChecks`)**: writes only name, status and duration. Migration: `MapTelemetryHealthChecks(path, includeDetails: true)` on a protected route.
+- **[BREAKING] ISynergy.Framework.AspNetCore (proxy helpers)**: `CreateProxyHttpRequest` forwards credential headers only over https or to loopback, and drops headers named in `Connection`; `SendProxiedHttpRequestAsync` also drops such response headers. Migration: pass `allowCredentialsOverHttp: true` when plain http is intended.
+- **[BREAKING] ISynergy.Framework.AspNetCore (`InlineImageAsync`)**: the web-root overloads throw `ArgumentException` for an invalid attribute name. Migration: use valid HTML attribute names.
+- **[BREAKING] ISynergy.Framework.AspNetCore.Monitoring**: hub connections close when their authentication expires. Migration: set `MonitorSignalROptions.CloseOnAuthenticationExpiration = false`, or reconnect with a fresh token.
+- **[BREAKING] ISynergy.Framework.OpenTelemetry.Sentry**: log attributes are no longer sent as tags, and every setting from the options action now takes effect (including `SetBeforeSend`). Migration: `AddSentryExporter(configure, includeLogAttributes: true)` or `SendDefaultPii = true`.
+- **[BREAKING] ISynergy.Framework.Documents.Syncfusion (Excel export)**: values starting with `=` are written as text. Migration: set `SpreadsheetRequest<T>.AllowFormulas = true` for fully trusted data.
+- **[BREAKING] ISynergy.Framework.Documents.Syncfusion (`AddDocumentsIntegration`)**: Syncfusion telemetry is disabled for the process. Migration: set `SyncfusionLicenseOptions:EnableTelemetry` to `true` to keep it.
+- **[BREAKING] ISynergy.Framework.Storage.Azure**: upload and update return the blob URI without a query string. Migration: set `AzureStorageOptions:IncludeQueryInReturnedUri` to `true`.
+- **[BREAKING] ISynergy.Framework.MessageBus.RabbitMQ**: subscribers refuse plain `amqp://` to non-loopback hosts. Migration: use `amqps://` or set `RabbitMQSubscriberOptions:AllowInsecureTransport`.
+- **[BREAKING] ISynergy.Framework.KeyVault.OpenBao**: paths and mount points with empty, `.` or `..` segments (including leading or trailing slashes), `%`, `?`, `#`, `\` or control characters throw `ArgumentException`. Migration: pass clean relative paths.
+- **[BREAKING] ISynergy.Framework.KeyVault.Azure**: `GetSecretAsync` no longer returns a secret tagged for another path through the path-name fallback or prefix match. Migration: read the field by the path it was written to.
+- **[BREAKING] ISynergy.Framework.IO**: `DetectType` returns `null` for unmatched readable content unless the extension is a text type. Migration: set `AllowTextFallbackForAnyExtension = true`.
+- **[BREAKING] ISynergy.Framework.Mathematics (`MatReader`)**: throws `InvalidDataException` for lengths that do not match the data, nesting over 100 levels, or compressed data over `MatReader.MaxDecompressedBytes` (new, 256 MiB). Migration: raise the limit for large trusted files.
+- **[BREAKING] ISynergy.Framework.Mathematics (`NpyFormat`)**: rejects element size 0, more than 32 dimensions, and empty shapes whose other dimensions multiply to more than 1,000,000.
+- **[BREAKING] ISynergy.Framework.Core (`SanitizeSensitiveData`)**: redacts input over 64,000 characters and more credential formats. Migration: use `ToMessage(..., sanitizeSensitiveData: false)` when the raw text is needed.
+- **[BREAKING] ISynergy.Framework.Core (`StringOperations.ToCsv`)**: doubles embedded quotes and prefixes formula-like items with an apostrophe. Migration: pass unescaped values; `ToCsv(false, items)` skips the prefix.
+- **[BREAKING] ISynergy.Framework.UI (`ShellOpenPolicy`)**: blocks more script, installer, disk image, shortcut, macro-enabled Office and web content types. Migration: pass trusted types as `allowedExtensions`.
+- **[BREAKING] ISynergy.Framework.UI.WPF (`UpdateService`)**: updates are refused unless verified. Migration: set `UpdateOptions.ExpectedSha256` or `ExpectedPublisher`, or `AllowUnverifiedUpdates = true`.
+- **ISynergy.Framework.EntityFramework**: `ApplyTenantFilters(Func<Guid>)` is obsolete. Migration: `ApplyTenantFilters(this, context => context.CurrentTenantId)`.
+- **ISynergy.Framework.EventSourcing**: a snapshot of another aggregate type is ignored; the archive job continues past skipped or failed streams and `BatchSize` counts archived streams.
+- **ISynergy.Framework.EventSourcing.Storage.S3**: new `ExpectedBucketOwner` option.
+- **ISynergy.Framework.MessageBus.RabbitMQ and Azure**: messages whose deserialization or validation throws are rejected or dead-lettered.
+- **ISynergy.Framework.Mail.SendGrid and Microsoft365**: a `text/plain` content type with parameters is sent as plain text.
+- **ISynergy.Framework.UI.Blazor**: the highlighting assets are loaded with subresource integrity.
+- **Build and CI**: known-vulnerable packages fail the restore and the audit step; packages are uploaded before tests run; `YamlDotNet` is pinned to 18.1.2 for the samples.
+
 ### Added
 
 - **ISynergy.Framework.MasterData (new package)**: countries (249, ISO 3166-1), currencies (154, ISO 4217), continents (6) and cultures (559) as immutable records in code, keyed by ISO code (`NL`, `EUR`, `nl-NL`), never by a database number. `MasterDataService.Default` gives static access (`Countries`, `Currencies`, `Continents`, `Cultures`); `AddMasterData()` registers `IMasterDataService` and the four lookup services; `AddMasterData(builder => builder.AddCollection<TItem, TKey, TProvider>(...))` adds dynamic collections of the application (VAT codes, units, titles) that the same service loads (`LoadAsync`, `EnsureLoadedAsync`, `Clear`) and reads (`GetCollection<TItem, TKey>()`) as immutable snapshots, with an optional expiry and no timers; the application supplies the provider and there is no tenant isolation. The fixed ISO lists (`ICountryLookupService` and its siblings) cannot be overridden, extended or hidden. Lookups (`TryGetByIso2`, `TryGetByIso3`, `TryGetByNumeric`, `ForCurrency`, `ForContinent`, `CulturesOf`) ignore case and never throw; `IsValidCountryCode`, `IsValidCurrencyCode`, `IsValidCultureCode` and `IsValidPostalCode` on those services serve write paths (the postal code check uses a compiled regex with a match timeout). `Search(text)` on the country, currency and culture services finds by code, name (countries by their English name), capital and symbol, ignoring case and accents, best match first; `AllOrderedByName()` serves pickers. The data is generated by `tools/MasterData/generate_masterdata.py` from the audited seed of 2026-12-19. No exchange rates, no `GEONumber`; Kosovo is not included. The only package reference is `Microsoft.Extensions.DependencyInjection.Abstractions`. Additive.

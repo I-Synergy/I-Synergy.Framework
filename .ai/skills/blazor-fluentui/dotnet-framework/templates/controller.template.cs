@@ -30,7 +30,7 @@ public class {{EntityNamePlural}}Controller : ControllerBase
     /// <summary>
     /// The caller's identity from the token. Every read and change is scoped to it.
     /// </summary>
-    private string OwnerId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+    private string OwnerId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;
 
     /// <summary>
     /// Retrieves a paginated list of {{EntityNamePlural}}.

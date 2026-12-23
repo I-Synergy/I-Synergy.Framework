@@ -8,7 +8,7 @@ using Bunit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.FluentUI.AspNetCore.Components;
-using Moq;
+using Moq; // not referenced by the scaffold: add it only for a narrow external seam, never for DataContext
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using {{Namespace}}.Components;
 using {{Namespace}}.Services;

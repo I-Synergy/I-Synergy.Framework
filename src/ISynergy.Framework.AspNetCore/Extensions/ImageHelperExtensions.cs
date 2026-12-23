@@ -69,6 +69,7 @@ public static class ImageHelperExtensions
     /// <param name="srcPath">The image source path.</param>
     /// <param name="attributes">Optional extra HTML attributes.</param>
     /// <returns>A safely encoded <see cref="HtmlString"/>.</returns>
+    /// <exception cref="ArgumentException">An attribute name is not a valid HTML name.</exception>
     private static HtmlString BuildImageTag(string srcPath, IDictionary<string, object?>? attributes)
     {
         var tagBuilder = new TagBuilder("img");
@@ -77,7 +78,12 @@ public static class ImageHelperExtensions
         if (attributes is not null)
         {
             foreach (var attr in attributes)
+            {
+                if (!HtmlHelperExtensions.IsValidAttributeName(attr.Key))
+                    throw new ArgumentException($"'{attr.Key}' is not a valid HTML attribute name.", nameof(attributes));
+
                 tagBuilder.Attributes[attr.Key] = attr.Value?.ToString() ?? string.Empty;
+            }
         }
 
         tagBuilder.TagRenderMode = TagRenderMode.SelfClosing;

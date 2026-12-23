@@ -7,4 +7,7 @@ public static class RateLimits
 {
     /// <summary>The fixed-window policy applied to the public API.</summary>
     public const string Api = "api";
+
+    /// <summary>The fixed-window policy applied to the pages of the web head. Its limit is lower than the one of the API.</summary>
+    public const string Web = "web";
 }

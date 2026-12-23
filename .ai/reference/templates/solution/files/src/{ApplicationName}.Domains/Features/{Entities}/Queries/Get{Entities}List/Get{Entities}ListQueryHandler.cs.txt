@@ -1,3 +1,4 @@
+using {ApplicationName}.Common.Constants;
 using {ApplicationName}.Data.Abstractions;
 using ISynergy.Framework.CQRS.Queries;
 using Microsoft.EntityFrameworkCore;
@@ -6,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
 /// <summary>
-/// Handles retrieving all {entities}.
+/// Handles retrieving one page of {entities}.
 /// </summary>
 public sealed class Get{Entities}ListQueryHandler(
     IDataContext dataContext,
@@ -18,15 +19,27 @@ public sealed class Get{Entities}ListQueryHandler(
         Get{Entities}ListQuery query,
         CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Retrieving all {entities}");
+        // The bounds are applied here, not only in the endpoint, so every caller gets the same limits.
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, PagingLimits.MaxPageSize);
+        logger.LogDebug("Retrieving page {Page} of {entities} with {PageSize} rows", page, pageSize);
 
+        var totalCount = await dataContext.{Entities}.CountAsync(cancellationToken);
+
+        // Skip takes an int. A page past the end of the data gives an empty list, never an overflow.
+        var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
+
+        // Name, then identifier: rows with equal names keep the same order on every page.
         var models = await dataContext.{Entities}
             .OrderBy(e => e.Name)
+            .ThenBy(e => e.{Entity}Id)
+            .Skip(skip)
+            .Take(pageSize)
             .Select(e => new Models.{Entity}(e.{Entity}Id, e.Name, e.Description, e.Status, e.CreatedAt))
             .ToListAsync(cancellationToken);
 
-        logger.LogDebug("Retrieved {Count} {entities}", models.Count);
+        logger.LogDebug("Retrieved {Count} of {Total} {entities}", models.Count, totalCount);
 
-        return new Get{Entities}ListResponse(models);
+        return new Get{Entities}ListResponse(new Models.{Entity}Page(models, page, pageSize, totalCount));
     }
 }

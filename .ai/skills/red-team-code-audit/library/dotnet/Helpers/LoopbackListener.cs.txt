@@ -1,0 +1,104 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// A small HTTP listener on the loopback address of this machine. It records every request it receives, which proves
+/// that the application made an outbound call. Nothing leaves the machine.
+/// </summary>
+internal sealed class LoopbackListener : IAsyncDisposable
+{
+    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+    private readonly TcpListener? _listenerV6;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly ConcurrentQueue<string> _requests = new();
+    private readonly string _response;
+    private readonly Task _loops;
+
+    /// <summary>Starts the listener. Every request gets the same answer.</summary>
+    /// <param name="status">The status code and text, for example <c>200 OK</c>.</param>
+    /// <param name="body">The response body.</param>
+    /// <param name="headers">Extra header lines, each ending in CRLF.</param>
+    public LoopbackListener(string status = "200 OK", string body = "canary", string headers = "Content-Type: text/plain\r\n")
+    {
+        _response = "HTTP/1.1 " + status + "\r\n" + headers + "Content-Length: " + Encoding.UTF8.GetByteCount(body)
+            + "\r\nConnection: close\r\n\r\n" + body;
+        _listener.Start();
+        _listenerV6 = TryStartV6(Port);
+        _loops = Task.WhenAll(
+            AcceptAsync(_listener, _stop.Token),
+            _listenerV6 is null ? Task.CompletedTask : AcceptAsync(_listenerV6, _stop.Token));
+    }
+
+    /// <summary>The port the listener uses, for IPv4 and IPv6.</summary>
+    public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+    /// <summary>The request lines received so far.</summary>
+    public IReadOnlyList<string> Requests => [.. _requests];
+
+    /// <summary>Returns a URL on this listener.</summary>
+    public string Url(string path = "/", string host = "127.0.0.1")
+    {
+        return "http://" + host + ":" + Port + path;
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        _listener.Stop();
+        _listenerV6?.Stop();
+        await _loops;
+        _stop.Dispose();
+    }
+
+    private static TcpListener? TryStartV6(int port)
+    {
+        try
+        {
+            var listener = new TcpListener(IPAddress.IPv6Loopback, port);
+            listener.Start();
+            return listener;
+        }
+        catch (SocketException)
+        {
+            // No IPv6 on this machine, or the port is taken there. The IPv4 listener still covers the other spellings.
+            return null;
+        }
+    }
+
+    private async Task AcceptAsync(TcpListener listener, CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                using var client = await listener.AcceptTcpClientAsync(cancellationToken);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+
+                await using var stream = client.GetStream();
+                using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+                var requestLine = await reader.ReadLineAsync(timeout.Token);
+
+                if (string.IsNullOrEmpty(requestLine))
+                    continue;
+
+                _requests.Enqueue(requestLine);
+
+                while (!string.IsNullOrEmpty(await reader.ReadLineAsync(timeout.Token)))
+                {
+                }
+
+                await stream.WriteAsync(Encoding.UTF8.GetBytes(_response), timeout.Token);
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or IOException or SocketException or ObjectDisposedException)
+            {
+                // A broken or cancelled connection is not evidence. The loop ends when the listener is disposed.
+            }
+        }
+    }
+}

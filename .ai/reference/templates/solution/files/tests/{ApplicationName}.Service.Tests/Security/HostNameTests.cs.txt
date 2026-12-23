@@ -1,0 +1,50 @@
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies that the API answers only the host names it is configured for, and that the health probes keep working for an
+/// orchestrator that addresses the instance by its IP address.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class HostNameTests
+{
+    [TestMethod]
+    [DataRow("/")]
+    [DataRow("/{entities}")]
+    public async Task ForeignHostName_IsRefused(string path)
+    {
+        // Act
+        using var response = await SendAsync(path, "evil.example");
+
+        // Assert: a redirect or a link built from this name would lead the caller to a foreign site.
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.IsNull(response.Headers.Location);
+    }
+
+    [TestMethod]
+    [DataRow("/health")]
+    [DataRow("/health/ready")]
+    public async Task HealthProbe_WithTheInstanceAddressAsHost_IsAnswered(string path)
+    {
+        // Act
+        using var response = await SendAsync(path, "10.0.0.5:8080");
+
+        // Assert: readiness can report 503 for the in-memory store. It must never be the 400 of the host filter.
+        Assert.IsTrue(
+            response.StatusCode is HttpStatusCode.OK or HttpStatusCode.ServiceUnavailable,
+            "Unexpected probe status: " + (int)response.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(string path, string host, CancellationToken cancellationToken = default)
+    {
+        using var client = SecurityTestHost.StartListener("Production", out var factory);
+        await using var running = factory;
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Host = host;
+
+        return await client.SendAsync(request, cancellationToken);
+    }
+}

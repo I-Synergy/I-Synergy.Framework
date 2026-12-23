@@ -8,7 +8,7 @@ namespace ISynergy.Framework.OpenTelemetry.Sentry.Processors;
 /// <summary>
 /// Processor to convert OpenTelemetry logs to Sentry events
 /// </summary>
-internal class OpenTelemetryLogProcessor : BaseProcessor<LogRecord>
+internal class OpenTelemetryLogProcessor(bool includeAttributes) : BaseProcessor<LogRecord>
 {
     public override void OnEnd(LogRecord data)
     {
@@ -28,9 +28,12 @@ internal class OpenTelemetryLogProcessor : BaseProcessor<LogRecord>
                     Logger = data.CategoryName
                 };
 
-                // Add attributes as tags
-                foreach (var attr in data.Attributes.EnsureNotNull().Where(attr => attr.Value is not null))
-                    sentryEvent.SetTag(attr.Key, attr.Value!.ToString()!);
+                // Attribute values can hold personal or secret data, so they are sent only when asked for.
+                if (includeAttributes)
+                {
+                    foreach (var attr in data.Attributes.EnsureNotNull().Where(attr => attr.Value is not null))
+                        sentryEvent.SetTag(attr.Key, attr.Value!.ToString()!);
+                }
 
                 SentrySdk.CaptureEvent(sentryEvent);
             }

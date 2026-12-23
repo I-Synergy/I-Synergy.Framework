@@ -1,0 +1,33 @@
+using System.Collections;
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// Reads the values an auditor fills in. A value that is still empty makes the test Inconclusive, so a template that
+/// was copied but not adapted can never pass. Report an Inconclusive test as <c>Not run (reason)</c>.
+/// </summary>
+internal static class FillIn
+{
+    /// <summary>Returns the value, or stops the test as Inconclusive when it is null, blank or an empty collection.</summary>
+    public static T Required<T>([NotNull] T? value, string name)
+        where T : class
+    {
+        var isEmpty = value switch
+        {
+            null => true,
+            string text => string.IsNullOrWhiteSpace(text),
+            ICollection collection => collection.Count == 0,
+            _ => false
+        };
+
+        if (isEmpty || value is null)
+        {
+            Assert.Inconclusive("Not run: fill in '" + name + "' for the application under audit.");
+            throw new InvalidOperationException("Unreachable: Assert.Inconclusive always throws.");
+        }
+
+        return value;
+    }
+}

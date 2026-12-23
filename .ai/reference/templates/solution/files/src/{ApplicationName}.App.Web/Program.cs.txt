@@ -3,12 +3,24 @@ using ISynergy.Framework.AspNetCore.Extensions;
 using ISynergy.Framework.Core.Services;
 using ISynergy.Framework.OpenTelemetry.ApplicationInsights.Extensions;
 using ISynergy.Framework.OpenTelemetry.Extensions;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using {ApplicationName}.Common.Constants;
 using {ApplicationName}.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ===== SERVER =====
+// No Server header, and a body limit that fits the forms. A file upload travels over the circuit and is not affected.
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 1024 * 1024;
+});
+
+// Client addresses in forwarded headers are used only when a configured proxy sends them.
+builder.AddTrustedForwardedHeaders();
 
 // ===== TELEMETRY =====
 var mainAssembly = Assembly.GetAssembly(typeof(Program)) ?? throw new InvalidOperationException("Unable to load main assembly");
@@ -37,8 +49,20 @@ if (builder.Environment.IsDevelopment())
 else
     telemetryBuilder.AddApplicationInsightsExporter();
 
+// ===== AUTHENTICATION AND AUTHORIZATION =====
+// No authentication scheme is registered. The deployment sets the default authorization policy; the startup guard
+// below refuses to start outside Development without one that a registered scheme can serve (or without
+// Security:AllowAnonymous=true).
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
+
 // ===== UI =====
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest);
+
+// ===== RATE LIMITING =====
+// To the API every anonymous visitor is this head. The limit here keeps one visitor from using up that shared window.
+builder.Services.AddWebRateLimiting();
 
 // ===== API =====
 // Registers the API client and {ApplicationName}.App.Shared's I{ApplicationName}ApiService from the HttpClientSettings section.
@@ -49,26 +73,30 @@ builder.Services.AddWebHealthChecks();
 
 var app = builder.Build();
 
+// Refuses to start outside Development unless the accepted host names are listed, and a default authorization policy is
+// configured or Security:AllowAnonymous is true.
+app.EnsureSecureStartup();
+
+app.UseTrustedForwardedHeaders();
+app.UseSecurityHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
+app.UseSameOriginCircuits();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 app.MapStaticAssets();
 
-// /health/live is liveness and does no I/O. /health/ready also probes the API.
-app.MapHealthChecks("/health/live", new HealthCheckOptions
-{
-    Predicate = check => check.Tags.Contains("live"),
-});
-app.MapHealthChecks("/health/ready", new HealthCheckOptions
-{
-    Predicate = check => check.Tags.Contains("ready"),
-});
-
+// The framework would send its own frame-ancestors policy next to the one of UseSecurityHeaders. The rate limit covers the
+// pages and the circuit endpoints, not the static files.
 app.MapRazorComponents<{ApplicationName}.App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode(options => options.ContentSecurityFrameAncestorsPolicy = null)
+    .RequireRateLimiting(RateLimits.Web);
 
 app.Run();

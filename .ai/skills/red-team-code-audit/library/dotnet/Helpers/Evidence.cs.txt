@@ -1,0 +1,91 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>Shared assertions. Every test collects all violations first, so one run shows the complete picture.</summary>
+internal static partial class Evidence
+{
+    /// <summary>True for a 4xx answer: the application refused the request itself.</summary>
+    public static bool IsRefused(HttpResponseMessage response)
+    {
+        return (int)response.StatusCode is >= 400 and < 500;
+    }
+
+    /// <summary>True for an answer that denies access to this caller.</summary>
+    public static bool IsAccessDenied(HttpResponseMessage response)
+    {
+        return response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound
+            || IsRedirect(response);
+    }
+
+    /// <summary>True for a redirect, for example the redirect to a sign-in page that cookie authentication sends.</summary>
+    public static bool IsRedirect(HttpResponseMessage response)
+    {
+        return (int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is not null;
+    }
+
+    /// <summary>
+    /// Stops the test as Inconclusive when a rate limiter answered. The attack did not reach the code under test, so
+    /// neither a pass nor a failure would mean anything.
+    /// </summary>
+    public static void RequireNotLimited(HttpResponseMessage response)
+    {
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            Assert.Inconclusive("Not run: the rate limiter answered 429. Raise its limits in AuditHost.ProductionSettings for this test.");
+    }
+
+    /// <summary>
+    /// Fails when the control request does not work. Without a working control, a refused attack proves nothing: the
+    /// route or the body could simply be wrong.
+    /// </summary>
+    public static async Task AssertControlAsync(
+        HttpResponseMessage response,
+        string description,
+        CancellationToken cancellationToken = default)
+    {
+        if (response.IsSuccessStatusCode || IsRedirect(response))
+            return;
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Fail("The control request does not work, so this test proves nothing. " + description + " -> "
+            + (int)response.StatusCode + " " + body[..Math.Min(body.Length, 300)]);
+    }
+
+    /// <summary>Fails with the complete list when there is at least one violation.</summary>
+    public static void AssertNone(IReadOnlyCollection<string> violations)
+    {
+        Assert.AreEqual(
+            0,
+            violations.Count,
+            violations.Count + " violation(s):" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", violations));
+    }
+
+    /// <summary>Removes the parts of a body that differ between two equal answers: given values, GUIDs, trace IDs and times.</summary>
+    public static string Normalise(string body, params string[] values)
+    {
+        foreach (var value in values.Where(value => value.Length > 0))
+        {
+            body = body
+                .Replace(System.Text.Json.JsonEncodedText.Encode(value).ToString(), "#", StringComparison.OrdinalIgnoreCase)
+                .Replace(WebUtility.HtmlEncode(value), "#", StringComparison.OrdinalIgnoreCase)
+                .Replace(Uri.EscapeDataString(value), "#", StringComparison.OrdinalIgnoreCase)
+                .Replace(value, "#", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return VolatileText().Replace(body, "#");
+    }
+
+    /// <summary>True when the text shows an exception type or a stack trace.</summary>
+    public static bool ShowsException(string body)
+    {
+        return ExceptionText().IsMatch(body);
+    }
+
+    [GeneratedRegex(@"00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})?", RegexOptions.IgnoreCase)]
+    private static partial Regex VolatileText();
+
+    [GeneratedRegex(@"\b[A-Za-z]+(\.[A-Za-z]+)*Exception\b|^\s+at [\w.<>]+\(", RegexOptions.Multiline)]
+    private static partial Regex ExceptionText();
+}

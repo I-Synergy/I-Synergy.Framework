@@ -28,7 +28,17 @@ Trust rules:
   - --ref pins the template to one tag, branch or commit (fetched shallow; the commit is printed).
   - Every hook, permission, VS Code task or setting the merge would add, and every pin it would
     apply, is printed and needs a yes. Dry-run and --non-interactive apply none of them.
-  - A changed file is shown as a full diff, not a truncated one.
+  - A changed file is shown as a full diff, not a truncated one. A binary file gets a one-line notice.
+  - New files that a tool or CI runs without a further question (workflows, .ai/scripts/, .ai/tests/ and the
+    pip and pytest configuration) are listed and need a yes. Dry-run writes none. --non-interactive skips them,
+    unless --allow-new-scripts is given: that flag is the approval, so give it only for a source you trust.
+  - New skills, agents, instructions and AGENTS.md steer the model, so they are listed as one group. An
+    interactive run asks once for the group. --non-interactive copies them and lists them for review.
+  - The sync scripts that run at the end come from the project: they were there before, or were approved in
+    this run.
+
+Files are compared and copied as bytes. A difference in line endings alone is not a change. An accepted text file
+keeps the line endings of the project's copy, except *.sh, which always gets LF.
 """
 
 import argparse
@@ -85,6 +95,7 @@ TEMPLATE_OWNED = [
     ".ai/tests",
     ".ai/scripts",
     "requirements-dev.txt",
+    "requirements-dev.lock",
     "pytest.ini",
     "pip.ini",
     # .vscode/settings.json and .vscode/tasks.json are not template-owned: the template's
@@ -287,10 +298,60 @@ def self_update(source: Path, target: Path, dry_run: bool, non_interactive: bool
         return "quit"
     if action == "accept":
         print(f"  {c(GREEN, '→ accepted')}")
-        tgt_file.write_text(src_text, encoding="utf-8")
+        tgt_file.write_bytes(content_to_write(rel, src_file.read_bytes(), tgt_file.read_bytes()))
         return "written"
     print(f"  {c(CYAN, '→ skipped')}")
     return "skipped"
+
+
+# New files under these paths run without a further question (hooks, tests, CI) or decide what pip installs.
+EXECUTED_PATHS = (".github", ".ai/scripts", ".ai/tests")
+EXECUTED_FILES = frozenset({"pip.ini", "pytest.ini", "requirements-dev.txt", "requirements-dev.lock"})
+# New files under these paths are instructions that the model follows.
+INSTRUCTION_PATHS = (".ai/skills", ".ai/agents", ".ai/instructions", "AGENTS.md")
+
+
+def _is_under(rel: Path, roots: tuple) -> bool:
+    text = rel.as_posix()
+    return any(text == root or text.startswith(root + "/") for root in roots)
+
+
+def new_file_kind(rel: Path) -> str:
+    """'executed', 'instructions' or 'content': what a new template file does once it is in the project."""
+    if rel.as_posix() in EXECUTED_FILES or _is_under(rel, EXECUTED_PATHS):
+        return "executed"
+    return "instructions" if _is_under(rel, INSTRUCTION_PATHS) else "content"
+
+
+def is_binary(data: bytes) -> bool:
+    if b"\0" in data:
+        return True
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return False
+
+
+def same_content(a: bytes, b: bytes) -> bool:
+    """Equal bytes, or text that differs in line endings only."""
+    if a == b:
+        return True
+    if is_binary(a) or is_binary(b):
+        return False
+    return a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
+
+
+def content_to_write(rel: Path, data: bytes, existing: Optional[bytes] = None) -> bytes:
+    """The bytes to store: the template's, with the line endings the project already uses for this file."""
+    if is_binary(data):
+        return data
+    unix = data.replace(b"\r\n", b"\n")
+    if rel.suffix == ".sh":
+        return unix  # a shell script with CRLF does not run
+    if existing is None or is_binary(existing) or b"\n" not in existing:
+        return data
+    return unix.replace(b"\n", b"\r\n") if b"\r\n" in existing else unix
 
 
 def is_project_owned(rel: Path) -> bool:
@@ -832,10 +893,12 @@ def _fetch_source(raw_source: str, ref: Optional[str], tmpdir: str) -> Path:
         result = subprocess.run(cmd, capture_output=True, text=True, errors="replace", env=env)
         if result.returncode != 0:
             _fetch_failed(tmpdir, result.stderr.strip())
-    if ref is not None:
-        head = subprocess.run(["git", "-C", tmpdir, "rev-parse", "HEAD"],
-                              capture_output=True, text=True, errors="replace", env=env)
-        print(f"  resolved to {head.stdout.strip()}")
+    # Printed with and without --ref, so an upgrade from a moving branch can be traced and repeated.
+    head = subprocess.run(["git", "-C", tmpdir, "rev-parse", "HEAD"],
+                          capture_output=True, text=True, errors="replace", env=env)
+    print(f"  resolved to {head.stdout.strip()}")
+    if ref is None:
+        print(f"  (not pinned: this is the current default branch; repeat this version with --ref {head.stdout.strip()})")
     return Path(tmpdir)
 
 
@@ -849,7 +912,9 @@ def main() -> None:
     parser.add_argument("--ref", default=None,
                         help="Pin the template to one tag, branch or commit (fetched shallow; the commit is printed)")
     parser.add_argument("--dry-run", action="store_true", help="Show what would happen without making changes")
-    parser.add_argument("--non-interactive", action="store_true", help="Never prompt — copy new, skip changed, apply no new hook, permission or setting")
+    parser.add_argument("--non-interactive", action="store_true", help="Never prompt — copy new content, skip changed files and new scripts, apply no new hook, permission or setting")
+    parser.add_argument("--allow-new-scripts", action="store_true",
+                        help="With --non-interactive: also add new workflows, scripts and tests. Use only with a source you trust")
     parser.add_argument("--skills-only", action="store_true", help="Only sync .ai/skills/")
     args = parser.parse_args()
 
@@ -895,7 +960,7 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
     if args.dry_run:
         print(f"  Mode   : {c(YELLOW, 'DRY RUN — no files will be written')}")
     elif args.non_interactive:
-        print(f"  Mode   : non-interactive (new files copied, changed files skipped)")
+        print(f"  Mode   : non-interactive (new files copied, new scripts {'allowed' if args.allow_new_scripts else 'skipped'}, changed files skipped)")
     print()
 
     # ── Self-update: apply upgrade-template.py first if changed ──────────────
@@ -919,15 +984,18 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
         files = [f for f in files if f.parts[0:2] == (".ai", "skills") or
                                       (len(f.parts) > 1 and f.parts[0] == ".ai" and f.parts[1] == "skills")]
 
-    # Remove self from remaining files since it's already been processed
+    # Remove self from the remaining files: self_update handled it. A project without the script gets it as a new file.
     self_rel = Path(".ai/scripts/upgrade-template.py")
-    if self_rel in files:
+    if self_rel in files and (target / self_rel).exists():
         files.remove(self_rel)
 
     counts = {"added": 0, "updated": 0, "skipped_unchanged": 0,
-              "skipped_project": 0, "skipped_diff": 0, "skipped_link": 0, "quit": False}
+              "skipped_project": 0, "skipped_diff": 0, "skipped_link": 0, "skipped_new": 0, "quit": False}
     if updated:
         counts["updated"] = 1  # already counted the self-update
+
+    new_files: dict = {"content": [], "instructions": [], "executed": []}
+    changed_files: list[Path] = []
 
     for rel in files:
         # Never touch project-owned paths
@@ -935,45 +1003,79 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
             counts["skipped_project"] += 1
             continue
 
-        src_file = source / rel
-        tgt_file = target / rel
         unsafe = _unsafe_target(target, rel)
         if unsafe:
             print(f"  {c(YELLOW, 'SKIPPED')} {rel} ({unsafe})")
             counts["skipped_link"] += 1
-            continue
-        src_text = read_text(src_file)
-
-        if not tgt_file.exists():
-            # New file — copy it
-            print(f"  {c(GREEN, 'ADDED')}    {rel}")
-            if not args.dry_run:
-                tgt_file.parent.mkdir(parents=True, exist_ok=True)
-                tgt_file.write_text(src_text, encoding="utf-8")
-            counts["added"] += 1
+        elif not (target / rel).exists():
+            new_files[new_file_kind(rel)].append(rel)
+        elif same_content((source / rel).read_bytes(), (target / rel).read_bytes()):
+            counts["skipped_unchanged"] += 1
         else:
-            tgt_text = read_text(tgt_file)
-            if src_text == tgt_text:
-                counts["skipped_unchanged"] += 1
-                continue
+            changed_files.append(rel)
 
-            # Changed file — show diff and prompt
-            print(f"\n  {c(YELLOW, 'CHANGED')}  {rel}")
-            show_diff(src_text, tgt_text, rel)
+    # ── New files ────────────────────────────────────────────────────────────
+    def add(rels: list) -> None:
+        for rel in rels:
+            print(f"  {c(GREEN, 'ADDED')}    {rel.as_posix()}")
+            if not args.dry_run:
+                (target / rel).parent.mkdir(parents=True, exist_ok=True)
+                (target / rel).write_bytes(content_to_write(rel, (source / rel).read_bytes()))
+            counts["added"] += 1
 
-            action = prompt_action(rel, args.non_interactive)
-            if action == "accept":
-                print(f"  {c(GREEN, '→ accepted')}")
-                if not args.dry_run:
-                    tgt_file.write_text(src_text, encoding="utf-8")
-                counts["updated"] += 1
-            elif action == "quit":
-                print(c(YELLOW, "\nAborted by user."))
-                counts["quit"] = True
-                break
-            else:
-                print(f"  {c(CYAN, '→ skipped')}")
-                counts["skipped_diff"] += 1
+    def skip(rels: list) -> None:
+        for rel in rels:
+            print(f"  {c(CYAN, 'NOT ADDED')} {rel.as_posix()}")
+        counts["skipped_new"] += len(rels)
+
+    add(new_files["content"])
+
+    instructions = new_files["instructions"]
+    if instructions:
+        listing = "\n".join(rel.as_posix() for rel in instructions)
+        if args.dry_run or args.non_interactive:
+            print(f"\n  {c(YELLOW, 'REVIEW')}   {len(instructions)} new skill, agent and instruction file(s) steer the model. Read them before use:")
+            add(instructions)
+        elif approvals.approve(f"add {len(instructions)} new skill, agent and instruction file(s); they steer the model", listing):
+            add(instructions)
+        else:
+            skip(instructions)
+
+    executed = new_files["executed"]
+    if executed:
+        kind = f"add {len(executed)} new file(s) that a tool or CI runs, or that decide what pip installs"
+        if args.non_interactive and args.allow_new_scripts and not args.dry_run:
+            print(f"\n  {c(YELLOW, 'REVIEW')}   {kind}: allowed by --allow-new-scripts")
+            add(executed)
+        elif approvals.approve(kind, "\n".join(rel.as_posix() for rel in executed)):
+            add(executed)
+        else:
+            skip(executed)
+
+    # ── Changed files ────────────────────────────────────────────────────────
+    for rel in changed_files:
+        src_data = (source / rel).read_bytes()
+        tgt_file = target / rel
+        tgt_data = tgt_file.read_bytes()
+        print(f"\n  {c(YELLOW, 'CHANGED')}  {rel}")
+        if is_binary(src_data) or is_binary(tgt_data):
+            print(f"  binary file: project {len(tgt_data)} bytes, template {len(src_data)} bytes (no diff)")
+        else:
+            show_diff(read_text(source / rel), read_text(tgt_file), rel)
+
+        action = prompt_action(rel, args.non_interactive)
+        if action == "accept":
+            print(f"  {c(GREEN, '→ accepted')}")
+            if not args.dry_run:
+                tgt_file.write_bytes(content_to_write(rel, src_data, tgt_data))
+            counts["updated"] += 1
+        elif action == "quit":
+            print(c(YELLOW, "\nAborted by user."))
+            counts["quit"] = True
+            break
+        else:
+            print(f"  {c(CYAN, '→ skipped')}")
+            counts["skipped_diff"] += 1
 
     # ─── Merge .vscode/*.json and .claude/settings.json ──────────────────────
     settings_errors = 0
@@ -987,6 +1089,7 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
         merge_declined = sum(len(o.declined) for o in outcomes)
 
     # ─── Post-sync: run sync-platforms.py in target ───────────────────────────
+    # Every script started here was in the project already, or was added or accepted above.
     if not args.dry_run and not counts["quit"]:
         sync_script = target / ".ai" / "scripts" / "sync-platforms.py"
         if not sync_script.exists():
@@ -1060,6 +1163,7 @@ def _run_upgrade(args, source: Path, target: Path, raw_source: str, tmpdir) -> N
     print(f"  {c(GREEN,  str(counts['updated'])  ):>6}  updated")
     print(f"  {c(CYAN,   str(counts['skipped_unchanged'])):>6}  unchanged (skipped)")
     print(f"  {c(YELLOW, str(counts['skipped_diff'])):>6}  changed but kept project version")
+    print(f"  {c(YELLOW, str(counts['skipped_new'])):>6}  new but not added (no approval; listed above)")
     print(f"  {c(YELLOW, str(counts['skipped_project'])):>6}  project-owned (never touched)")
     print(f"  {c(YELLOW, str(counts['skipped_link'])):>6}  skipped: a link on the path")
     if merge_declined:

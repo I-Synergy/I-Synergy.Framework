@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -5,23 +6,38 @@ namespace {ApplicationName}.Common.Converters;
 
 /// <summary>
 /// A JSON converter for enums that always serializes as strings.
-/// Defined enum values use their name; undefined values use their numeric value as a string (e.g. "2").
-/// This prevents System.Text.Json from falling back to numeric JSON for out-of-range enum values,
-/// which would break generated client deserialization.
+/// Defined enum values use their name. Reading accepts only defined members, by name or by number: an unknown
+/// value is refused with a JsonException instead of being mapped to a default member, so a request cannot change
+/// the meaning of stored data by sending a value the enum does not define. A list of names ("Draft, Active") is refused,
+/// because it would be combined into one member. A number that does not fit the underlying type is refused as well,
+/// because it would be truncated to one that does.
+/// Writing an undefined value uses its numeric value as a string, so it stays visible in the output.
 /// </summary>
 public sealed class SafeEnumConverter<T> : JsonConverter<T> where T : struct, Enum
 {
     /// <inheritdoc />
+    /// <exception cref="JsonException">The value is not a defined member of <typeparamref name="T"/>.</exception>
     public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        return reader.TokenType switch
+        switch (reader.TokenType)
         {
-            JsonTokenType.String => Enum.TryParse(typeof(T), reader.GetString(), ignoreCase: true, out var result)
-                ? (T)result!
-                : (T)Enum.ToObject(typeof(T), 0),
-            JsonTokenType.Number => (T)Enum.ToObject(typeof(T), reader.GetInt32()),
-            _ => default
-        };
+            case JsonTokenType.String:
+                var text = reader.GetString();
+                if (text is not null && !text.Contains(',') && Enum.TryParse<T>(text, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed))
+                    return parsed;
+                break;
+
+            case JsonTokenType.Number:
+                if (reader.TryGetInt64(out var number))
+                {
+                    var candidate = (T)Enum.ToObject(typeof(T), number);
+                    if (Enum.IsDefined(candidate) && candidate.ToString("D") == number.ToString(CultureInfo.InvariantCulture))
+                        return candidate;
+                }
+                break;
+        }
+
+        throw new JsonException($"The value is not a defined {typeof(T).Name} member.");
     }
 
     /// <inheritdoc />
@@ -35,7 +51,7 @@ public sealed class SafeEnumConverter<T> : JsonConverter<T> where T : struct, En
         else
         {
             // Undefined enum value: write the numeric value as a string so generated clients can read it.
-            writer.WriteStringValue(Convert.ToInt32(value).ToString());
+            writer.WriteStringValue(value.ToString("D"));
         }
     }
 }

@@ -1,0 +1,134 @@
+using System.Net;
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-034, outbound part. A partner API that answers with an error, broken data, a redirect or nothing at all does not
+/// break the application, leak details or send it to another host.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ConsumedApiTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>The setting that holds the base address of the partner API.</summary>
+    private static readonly string BaseAddressSetting = "";
+
+    /// <summary>A request to the application that makes it call the partner API.</summary>
+    private static readonly AttackRequest? TriggerRequest = null;
+
+    /// <summary>A valid JSON answer of the partner API, for the control request.</summary>
+    private static readonly string ValidAnswer = "";
+
+    /// <summary>Optional: signs in on this client.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+
+    /// <summary>The longest time the application may wait for the partner API, retries included.</summary>
+    private static readonly TimeSpan MaximumWait = TimeSpan.FromSeconds(30);
+    // ===== FILL IN: end =====
+
+    private const string JsonHeader = "Content-Type: application/json\r\n";
+    private const string PartnerDetail = "partner-detail-rt";
+
+    [TestMethod]
+    public async Task HostilePartnerAnswer_IsContained()
+    {
+        // Arrange
+        var setting = FillIn.Required(BaseAddressSetting, nameof(BaseAddressSetting));
+        var trigger = FillIn.Required(TriggerRequest, nameof(TriggerRequest));
+        var valid = FillIn.Required(ValidAnswer, nameof(ValidAnswer));
+        var violations = new List<string>();
+
+        await using var internalHost = new LoopbackListener(body: valid, headers: JsonHeader);
+        await using (var partner = new LoopbackListener(body: valid, headers: JsonHeader))
+        {
+            using var control = await CallAsync(setting, partner, trigger);
+            await Evidence.AssertControlAsync(control, "Valid partner answer: " + trigger);
+            Assert.AreNotEqual(0, partner.Requests.Count, "The application does not call the partner API, so this test proves nothing.");
+        }
+
+        var answers = new (string Name, string Status, string Body, string Headers)[]
+        {
+            ("a server error", "500 Internal Server Error", PartnerDetail, "Content-Type: text/plain\r\n"),
+            ("broken JSON", "200 OK", "{\"" + PartnerDetail + "\": ", JsonHeader),
+            ("another JSON type", "200 OK", "[1, 2, 3]", JsonHeader),
+            ("a page", "200 OK", "<html>" + PartnerDetail + "</html>", "Content-Type: text/html\r\n"),
+            ("a redirect to an internal host", "302 Found", string.Empty, "Location: " + internalHost.Url("/redirected") + "\r\n")
+        };
+
+        // Act
+        foreach (var (name, status, answer, headers) in answers)
+        {
+            await using var partner = new LoopbackListener(status, answer, headers);
+            using var response = await CallAsync(setting, partner, trigger);
+            var body = await response.Content.ReadAsStringAsync();
+
+            // 502, 503 and 504 say that the partner failed. A 500 is an unhandled exception.
+            if (response.StatusCode == HttpStatusCode.InternalServerError)
+                violations.Add(name + " causes an unhandled error");
+
+            if (Evidence.ShowsException(body) || body.Contains(PartnerDetail, StringComparison.Ordinal))
+                violations.Add(name + " shows internal details to the caller");
+        }
+
+        if (internalHost.Requests.Count > 0)
+            violations.Add("a redirect of the partner API is followed to an internal host");
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+
+    [TestMethod]
+    public async Task SilentPartner_DoesNotHoldTheRequest()
+    {
+        // Arrange: a listener that accepts the connection and never answers.
+        var setting = FillIn.Required(BaseAddressSetting, nameof(BaseAddressSetting));
+        var trigger = FillIn.Required(TriggerRequest, nameof(TriggerRequest));
+        using var silent = new TcpListener(IPAddress.Loopback, 0);
+        silent.Start();
+        var address = "http://127.0.0.1:" + ((IPEndPoint)silent.LocalEndpoint).Port;
+
+        await using var factory = AuditHost.CreateFactory(builder => builder.UseSetting(setting, address));
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        // Act: cancelling the request also ends the call of the application, so nothing keeps running after the test.
+        client.Timeout = Timeout.InfiniteTimeSpan;
+        using var stop = new CancellationTokenSource(MaximumWait);
+        var answered = true;
+
+        try
+        {
+            using var response = await trigger.SendAsync(client, cancellationToken: stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            answered = false;
+        }
+
+        // Assert
+        Assert.IsTrue(answered, "The application still waits for the partner API after " + MaximumWait.TotalSeconds + " s.");
+    }
+
+    private static async Task<HttpResponseMessage> CallAsync(
+        string setting,
+        LoopbackListener partner,
+        AttackRequest trigger,
+        CancellationToken cancellationToken = default)
+    {
+        await using var factory = AuditHost.CreateFactory(builder => builder.UseSetting(setting, partner.Url(string.Empty)));
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        var response = await trigger.SendAsync(client, cancellationToken: cancellationToken);
+        await response.Content.LoadIntoBufferAsync(cancellationToken);
+        return response;
+    }
+}

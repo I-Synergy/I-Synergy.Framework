@@ -15,11 +15,11 @@ trigger:
       - tests/*
 
 pool:
-  vmImage: 'ubuntu-latest'
+  vmImage: 'ubuntu-24.04'
 
 variables:
   buildConfiguration: 'Release'
-  dotnetVersion: '10.0.x'
+  dotnetVersion: '11.0.x'
 
 stages:
   - stage: Build
@@ -69,6 +69,13 @@ stages:
               arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory) --no-build'
               zipAfterPublish: true
 
+          - script: |
+              dotnet tool install --global dotnet-ef --version 11.0.0
+              dotnet ef migrations bundle --configuration $(buildConfiguration) --self-contained --target-runtime linux-x64 \
+                --project src/{ApplicationName}.Data.{Provider} --startup-project src/{ApplicationName}.Services.API \
+                --output $(Build.ArtifactStagingDirectory)/migrate
+            displayName: 'Build Migration Bundle'
+
           - task: PublishBuildArtifacts@1
             displayName: 'Publish Artifacts'
             inputs:
@@ -92,7 +99,7 @@ resources:
             - main
 
 pool:
-  vmImage: 'ubuntu-latest'
+  vmImage: 'ubuntu-24.04'
 
 variables:
   - group: '{ApplicationName}-Production' # Variable group in Azure DevOps
@@ -118,6 +125,15 @@ stages:
                     artifactName: 'drop'
                     downloadPath: '$(System.ArtifactsDirectory)'
 
+                # Before the new version starts. The schema-owner connection goes in the environment: a value on
+                # the command line of the pipeline is expanded into the script. The API never receives it.
+                - script: |
+                    chmod +x "$(System.ArtifactsDirectory)/drop/migrate"
+                    "$(System.ArtifactsDirectory)/drop/migrate" --connection "$MIGRATOR_CONNECTION_STRING"
+                  displayName: 'Run Database Migrations'
+                  env:
+                    MIGRATOR_CONNECTION_STRING: $(StagingMigratorConnectionString)
+
                 - task: AzureWebApp@1
                   displayName: 'Deploy to Azure Web App'
                   inputs:
@@ -125,22 +141,6 @@ stages:
                     appType: 'webAppLinux'
                     appName: '$(StagingWebAppName)'
                     package: '$(System.ArtifactsDirectory)/drop/**/*.zip'
-
-                - task: AzureCLI@2
-                  displayName: 'Run Database Migrations'
-                  inputs:
-                    azureSubscription: '$(AzureSubscription)'
-                    scriptType: 'bash'
-                    scriptLocation: 'inlineScript'
-                    inlineScript: |
-                      # Install dotnet-ef
-                      dotnet tool install --global dotnet-ef
-
-                      # Run migrations
-                      dotnet ef database update \
-                        --project src/{ApplicationName}.Data \
-                        --startup-project src/{ApplicationName}.Services.API \
-                        --connection "$(StagingDbConnectionString)"
 
   - stage: DeployToProduction
     displayName: 'Deploy to Production'

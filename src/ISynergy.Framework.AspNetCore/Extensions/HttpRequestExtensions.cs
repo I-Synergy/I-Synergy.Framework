@@ -79,7 +79,9 @@ public static class HttpRequestExtensions
     /// are not forwarded by default, so a caller's credentials never reach a target the caller does not control.
     /// They are forwarded only when <paramref name="forwardCredentials"/> is <c>true</c> and the host of
     /// <paramref name="uri"/> is listed in <paramref name="credentialAllowedHosts"/> (compared case-insensitively).
-    /// Otherwise they are dropped silently. Hop-by-hop headers are never forwarded.
+    /// The target must also use https, or be a loopback address.
+    /// Otherwise they are dropped silently. Hop-by-hop headers, including the headers that the <c>Connection</c>
+    /// header of the request names, are never forwarded.
     /// </remarks>
     /// <param name="_self">The self.</param>
     /// <param name="uri">The absolute http or https URI of the target.</param>
@@ -92,7 +94,29 @@ public static class HttpRequestExtensions
         this HttpContext _self,
         Uri uri,
         bool forwardCredentials = false,
-        IEnumerable<string>? credentialAllowedHosts = null)
+        IEnumerable<string>? credentialAllowedHosts = null) =>
+        _self.CreateProxyHttpRequest(uri, forwardCredentials, credentialAllowedHosts, allowCredentialsOverHttp: false);
+
+    /// <summary>
+    /// Creates the proxy HTTP request, optionally forwarding credential-like headers over plain http.
+    /// </summary>
+    /// <param name="_self">The self.</param>
+    /// <param name="uri">The absolute http or https URI of the target.</param>
+    /// <param name="forwardCredentials">When <c>true</c>, credential-like headers are forwarded to an allowed host.</param>
+    /// <param name="credentialAllowedHosts">The host names that may receive credential-like headers.</param>
+    /// <param name="allowCredentialsOverHttp">
+    /// <c>true</c> to also forward credential-like headers to an allowed host over plain http. Use it only when the
+    /// network between the proxy and the target is otherwise protected.
+    /// </param>
+    /// <returns>HttpRequestMessage.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="uri"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="uri"/> is not an absolute http or https URI.</exception>
+    public static HttpRequestMessage CreateProxyHttpRequest(
+        this HttpContext _self,
+        Uri uri,
+        bool forwardCredentials,
+        IEnumerable<string>? credentialAllowedHosts,
+        bool allowCredentialsOverHttp)
     {
         ArgumentNullException.ThrowIfNull(uri);
 
@@ -102,7 +126,10 @@ public static class HttpRequestExtensions
         var result = new HttpRequestMessage();
         var request = _self.Request;
         var requestMethod = _self.Request.Method;
-        var allowCredentials = forwardCredentials && IsCredentialAllowedHost(uri, credentialAllowedHosts);
+        var allowCredentials = forwardCredentials
+            && (allowCredentialsOverHttp || uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback)
+            && IsCredentialAllowedHost(uri, credentialAllowedHosts);
+        var connectionHeaders = HopByHopHeaders.NamedBy(request.Headers.Connection);
 
         if (!HttpMethods.IsGet(requestMethod) &&
             !HttpMethods.IsHead(requestMethod) &&
@@ -114,8 +141,10 @@ public static class HttpRequestExtensions
         }
 
         // Copy the request headers
-        foreach (var header in request.Headers.EnsureNotNull())
+        foreach (var header in request.Headers.EnsureNotNull().Where(header => !connectionHeaders.Contains(header.Key)))
+        {
             CopyProxyHeader(result, header, allowCredentials);
+        }
 
         result.Headers.Host = uri.Authority;
         result.RequestUri = uri;

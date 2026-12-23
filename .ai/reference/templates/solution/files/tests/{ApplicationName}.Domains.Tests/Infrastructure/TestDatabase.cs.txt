@@ -22,12 +22,14 @@ public sealed class TestDatabase : IDisposable
     /// The in-memory store to attach to, or <see langword="null"/> for a new private one. Two instances that
     /// share a name share their rows.
     /// </param>
-    public TestDatabase(string? databaseName = null)
+    /// <param name="interceptors">Interceptors for the context, for example <see cref="ConcurrentDeleteInterceptor"/>.</param>
+    public TestDatabase(string? databaseName = null, params IInterceptor[] interceptors)
     {
         DatabaseName = databaseName ?? Guid.NewGuid().ToString();
 
         var options = new DbContextOptionsBuilder<DataContext>()
             .UseInMemoryDatabase(DatabaseName)
+            .AddInterceptors(interceptors)
             // A handler that opens a transaction would otherwise fail on the in-memory provider, which
             // reports TransactionIgnoredWarning as an error by default.
             .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))

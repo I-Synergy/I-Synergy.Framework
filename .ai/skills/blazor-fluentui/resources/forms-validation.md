@@ -233,17 +233,36 @@ Accept terms of service?
 ### File Upload
 
 ```csharp
-<InputFile OnChange="@HandleFileSelect" />
+<InputFile OnChange="@HandleFileSelect" accept=".pdf" />
+<p>@uploadError</p>
 
 @code {
+    private const long MaxFileSize = 5 * 1024 * 1024;
+    private string? uploadError;
+
     private async Task HandleFileSelect(InputFileChangeEventArgs e)
     {
+        uploadError = null;
         var file = e.File;
-        
-        using var stream = file.OpenReadStream();
-        var buffer = new byte[stream.Length];
-        await stream.ReadAsync(buffer);
-        
+
+        // Size, name and content type are sent by the browser: check the size before allocating
+        if (file.Size is <= 0 or > MaxFileSize)
+        {
+            uploadError = "The file must be at most 5 MB.";
+            return;
+        }
+
+        await using var stream = file.OpenReadStream(maxAllowedSize: MaxFileSize);
+        var buffer = new byte[file.Size];
+        await stream.ReadExactlyAsync(buffer); // ReadAsync may return only part of the file
+
+        // Check the content, not the extension
+        if (!buffer.AsSpan().StartsWith("%PDF-"u8))
+        {
+            uploadError = "Only PDF files are allowed.";
+            return;
+        }
+
         // Process file
     }
 }

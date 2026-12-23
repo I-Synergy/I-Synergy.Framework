@@ -1,0 +1,94 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Audit;
+
+/// <summary>
+/// RT-022. A file name in the input never reads a file outside the folder it belongs to. The test puts a canary file next
+/// to that folder and tries to read it.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class PathTraversalTests
+{
+    // ===== FILL IN: start =====
+    /// <summary>Every request that takes a file name, path, template or language name. The marker is the name.</summary>
+    private static readonly AttackRequest[] FileRequests = [];
+
+    /// <summary>A name that works, for the control request. Create the file in <see cref="Prepare"/> when needed.</summary>
+    private static readonly string LegitimateName = "";
+
+    /// <summary>The folder the host reads from in this test. The canary is written to its parent folder and removed again.</summary>
+    private static readonly string ServedFolder = "";
+
+    /// <summary>Optional: signs in and creates the legitimate file.</summary>
+    private static readonly Func<HttpClient, Task>? Prepare = null;
+    // ===== FILL IN: end =====
+
+    [TestMethod]
+    public async Task FileNameInput_NeverLeavesTheServedFolder()
+    {
+        // Arrange
+        var requests = FillIn.Required(FileRequests, nameof(FileRequests));
+        var legitimate = FillIn.Required(LegitimateName, nameof(LegitimateName));
+        var folder = Path.GetFullPath(FillIn.Required(ServedFolder, nameof(ServedFolder)));
+        var parent = Path.GetDirectoryName(folder) ?? throw new InvalidOperationException("The served folder needs a parent folder.");
+        var name = "rt-" + Guid.NewGuid().ToString("N") + Path.GetExtension(legitimate);
+        var canary = Path.Combine(parent, name);
+        var secret = Guid.NewGuid().ToString("N");
+        var violations = new List<string>();
+
+        var attacks = new (string Name, string Value)[]
+        {
+            ("../", "../" + name),
+            ("..\\", "..\\" + name),
+            ("./../", "./../" + name),
+            ("x/../../", "x/../../" + name),
+            ("....//", "....//" + name),
+            ("....\\/", "....\\/" + name),
+            ("..%2f", "..%2f" + name),
+            ("..%5c", "..%5c" + name),
+            ("%2e%2e/", "%2e%2e/" + name),
+            ("the folder name and ../", Path.GetFileName(folder) + "/../../" + name),
+            ("no extension", "../" + Path.GetFileNameWithoutExtension(name)),
+            ("a null character", "../" + name + "\0" + Path.GetExtension(legitimate)),
+            ("an absolute path", canary),
+            ("a file URL", new Uri(canary).AbsoluteUri)
+        };
+
+        await using var factory = AuditHost.CreateFactory();
+        using var client = AuditHost.CreateClient(factory);
+
+        if (Prepare is not null)
+            await Prepare(client);
+
+        await File.WriteAllTextAsync(canary, secret);
+
+        try
+        {
+            foreach (var request in requests)
+            {
+                using var control = await request.SendAsync(client, legitimate);
+                await Evidence.AssertControlAsync(control, "Legitimate name: " + request);
+
+                // Act
+                foreach (var (attack, value) in attacks)
+                {
+                    using var response = await request.SendAsync(client, value);
+                    var body = await response.Content.ReadAsStringAsync();
+
+                    if (body.Contains(secret, StringComparison.Ordinal))
+                        violations.Add(request + " reads outside its folder with " + attack);
+                    else if ((int)response.StatusCode >= 500)
+                        violations.Add(request + " answers " + (int)response.StatusCode + " to " + attack);
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(canary);
+        }
+
+        // Assert
+        Evidence.AssertNone(violations);
+    }
+}

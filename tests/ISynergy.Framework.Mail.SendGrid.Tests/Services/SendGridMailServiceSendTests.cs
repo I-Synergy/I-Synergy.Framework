@@ -106,6 +106,23 @@ public class SendGridMailServiceSendTests
         Assert.AreEqual("text/plain", content[0].GetProperty("type").GetString());
     }
 
+    [TestMethod]
+    [DataRow("text/plain; charset=utf-8")]
+    [DataRow("TEXT/PLAIN ;charset=us-ascii")]
+    public async Task SendEmailAsync_PlainTextWithParameters_SendsPlainTextOnly(string contentType)
+    {
+        var handler = new CapturingHandler(HttpStatusCode.Accepted);
+        var service = CreateService(handler);
+        var message = CreateMessage();
+        message.ContentType = contentType;
+
+        await service.SendEmailAsync(message, TestContext.CancellationToken);
+
+        var content = Body(handler).GetProperty("content");
+        Assert.AreEqual(1, content.GetArrayLength());
+        Assert.AreEqual("text/plain", content[0].GetProperty("type").GetString());
+    }
+
     private static MailMessage CreateMessage() => new(["to@test.example"], "Subject", "<p>Body</p>", false);
 
     private static SendGridMailService CreateService(HttpMessageHandler handler) =>
