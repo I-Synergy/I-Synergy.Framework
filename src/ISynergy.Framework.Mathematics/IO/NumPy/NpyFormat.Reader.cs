@@ -475,8 +475,8 @@ public static partial class NpyFormat
         if (shape.Length > MaxRank)
             throw new InvalidDataException($"The NumPy shape has more than {MaxRank} dimensions.");
 
-        foreach (var dimension in shape.Where(dimension => dimension < 0))
-            throw new InvalidDataException($"Invalid NumPy shape dimension {dimension}: must not be negative.");
+        if (Array.Find(shape, dimension => dimension < 0) is var negative and < 0)
+            throw new InvalidDataException($"Invalid NumPy shape dimension {negative}: must not be negative.");
 
         var nonSeekableLimit = MaxNonSeekableStreamBytes;
 
