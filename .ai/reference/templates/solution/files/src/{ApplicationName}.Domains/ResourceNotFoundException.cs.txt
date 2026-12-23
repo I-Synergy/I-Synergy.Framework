@@ -5,11 +5,11 @@ namespace {ApplicationName}.Domains;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Derives from <see cref="InvalidOperationException"/> so that existing catch blocks still treat the refusal as a failed operation.
-/// Endpoints catch this type first and answer 404; any other <see cref="InvalidOperationException"/> is answered as a validation problem (400).
+/// The endpoints answer this type with 404. It is not an <see cref="InvalidOperationException"/>, so a missing target
+/// is never mistaken for an unexpected failure, and the message is never returned to the caller.
 /// </para>
 /// </remarks>
-public sealed class ResourceNotFoundException : InvalidOperationException
+public sealed class ResourceNotFoundException : Exception
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ResourceNotFoundException"/> class.

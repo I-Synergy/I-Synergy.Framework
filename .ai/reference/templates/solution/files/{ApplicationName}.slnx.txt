@@ -58,6 +58,9 @@
     <!-- {{#if tests-acceptance}} -->
     <Project Path="tests/{ApplicationName}.AcceptanceTests/{ApplicationName}.AcceptanceTests.csproj" />
     <!-- {{/if}} -->
+    <!-- {{#if web}} -->
+    <Project Path="tests/{ApplicationName}.App.Web.Tests/{ApplicationName}.App.Web.Tests.csproj" />
+    <!-- {{/if}} -->
     <Project Path="tests/{ApplicationName}.Data.{Provider}.Tests/{ApplicationName}.Data.{Provider}.Tests.csproj" />
     <Project Path="tests/{ApplicationName}.Domains.Tests/{ApplicationName}.Domains.Tests.csproj" />
     <Project Path="tests/{ApplicationName}.Service.Tests/{ApplicationName}.Service.Tests.csproj" />

@@ -25,7 +25,7 @@ internal static class PostgresServer
     /// The image to test against. Keep it equal to the image the AppHost runs: the tests exist to prove what
     /// the deployment's database will do, and a different major version is a different server.
     /// </summary>
-    private const string Image = "postgres:18";
+    private const string Image = "postgres:18.7@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579";
 
     /// <summary>The variable that forces the tests to skip, whatever runtimes are available.</summary>
     private const string SkipVariable = "POSTGRES_TESTS_SKIP";

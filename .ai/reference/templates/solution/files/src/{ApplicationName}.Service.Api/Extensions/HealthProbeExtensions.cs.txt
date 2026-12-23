@@ -1,0 +1,25 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using {ApplicationName}.Service.Api.HealthChecks;
+
+namespace {ApplicationName}.Service.Api.Extensions;
+
+/// <summary>
+/// Registers the health probe paths.
+/// </summary>
+public static class HealthProbeExtensions
+{
+    /// <summary>
+    /// Serves <c>/health</c> and <c>/health/ready</c> ahead of the rest of the pipeline.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same service collection, so calls can be chained.</returns>
+    public static IServiceCollection AddHealthProbes(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        // The first registered filter is the outermost one. The host filter of the framework is already registered.
+        services.Insert(0, ServiceDescriptor.Singleton<IStartupFilter, HealthProbeStartupFilter>());
+        return services;
+    }
+}

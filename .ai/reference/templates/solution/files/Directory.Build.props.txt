@@ -16,6 +16,11 @@
     <NoWarn>1701;1702;CS1591;CS8002;NETSDK1023;1705;CS0809;1591;2008;UXAML0002;S1135;CA2254;</NoWarn>
     <IsPackable>false</IsPackable>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <!--
+    A restore writes packages.lock.json per project: the version and content hash of every package, transitive ones
+    included. Commit these files and restore in locked mode in CI (see README.md).
+    -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
   </PropertyGroup>
 

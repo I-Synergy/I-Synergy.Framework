@@ -1,0 +1,118 @@
+using System.Net;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Takes the inventory of every mapped endpoint and verifies that each one refuses an anonymous caller when the default
+/// policy requires a signed-in user. Only the endpoints in <see cref="PublicEndpoints"/> may answer.
+/// </summary>
+/// <remarks>
+/// A new endpoint is covered as soon as it is mapped. The health probes are middleware rather than endpoints, so they
+/// are not part of the inventory; <see cref="HealthEndpointTests"/> covers them.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class AnonymousAccessTests
+{
+    /// <summary>The endpoints that are public by design. Add one only with a reason that a reviewer can check.</summary>
+    private static readonly string[] PublicEndpoints =
+    [
+        "GET /" // Root probe for hosting platforms; it returns an empty answer.
+    ];
+
+    [TestMethod]
+    public async Task EveryEndpoint_RefusesAnonymousCallers_ExceptThePublicOnes()
+    {
+        // Arrange
+        await using var factory = CreateGuardedFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var endpoints = ListEndpoints(factory);
+        var violations = new List<string>();
+
+        // Act
+        foreach (var (method, pattern, path) in endpoints)
+        {
+            var label = method + " " + pattern;
+
+            if (PublicEndpoints.Contains(label))
+                continue;
+
+            using var request = new HttpRequestMessage(new HttpMethod(method), path);
+            using var response = await client.SendAsync(request);
+
+            if (response.StatusCode != HttpStatusCode.Unauthorized)
+                violations.Add(label + " -> " + (int)response.StatusCode);
+        }
+
+        // Assert
+        Assert.IsTrue(endpoints.Count > PublicEndpoints.Length, "The inventory holds no protected endpoint.");
+        Assert.AreEqual(0, violations.Count, "Endpoints that answer an anonymous caller: " + string.Join("; ", violations));
+    }
+
+    [TestMethod]
+    public async Task PublicEndpoints_AllExist()
+    {
+        // Arrange
+        await using var factory = CreateGuardedFactory();
+
+        // Act: an entry without an endpoint would silently open a later endpoint with the same route.
+        var mapped = ListEndpoints(factory).Select(endpoint => endpoint.Method + " " + endpoint.Pattern).ToList();
+        var stale = PublicEndpoints.Except(mapped).ToList();
+
+        // Assert
+        Assert.AreEqual(0, stale.Count, "Public entries without an endpoint: " + string.Join("; ", stale));
+    }
+
+    private static WebApplicationFactory<Program> CreateGuardedFactory()
+    {
+        return SecurityTestHost.CreateFactory("Production", builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                // The scaffold registers no scheme. This one answers 401 to a request without a token.
+                services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+                services.AddAuthorization(options =>
+                    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+            }));
+    }
+
+    private static List<(string Method, string Pattern, string Path)> ListEndpoints(WebApplicationFactory<Program> factory)
+    {
+        return factory.Services.GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .SelectMany(endpoint =>
+            {
+                var pattern = "/" + (endpoint.RoutePattern.RawText ?? string.Empty).Trim('/');
+                var path = "/" + string.Join('/', endpoint.RoutePattern.PathSegments
+                    .Select(segment => string.Concat(segment.Parts.Select(SampleValue))));
+                IReadOnlyList<string> methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods is { Count: > 0 } declared
+                    ? declared
+                    : ["GET"];
+
+                return methods.Select(method => (method, pattern, path));
+            })
+            .Distinct()
+            .ToList();
+    }
+
+    /// <summary>Fills one part of a route with a value that satisfies its constraint.</summary>
+    private static string SampleValue(RoutePatternPart part)
+    {
+        return part switch
+        {
+            RoutePatternLiteralPart literal => literal.Content,
+            RoutePatternSeparatorPart separator => separator.Content,
+            RoutePatternParameterPart parameter when parameter.ParameterPolicies.Any(policy => policy.Content == "guid") =>
+                Guid.Empty.ToString(),
+            _ => "1"
+        };
+    }
+}

@@ -3,6 +3,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using {ApplicationName}.Common.Constants;
 using {ApplicationName}.Data;
+{{#if postgres}}
+using {ApplicationName}.Data.Extensions;
+{{/if}}
 
 namespace {ApplicationName}.Service.Api.Extensions;
 
@@ -46,13 +49,15 @@ public static class DataContextExtensions
             }
 
 {{#if sqlserver}}
+            // SqlClient encrypts and verifies the certificate by default (Encrypt=True, TrustServerCertificate=False).
             options.UseSqlServer(
                 connectionString,
                 sqlServer => sqlServer.MigrationsHistoryTable("__EFMigrationsHistory", "system"));
 {{/if}}
 {{#if postgres}}
+            // Without this, Npgsql sends the password unencrypted to a server that offers no TLS.
             options.UseNpgsql(
-                connectionString,
+                connectionString.WithVerifiedTls(),
                 npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "system"));
 {{/if}}
         });

@@ -14,28 +14,8 @@ namespace {ApplicationName}.Clients.Api.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>The changedBy property</summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-        public string? ChangedBy { get; set; }
-#nullable restore
-#else
-        public string ChangedBy { get; set; }
-#endif
-        /// <summary>The changedDate property</summary>
-        public DateTimeOffset? ChangedDate { get; set; }
         /// <summary>The createdAt property</summary>
         public DateTimeOffset? CreatedAt { get; set; }
-        /// <summary>The createdBy property</summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-        public string? CreatedBy { get; set; }
-#nullable restore
-#else
-        public string CreatedBy { get; set; }
-#endif
-        /// <summary>The createdDate property</summary>
-        public DateTimeOffset? CreatedDate { get; set; }
         /// <summary>The description property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -46,14 +26,6 @@ namespace {ApplicationName}.Clients.Api.Models
 #endif
         /// <summary>The {entity}Id property</summary>
         public Guid? {Entity}Id { get; set; }
-        /// <summary>The memo property</summary>
-#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
-#nullable enable
-        public string? Memo { get; set; }
-#nullable restore
-#else
-        public string Memo { get; set; }
-#endif
         /// <summary>The name property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -64,8 +36,6 @@ namespace {ApplicationName}.Clients.Api.Models
 #endif
         /// <summary>The status property</summary>
         public global::{ApplicationName}.Clients.Api.Models.{Entity}Status? Status { get; set; }
-        /// <summary>The version property</summary>
-        public int? Version { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::{ApplicationName}.Clients.Api.Models.{Entity}"/> and sets the default values.
         /// </summary>
@@ -91,17 +61,11 @@ namespace {ApplicationName}.Clients.Api.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
-                { "changedBy", n => { ChangedBy = n.GetStringValue(); } },
-                { "changedDate", n => { ChangedDate = n.GetDateTimeOffsetValue(); } },
                 { "createdAt", n => { CreatedAt = n.GetDateTimeOffsetValue(); } },
-                { "createdBy", n => { CreatedBy = n.GetStringValue(); } },
-                { "createdDate", n => { CreatedDate = n.GetDateTimeOffsetValue(); } },
                 { "description", n => { Description = n.GetStringValue(); } },
                 { "{entity}Id", n => { {Entity}Id = n.GetGuidValue(); } },
-                { "memo", n => { Memo = n.GetStringValue(); } },
                 { "name", n => { Name = n.GetStringValue(); } },
                 { "status", n => { Status = n.GetEnumValue<global::{ApplicationName}.Clients.Api.Models.{Entity}Status>(); } },
-                { "version", n => { Version = n.GetIntValue(); } },
             };
         }
         /// <summary>
@@ -111,17 +75,11 @@ namespace {ApplicationName}.Clients.Api.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
-            writer.WriteStringValue("changedBy", ChangedBy);
-            writer.WriteDateTimeOffsetValue("changedDate", ChangedDate);
             writer.WriteDateTimeOffsetValue("createdAt", CreatedAt);
-            writer.WriteStringValue("createdBy", CreatedBy);
-            writer.WriteDateTimeOffsetValue("createdDate", CreatedDate);
             writer.WriteStringValue("description", Description);
             writer.WriteGuidValue("{entity}Id", {Entity}Id);
-            writer.WriteStringValue("memo", Memo);
             writer.WriteStringValue("name", Name);
             writer.WriteEnumValue<global::{ApplicationName}.Clients.Api.Models.{Entity}Status>("status", Status);
-            writer.WriteIntValue("version", Version);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

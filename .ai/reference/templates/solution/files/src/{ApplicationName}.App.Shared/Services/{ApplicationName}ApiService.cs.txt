@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.Kiota.Abstractions;
 using {ApplicationName}.Abstractions.Services;
 using {ApplicationName}.Clients.Api;
+using {ApplicationName}.Common.Constants;
 using {ApplicationName}.Common.Enumerations;
 using {ApplicationName}.Models;
 using ClientModels = {ApplicationName}.Clients.Api.Models;
@@ -15,10 +16,19 @@ namespace {ApplicationName}.Services;
 public sealed class {ApplicationName}ApiService(ApiClient client) : I{ApplicationName}ApiService
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<{Entity}>> Get{Entities}Async(CancellationToken cancellationToken = default)
+    public async Task<{Entity}Page> Get{Entities}Async(int page = 1, int pageSize = PagingLimits.DefaultPageSize, CancellationToken cancellationToken = default)
     {
-        var items = await client.{Entities}.GetAsync(cancellationToken: cancellationToken);
-        return items?.Select(Map).ToList() ?? [];
+        var result = await client.{Entities}.GetAsync(configuration =>
+        {
+            configuration.QueryParameters.Page = page;
+            configuration.QueryParameters.PageSize = pageSize;
+        }, cancellationToken);
+
+        if (result is null)
+            return new {Entity}Page([], page, pageSize, 0);
+
+        var items = result.Items?.Select(Map).ToList() ?? [];
+        return new {Entity}Page(items, result.Page ?? page, result.PageSize ?? pageSize, result.TotalCount ?? 0);
     }
 
     /// <inheritdoc />

@@ -15,6 +15,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- The scanner-probe test reads this list from the output folder. -->
+		<None Update="Security/ScannerPaths.txt" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<FrameworkReference Include="Microsoft.AspNetCore.App" />
 	</ItemGroup>
 

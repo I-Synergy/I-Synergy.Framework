@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using {ApplicationName}.Common.Constants;
+using {ApplicationName}.Data.Extensions;
 
 namespace {ApplicationName}.Data;
 
@@ -23,7 +24,7 @@ public class DataContextFactory : IDesignTimeDbContextFactory<DataContext>
         var connectionString = Environment.GetEnvironmentVariable(ConnectionStringVariable) ?? DefaultConnectionString;
 
         var options = new DbContextOptionsBuilder<DataContext>()
-            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", DatabaseConstants.SystemSchema))
+            .UseNpgsql(connectionString.WithVerifiedTls(), npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", DatabaseConstants.SystemSchema))
             .Options;
 
         return new DataContext(options);

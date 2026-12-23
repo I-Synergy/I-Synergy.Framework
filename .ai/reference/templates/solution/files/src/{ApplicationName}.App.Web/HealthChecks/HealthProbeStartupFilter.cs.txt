@@ -1,0 +1,40 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Hosting;
+
+namespace {ApplicationName}.HealthChecks;
+
+/// <summary>
+/// Answers the health probes before any other middleware, the host filter included.
+/// </summary>
+/// <remarks>
+/// <para>
+/// An orchestrator probes the address of the instance, so the Host header of a probe is an IP address that
+/// <c>AllowedHosts</c> does not list. The answer is one status word that does not depend on the host name, so the probe
+/// paths need no host filter. They also need no identity, no rate limit and no HTTPS redirect.
+/// </para>
+/// <para>
+/// <c>/health/live</c> is liveness and does no I/O. <c>/health/ready</c> is readiness and also probes the API.
+/// </para>
+/// </remarks>
+internal sealed class HealthProbeStartupFilter : IStartupFilter
+{
+    /// <inheritdoc />
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+    {
+        return app =>
+        {
+            app.UseHealthChecks("/health/live", new HealthCheckOptions
+            {
+                Predicate = static registration => registration.Tags.Contains("live")
+            });
+
+            app.UseHealthChecks("/health/ready", new HealthCheckOptions
+            {
+                Predicate = static registration => registration.Tags.Contains("ready")
+            });
+
+            next(app);
+        };
+    }
+}

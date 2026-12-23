@@ -1,3 +1,9 @@
+{{#if postgres}}
+using Azure.Provisioning.PostgreSql;
+{{/if}}
+{{#if sqlserver}}
+using Azure.Provisioning.Sql;
+{{/if}}
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using {ApplicationName}.Common.Constants;
@@ -20,16 +26,24 @@ builder.Services.AddLogging(logging => logging
 var databasePassword = builder.AddParameter(AspireNames.{applicationname}_database_password, secret: true);
 
 {{#if sqlserver}}
-// Local SQL Server engine. The image name and tag are set here; the registry is the container runtime default.
+// Local SQL Server engine, pinned by content: a digest cannot be moved to another image, a tag can.
+// Tag 2022-CU27-ubuntu-22.04. To update, look up the digest of the new tag in the registry and change both.
 const string DatabaseImage = "mssql/server";
-const string DatabaseImageTag = "2022-latest";
+const string DatabaseImageDigest = "4402d880dd4c34bfa7d8705e56a86cd6c88da80a1f6bbbe741f999e76264a090";
 
 var databaseServer = builder.AddAzureSqlServer(AspireNames.{applicationname}_database_server)
+    // By default a published server accepts connections from every Azure subscription. Without that rule nothing can
+    // connect until the deployment adds a private endpoint or its own addresses (see readme.md).
+    .ConfigureInfrastructure(infrastructure =>
+    {
+        foreach (var rule in infrastructure.GetProvisionableResources().OfType<SqlFirewallRule>().ToList())
+            infrastructure.Remove(rule);
+    })
     .RunAsContainer(container =>
     {
         container
             .WithImage(DatabaseImage)
-            .WithImageTag(DatabaseImageTag)
+            .WithImageSHA256(DatabaseImageDigest)
             .WithPassword(databasePassword)
             .WithEnvironment("ACCEPT_EULA", "Y")
             .WithDataVolume(AspireNames.{applicationname}_data);
@@ -44,30 +58,38 @@ var databaseUser = builder.AddParameter("database-user", DatabaseUser);
 
 var databaseServer = builder.AddAzurePostgresFlexibleServer(AspireNames.{applicationname}_database_server)
     .WithPasswordAuthentication(databaseUser, databasePassword)
+    // By default a published server accepts connections from every Azure subscription. Without that rule nothing can
+    // connect until the deployment adds a private endpoint or its own addresses (see readme.md).
+    .ConfigureInfrastructure(infrastructure =>
+    {
+        foreach (var rule in infrastructure.GetProvisionableResources().OfType<PostgreSqlFlexibleServerFirewallRule>().ToList())
+            infrastructure.Remove(rule);
+    })
     .RunAsContainer(container =>
     {
         container
             .WithImage("postgres")
-            // Pinned to a major version: a moving tag can change the engine under an existing data volume.
-            .WithImageTag("18")
+            // Pinned by content: a digest cannot be moved to another image, a tag can. Tag 18.7. To update, look up the
+            // digest of the new tag in the registry, and change it here and in the PostgreSQL test fixture.
+            .WithImageSHA256("5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579")
             .WithDataVolume(AspireNames.{applicationname}_data);
     });
 
 var database = databaseServer.AddDatabase(AspireNames.{applicationname}_database);
 {{/if}}
 
+// The API and the web head are internal: no external endpoints are declared, so they bind to localhost only.
+// A deployment publishes them through its own ingress, behind the authorization that rule 23 requires.
 var api = builder.AddDotnetProject(AspireNames.{applicationname}_api, @"../{ApplicationName}.Service.Api/{ApplicationName}.Service.Api.csproj")
     .WithReference(database)
     .WaitFor(database)
-    .WithHttpHealthCheck("/health/ready")
-    .WithExternalHttpEndpoints();
+    .WithHttpHealthCheck("/health/ready");
 
 {{#if web}}
 var web = builder.AddDotnetProject(AspireNames.{applicationname}_app_web, @"../{ApplicationName}.App.Web/{ApplicationName}.App.Web.csproj")
     .WithReference(api)
     .WaitFor(api)
-    .WithHttpHealthCheck("/health/ready")
-    .WithExternalHttpEndpoints();
+    .WithHttpHealthCheck("/health/ready");
 {{/if}}
 {{#if maui}}
 var mauiApp = builder.AddMauiProject(AspireNames.{applicationname}_app, @"../{ApplicationName}.App/{ApplicationName}.App.csproj");

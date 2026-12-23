@@ -88,7 +88,13 @@
       "Read(*.pem)",
       "Read(*.key)",
       "Read(*.jks)",
-      "Read(*.keystore)"
+      "Read(*.keystore)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(gh api -X DELETE *)",
+      "PowerShell(gh api --method DELETE *)",
+      "PowerShell(python -c *)",
+      "PowerShell(python3 -c *)",
+      "PowerShell(node -e *)"
     ],
     "additionalDirectories": [
       "./.claude",
@@ -141,7 +147,21 @@
       "Bash(curl:*)",
       "Bash(wget:*)",
       "Bash(Invoke-WebRequest:*)",
-      "Bash(iwr:*)"
+      "Bash(iwr:*)",
+      "PowerShell(git push *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
+      "PowerShell(gh release *)",
+      "PowerShell(gh workflow run *)",
+      "PowerShell(dotnet ef database update *)",
+      "PowerShell(dotnet ef database drop *)",
+      "PowerShell(dotnet nuget push *)",
+      "PowerShell(npm publish *)",
+      "PowerShell(curl *)",
+      "PowerShell(wget *)",
+      "PowerShell(Invoke-WebRequest *)",
+      "PowerShell(iwr *)",
+      "PowerShell(Invoke-RestMethod *)"
     ]
   },
   "hooks": {

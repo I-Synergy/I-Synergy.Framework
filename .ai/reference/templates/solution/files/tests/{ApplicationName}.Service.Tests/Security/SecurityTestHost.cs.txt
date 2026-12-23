@@ -1,0 +1,122 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using {ApplicationName}.Service.Api.Extensions;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Starts the API for the Security tests, in process or on a real Kestrel listener on the loopback address.
+/// </summary>
+/// <remarks>
+/// The in-process server is enough for request bodies. It is not enough for path attacks and response headers: it
+/// writes no Server header, and the client normalises a path before the in-process server sees it. Those tests use
+/// <see cref="StartListener"/>, which sends every path exactly as it is written.
+/// </remarks>
+internal static class SecurityTestHost
+{
+    /// <summary>The response header in which the listener returns the request target it received.</summary>
+    private const string RawTargetHeader = "X-Test-Raw-Target";
+
+    /// <summary>
+    /// Creates a factory for the given environment. Outside Development the local host names are accepted and anonymous
+    /// access is allowed, so that the startup guard lets the host start without an authorization policy.
+    /// </summary>
+    public static WebApplicationFactory<Program> CreateFactory(string environment, Action<IWebHostBuilder>? configure = null)
+    {
+        return new CustomWebApplicationFactory().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment(environment);
+
+            if (environment != "Development")
+            {
+                builder.UseSetting(StartupGuardExtensions.AllowedHostsKey, "localhost;127.0.0.1");
+                builder.UseSetting(StartupGuardExtensions.AllowAnonymousKey, "true");
+            }
+
+            configure?.Invoke(builder);
+        });
+    }
+
+    /// <summary>
+    /// Starts the API on a free loopback port and returns a client for it. The client follows no redirects, keeps no
+    /// cookies and uses no proxy, so a test sees the first answer of the API itself.
+    /// </summary>
+    public static HttpClient StartListener(
+        string environment,
+        out WebApplicationFactory<Program> factory,
+        Action<IWebHostBuilder>? configure = null)
+    {
+        factory = CreateFactory(environment, builder =>
+        {
+            builder.ConfigureTestServices(services =>
+                services.AddTransient<IStartupFilter, RawTargetStartupFilter>());
+            configure?.Invoke(builder);
+        });
+
+        factory.UseKestrel(0);
+        factory.StartServer();
+
+        var handler = new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false };
+        return new HttpClient(handler) { BaseAddress = factory.ClientOptions.BaseAddress };
+    }
+
+    /// <summary>
+    /// Sends a GET request whose path reaches the listener byte for byte as written, without the dot-segment removal
+    /// and unescaping that <see cref="Uri"/> applies by default.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The listener received a different request target.</exception>
+    public static async Task<HttpResponseMessage> GetRawAsync(
+        HttpClient client,
+        string path,
+        Action<HttpRequestMessage>? configure = null,
+        CancellationToken cancellationToken = default)
+    {
+        var options = new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true };
+        var authority = client.BaseAddress!.GetLeftPart(UriPartial.Authority);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(authority + path, options));
+        configure?.Invoke(request);
+
+        var response = await client.SendAsync(request, cancellationToken);
+
+        // Every answer must carry the echo. Without it the path never reached the pipeline and nothing was tested.
+        var received = response.Headers.TryGetValues(RawTargetHeader, out var values) ? values.Single() : "(no echo)";
+
+        if (received != path)
+        {
+            response.Dispose();
+            throw new InvalidOperationException("The listener received '" + received + "' instead of '" + path + "'.");
+        }
+
+        return response;
+    }
+
+    /// <summary>Echoes the raw request target before any other middleware runs.</summary>
+    private sealed class RawTargetStartupFilter : IStartupFilter
+    {
+        /// <inheritdoc />
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+        {
+            return app =>
+            {
+                app.Use(async (context, following) =>
+                {
+                    var target = context.Features.GetRequiredFeature<IHttpRequestFeature>().RawTarget;
+                    context.Response.OnStarting(() =>
+                    {
+                        context.Response.Headers[RawTargetHeader] = target;
+                        return Task.CompletedTask;
+                    });
+
+                    await following(context);
+                });
+
+                next(app);
+            };
+        }
+    }
+}

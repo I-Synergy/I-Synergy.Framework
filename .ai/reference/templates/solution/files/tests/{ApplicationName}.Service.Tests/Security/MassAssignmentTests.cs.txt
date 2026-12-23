@@ -1,0 +1,106 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies that fields the server owns cannot be set by adding them to a request body, and that a response carries no
+/// field that is not listed here.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class MassAssignmentTests
+{
+    private const string PlantedDate = "2001-01-01T00:00:00+00:00";
+    private static readonly Guid PlantedId = new("11111111-1111-1111-1111-111111111111");
+
+    private static readonly string[] DocumentedFields = ["createdAt", "description", "name", "status", "{entity}Id"];
+
+    [TestMethod]
+    public async Task Create_ServerOwnedFieldsInTheBody_AreNotStored()
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.PostAsJsonAsync("/{entities}", new
+        {
+            name = "Extra",
+            {entity}Id = PlantedId,
+            id = PlantedId,
+            status = "Archived",
+            createdAt = PlantedDate
+        });
+
+        // Refusing the body is also a correct answer.
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+            return;
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+        var id = await response.Content.ReadFromJsonAsync<Guid>();
+        var stored = await client.GetFromJsonAsync<JsonElement>("/{entities}/" + id);
+
+        // Assert
+        Assert.AreNotEqual(PlantedId, id, "The caller chose the identifier.");
+        Assert.AreEqual("Draft", stored.GetProperty("status").GetString(), "The caller chose the initial status.");
+        Assert.AreNotEqual(2001, stored.GetProperty("createdAt").GetDateTimeOffset().Year, "The caller chose the creation date.");
+    }
+
+    [TestMethod]
+    public async Task Update_ServerOwnedFieldsInTheBody_AreNotStored()
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+        using var created = await client.PostAsJsonAsync("/{entities}", new { name = "Original" });
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+        var before = await client.GetFromJsonAsync<JsonElement>("/{entities}/" + id);
+
+        // Act
+        using var response = await client.PutAsJsonAsync("/{entities}", new
+        {
+            {entity}Id = id,
+            id = PlantedId,
+            name = "Changed",
+            status = "Active",
+            createdAt = PlantedDate
+        });
+        var after = await client.GetFromJsonAsync<JsonElement>("/{entities}/" + id);
+
+        // Assert
+        Assert.IsTrue(
+            response.StatusCode is HttpStatusCode.OK or HttpStatusCode.BadRequest,
+            "Unexpected update status: " + (int)response.StatusCode);
+        Assert.AreEqual(
+            before.GetProperty("createdAt").GetDateTimeOffset(),
+            after.GetProperty("createdAt").GetDateTimeOffset(),
+            "The caller changed the creation date.");
+    }
+
+    [TestMethod]
+    public async Task Get_ReturnsNoUnknownFields()
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+        using var created = await client.PostAsJsonAsync("/{entities}", new { name = "Fields" });
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+
+        // Act
+        var single = await client.GetFromJsonAsync<JsonElement>("/{entities}/" + id);
+        var page = await client.GetFromJsonAsync<JsonElement>("/{entities}");
+        var undocumented = FieldNames(single)
+            .Concat(page.GetProperty("items").EnumerateArray().SelectMany(FieldNames))
+            .Except(DocumentedFields)
+            .ToList();
+
+        // Assert
+        Assert.AreEqual(0, undocumented.Count, "Undocumented response fields: " + string.Join(", ", undocumented));
+    }
+
+    private static IEnumerable<string> FieldNames(JsonElement element) =>
+        element.EnumerateObject().Select(property => property.Name);
+}

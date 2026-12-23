@@ -27,12 +27,22 @@ public sealed class Delete{Entity}CommandHandler(
         }
 
         dataContext.{Entities}.Remove(entity);
-        var rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
+        int rowsAffected;
+
+        try
+        {
+            rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            // Another request deleted the row after it was read.
+            throw new ResourceNotFoundException("The {entity} was not found.", exception);
+        }
 
         if (rowsAffected == 0)
         {
             logger.LogWarning("Deleting {Entity} {EntityId} wrote no rows", command.{Entity}Id);
-            throw new InvalidOperationException("The {entity} could not be deleted.");
+            throw new DomainRefusalException("The {entity} could not be deleted.");
         }
 
         logger.LogInformation("Deleted {Entity} {EntityId}", command.{Entity}Id);

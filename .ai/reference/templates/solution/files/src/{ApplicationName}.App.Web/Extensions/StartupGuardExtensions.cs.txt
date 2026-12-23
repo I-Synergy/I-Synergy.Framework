@@ -1,0 +1,98 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace {ApplicationName}.Extensions;
+
+/// <summary>
+/// Refuses to start outside Development unless the accepted host names are listed, and callers are authorized by default or
+/// anonymous access is set on purpose.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The same rule as the API host (<c>{ApplicationName}.Service.Api</c>, <c>StartupGuardExtensions</c>). The web head
+/// serves the UI, and its form posts reach the API through the Blazor circuit, so it follows the same default.
+/// </para>
+/// <para>
+/// In Development the guard does nothing. Elsewhere the host stops unless <c>AllowedHosts</c> names the hosts it answers,
+/// and either <c>AuthorizationOptions.FallbackPolicy</c> is set with a registered scheme that can serve it or
+/// <c>Security:AllowAnonymous</c> is true. The scaffold configures none of them.
+/// </para>
+/// </remarks>
+public static class StartupGuardExtensions
+{
+    /// <summary>The configuration key that states anonymous access is intended outside Development.</summary>
+    public const string AllowAnonymousKey = "Security:AllowAnonymous";
+
+    /// <summary>The configuration key with the host names this host answers, separated by semicolons.</summary>
+    public const string AllowedHostsKey = "AllowedHosts";
+
+    /// <summary>The entries that switch the host filter off.</summary>
+    private static readonly string[] AnyHost = ["*", "[::]", "0.0.0.0"];
+
+    /// <summary>
+    /// Stops the start-up outside Development when the host names are not listed, or when callers are neither authorized by
+    /// default nor allowed to be anonymous.
+    /// </summary>
+    /// <param name="app">The built application.</param>
+    /// <returns>The same application, so calls can be chained.</returns>
+    /// <exception cref="InvalidOperationException">Outside Development, with an unsafe configuration. The message names the setting.</exception>
+    public static WebApplication EnsureSecureStartup(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        if (app.Environment.IsDevelopment())
+            return app;
+
+        var hosts = (app.Configuration[AllowedHostsKey] ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (hosts.Length == 0 || hosts.Intersect(AnyHost).Any())
+        {
+            throw new InvalidOperationException(
+                "Refusing to start outside Development: " + AllowedHostsKey + " is empty or accepts every host name. " +
+                "Set it to the host names clients use, separated by semicolons (for example app.example.com).");
+        }
+
+        if (app.Configuration.GetValue<bool>(AllowAnonymousKey))
+            return app;
+
+        var fallbackPolicy = app.Services.GetService<IOptions<AuthorizationOptions>>()?.Value.FallbackPolicy;
+        if (fallbackPolicy is null)
+        {
+            throw new InvalidOperationException(
+                "Refusing to start outside Development: no default authorization policy is configured. " +
+                "Set AuthorizationOptions.FallbackPolicy, or set " + AllowAnonymousKey +
+                " to true to allow anonymous callers on purpose.");
+        }
+
+        if (!CanAuthenticate(app.Services, fallbackPolicy))
+        {
+            throw new InvalidOperationException(
+                "Refusing to start outside Development: the default authorization policy has no registered authentication " +
+                "scheme to use, so every request would fail with a server error. Register a scheme with AddAuthentication, " +
+                "and set a default scheme when there is more than one.");
+        }
+
+        return app;
+    }
+
+    /// <summary>
+    /// Returns whether the policy can identify and challenge a caller: every scheme it names is registered, or it names none
+    /// and a default scheme exists.
+    /// </summary>
+    private static bool CanAuthenticate(IServiceProvider services, AuthorizationPolicy policy)
+    {
+        var options = services.GetRequiredService<IOptions<AuthenticationOptions>>().Value;
+
+        if (policy.AuthenticationSchemes.Count > 0)
+            return policy.AuthenticationSchemes.All(options.SchemeMap.ContainsKey);
+
+        // A single registered scheme is the default without being named.
+        var defaultScheme = options.DefaultChallengeScheme ?? options.DefaultScheme;
+        return defaultScheme is null ? options.SchemeMap.Count == 1 : options.SchemeMap.ContainsKey(defaultScheme);
+    }
+}

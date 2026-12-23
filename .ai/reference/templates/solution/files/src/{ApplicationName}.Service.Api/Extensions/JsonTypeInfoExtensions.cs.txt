@@ -1,0 +1,31 @@
+using System.Reflection;
+using System.Text.Json.Serialization.Metadata;
+using ISynergy.Framework.Core.Base;
+
+namespace {ApplicationName}.Service.Api.Extensions;
+
+/// <summary>
+/// Contract changes for the JSON the API reads, writes and documents.
+/// </summary>
+public static class JsonTypeInfoExtensions
+{
+    /// <summary>
+    /// Removes the members that a read model inherits from the UI base model (audit names and dates, memo, version). The
+    /// API never fills them, and publishing them would expose audit data as soon as a handler does. The OpenAPI document
+    /// and the generated client follow the same contract.
+    /// </summary>
+    /// <param name="typeInfo">The contract of the type being serialized.</param>
+    public static void RemoveBaseModelMembers(this JsonTypeInfo typeInfo)
+    {
+        ArgumentNullException.ThrowIfNull(typeInfo);
+
+        for (var index = typeInfo.Properties.Count - 1; index >= 0; index--)
+        {
+            if (typeInfo.Properties[index].AttributeProvider is MemberInfo { DeclaringType: { } declaringType }
+                && declaringType.Assembly == typeof(BaseModel).Assembly)
+            {
+                typeInfo.Properties.RemoveAt(index);
+            }
+        }
+    }
+}

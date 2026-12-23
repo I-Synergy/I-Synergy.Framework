@@ -1,0 +1,40 @@
+namespace {ApplicationName}.Domains;
+
+/// <summary>
+/// Signals that the domain refused an operation for a reason the caller may read.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The message is caller-facing text, written for the API response. The endpoints answer this type as a validation
+/// problem (400) and return only this message. Every other exception, including <see cref="InvalidOperationException"/>,
+/// is an unexpected failure: it is logged by the host and answered as a generic 500 without its text.
+/// </para>
+/// </remarks>
+public sealed class DomainRefusalException : Exception
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DomainRefusalException"/> class.
+    /// </summary>
+    public DomainRefusalException()
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DomainRefusalException"/> class.
+    /// </summary>
+    /// <param name="message">The caller-facing text of the refusal.</param>
+    public DomainRefusalException(string message)
+        : base(message)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DomainRefusalException"/> class.
+    /// </summary>
+    /// <param name="message">The caller-facing text of the refusal.</param>
+    /// <param name="innerException">The exception that caused this one.</param>
+    public DomainRefusalException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

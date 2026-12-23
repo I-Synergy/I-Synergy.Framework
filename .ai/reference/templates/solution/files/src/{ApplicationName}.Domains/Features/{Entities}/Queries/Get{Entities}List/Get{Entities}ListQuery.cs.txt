@@ -3,6 +3,8 @@ using ISynergy.Framework.CQRS.Queries;
 namespace {ApplicationName}.Domains.Features.{Entities}.Queries.Get{Entities}List;
 
 /// <summary>
-/// Query to retrieve all {entities}.
+/// Query to retrieve one page of {entities}, ordered by name.
 /// </summary>
-public sealed record Get{Entities}ListQuery() : IQuery<Get{Entities}ListResponse>;
+/// <param name="Page">The one-based page number. A value below 1 is read as 1.</param>
+/// <param name="PageSize">The number of rows requested. A value above the server maximum is reduced to it.</param>
+public sealed record Get{Entities}ListQuery(int Page, int PageSize) : IQuery<Get{Entities}ListResponse>;

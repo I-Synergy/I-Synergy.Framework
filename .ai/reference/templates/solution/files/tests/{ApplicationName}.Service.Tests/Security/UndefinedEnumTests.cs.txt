@@ -1,0 +1,90 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies that a status outside the defined members is refused with 400 and leaves the stored {entity} unchanged. The
+/// create request has no status; <see cref="MassAssignmentTests"/> covers a status sent to it.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class UndefinedEnumTests
+{
+    [TestMethod]
+    [DataRow("99")]
+    [DataRow("-1")]
+    [DataRow("1.5")]
+    [DataRow("4294967297")]
+    [DataRow("\"99\"")]
+    [DataRow("\"-1\"")]
+    [DataRow("\"NotAStatus\"")]
+    [DataRow("\"Active, Archived\"")]
+    [DataRow("\"Draft,Active\"")]
+    [DataRow("\"\"")]
+    [DataRow("null")]
+    [DataRow("true")]
+    [DataRow("{}")]
+    public async Task Update_UndefinedStatus_IsRefusedAndNotStored(string status)
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+        using var created = await client.PostAsJsonAsync("/{entities}", new { name = "Original" });
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+        var before = await client.GetStringAsync("/{entities}/" + id);
+
+        var body = "{\"{entity}Id\":\"" + id + "\",\"name\":\"Changed\",\"status\":" + status + "}";
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        // Act
+        using var response = await client.PutAsync("/{entities}", content);
+        var after = await client.GetStringAsync("/{entities}/" + id);
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode, "Status " + status + " was not refused.");
+        Assert.AreEqual(before, after, "Status " + status + " changed the stored row.");
+    }
+
+    [TestMethod]
+    public async Task Update_WithoutAStatus_IsRefusedAndNotStored()
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+        using var created = await client.PostAsJsonAsync("/{entities}", new { name = "Original" });
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+        using var activated = await client.PutAsJsonAsync("/{entities}", new { {entity}Id = id, name = "Original", status = "Active" });
+        Assert.AreEqual(HttpStatusCode.OK, activated.StatusCode);
+
+        // Act: a client that forgets the field must not reset the {entity} to its first state.
+        using var response = await client.PutAsJsonAsync("/{entities}", new { {entity}Id = id, name = "Changed" });
+        var stored = await client.GetFromJsonAsync<JsonElement>("/{entities}/" + id);
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.AreEqual("Active", stored.GetProperty("status").GetString());
+        Assert.AreEqual("Original", stored.GetProperty("name").GetString());
+    }
+
+    [TestMethod]
+    public async Task Update_DefinedStatus_IsStored()
+    {
+        // Arrange: proves that the refusals above are caused by the value and not by the shape of the request.
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+        using var created = await client.PostAsJsonAsync("/{entities}", new { name = "Original" });
+        var id = await created.Content.ReadFromJsonAsync<Guid>();
+
+        // Act
+        using var response = await client.PutAsJsonAsync("/{entities}", new { {entity}Id = id, name = "Changed", status = "Active" });
+        var stored = await client.GetFromJsonAsync<JsonElement>("/{entities}/" + id);
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual("Active", stored.GetProperty("status").GetString());
+    }
+}

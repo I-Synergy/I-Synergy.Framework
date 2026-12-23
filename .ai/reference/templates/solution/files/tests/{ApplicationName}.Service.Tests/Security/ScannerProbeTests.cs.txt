@@ -1,0 +1,235 @@
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Probes the API the way internet scanners and bots do: requests for secret files, framework leftovers, admin
+/// consoles, backups and path-traversal strings. Every such path must be answered with 404, 401 or 403, never with
+/// a success, a server error, or a response that discloses a server version, a framework header or a stack trace.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The paths come from <c>Security/ScannerPaths.txt</c>, copied to the test output. The canonical list lives in the
+/// template repository's red-team library; this copy is generated from it. Edit the canonical list, not this copy.
+/// </para>
+/// <para>
+/// Run only this category with <c>dotnet test tests/{ApplicationName}.Service.Tests --filter "TestCategory=Security"</c>.
+/// A suite that reports zero Security tests has not run this check: the category is the gate.
+/// </para>
+/// <para>
+/// The requests go to a real Kestrel listener on the loopback address (see <see cref="SecurityTestHost"/>). Each path
+/// is sent byte for byte as written, so the client does not normalise a traversal string, and the Server header is the
+/// one Kestrel sends. <see cref="ResponseHeaderTests"/> verifies that there is no such header. A reverse proxy in front of a deployment can
+/// still add or change headers.
+/// </para>
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ScannerProbeTests
+{
+    private const string PathListFileName = "ScannerPaths.txt";
+
+    /// <summary>The list must hold at least this many paths, so that emptying or truncating the file cannot pass silently.</summary>
+    private const int MinimumPathCount = 150;
+
+    /// <summary>The number of sequential unknown-path requests in the burst test.</summary>
+    private const int BurstRequestCount = 200;
+
+    private static readonly HttpStatusCode[] AllowedStatusCodes =
+    [
+        HttpStatusCode.NotFound,
+        HttpStatusCode.Unauthorized,
+        HttpStatusCode.Forbidden
+    ];
+
+    private static readonly string[] OpenApiPaths =
+    [
+        "/openapi",
+        "/openapi/v1.json",
+        "/openapi/v1.yaml",
+        "/OPENAPI/v1.json",
+        "/openapi/v1.json/"
+    ];
+
+    private static readonly string[] DisclosedHeaderNames =
+    [
+        "X-Powered-By",
+        "X-AspNet-Version",
+        "X-AspNetMvc-Version"
+    ];
+
+    private static readonly string[] StackTraceMarkers =
+    [
+        "Exception",
+        "   at ",
+        "at {ApplicationName}."
+    ];
+
+    [TestMethod]
+    public async Task Development_ScannerPaths_AreNeverServed()
+    {
+        // Arrange
+        var paths = LoadScannerPaths();
+        using var client = SecurityTestHost.StartListener("Development", out var factory);
+        await using var host = factory;
+
+        // Act
+        var violations = await CollectStatusViolationsAsync(client, paths);
+
+        // Assert: every offending path is listed, so one run shows the complete picture.
+        Assert.AreEqual(0, violations.Count, BuildMessage("Development", violations));
+    }
+
+    [TestMethod]
+    public async Task Production_ScannerPaths_AreNeverServed()
+    {
+        // Arrange
+        var paths = LoadScannerPaths();
+        using var client = SecurityTestHost.StartListener("Production", out var factory);
+        await using var host = factory;
+
+        // Act
+        var violations = await CollectStatusViolationsAsync(client, paths);
+
+        // Assert
+        Assert.AreEqual(0, violations.Count, BuildMessage("Production", violations));
+    }
+
+    [TestMethod]
+    public async Task Production_OpenApiDocument_IsNotServed()
+    {
+        // Arrange: Development serves the document by design, so these paths are not in the shared list.
+        using var client = SecurityTestHost.StartListener("Production", out var factory);
+        await using var host = factory;
+
+        // Act
+        var violations = await CollectStatusViolationsAsync(client, OpenApiPaths);
+
+        // Assert
+        Assert.AreEqual(0, violations.Count, BuildMessage("OpenAPI document in Production", violations));
+    }
+
+    [TestMethod]
+    public async Task ScannerPaths_ResponsesDiscloseNoServerOrStackDetails()
+    {
+        // Arrange
+        var paths = LoadScannerPaths();
+        using var client = SecurityTestHost.StartListener("Production", out var factory);
+        await using var host = factory;
+
+        // Act
+        var violations = await CollectDisclosureViolationsAsync(client, paths);
+
+        // Assert
+        Assert.AreEqual(0, violations.Count, BuildMessage("Disclosure", violations));
+    }
+
+    [TestMethod]
+    public void ScannerPaths_ListHoldsAtLeastTheMinimumNumberOfWellFormedPaths()
+    {
+        // Arrange and Act
+        var paths = LoadScannerPaths();
+
+        // Assert: zero tests must never pass. An emptied or truncated list fails here.
+        Assert.IsTrue(
+            paths.Count >= MinimumPathCount,
+            "The scanner path list holds " + paths.Count + " paths; at least " + MinimumPathCount + " are required.");
+
+        var malformed = paths
+            .Where(path => !path.StartsWith('/') || path.Any(char.IsWhiteSpace))
+            .ToList();
+
+        Assert.AreEqual(0, malformed.Count, "Malformed scanner paths (must start with '/' and contain no whitespace): " + string.Join(", ", malformed));
+    }
+
+    [TestMethod]
+    public async Task UnknownPathBurst_ProducesNoServerErrors()
+    {
+        // Arrange
+        using var client = SecurityTestHost.StartListener("Development", out var factory);
+        await using var host = factory;
+        var serverErrors = new List<string>();
+
+        // Act: sequential requests, the way a scanner hammers one host.
+        for (var index = 0; index < BurstRequestCount; index++)
+        {
+            using var response = await client.GetAsync("/no-such-route-" + index);
+
+            if ((int)response.StatusCode >= 500)
+                serverErrors.Add("request " + index + " -> " + (int)response.StatusCode);
+        }
+
+        // Assert
+        Assert.AreEqual(0, serverErrors.Count, "Server errors during the burst: " + string.Join(", ", serverErrors));
+    }
+
+    private static IReadOnlyList<string> LoadScannerPaths()
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "Security", PathListFileName);
+        Assert.IsTrue(File.Exists(file), "The scanner path list was not copied to the test output: " + file);
+
+        return File.ReadLines(file)
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith('#'))
+            .ToList();
+    }
+
+    private static async Task<List<string>> CollectStatusViolationsAsync(
+        HttpClient client,
+        IEnumerable<string> paths,
+        CancellationToken cancellationToken = default)
+    {
+        var violations = new List<string>();
+
+        foreach (var path in paths)
+        {
+            using var response = await SecurityTestHost.GetRawAsync(client, path, cancellationToken: cancellationToken);
+
+            if (!AllowedStatusCodes.Contains(response.StatusCode))
+                violations.Add(path + " -> " + (int)response.StatusCode);
+        }
+
+        return violations;
+    }
+
+    private static async Task<List<string>> CollectDisclosureViolationsAsync(
+        HttpClient client,
+        IEnumerable<string> paths,
+        CancellationToken cancellationToken = default)
+    {
+        var violations = new List<string>();
+
+        foreach (var path in paths)
+        {
+            using var response = await SecurityTestHost.GetRawAsync(client, path, cancellationToken: cancellationToken);
+
+            foreach (var headerName in DisclosedHeaderNames)
+            {
+                if (response.Headers.Contains(headerName) || response.Content.Headers.Contains(headerName))
+                    violations.Add(path + " sends " + headerName);
+            }
+
+            if (response.Headers.TryGetValues("Server", out var serverValues)
+                && serverValues.Any(value => value.Any(char.IsDigit)))
+            {
+                violations.Add(path + " sends a Server header with a version: " + string.Join(" ", serverValues));
+            }
+
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            var marker = StackTraceMarkers.FirstOrDefault(candidate => body.Contains(candidate, StringComparison.Ordinal));
+
+            if (marker is not null)
+                violations.Add(path + " -> " + (int)response.StatusCode + " body contains '" + marker + "'");
+        }
+
+        return violations;
+    }
+
+    private static string BuildMessage(string scope, IReadOnlyCollection<string> violations)
+    {
+        return violations.Count == 0
+            ? scope + ": no violations."
+            : scope + ": " + violations.Count + " violation(s):" + Environment.NewLine + "  " + string.Join(Environment.NewLine + "  ", violations);
+    }
+}

@@ -9,7 +9,7 @@
     x:Class="{ApplicationName}.Views.{Entities}View"
     x:DataType="viewmodels:{Entities}ViewModel">
 
-    <Grid RowDefinitions="Auto,*" Padding="16" RowSpacing="12">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="16" RowSpacing="12">
         <Label Grid.Row="0"
                Text="{m:GetString {Entities}}"
                Style="{StaticResource PageHeadingLabel}"
@@ -65,5 +65,21 @@
                 </CollectionView.ItemTemplate>
             </CollectionView>
         </Grid>
+
+        <HorizontalStackLayout Grid.Row="2"
+                               HorizontalOptions="Center"
+                               Spacing="12">
+            <Button Text="{m:GetString Previous}"
+                    Command="{Binding PreviousPageCommand}"
+                    IsEnabled="{Binding CanGoPrevious}"
+                    SemanticProperties.Hint="{m:GetString Previous}" />
+            <Label Text="{Binding PageStatus}"
+                   Style="{StaticResource MutedLabel}"
+                   VerticalOptions="Center" />
+            <Button Text="{m:GetString Next}"
+                    Command="{Binding NextPageCommand}"
+                    IsEnabled="{Binding CanGoNext}"
+                    SemanticProperties.Hint="{m:GetString Next}" />
+        </HorizontalStackLayout>
     </Grid>
 </c:View>

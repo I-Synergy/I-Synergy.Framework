@@ -1,6 +1,11 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!--
+      Transitive pinning applies the PackageVersion of a package that is only reached through another package.
+      It holds the patched versions of packages pulled in by I-Synergy and Aspire, so an advisory is fixed without a direct reference.
+    -->
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <NoWarn>$(NoWarn);NU1507</NoWarn>
     <!--
       NuGet audit is a build gate. Mode=all checks the transitive graph and Level=low fails on any advisory.

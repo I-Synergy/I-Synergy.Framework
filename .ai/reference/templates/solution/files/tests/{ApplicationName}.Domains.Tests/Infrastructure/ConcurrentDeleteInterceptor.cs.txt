@@ -1,0 +1,25 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+namespace {ApplicationName}.Domains.Tests.Infrastructure;
+
+/// <summary>
+/// Deletes every {entity} through another context just before a save, the way a parallel request does between the read and
+/// the write of a handler.
+/// </summary>
+/// <param name="databaseName">The in-memory store that the handler under test uses.</param>
+public sealed class ConcurrentDeleteInterceptor(string databaseName) : SaveChangesInterceptor
+{
+    /// <inheritdoc />
+    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        using var other = new TestDatabase(databaseName);
+        other.Context.{Entities}.RemoveRange(await other.Context.{Entities}.ToListAsync(cancellationToken));
+        await other.Context.SaveChangesAsync(cancellationToken);
+
+        return result;
+    }
+}

@@ -1,0 +1,57 @@
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Common.Factories;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies that the enum converter never turns a value outside the enum into a defined member, whatever the underlying type
+/// of the enum is.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class SafeEnumConverterTests
+{
+    private static readonly JsonSerializerOptions Options = new() { Converters = { new SafeEnumConverterFactory() } };
+
+    [TestMethod]
+    [DataRow("256")] // 0 after truncation to a byte
+    [DataRow("257")]
+    [DataRow("-255")]
+    [DataRow("\"256\"")]
+    [DataRow("\"Low,High\"")] // combined, these names are the member High
+    [DataRow("\"Low, High\"")]
+    public void Read_ValueOutsideASmallEnum_IsRefused(string json)
+    {
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<ByteLevels>(json, Options));
+    }
+
+    [TestMethod]
+    [DataRow("1")]
+    [DataRow("\"1\"")]
+    [DataRow("\"high\"")]
+    public void Read_DefinedMember_IsAccepted(string json)
+    {
+        Assert.AreEqual(ByteLevels.High, JsonSerializer.Deserialize<ByteLevels>(json, Options));
+    }
+
+    [TestMethod]
+    public void LargeUndefinedValue_IsWrittenAsItsNumberAndLargeMemberIsRead()
+    {
+        // A conversion through a 32-bit integer fails on both.
+        Assert.AreEqual("\"4294967297\"", JsonSerializer.Serialize((LongLevels)4294967297, Options));
+        Assert.AreEqual(LongLevels.Huge, JsonSerializer.Deserialize<LongLevels>("8589934592", Options));
+    }
+
+    private enum ByteLevels : byte
+    {
+        Low = 0,
+        High = 1
+    }
+
+    private enum LongLevels : long
+    {
+        None = 0,
+        Huge = 8589934592
+    }
+}

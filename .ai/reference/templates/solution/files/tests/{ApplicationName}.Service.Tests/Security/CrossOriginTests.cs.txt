@@ -1,0 +1,53 @@
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies that a page on a foreign origin gets no cross-origin grant, for a simple request or for a preflight.
+/// </summary>
+/// <remarks>
+/// A deployment that allows its own front end keeps these tests: none of the origins below may ever be allowed.
+/// </remarks>
+[TestClass]
+[TestCategory("Security")]
+public sealed class CrossOriginTests
+{
+    private const string AllowOriginHeader = "Access-Control-Allow-Origin";
+
+    [TestMethod]
+    [DataRow("https://evil.example")]
+    [DataRow("http://localhost.evil.example")]
+    [DataRow("null")]
+    public async Task ForeignOrigin_GetsNoCrossOriginGrant(string origin)
+    {
+        // Arrange
+        await using var factory = SecurityTestHost.CreateFactory("Production");
+        using var client = factory.CreateClient();
+        var violations = new List<string>();
+
+        // Act
+        foreach (var method in new[] { "GET", "POST", "PUT", "DELETE" })
+        {
+            using var preflight = new HttpRequestMessage(HttpMethod.Options, "/{entities}");
+            preflight.Headers.TryAddWithoutValidation("Origin", origin);
+            preflight.Headers.TryAddWithoutValidation("Access-Control-Request-Method", method);
+            preflight.Headers.TryAddWithoutValidation("Access-Control-Request-Headers", "authorization,content-type");
+
+            using var response = await client.SendAsync(preflight);
+
+            if (response.Headers.TryGetValues(AllowOriginHeader, out var allowed))
+                violations.Add("preflight " + method + " -> " + string.Join(",", allowed));
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/{entities}");
+        request.Headers.TryAddWithoutValidation("Origin", origin);
+        using var answer = await client.SendAsync(request);
+
+        if (answer.Headers.TryGetValues(AllowOriginHeader, out var granted))
+            violations.Add("GET -> " + string.Join(",", granted));
+
+        // Assert
+        Assert.IsTrue(answer.IsSuccessStatusCode, "The request did not reach the API: " + (int)answer.StatusCode);
+        Assert.AreEqual(0, violations.Count, "Origin " + origin + " was granted access: " + string.Join("; ", violations));
+    }
+}

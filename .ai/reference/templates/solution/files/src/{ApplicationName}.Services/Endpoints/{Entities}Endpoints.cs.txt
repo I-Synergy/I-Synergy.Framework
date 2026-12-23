@@ -64,10 +64,11 @@ public static class {Entities}Endpoints
             .Produces(StatusCodes.Status404NotFound);
 
         group.MapGet("", Get{Entities}ListAsync)
-            .WithSummary("Get all {entities}")
-            .WithDescription("Retrieves the list of {entities}")
+            .WithSummary("Get {entities} by page")
+            .WithDescription("Retrieves one page of {entities}, ordered by name. The page size is capped at the server maximum.")
             .Produces(StatusCodes.Status429TooManyRequests)
-            .Produces<IReadOnlyList<Models.{Entity}>>(StatusCodes.Status200OK);
+            .Produces<Models.{Entity}Page>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest);
 
         group.MapPut("", Update{Entity}Async)
             .WithSummary("Update {entity}")
@@ -109,7 +110,7 @@ public static class {Entities}Endpoints
             var result = await handler.HandleAsync(command, cancellationToken);
             return TypedResults.Created($"/{entities}/{result.{Entity}Id}", result.{Entity}Id);
         }
-        catch (InvalidOperationException exception)
+        catch (DomainRefusalException exception)
         {
             return Refused(exception.Message);
         }
@@ -136,17 +137,24 @@ public static class {Entities}Endpoints
     }
 
     /// <summary>
-    /// Retrieves all {entities}.
+    /// Retrieves one page of {entities}.
     /// </summary>
     /// <param name="handler">The query handler.</param>
+    /// <param name="page">The one-based page number. A value below 1 is read as 1.</param>
+    /// <param name="pageSize">The number of rows requested. A value above the server maximum is reduced to it.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
-    /// <returns>200 with the {entities}.</returns>
-    public static async Task<Ok<IReadOnlyList<Models.{Entity}>>> Get{Entities}ListAsync(
+    /// <returns>200 with the page and the paging values that were applied.</returns>
+    public static async Task<Ok<Models.{Entity}Page>> Get{Entities}ListAsync(
         [FromServices] IQueryHandler<Get{Entities}ListQuery, Get{Entities}ListResponse> handler,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = PagingLimits.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        var response = await handler.HandleAsync(new Get{Entities}ListQuery(), cancellationToken);
-        return TypedResults.Ok(response.{Entities});
+        var response = await handler.HandleAsync(
+            new Get{Entities}ListQuery(Page: page, PageSize: pageSize),
+            cancellationToken);
+
+        return TypedResults.Ok(response.Page);
     }
 
     /// <summary>
@@ -172,7 +180,7 @@ public static class {Entities}Endpoints
         {
             return TypedResults.NotFound();
         }
-        catch (InvalidOperationException exception)
+        catch (DomainRefusalException exception)
         {
             return Refused(exception.Message);
         }
@@ -199,14 +207,15 @@ public static class {Entities}Endpoints
         {
             return TypedResults.NotFound();
         }
-        catch (InvalidOperationException exception)
+        catch (DomainRefusalException exception)
         {
             return Refused(exception.Message);
         }
     }
 
     /// <summary>
-    /// Answers a refused command with the declared validation problem.
+    /// Answers a refused command with the declared validation problem. Only the text of a
+    /// <see cref="DomainRefusalException"/> reaches this method; any other exception is left to the host.
     /// </summary>
     /// <param name="reason">The caller-facing reason.</param>
     /// <returns>A validation problem carrying the reason.</returns>

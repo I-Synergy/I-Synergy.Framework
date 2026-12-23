@@ -1,0 +1,55 @@
+using System.Net;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Data.Abstractions;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies the security headers of the API on a success, a refusal and a server error, and that no answer names the server.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ResponseHeaderTests
+{
+    [TestMethod]
+    [DataRow("/{entities}", HttpStatusCode.OK)]
+    [DataRow("/no-such-route", HttpStatusCode.NotFound)]
+    public async Task Response_CarriesTheSecurityHeaders(string path, HttpStatusCode expected)
+    {
+        // Arrange
+        using var client = SecurityTestHost.StartListener("Production", out var factory);
+        await using var host = factory;
+
+        // Act
+        using var response = await client.GetAsync(path);
+
+        // Assert
+        AssertHeaders(response, expected);
+    }
+
+    [TestMethod]
+    public async Task ServerError_CarriesTheSecurityHeaders()
+    {
+        // Arrange: the exception handler clears the headers that were set before the failure.
+        using var client = SecurityTestHost.StartListener("Production", out var factory, builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddScoped<IDataContext>(_ => throw new InvalidOperationException("Planted failure."))));
+        await using var host = factory;
+
+        // Act
+        using var response = await client.GetAsync("/{entities}");
+
+        // Assert
+        AssertHeaders(response, HttpStatusCode.InternalServerError);
+    }
+
+    private static void AssertHeaders(HttpResponseMessage response, HttpStatusCode expected)
+    {
+        Assert.AreEqual(expected, response.StatusCode);
+        Assert.IsFalse(response.Headers.Contains("Server"), "The answer names the server software.");
+        Assert.AreEqual("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.AreEqual("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+    }
+}

@@ -1,0 +1,81 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Service.Api.Extensions;
+
+namespace {ApplicationName}.Service.Tests.Security;
+
+/// <summary>
+/// Verifies that a caller can choose its own address only through a proxy the deployment trusts. The address decides which
+/// rate-limit window a request counts against.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class ForwardedHeaderTests
+{
+    /// <summary>The number of requests sent. It is above the window of the api policy.</summary>
+    private const int RequestCount = 1100;
+
+    [TestMethod]
+    [DataRow("", "")]
+    [DataRow("10.1.2.3", "10.9.0.0/16")]
+    public async Task PlatformSettingWithoutATrustedSender_ClaimedAddressesShareOneWindow(string proxies, string networks)
+    {
+        // Act: hosting platforms set this switch. The requests come from the loopback address, which is not trusted here.
+        var rejected = await CountRejectedAsync(proxies, networks);
+
+        // Assert
+        Assert.IsTrue(rejected > 0, "Rotating X-Forwarded-For bypassed the rate limit.");
+    }
+
+    [TestMethod]
+    [DataRow("127.0.0.1;::1", "")]
+    [DataRow("", "127.0.0.0/8;::1/128")]
+    public async Task TrustedProxy_EveryForwardedClientHasItsOwnWindow(string proxies, string networks)
+    {
+        // Act
+        var rejected = await CountRejectedAsync(proxies, networks);
+
+        // Assert
+        Assert.AreEqual(0, rejected, "Clients behind a trusted proxy share one window.");
+    }
+
+    [TestMethod]
+    public void NetworkThatCoversEveryAddress_RefusesToStart()
+    {
+        // Arrange
+        using var factory = SecurityTestHost.CreateFactory("Production", builder =>
+            builder.UseSetting(ForwardedHeadersExtensions.KnownNetworksKey, "0.0.0.0/0"));
+
+        // Act
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            factory.CreateClient();
+        });
+
+        // Assert
+        StringAssert.Contains(exception.Message, ForwardedHeadersExtensions.KnownNetworksKey);
+    }
+
+    private static async Task<int> CountRejectedAsync(string proxies, string networks, CancellationToken cancellationToken = default)
+    {
+        using var client = SecurityTestHost.StartListener("Production", out var factory, builder => builder
+            .UseSetting(ForwardedHeadersExtensions.PlatformSettingKey, "true")
+            .UseSetting(ForwardedHeadersExtensions.KnownProxiesKey, proxies)
+            .UseSetting(ForwardedHeadersExtensions.KnownNetworksKey, networks));
+        await using var host = factory;
+        var rejected = 0;
+
+        for (var index = 0; index < RequestCount; index++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/{entities}");
+            request.Headers.Add("X-Forwarded-For", "203.0." + (index / 250) + "." + (index % 250));
+            using var response = await client.SendAsync(request, cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                rejected++;
+        }
+
+        return rejected;
+    }
+}

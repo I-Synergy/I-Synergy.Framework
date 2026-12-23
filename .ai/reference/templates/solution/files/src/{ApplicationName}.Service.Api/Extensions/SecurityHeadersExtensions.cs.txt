@@ -1,0 +1,33 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+
+namespace {ApplicationName}.Service.Api.Extensions;
+
+/// <summary>
+/// Adds the response headers that keep a browser from misusing an API answer.
+/// </summary>
+public static class SecurityHeadersExtensions
+{
+    /// <summary>
+    /// Sends <c>X-Content-Type-Options</c> and <c>Referrer-Policy</c> on every response. The headers are written when the
+    /// response starts, because the exception handler clears headers that were set earlier.
+    /// </summary>
+    /// <param name="app">The application pipeline.</param>
+    /// <returns>The same pipeline, so calls can be chained.</returns>
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        return app.Use(static (context, next) =>
+        {
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers.XContentTypeOptions = "nosniff";
+                context.Response.Headers["Referrer-Policy"] = "no-referrer";
+                return Task.CompletedTask;
+            });
+
+            return next(context);
+        });
+    }
+}

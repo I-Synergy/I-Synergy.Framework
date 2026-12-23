@@ -1,0 +1,22 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace {ApplicationName}.Data.{Provider}.Tests;
+
+/// <summary>
+/// Pins the driver defaults the API relies on: a connection string without encryption settings gives an encrypted connection
+/// to a server with a verified certificate. Nothing connects.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class SqlServerConnectionStringTests
+{
+    [TestMethod]
+    public void ConnectionStringWithoutEncryptionSettings_RequiresVerifiedTls()
+    {
+        var settings = new SqlConnectionStringBuilder("Server=db.example.com;Database=d;User ID=app;Password=x");
+
+        Assert.AreEqual(SqlConnectionEncryptOption.Mandatory, settings.Encrypt);
+        Assert.IsFalse(settings.TrustServerCertificate);
+    }
+}

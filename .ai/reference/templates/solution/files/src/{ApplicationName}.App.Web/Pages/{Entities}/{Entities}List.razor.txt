@@ -53,12 +53,20 @@ else
             </li>
         }
     </ul>
+    <nav class="pager" aria-label="{Entities} pages">
+        <button type="button" @onclick="PreviousPageAsync" disabled="@(_pageNumber <= 1)">Previous</button>
+        <span>Page @_pageNumber of @PageCount</span>
+        <button type="button" @onclick="NextPageAsync" disabled="@(_pageNumber >= PageCount)">Next</button>
+    </nav>
 }
 
 @code {
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CreateForm _form = new();
-    private IReadOnlyList<Item>? _items;
+    private IReadOnlyList<{Entity}>? _items;
+    private int _pageNumber = 1;
+    private int _pageSize;
+    private int _totalCount;
     private bool _loading = true;
     private bool _saving;
     private string? _error;
@@ -71,7 +79,11 @@ else
         _error = null;
         try
         {
-            _items = await ApiService.Get{Entities}Async(_lifetime.Token);
+            var page = await ApiService.Get{Entities}Async(_pageNumber, cancellationToken: _lifetime.Token);
+            _items = page.Items;
+            _pageNumber = page.Page;
+            _pageSize = page.PageSize;
+            _totalCount = page.TotalCount;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -93,6 +105,7 @@ else
             await ApiService.Create{Entity}Async(_form.Name, _form.Description, _lifetime.Token);
             _form.Name = string.Empty;
             _form.Description = null;
+            _pageNumber = 1;
             await LoadAsync();
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -104,6 +117,26 @@ else
         {
             _saving = false;
         }
+    }
+
+    private int PageCount => _pageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(_totalCount / (double)_pageSize));
+
+    private async Task PreviousPageAsync()
+    {
+        if (_pageNumber <= 1)
+            return;
+
+        _pageNumber--;
+        await LoadAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (_pageNumber >= PageCount)
+            return;
+
+        _pageNumber++;
+        await LoadAsync();
     }
 
     public void Dispose()

@@ -364,8 +364,17 @@ FodyWeavers.xsd
 build-log.txt
 
 
-# Local secrets (never commit)
+# Local secrets and key material (never commit)
 .secrets/
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
 
 # Coverage output
 coverage*.json

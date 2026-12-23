@@ -67,6 +67,10 @@ public static class HostApplicationBuilderExtensions
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
             {
                 AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Brotli,
+
+                // The API never redirects a client call. Following one would send the request, its body and the default
+                // headers to an address that the configuration does not name.
+                AllowAutoRedirect = false,
             });
 
         builder.Services.AddSingleton<IAuthenticationProvider, AnonymousAuthenticationProvider>();

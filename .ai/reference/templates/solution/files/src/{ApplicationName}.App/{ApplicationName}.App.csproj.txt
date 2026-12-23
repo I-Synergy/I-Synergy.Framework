@@ -17,6 +17,8 @@
     <SingleProject>true</SingleProject>
     <RootNamespace>{ApplicationName}</RootNamespace>
     <IsPackable>false</IsPackable>
+    <!-- No lock file: the target frameworks, and with them the packages, differ per host and per configuration. -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <WindowsPackageType>None</WindowsPackageType>
     <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
     <NoWarn>$(NoWarn);MAUIX2005</NoWarn>

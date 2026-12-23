@@ -1,0 +1,75 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Web.Tests.Infrastructure;
+using {ApplicationName}.Extensions;
+
+namespace {ApplicationName}.Web.Tests;
+
+/// <summary>
+/// Verifies that one visitor is stopped long before the page views use up the window that the API keeps for the web head.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class RateLimitTests
+{
+    /// <summary>The number of page views sent. The limit of the API is 1000, and a page view costs up to two API calls.</summary>
+    private const int PageViews = 500;
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("10.1.2.3")]
+    public async Task OneVisitor_IsLimitedAlsoWhenItClaimsOtherAddresses(string trustedProxies)
+    {
+        // Arrange: hosting platforms switch forwarded headers on. The visitor is not one of the trusted proxies.
+        await using var factory = CreateFactory(trustedProxies);
+        using var client = factory.StartListener();
+
+        // Act
+        var served = await CountServedAsync(client);
+        using var circuit = await client.PostAsync("/_blazor/negotiate?negotiateVersion=1", null);
+        using var page = await client.GetAsync("/{entities}");
+        using var asset = await client.GetAsync("/css/app.css");
+
+        // Assert
+        Assert.IsTrue(served is > 0 and < PageViews, "Page views served: " + served);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, circuit.StatusCode, "A new circuit escapes the limit.");
+        Assert.IsTrue(page.Headers.Contains("Retry-After"), "The rejection carries no Retry-After header.");
+        Assert.AreNotEqual(HttpStatusCode.TooManyRequests, asset.StatusCode, "Static files count against the limit.");
+    }
+
+    [TestMethod]
+    public async Task VisitorsBehindATrustedProxy_HaveTheirOwnWindow()
+    {
+        // Arrange
+        await using var factory = CreateFactory("127.0.0.1;::1");
+        using var client = factory.StartListener();
+
+        // Act
+        var served = await CountServedAsync(client);
+
+        // Assert
+        Assert.AreEqual(PageViews, served);
+    }
+
+    private static WebHostFactory CreateFactory(string trustedProxies) => new(builder => builder
+        .UseSetting(ForwardedHeadersExtensions.PlatformSettingKey, "true")
+        .UseSetting(ForwardedHeadersExtensions.KnownProxiesKey, trustedProxies));
+
+    private static async Task<int> CountServedAsync(HttpClient client, CancellationToken cancellationToken = default)
+    {
+        var served = 0;
+
+        for (var index = 0; index < PageViews; index++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/{entities}");
+            request.Headers.Add("X-Forwarded-For", "203.0." + (index / 250) + "." + (index % 250));
+            using var response = await client.SendAsync(request, cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.OK)
+                served++;
+        }
+
+        return served;
+    }
+}

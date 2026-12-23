@@ -65,4 +65,20 @@ public sealed class Delete{Entity}CommandHandlerTests
         // Act & Assert
         await Assert.ThrowsExactlyAsync<ResourceNotFoundException>(() => handler.HandleAsync(command));
     }
+
+    [TestMethod]
+    [TestCategory("Security")]
+    public async Task HandleAsync_{Entity}DeletedByAParallelRequest_ThrowsResourceNotFoundException()
+    {
+        // Arrange
+        using var seed = new TestDatabase();
+        var id = await {Entity}TestData.AddAsync(seed.Context);
+        using var db = new TestDatabase(seed.DatabaseName, new ConcurrentDeleteInterceptor(seed.DatabaseName));
+        var handler = new Delete{Entity}CommandHandler(
+            db.Context,
+            NullLogger<Delete{Entity}CommandHandler>.Instance);
+
+        // Act & Assert: an unhandled concurrency exception would become a server error.
+        await Assert.ThrowsExactlyAsync<ResourceNotFoundException>(() => handler.HandleAsync(new Delete{Entity}Command(id)));
+    }
 }

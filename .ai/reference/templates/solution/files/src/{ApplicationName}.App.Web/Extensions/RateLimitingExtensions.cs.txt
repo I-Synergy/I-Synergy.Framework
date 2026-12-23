@@ -1,0 +1,83 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection;
+using {ApplicationName}.Common.Constants;
+
+namespace {ApplicationName}.Extensions;
+
+/// <summary>
+/// Registers the rate-limit policy of the web head: a fixed window per client address, with the same address rules as the API.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A page view calls the API from this host, so all anonymous visitors share the one window that the API keeps for the
+/// address of this host. The limit here is lower than the limit of the API, so a single visitor cannot use up that window
+/// by loading pages.
+/// </para>
+/// <para>
+/// It counts page requests and new circuits. It does not count actions inside an open circuit, and several addresses
+/// together can still reach the limit of the API. Once visitors sign in and their identity travels to the API, the API
+/// limits each of them separately.
+/// </para>
+/// </remarks>
+public static class RateLimitingExtensions
+{
+    private const int PermitsPerWindow = 300;
+    private const int Ipv6PrefixBytes = 8; // a /64 prefix is the first 8 bytes of the address
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// Adds the rate limiter with the named <see cref="RateLimits.Web"/> policy.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same service collection, so calls can be chained.</returns>
+    public static IServiceCollection AddWebRateLimiting(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+
+        return services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.OnRejected = static (context, cancellationToken) =>
+            {
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+                {
+                    var seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+                    context.HttpContext.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+                }
+
+                return ValueTask.CompletedTask;
+            };
+
+            options.AddPolicy<string>(RateLimits.Web, static context =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    ResolveAddressKey(context.Connection.RemoteIpAddress),
+                    static _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = PermitsPerWindow,
+                        Window = Window,
+                        QueueLimit = 0,
+                    }));
+        });
+    }
+
+    private static string ResolveAddressKey(IPAddress? address)
+    {
+        if (address is null)
+            return "unknown";
+
+        if (address.IsIPv4MappedToIPv6)
+            return address.MapToIPv4().ToString();
+
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+            return address.ToString();
+
+        var bytes = address.GetAddressBytes();
+        Array.Clear(bytes, Ipv6PrefixBytes, bytes.Length - Ipv6PrefixBytes);
+        return new IPAddress(bytes).ToString();
+    }
+}

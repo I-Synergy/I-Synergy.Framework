@@ -4,7 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace {ApplicationName}.Data.Initializers;
 
 /// <summary>
-/// Brings the database up to date at startup.
+/// Brings the database up to date. The API calls this at startup in Development only; other environments apply
+/// migrations in a deployment step that runs under a schema-owner identity.
 /// </summary>
 public static class DatabaseInitializer
 {

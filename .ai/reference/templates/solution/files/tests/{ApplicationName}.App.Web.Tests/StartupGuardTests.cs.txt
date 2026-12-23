@@ -1,0 +1,85 @@
+using System.Net;
+using Microsoft.AspNetCore.Authentication.BearerToken;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Web.Tests.Infrastructure;
+using {ApplicationName}.Extensions;
+
+namespace {ApplicationName}.Web.Tests;
+
+/// <summary>
+/// Covers the startup guard of the web head outside Development.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class StartupGuardTests
+{
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("*")]
+    public void WithoutNamedHosts_RefusesToStart(string allowedHosts)
+    {
+        AssertRefused(
+            StartupGuardExtensions.AllowedHostsKey,
+            builder => builder.UseSetting(StartupGuardExtensions.AllowedHostsKey, allowedHosts));
+    }
+
+    [TestMethod]
+    public void WithoutAuthorization_RefusesToStart()
+    {
+        AssertRefused(StartupGuardExtensions.AllowAnonymousKey, RefuseAnonymous);
+    }
+
+    [TestMethod]
+    public void WithAPolicyButNoScheme_RefusesToStart()
+    {
+        AssertRefused("authentication scheme", builder =>
+        {
+            RefuseAnonymous(builder);
+            builder.ConfigureTestServices(services => services.AddAuthorization(RequireSignedInUser));
+        });
+    }
+
+    [TestMethod]
+    public async Task WithAPolicyAndAScheme_RefusesAnonymousVisitors()
+    {
+        // Arrange
+        await using var factory = new WebHostFactory(builder =>
+        {
+            RefuseAnonymous(builder);
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddAuthentication(BearerTokenDefaults.AuthenticationScheme).AddBearerToken();
+                services.AddAuthorization(RequireSignedInUser);
+            });
+        });
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/{entities}");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static void RefuseAnonymous(IWebHostBuilder builder) =>
+        builder.UseSetting(StartupGuardExtensions.AllowAnonymousKey, "false");
+
+    private static void RequireSignedInUser(AuthorizationOptions options) =>
+        options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+
+    private static void AssertRefused(string expectedText, Action<IWebHostBuilder> configure)
+    {
+        using var factory = new WebHostFactory(configure);
+
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            factory.CreateClient();
+        });
+
+        StringAssert.Contains(exception.Message, expectedText);
+    }
+}

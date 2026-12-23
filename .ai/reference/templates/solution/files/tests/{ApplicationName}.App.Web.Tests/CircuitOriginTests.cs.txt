@@ -1,0 +1,51 @@
+using System.Net;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using {ApplicationName}.Web.Tests.Infrastructure;
+
+namespace {ApplicationName}.Web.Tests;
+
+/// <summary>
+/// Verifies that only a page of the web head itself can open a circuit from a browser.
+/// </summary>
+[TestClass]
+[TestCategory("Security")]
+public sealed class CircuitOriginTests
+{
+    [TestMethod]
+    [DataRow("https://evil.example", HttpStatusCode.Forbidden)]
+    [DataRow("http://localhost.evil.example", HttpStatusCode.Forbidden)]
+    [DataRow("http://localhost:8081", HttpStatusCode.Forbidden)]
+    [DataRow("null", HttpStatusCode.Forbidden)]
+    [DataRow("http://localhost", HttpStatusCode.OK)]
+    [DataRow("https://localhost", HttpStatusCode.OK)] // behind a proxy that ends TLS
+    public async Task Negotiate_IsAnsweredForTheOwnOriginOnly(string origin, HttpStatusCode expected)
+    {
+        // Arrange
+        await using var factory = new WebHostFactory();
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate?negotiateVersion=1");
+        request.Headers.TryAddWithoutValidation("Origin", origin);
+
+        // Act
+        using var response = await client.SendAsync(request);
+
+        // Assert
+        Assert.AreEqual(expected, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task WebSocketFromAForeignOrigin_IsRefused()
+    {
+        // Arrange
+        await using var factory = new WebHostFactory();
+        var socket = factory.Server.CreateWebSocketClient();
+        socket.ConfigureRequest = request => request.Headers.Origin = "https://evil.example";
+
+        // Act
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            socket.ConnectAsync(new Uri("ws://localhost/_blazor"), CancellationToken.None));
+
+        // Assert: the handshake ends with the status code of the refusal.
+        StringAssert.Contains(exception.Message, "403");
+    }
+}
