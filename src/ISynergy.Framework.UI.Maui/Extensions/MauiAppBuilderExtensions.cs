@@ -238,7 +238,6 @@ public static class MauiAppBuilderExtensions
 
         appBuilder.Services.TryAddSingleton<IAuthenticationProvider, AuthenticationProvider>();
 
-        appBuilder.Services.TryAddSingleton<ITokenStorageService, TokenStorageService>();
         appBuilder.Services.TryAddSingleton<IApplicationLifecycleService, ApplicationLifecycleService>();
         appBuilder.Services.TryAddSingleton<IDispatcherService, DispatcherService>();
         appBuilder.Services.TryAddSingleton<INavigationService, NavigationService>();

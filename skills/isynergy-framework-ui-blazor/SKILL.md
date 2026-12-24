@@ -7,7 +7,7 @@ description: "I-Synergy Framework: Use when a Blazor Server or Blazor WebAssembl
 
 ## Packages
 
-- `ISynergy.Framework.UI.Blazor`: the Blazor UI library. It depends on `ISynergy.Framework.UI` (shared bootstrapping services, token storage, theme base) and on `Microsoft.Extensions.Http.Resilience`, `Microsoft.AspNetCore.Components.Web` and `Microsoft.AspNetCore.Components.Authorization`. It ships static JavaScript under `_content/I-Synergy.Framework.UI.Blazor/`.
+- `ISynergy.Framework.UI.Blazor`: the Blazor UI library. It depends on `ISynergy.Framework.UI` (shared bootstrapping services, theme base) and on `Microsoft.Extensions.Http.Resilience`, `Microsoft.AspNetCore.Components.Web` and `Microsoft.AspNetCore.Components.Authorization`. It ships static JavaScript under `_content/I-Synergy.Framework.UI.Blazor/`.
 - The MAUI, WinUI and WPF heads are in `isynergy-framework-ui`. The shared view models and service abstractions are in `isynergy-framework-mvvm`.
 
 ## Version

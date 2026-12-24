@@ -11,7 +11,6 @@ Core UI abstractions and shared components for building cross-platform .NET 10.0
 - **Platform-agnostic abstractions** for UI services and providers
 - **Theme management** with dynamic accent color support
 - **Authentication provider** for UI security integration
-- **Token storage service** for secure credential management
 - **ViewModels** for common UI scenarios (Language, Theme selection)
 - **Localization support** with built-in resource management
 - **Extension methods** for common UI operations
@@ -143,50 +142,6 @@ public class SettingsViewModel : ViewModel
 }
 ```
 
-### 4. Token Storage Service
-
-Securely store and retrieve authentication tokens:
-
-```csharp
-using ISynergy.Framework.UI.Abstractions.Services;
-
-public class AuthenticationService
-{
-    private readonly ITokenStorageService _tokenStorage;
-
-    public AuthenticationService(ITokenStorageService tokenStorage)
-    {
-        _tokenStorage = tokenStorage;
-    }
-
-    public async Task<bool> LoginAsync(string username, string password)
-    {
-        // Perform authentication
-        var token = await _authApi.LoginAsync(username, password);
-
-        if (token is not null)
-        {
-            // Store tokens securely
-            await _tokenStorage.StoreTokenAsync("access_token", token.AccessToken);
-            await _tokenStorage.StoreTokenAsync("refresh_token", token.RefreshToken);
-            return true;
-        }
-
-        return false;
-    }
-
-    public async Task<string> GetAccessTokenAsync()
-    {
-        return await _tokenStorage.GetTokenAsync("access_token");
-    }
-
-    public async Task LogoutAsync()
-    {
-        await _tokenStorage.ClearAllTokensAsync();
-    }
-}
-```
-
 ## Core Components
 
 ### Abstractions
@@ -196,7 +151,6 @@ ISynergy.Framework.UI.Abstractions/
 ├── Providers/
 │   └── IAuthenticationProvider     # Command and UI element authorization
 ├── Services/
-│   └── ITokenStorageService        # Secure token storage
 ├── Views/
 │   ├── IDashboard                  # Dashboard view interface
 │   ├── ISelectionView              # Selection view interface
@@ -307,7 +261,6 @@ public void ConfigureServices(IServiceCollection services)
     services.AddSingleton<IMessengerService, MessengerService>();
 
     // UI services
-    services.AddSingleton<ITokenStorageService, TokenStorageService>();
     services.AddScoped<IAuthenticationProvider, AuthenticationProvider>();
 
     // Platform-specific services (implemented in UI.WPF, UI.MAUI, etc.)
@@ -321,9 +274,6 @@ public void ConfigureServices(IServiceCollection services)
 
 > [!TIP]
 > Use **IAuthenticationProvider** to centralize authorization logic for both commands and UI elements.
-
-> [!IMPORTANT]
-> Always use **ITokenStorageService** for storing sensitive authentication tokens instead of plain storage mechanisms.
 
 > [!NOTE]
 > The UI framework integrates seamlessly with **I-Synergy.Framework.Mvvm** for ViewModels and commands.
@@ -342,14 +292,6 @@ public void ConfigureServices(IServiceCollection services)
 - Put accent color selection in your settings UI
 - Apply themes through platform-specific `IThemeService`
 - Support both light and dark themes
-
-### Token Storage
-
-- Never store tokens in plain text
-- Use `ITokenStorageService` for all credentials
-- Clear tokens on logout
-- Implement token refresh logic
-- Handle token expiration gracefully
 
 ## Platform Integration
 

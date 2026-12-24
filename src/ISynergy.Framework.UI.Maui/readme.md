@@ -22,7 +22,6 @@ Cross-platform .NET MAUI UI framework for building modern applications on Window
 - **Behaviors** (SelectAllOnFocusBehavior)
 - **Platform extensions** for Windows-specific features
 - **Dynamic theme system** with 40+ built-in color palettes
-- **Token storage** with secure platform-specific implementations
 
 ## Installation
 
