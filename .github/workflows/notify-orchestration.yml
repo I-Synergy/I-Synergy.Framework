@@ -1,0 +1,42 @@
+# Tells I-Synergy.Orchestration that there may be something new here: a release, a pull request or finished checks.
+# Orchestration then looks for itself what changed, so nothing from this run is passed on.
+#
+# The credential can only start workflows in that one repository. This workflow checks out and runs no code, and does
+# nothing for pull requests from forks. Without the credential it is skipped, and Orchestration looks a few times a day.
+name: Notify orchestration
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [requested, completed]
+
+permissions: {}
+
+concurrency:
+  group: notify-orchestration
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Start the watcher
+    if: >-
+      vars.SIGNAL_APP_CLIENT_ID != '' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.action == 'completed' || github.event.workflow_run.event == 'pull_request')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Get a token for I-Synergy.Orchestration
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.SIGNAL_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SIGNAL_APP_PRIVATE_KEY }}
+          owner: I-Synergy
+          repositories: I-Synergy.Orchestration
+          permission-actions: write
+
+      - name: Start the watcher
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: gh api --method POST repos/I-Synergy/I-Synergy.Orchestration/actions/workflows/watch.yml/dispatches -f ref=main
