@@ -80,7 +80,6 @@ public static class WpfAppBuilderExtensions
             services.TryAddSingleton<IFileService<FileResult>, FileService>();
             services.TryAddSingleton<IDispatcherService, DispatcherService>();
             services.TryAddSingleton<IApplicationLifecycleService, ApplicationLifecycleService>();
-            services.TryAddSingleton<ITokenStorageService, TokenStorageService>();
             services.TryAddSingleton<IMigrationService, MigrationService>();
             services.TryAddSingleton<IThemeService, ThemeService>();
         });

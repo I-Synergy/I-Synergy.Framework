@@ -206,7 +206,6 @@ public static class WindowsAppBuilderExtensions
         appBuilder.Services.TryAddSingleton<IMigrationService, MigrationService>();
         appBuilder.Services.TryAddSingleton<IThemeService, ThemeService>();
 
-        appBuilder.Services.TryAddSingleton<ITokenStorageService, TokenStorageService>();
         appBuilder.Services.TryAddSingleton<IApplicationLifecycleService, ApplicationLifecycleService>();
         appBuilder.Services.TryAddSingleton<IDispatcherService, DispatcherService>();
         appBuilder.Services.TryAddSingleton<INavigationService, NavigationService>();

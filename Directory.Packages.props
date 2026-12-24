@@ -55,13 +55,13 @@
     <PackageVersion Include="SendGrid" Version="9.29.3" />
     <PackageVersion Include="Sentry.OpenTelemetry" Version="7.1.0" />
     <PackageVersion Include="Sentry.OpenTelemetry.Exporter" Version="7.1.0" />
-    <PackageVersion Include="Syncfusion.Chart.WinUI" Version="36.1.28" />
-    <PackageVersion Include="Syncfusion.DocIORenderer.Net.Core" Version="36.1.28" />
-    <PackageVersion Include="Syncfusion.Editors.WinUI" Version="36.1.28" />
-    <PackageVersion Include="Syncfusion.Gauge.WinUI" Version="36.1.28" />
-    <PackageVersion Include="Syncfusion.Maui.Core" Version="36.1.28" />
-    <PackageVersion Include="Syncfusion.SfInput.WPF" Version="36.1.28" />
-    <PackageVersion Include="Syncfusion.XlsIO.Net.Core" Version="36.1.28" />
+    <PackageVersion Include="Syncfusion.Chart.WinUI" Version="36.1.30" />
+    <PackageVersion Include="Syncfusion.DocIORenderer.Net.Core" Version="36.1.30" />
+    <PackageVersion Include="Syncfusion.Editors.WinUI" Version="36.1.30" />
+    <PackageVersion Include="Syncfusion.Gauge.WinUI" Version="36.1.30" />
+    <PackageVersion Include="Syncfusion.Maui.Core" Version="36.1.30" />
+    <PackageVersion Include="Syncfusion.SfInput.WPF" Version="36.1.30" />
+    <PackageVersion Include="Syncfusion.XlsIO.Net.Core" Version="36.1.30" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageVersion Include="VaultSharp" Version="1.17.5.1" />

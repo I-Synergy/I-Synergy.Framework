@@ -2,7 +2,7 @@
 
 **Written By:** Claude Code
 **Next Session May Use:** Any
-**Last Updated:** 2026-12-21
+**Last Updated:** 2026-12-24
 
 ## How to Keep This File Useful
 
@@ -11,7 +11,7 @@
 - Details of a task belong in `.ai/progress/{task}.md`, then `.ai/completed/{task}.md`. Release notes belong in `CHANGELOG.md`.
 - Everything up to 2026-12-12 is in `.ai/completed/archive/session-context-2026-12-12.md`. Search it when a topic below points there; do not load it whole (about 185 KB).
 
-## Current State (2026-12-21)
+## Current State (2026-12-24)
 
 - `main` is at `84f2b952` (PR 196). Its CI run passed: build and tests, Native AOT library compatibility, trim smoke (WinUI and MAUI on Windows) and release publishing.
 - Latest release by version: `v2026.11220.11040`.
@@ -19,6 +19,7 @@
 
 ## Recently Completed
 
+- **Token storage removed** (breaking): `ITokenStorageService`, `TokenStorageService` and `SecureValueEnvelope` are gone from UI and the three heads; unused in the organization. Pull request from `development` to `main`.
 - **Security hardening** (on `development`, PR 199): secure-by-default changes across the libraries and CI, listed under `Security hardening` in `CHANGELOG.md`.
 - **MasterData** (PR 195, 196): new package `I-Synergy.Framework.MasterData` with ISO-keyed countries, currencies, continents and cultures, plus dynamic collections. `Country`, `Culture` and `Currency` are removed from Core. A country has a single `Name`; `NameDutch`, `GetName` and `DisplayLanguages` are gone. See `.ai/completed/master-data-service.md`; the application migration list is the appendix of `.ai/plans/master-data-merge-layer.md`.
 - **Build warnings** (PR 194): `.ai/completed/build-warnings.md`, including the warnings left on purpose.
@@ -42,7 +43,6 @@
 
 Taken from the progress files and pull requests; check the current code before starting.
 
-- `TokenStorageService` platform code is not compiled: `ISynergy.Framework.UI` targets no platform frameworks, so tokens are not persisted.
 - `.ai/progress/enum-description-trim-annotation.md`: documentation step still unticked.
 - `.ai/progress/sonar-issues-cleanup.md`, `sonarcloud-backlog.md` and `sonarcloud-full-cleanup.md`: marked in progress; re-measure in SonarCloud first.
 - `.ai/progress/aot-samples-and-tests.md`: console samples and Mathematics tests under AOT are deferred.
@@ -52,8 +52,8 @@ Taken from the progress files and pull requests; check the current code before s
 
 ## Not Verified
 
-- Security hardening: the WPF signature check, the iOS/Mac keychain change, the CI workflow changes and the CDN integrity hashes were not run on their real platforms.
-- PR 187: the Android Keystore code and the iOS change were not run on a device or Mac.
+- Security hardening: the WPF signature check, the CI workflow changes and the CDN integrity hashes were not run on their real platforms.
+- PR 187: the iOS change was not run on a device or Mac.
 - PR 196: the MasterData generator was not re-run after the rename.
 - Native AOT on Android, iOS and Mac Catalyst.
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **[BREAKING] ISynergy.Framework.UI**: `ITokenStorageService` and `TokenStorageService` are removed, and the MAUI, WinUI and WPF heads no longer register them. The platform-specific code was never compiled into the package, so tokens were not persisted. Migration: remove the references, or add your own service on the platform's secure store (for example MAUI `SecureStorage` or the Windows credential store).
+
 ### Security hardening
 
 Behaviour changes in this section are marked **[BREAKING]**.

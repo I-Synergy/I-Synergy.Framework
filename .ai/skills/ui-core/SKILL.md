@@ -1,7 +1,7 @@
 ---
 name: ui-core
 description: >-
-  Cross-platform UI abstractions (authentication, token storage, localization, theme + language view models) that every ISynergy shell builds on. Use when building the shared UI abstractions — authentication, token storage, localization, or theme and language view models — that every ISynergy shell relies on.
+  Cross-platform UI abstractions (authentication, localization, theme + language view models) that every ISynergy shell builds on. Use when building the shared UI abstractions — authentication, localization, or theme and language view models — that every ISynergy shell relies on.
 version: 2026.02.10
 sources:
   - src/ISynergy.Framework.UI
@@ -24,7 +24,6 @@ Use this skill whenever you need to wire up *platform-agnostic* UI services. The
 | Capability | API | Notes |
 | --- | --- | --- |
 | Command/UI authorization | `IAuthenticationProvider` | Centralizes `CanExecute` and visibility rules for any shell; inject into DI and delegate to your auth service. |
-| Secure token storage | `ITokenStorageService` | Async store/get/clear tokens; use for OAuth/JWT flows. |
 | Localization | `ILanguageService`, `LanguageViewModel` | Provide language picker windows/dialogs across platforms. |
 | Theme management | `ThemeViewModel`, `ThemeWindow` abstractions | Works with `IThemeService` implementations in each shell. |
 | Splash screen config | `SplashScreenOptions` | Configure display duration/type via `IOptions`. |
@@ -106,46 +105,7 @@ public sealed class SettingsViewModel : ViewModel
 
 ---
 
-## 4. Token Storage
-
-```csharp
-public sealed class AuthTokens
-{
-    public static class Keys
-    {
-        public const string Access = "access_token";
-        public const string Refresh = "refresh_token";
-    }
-}
-
-public sealed class AuthService
-{
-    private readonly ITokenStorageService _tokenStorage;
-
-    public AuthService(ITokenStorageService tokenStorage)
-    {
-        _tokenStorage = tokenStorage;
-    }
-
-    public async Task PersistAsync(TokenResponse dto)
-    {
-        await _tokenStorage.StoreTokenAsync(AuthTokens.Keys.Access, dto.AccessToken);
-        await _tokenStorage.StoreTokenAsync(AuthTokens.Keys.Refresh, dto.RefreshToken);
-    }
-
-    public Task<string> GetAccessTokenAsync() =>
-        _tokenStorage.GetTokenAsync(AuthTokens.Keys.Access);
-
-    public Task LogoutAsync() => _tokenStorage.ClearAllTokensAsync();
-}
-```
-
-- Always use the provided storage service (no plaintext `Preferences`/`LocalSettings`).
-- Pair with `IAuthenticationProvider` to enforce token expiration policies.
-
----
-
-## 5. Splash + Assembly Registration
+## 4. Splash + Assembly Registration
 
 ```csharp
 services.Configure<SplashScreenOptions>(options =>
@@ -166,7 +126,7 @@ services.RegisterAssemblies(
 
 ---
 
-## 6. Extension Highlights
+## 5. Extension Highlights
 
 | Extension | Purpose |
 | --- | --- |
@@ -178,9 +138,9 @@ services.RegisterAssemblies(
 
 ---
 
-## 7. Implementation Checklist
+## 6. Implementation Checklist
 
-1. **Register** language, info, messenger, busy, token storage, and authentication services in DI.
+1. **Register** language, info, messenger, busy, and authentication services in DI.
 2. **Provide** platform-specific dialog/navigation/theme services (from WPF/WinUI/MAUI/Blazor packages).
 3. **Expose** `ThemeViewModel`/`LanguageViewModel` to UI for preference dialogs.
 4. **Persist** preferences in `ISettingsService` and rehydrate during shell startup.
