@@ -64,7 +64,7 @@
     },
     {
       "path": ".ai/scripts/sync-instructions.py",
-      "sha256": "033ca3aedf55bede12624e3d3d7e1b41d8525a6f36dfd991135317f6edd1632f",
+      "sha256": "f6132c613a2be4a02de95afb368e5bd926fafbf09841c71ed9e10a7efd4f9457",
       "origin": "template"
     },
     {
@@ -164,7 +164,7 @@
     },
     {
       "path": ".ai/tests/validate-copilot.py",
-      "sha256": "f625f97dc1e1ab6c07457b38d0bb7c3a65b002df9f824e3a1a9220e445c4797e",
+      "sha256": "547bba83ec5aca1a33a9ec60d1b74b5c1e2566b8f9d4232dcdd2d2698dff5379",
       "origin": "template"
     },
     {
@@ -228,5 +228,5 @@
       "origin": "template"
     }
   ],
-  "ref": "2026.11222.10520"
+  "ref": "2026.11224.12134"
 }
