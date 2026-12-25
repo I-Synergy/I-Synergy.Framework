@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# A newer run on the same branch or pull request replaces the one before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     name: Validate Template Structure and Content
