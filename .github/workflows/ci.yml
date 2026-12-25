@@ -5,9 +5,15 @@ name: CI
 on:
   push:
     branches: [main]
+    # A push to main publishes packages. Instructions for AI assistants and workflows are not part of any package, so
+    # changing only those publishes nothing, and starts no updates in the projects that use the packages. The pull
+    # request below still builds and tests them.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+      - '.ai/**'
+      - '.claude/**'
+      - '.github/**'
   pull_request:
     branches: [main]
     paths-ignore:
