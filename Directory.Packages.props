@@ -30,7 +30,7 @@
     <PackageVersion Include="Microsoft.Graph" Version="6.13.0" />
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.94.0" />
     <PackageVersion Include="Microsoft.Kiota.Abstractions" Version="2.2.0" />
-    <PackageVersion Include="Microsoft.Maui.DevFlow.Agent" Version="0.1.0-preview.18.26618.3" />
+    <PackageVersion Include="Microsoft.Maui.DevFlow.Agent" Version="0.1.0-preview.19.26623.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Microsoft.Playwright.MSTest" Version="1.66.1" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
