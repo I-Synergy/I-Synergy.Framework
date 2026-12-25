@@ -874,10 +874,13 @@ public static class BudgetEndpointsV1
         this IEndpointRouteBuilder app,
         ApiVersionSet versionSet)
     {
+        // Every route in the group requires an authenticated caller. The handlers below still have to scope each
+        // lookup to the caller's owner: authentication alone does not stop one user reading another user's record.
         var group = app.MapGroup("/v1/budgets")
             .WithApiVersionSet(versionSet)
             .HasApiVersion(1.0)
-            .WithTags("Budgets V1");
+            .WithTags("Budgets V1")
+            .RequireAuthorization();
 
         group.MapPost("/", CreateBudgetV1);
         group.MapGet("/{id:guid}", GetBudgetV1);
@@ -910,10 +913,12 @@ public static class BudgetEndpointsV2
         this IEndpointRouteBuilder app,
         ApiVersionSet versionSet)
     {
+        // Same rule as V1: an authenticated caller for every route, and each lookup scoped to that caller's owner.
         var group = app.MapGroup("/v2/budgets")
             .WithApiVersionSet(versionSet)
             .HasApiVersion(2.0)
-            .WithTags("Budgets V2");
+            .WithTags("Budgets V2")
+            .RequireAuthorization();
 
         group.MapPost("/", CreateBudgetV2); // Enhanced version
         group.MapGet("/{id:guid}", GetBudgetV2); // Enhanced version

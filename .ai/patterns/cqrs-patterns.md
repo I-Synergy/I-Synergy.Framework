@@ -82,6 +82,7 @@ using ISynergy.Framework.CQRS.Commands;
 namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Commands.Create{Entity};
 
 public sealed record Create{Entity}Command(
+    Guid OwnerId,
     string Description,
     DateTimeOffset StartingDate,
     DateTimeOffset EndingDate) : ICommand<Create{Entity}Response>;
@@ -104,6 +105,7 @@ namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Commands.Update{
 
 public sealed record Update{Entity}Command(
     Guid {Entity}Id,
+    Guid OwnerId,
     string Description,
     DateTimeOffset StartingDate,
     DateTimeOffset EndingDate) : ICommand<Update{Entity}Response>;
@@ -124,7 +126,7 @@ using ISynergy.Framework.CQRS.Commands;
 
 namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Commands.Delete{Entity};
 
-public sealed record Delete{Entity}Command(Guid {Entity}Id) : ICommand<Delete{Entity}Response>;
+public sealed record Delete{Entity}Command(Guid {Entity}Id, Guid OwnerId) : ICommand<Delete{Entity}Response>;
 ```
 
 ```csharp
@@ -146,7 +148,7 @@ using ISynergy.Framework.CQRS.Queries;
 
 namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Queries.Get{Entity}ById;
 
-public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id) : IQuery<Get{Entity}ByIdResponse>;
+public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id, Guid OwnerId) : IQuery<Get{Entity}ByIdResponse>;
 ```
 
 ```csharp
@@ -166,7 +168,7 @@ using ISynergy.Framework.CQRS.Queries;
 
 namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
 
-public sealed record Get{Entities}ListQuery() : IQuery<Get{Entities}ListResponse>;
+public sealed record Get{Entities}ListQuery(Guid OwnerId) : IQuery<Get{Entities}ListResponse>;
 ```
 
 ```csharp
@@ -182,6 +184,7 @@ public sealed record Get{Entities}ListResponse(IReadOnlyList<{Entity}> {Entities
 
 ```csharp
 public sealed record GetDepositsTotalAmountQuery(
+    Guid OwnerId,
     Guid? GoalId = null,
     Guid? BudgetId = null,
     DateTimeOffset? StartDate = null,
@@ -189,9 +192,26 @@ public sealed record GetDepositsTotalAmountQuery(
 ) : IQuery<decimal>;
 
 // Usage with named parameters
-var query = new GetDepositsTotalAmountQuery(GoalId: id);
-var query = new GetDepositsTotalAmountQuery(BudgetId: id);
-var query = new GetDepositsTotalAmountQuery(StartDate: start, EndDate: end);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, GoalId: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, BudgetId: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, StartDate: start, EndDate: end);
+```
+
+---
+
+## Owner Scoping
+
+Authentication proves who the caller is, not which rows they may touch. Every operation on owned data is scoped to the caller's owner: the tenant or, for a per-user resource, the user id.
+
+- **The owner is an individual parameter** (`Guid OwnerId`) on every command and query. The endpoint sets it from the validated token (`CallerOwnerId(user)`, see `.ai/reference/templates/endpoint.cs.txt`). It is never read from the body, the query string or the route.
+- **The filter is part of the lookup**, not a check after the row is loaded.
+- **A foreign row answers as a missing row:** null from a query, 404 from a route for a command. The caller cannot tell the two apart, so identifiers cannot be probed.
+- **Every route group requires authentication** (`RequireAuthorization()`).
+
+```csharp
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 ```
 
 ---
@@ -222,6 +242,7 @@ public sealed class Create{Entity}CommandHandler(
         var entity = new Entities.{Domain}.{Entity}
         {
             {Entity}Id = Guid.NewGuid(),
+            OwnerId = command.OwnerId,
             Description = command.Description,
             StartingDate = command.StartingDate,
             EndingDate = command.EndingDate
@@ -263,7 +284,9 @@ public sealed class Update{Entity}CommandHandler(
     {
         logger.LogInformation("Updating {entity} {Id}", command.{Entity}Id);
 
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+            e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+            cancellationToken);
 
         if (entity is null)
         {
@@ -275,16 +298,11 @@ public sealed class Update{Entity}CommandHandler(
         entity.StartingDate = command.StartingDate;
         entity.EndingDate = command.EndingDate;
 
-        var rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
+        // Zero rows on an unchanged entity is success, so the row count is not checked
+        await dataContext.SaveChangesAsync(cancellationToken);
 
-        if (rowsAffected > 0)
-        {
-            logger.LogInformation("Successfully updated {entity} {Id}", command.{Entity}Id);
-            return new Update{Entity}Response(true);
-        }
-
-        logger.LogWarning("{Entity} {Id} not found or no changes made", command.{Entity}Id);
-        throw new InvalidOperationException("{Entity} not found or no changes made");
+        logger.LogInformation("Successfully updated {entity} {Id}", command.{Entity}Id);
+        return new Update{Entity}Response(true);
     }
 }
 ```
@@ -309,7 +327,9 @@ public sealed class Delete{Entity}CommandHandler(
         Delete{Entity}Command command,
         CancellationToken cancellationToken = default)
     {
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+            e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+            cancellationToken);
 
         if (entity is null)
         {
@@ -356,7 +376,9 @@ public sealed class Get{Entity}ByIdQueryHandler(
         {
             logger.LogDebug("Retrieving {entity} {Id}", query.{Entity}Id);
 
-            var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == query.{Entity}Id, cancellationToken);
+            var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+                e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+                cancellationToken);
             // TODO: map entity to {Entity} model
             var model = /* map entity */;
 
@@ -400,6 +422,7 @@ public sealed class Get{Entities}ListQueryHandler(
         logger.LogDebug("Retrieving all {entities}");
 
         var models = await dataContext.{Entities}
+            .Where(e => e.OwnerId == query.OwnerId)
             .OrderBy(e => e.Description)
             .Select(e => /* map e to {Entity} model */)
             .ToListAsync(cancellationToken);
@@ -420,7 +443,7 @@ public async Task<Get{Entities}ByFilterResponse> HandleAsync(
 {
     var queryable = dataContext.{Entities}
         .Include(e => e.RelatedEntities) // Prevent N+1
-        .AsQueryable();
+        .Where(e => e.OwnerId == query.OwnerId);
 
     if (query.Filter1Id.HasValue)
         queryable = queryable.Where(e => e.Filter1Id == query.Filter1Id.Value);
@@ -473,28 +496,35 @@ Key rules:
 
 ```csharp
 // Create — named DbSet Add, SaveChanges
-var entity = new Entities.{Domain}.{Entity} { {Entity}Id = Guid.NewGuid(), ... };
+var entity = new Entities.{Domain}.{Entity} { {Entity}Id = Guid.NewGuid(), OwnerId = command.OwnerId, ... };
 dataContext.{Entities}.Add(entity);
 var rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
 
-// Read single — named DbSet FirstOrDefaultAsync + map to model
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == id, cancellationToken);
+// Read single — named DbSet FirstOrDefaultAsync, filtered on the owner, + map to model
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+    cancellationToken);
 // TODO: map entity to {Entity} model
 var model = /* map entity */;
 
-// Read list — named DbSet + Select projection
+// Read list — named DbSet, owner filter + Select projection
 var models = await dataContext.{Entities}
+    .Where(e => e.OwnerId == query.OwnerId)
     .OrderBy(e => e.Description)
     .Select(e => /* map e to {Entity} model */)
     .ToListAsync(cancellationToken);
 
 // Update — FirstOrDefaultAsync + property mutation (no .Update() needed — change tracker handles it)
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 entity.Description = command.Description;
 await dataContext.SaveChangesAsync(cancellationToken);
 
 // Delete — named DbSet FirstOrDefaultAsync, Remove, SaveChanges
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 dataContext.{Entities}.Remove(entity);
 await dataContext.SaveChangesAsync(cancellationToken);
 ```
@@ -524,7 +554,7 @@ await _repository.Add(model);
 | Update | Return success | `Update{Entity}Response(bool Success)` |
 | Delete | Return success | `Delete{Entity}Response(bool Success)` |
 | Get by ID | Wrap nullable Model | `Get{Entity}ByIdResponse({Entity}? {Entity})` |
-| List query | Wrap Model collection | `Get{Entities}ListResponse(IReadOnlyList<{Entity}> {Entities})` |
+| List query | Wrap Model collection, scoped to the caller's owner | `Get{Entities}ListResponse(IReadOnlyList<{Entity}> {Entities})` |
 | Aggregate | Return calculated value | `decimal` (total amount) |
 
 ---
@@ -588,7 +618,7 @@ public sealed class Create{Entity}CommandHandler(
     {
         // 1. Create aggregate and apply domain method (raises domain event internally).
         var aggregate = new {Entity}Aggregate();
-        aggregate.Create(Guid.NewGuid(), command.Prop1, command.Prop2);
+        aggregate.Create(Guid.NewGuid(), command.OwnerId, command.Prop1, command.Prop2);
 
         // 2. Append domain events to event store (append-only).
         await {entity}Repository.SaveAsync(aggregate, cancellationToken);
@@ -597,6 +627,7 @@ public sealed class Create{Entity}CommandHandler(
         var entity = new Entities.{Domain}.{Entity}
         {
             {Entity}Id = aggregate.Id,
+            OwnerId = aggregate.OwnerId,
             Prop1 = aggregate.Prop1,
             Prop2 = aggregate.Prop2
         };
@@ -611,9 +642,11 @@ public sealed class Create{Entity}CommandHandler(
 ### Delete Handler Pattern (event-sourced)
 
 ```csharp
-// 1. Load aggregate from event store (replays history).
-var aggregate = await {entity}Repository.LoadAsync(command.{Entity}Id, cancellationToken)
-    ?? throw new InvalidOperationException($"{Entity} {command.{Entity}Id} not found");
+// 1. Load aggregate from event store (replays history). A foreign aggregate answers as a missing one.
+var aggregate = await {entity}Repository.LoadAsync(command.{Entity}Id, cancellationToken);
+
+if (aggregate is null || aggregate.OwnerId != command.OwnerId)
+    throw new InvalidOperationException($"{Entity} {command.{Entity}Id} not found");
 
 // 2. Apply delete method (raises domain event).
 aggregate.Delete(DateTimeOffset.UtcNow);
@@ -622,7 +655,9 @@ aggregate.Delete(DateTimeOffset.UtcNow);
 await {entity}Repository.SaveAsync(aggregate, cancellationToken);
 
 // 4. Remove from EF read model.
-var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 if (entity is not null)
 {
     dataContext.{Entities}.Remove(entity);
@@ -651,9 +686,22 @@ public sealed record CreateDebtCommand(Debt Debt) : ICommand<CreateDebtResponse>
 // CORRECT
 public sealed record CreateDebtCommand(
     Guid BudgetId,
+    Guid OwnerId,
     string Description,
     decimal Amount
 ) : ICommand<CreateDebtResponse>;
+```
+
+### Wrong: Looking Up by Identifier Alone
+
+```csharp
+// WRONG - any signed-in caller can read or change another owner's row
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+
+// CORRECT - the owner filter is part of the lookup, so a foreign row answers as a missing row
+var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+    e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+    cancellationToken);
 ```
 
 ### Wrong: Using Extension Methods for Data Access
@@ -666,7 +714,7 @@ await dataContext.RemoveItemAsync<Budget, Guid>(id, ct);
 
 // CORRECT — use named DbSet properties
 dataContext.Budgets.Add(entity);
-await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct);
+await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id && e.OwnerId == ownerId, ct);
 dataContext.Budgets.Remove(entity);
 await dataContext.SaveChangesAsync(ct);
 ```
@@ -703,7 +751,8 @@ public async Task<Entities.Budgets.Budget> HandleAsync(...) { return entity; }
 // CORRECT - Returns response wrapping model
 public async Task<GetBudgetByIdResponse> HandleAsync(...)
 {
-    var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == query.BudgetId, ct);
+    var entity = await dataContext.Budgets.FirstOrDefaultAsync(
+        e => e.BudgetId == query.BudgetId && e.OwnerId == query.OwnerId, ct);
     // TODO: map entity to Budget model
     var budget = /* map entity */;
     return new GetBudgetByIdResponse(budget);

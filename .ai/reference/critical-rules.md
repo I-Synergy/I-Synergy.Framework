@@ -10,6 +10,7 @@ These are non-negotiable patterns that cause bugs if violated.
 // CORRECT - Individual parameters
 public sealed record CreateDebtCommand(
     Guid BudgetId,
+    Guid OwnerId, // from the validated token, never from the request
     string Description,
     decimal Amount
 ) : ICommand<CreateDebtResponse>;
@@ -24,9 +25,9 @@ public sealed record CreateDebtCommand(
 
 ```csharp
 // CORRECT - Extract properties from model
-app.MapPost("/debts", async (Debt model, ICommandHandler handler) =>
+app.MapPost("/debts", async (Debt model, ClaimsPrincipal user, ICommandHandler handler) =>
 {
-    var command = new CreateDebtCommand(model.BudgetId, model.Description, model.Amount);
+    var command = new CreateDebtCommand(model.BudgetId, CallerOwnerId(user), model.Description, model.Amount);
     return await handler.HandleAsync(command);
 });
 
@@ -38,10 +39,12 @@ var command = new CreateDebtCommand(model);
 
 ```csharp
 // CORRECT
-var entity = await dataContext.Debts.FirstOrDefaultAsync(e => e.DebtId == command.DebtId, cancellationToken);
+var entity = await dataContext.Debts.FirstOrDefaultAsync(
+    e => e.DebtId == command.DebtId && e.OwnerId == command.OwnerId,
+    cancellationToken);
 
 if (entity is null)
-    throw new InvalidOperationException($"Debt {command.DebtId} not found");
+    throw new InvalidOperationException($"Debt {command.DebtId} not found"); // also the answer for a row of another owner
 
 dataContext.Debts.Remove(entity);
 var rowsAffected = await dataContext.SaveChangesAsync(cancellationToken);
@@ -60,41 +63,50 @@ For optional filters, always use named parameters to avoid ambiguity.
 
 ```csharp
 // CORRECT - Named parameters prevent ambiguity
-var query = new GetDepositsTotalAmountQuery(GoalId: id);
-var query = new GetDepositsTotalAmountQuery(BudgetId: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, GoalId: id);
+var query = new GetDepositsTotalAmountQuery(OwnerId: ownerId, BudgetId: id);
 
 // WRONG - Positional parameters are ambiguous
-var query = new GetDepositsTotalAmountQuery(id, true);
+var query = new GetDepositsTotalAmountQuery(ownerId, id, true);
 ```
 
 ## 4. Data Access: Use EF Core Primitives on DataContext
 
 **NO explicit Repository interfaces. NO extension methods like AddItemAsync/GetItemByIdAsync.** Use EF Core directly.
 
+**Every lookup of owned data filters on the caller's owner.** The command or query carries `Guid OwnerId`, which the endpoint sets from the validated token. A row of another owner answers as a missing row. Full pattern: `.ai/patterns/cqrs-patterns.md`, Owner Scoping.
+
 ```csharp
 // CORRECT — Use named DbSet properties from DataContext for all operations
 // Create
-var entity = new Entities.Budgets.Budget { BudgetId = Guid.NewGuid(), ... };
+var entity = new Entities.Budgets.Budget { BudgetId = Guid.NewGuid(), OwnerId = command.OwnerId, ... };
 dataContext.Budgets.Add(entity);
 await dataContext.SaveChangesAsync(cancellationToken);
 
 // Read single
-var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, cancellationToken);
+var entity = await dataContext.Budgets.FirstOrDefaultAsync(
+    e => e.BudgetId == query.BudgetId && e.OwnerId == query.OwnerId,
+    cancellationToken);
 var model = /* map entity to Budget model */;
 
 // Read list
 var models = await dataContext.Budgets
+    .Where(b => b.OwnerId == query.OwnerId)
     .OrderBy(b => b.Description)
     .Select(b => /* map b to Budget model */)
     .ToListAsync(cancellationToken);
 
 // Update — no .Update() call needed; change tracker detects property mutations on tracked entities
-var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == command.BudgetId, cancellationToken);
+var entity = await dataContext.Budgets.FirstOrDefaultAsync(
+    e => e.BudgetId == command.BudgetId && e.OwnerId == command.OwnerId,
+    cancellationToken);
 entity.Description = command.Description;
 await dataContext.SaveChangesAsync(cancellationToken);
 
 // Delete
-var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == command.BudgetId, cancellationToken);
+var entity = await dataContext.Budgets.FirstOrDefaultAsync(
+    e => e.BudgetId == command.BudgetId && e.OwnerId == command.OwnerId,
+    cancellationToken);
 dataContext.Budgets.Remove(entity);
 await dataContext.SaveChangesAsync(cancellationToken);
 
@@ -114,7 +126,9 @@ public async Task<GetBudgetByIdResponse> HandleAsync(
     GetBudgetByIdQuery query,
     CancellationToken cancellationToken = default)
 {
-    var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == query.BudgetId, cancellationToken);
+    var entity = await dataContext.Budgets.FirstOrDefaultAsync(
+        e => e.BudgetId == query.BudgetId && e.OwnerId == query.OwnerId,
+        cancellationToken);
     var budget = /* map entity to Budget model */;
     return new GetBudgetByIdResponse(budget);
 }
@@ -142,7 +156,9 @@ Always convert to Models before returning from handlers. Responses wrap Models.
 // CORRECT - Response wraps Model
 public async Task<GetBudgetByIdResponse> HandleAsync(...)
 {
-    var entity = await dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == query.BudgetId, ct);
+    var entity = await dataContext.Budgets.FirstOrDefaultAsync(
+        e => e.BudgetId == query.BudgetId && e.OwnerId == query.OwnerId,
+        ct);
     var budget = /* map entity to Budget model */;
     return new GetBudgetByIdResponse(budget);
 }

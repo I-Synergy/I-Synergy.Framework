@@ -374,6 +374,8 @@ Task<Results<FileContentHttpResult, NotFound>>
 
 ## Authorization Patterns
 
+A route group over owned data calls `RequireAuthorization()` and passes the caller's owner from the validated token into each command and query (`.ai/patterns/cqrs-patterns.md`, Owner Scoping).
+
 ### Group-Level Default Authorization
 
 ```csharp

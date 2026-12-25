@@ -14,6 +14,7 @@ Object-Oriented Programming is a programming paradigm based on the concept of "o
 
 ```csharp
 // ✅ CORRECT - Single responsibility
+// ownerId is the caller's owner from the validated token; every lookup filters on it, so a foreign row is a missing row
 public sealed class BudgetRepository
 {
     private readonly DataContext _dataContext;
@@ -23,9 +24,9 @@ public sealed class BudgetRepository
         _dataContext = dataContext;
     }
 
-    public async Task<Budget> GetByIdAsync(Guid id, CancellationToken ct)
+    public async Task<Budget> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct)
     {
-        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct);
+        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id && e.OwnerId == ownerId, ct);
     }
 }
 
@@ -45,7 +46,7 @@ public sealed class BudgetValidator
 public sealed class BudgetManager
 {
     // Data access
-    public async Task<Budget> GetByIdAsync(Guid id) { /* ... */ }
+    public async Task<Budget> GetByIdAsync(Guid id, Guid ownerId) { /* ... */ }
 
     // Validation
     public bool IsValid(Budget budget) { /* ... */ }
@@ -188,19 +189,19 @@ public sealed class ReadOnlyDocument : Document
 // ✅ CORRECT - Segregated interfaces
 public interface IReadable<T>
 {
-    Task<T> GetByIdAsync(Guid id, CancellationToken ct);
-    Task<List<T>> GetAllAsync(CancellationToken ct);
+    Task<T> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct);
+    Task<List<T>> GetAllAsync(Guid ownerId, CancellationToken ct);
 }
 
 public interface IWritable<T>
 {
     Task<Guid> CreateAsync(T item, CancellationToken ct);
-    Task UpdateAsync(T item, CancellationToken ct);
+    Task UpdateAsync(T item, Guid ownerId, CancellationToken ct);
 }
 
 public interface IDeletable
 {
-    Task DeleteAsync(Guid id, CancellationToken ct);
+    Task DeleteAsync(Guid id, Guid ownerId, CancellationToken ct);
 }
 
 // Read-only repository only implements what it needs
@@ -213,14 +214,14 @@ public sealed class ReadOnlyBudgetRepository : IReadable<Budget>
         _dataContext = dataContext;
     }
 
-    public async Task<Budget> GetByIdAsync(Guid id, CancellationToken ct)
+    public async Task<Budget> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct)
     {
-        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct);
+        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id && e.OwnerId == ownerId, ct);
     }
 
-    public async Task<List<Budget>> GetAllAsync(CancellationToken ct)
+    public async Task<List<Budget>> GetAllAsync(Guid ownerId, CancellationToken ct)
     {
-        return await _dataContext.Set<Budget>().ToListAsync(ct);
+        return await _dataContext.Set<Budget>().Where(e => e.OwnerId == ownerId).ToListAsync(ct);
     }
 }
 
@@ -234,14 +235,14 @@ public sealed class BudgetRepository : IReadable<Budget>, IWritable<Budget>, IDe
         _dataContext = dataContext;
     }
 
-    public async Task<Budget> GetByIdAsync(Guid id, CancellationToken ct)
+    public async Task<Budget> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct)
     {
-        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct);
+        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id && e.OwnerId == ownerId, ct);
     }
 
-    public async Task<List<Budget>> GetAllAsync(CancellationToken ct)
+    public async Task<List<Budget>> GetAllAsync(Guid ownerId, CancellationToken ct)
     {
-        return await _dataContext.Set<Budget>().ToListAsync(ct);
+        return await _dataContext.Set<Budget>().Where(e => e.OwnerId == ownerId).ToListAsync(ct);
     }
 
     public async Task<Guid> CreateAsync(Budget item, CancellationToken ct)
@@ -251,18 +252,18 @@ public sealed class BudgetRepository : IReadable<Budget>, IWritable<Budget>, IDe
         return item.BudgetId;
     }
 
-    public async Task UpdateAsync(Budget item, CancellationToken ct)
+    public async Task UpdateAsync(Budget item, Guid ownerId, CancellationToken ct)
     {
-        var entity = await _dataContext.Budgets.FirstOrDefaultAsync(b => b.BudgetId == item.BudgetId, ct);
+        var entity = await _dataContext.Budgets.FirstOrDefaultAsync(b => b.BudgetId == item.BudgetId && b.OwnerId == ownerId, ct);
         if (entity is null) throw new InvalidOperationException($"Budget {item.BudgetId} not found");
         entity.Name = item.Name;
         entity.Amount = item.Amount;
         await _dataContext.SaveChangesAsync(ct);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct)
+    public async Task DeleteAsync(Guid id, Guid ownerId, CancellationToken ct)
     {
-        var entity = await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id, ct);
+        var entity = await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == id && e.OwnerId == ownerId, ct);
         if (entity is null) throw new InvalidOperationException($"Budget {id} not found");
         _dataContext.Budgets.Remove(entity);
         await _dataContext.SaveChangesAsync(ct);
@@ -272,11 +273,11 @@ public sealed class BudgetRepository : IReadable<Budget>, IWritable<Budget>, IDe
 // ❌ WRONG - Fat interface forces unnecessary implementation
 public interface IRepository<T>
 {
-    Task<T> GetByIdAsync(Guid id, CancellationToken ct);
-    Task<List<T>> GetAllAsync(CancellationToken ct);
+    Task<T> GetByIdAsync(Guid id, Guid ownerId, CancellationToken ct);
+    Task<List<T>> GetAllAsync(Guid ownerId, CancellationToken ct);
     Task<Guid> CreateAsync(T item, CancellationToken ct);
-    Task UpdateAsync(T item, CancellationToken ct);
-    Task DeleteAsync(Guid id, CancellationToken ct);
+    Task UpdateAsync(T item, Guid ownerId, CancellationToken ct);
+    Task DeleteAsync(Guid id, Guid ownerId, CancellationToken ct);
     Task BulkInsertAsync(List<T> items, CancellationToken ct);
     Task<int> CountAsync(CancellationToken ct);
     Task<bool> ExistsAsync(Guid id, CancellationToken ct);
@@ -290,7 +291,7 @@ public sealed class ReadOnlyRepository : IRepository<Budget>
         throw new NotSupportedException(); // Forced to implement!
     }
 
-    public async Task UpdateAsync(Budget item, CancellationToken ct)
+    public async Task UpdateAsync(Budget item, Guid ownerId, CancellationToken ct)
     {
         throw new NotSupportedException(); // Forced to implement!
     }
@@ -1020,6 +1021,7 @@ services.AddScoped<IBudgetCalculator>(sp =>
 public interface IBudgetManagementFacade
 {
     Task<BudgetSummary> CreateBudgetWithGoalsAsync(
+        Guid ownerId,
         string budgetName,
         decimal budgetAmount,
         List<GoalData> goals,
@@ -1049,6 +1051,7 @@ public sealed class BudgetManagementFacade : IBudgetManagementFacade
     }
 
     public async Task<BudgetSummary> CreateBudgetWithGoalsAsync(
+        Guid ownerId,
         string budgetName,
         decimal budgetAmount,
         List<GoalData> goals,
@@ -1059,6 +1062,7 @@ public sealed class BudgetManagementFacade : IBudgetManagementFacade
 
         // Step 1: Create budget
         var createBudgetCommand = new CreateBudgetCommand(
+            ownerId,
             budgetName,
             budgetAmount,
             DateTimeOffset.UtcNow);
@@ -1070,6 +1074,7 @@ public sealed class BudgetManagementFacade : IBudgetManagementFacade
         {
             var createGoalCommand = new CreateGoalCommand(
                 budgetResponse.BudgetId,
+                ownerId,
                 goalData.Name,
                 goalData.TargetAmount,
                 goalData.TargetDate);
@@ -1078,7 +1083,7 @@ public sealed class BudgetManagementFacade : IBudgetManagementFacade
         }
 
         // Step 3: Get budget details
-        var getBudgetQuery = new GetBudgetByIdQuery(budgetResponse.BudgetId);
+        var getBudgetQuery = new GetBudgetByIdQuery(budgetResponse.BudgetId, ownerId);
         var budget = await _getBudgetHandler.HandleAsync(getBudgetQuery, ct);
 
         // Step 4: Calculate summary
@@ -1103,7 +1108,7 @@ public record BudgetSummary(Guid BudgetId, string Name, decimal Total, decimal A
 // ✅ CORRECT - Proxy pattern (caching proxy)
 public interface IBudgetService
 {
-    Task<Budget> GetBudgetAsync(Guid budgetId, CancellationToken ct);
+    Task<Budget> GetBudgetAsync(Guid budgetId, Guid ownerId, CancellationToken ct);
 }
 
 public sealed class BudgetService : IBudgetService
@@ -1115,9 +1120,9 @@ public sealed class BudgetService : IBudgetService
         _dataContext = dataContext;
     }
 
-    public async Task<Budget> GetBudgetAsync(Guid budgetId, CancellationToken ct)
+    public async Task<Budget> GetBudgetAsync(Guid budgetId, Guid ownerId, CancellationToken ct)
     {
-        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == budgetId, ct);
+        return await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == budgetId && e.OwnerId == ownerId, ct);
     }
 }
 
@@ -1134,9 +1139,10 @@ public sealed class CachingBudgetServiceProxy : IBudgetService
         _cache = cache;
     }
 
-    public async Task<Budget> GetBudgetAsync(Guid budgetId, CancellationToken ct)
+    public async Task<Budget> GetBudgetAsync(Guid budgetId, Guid ownerId, CancellationToken ct)
     {
-        var cacheKey = $"budget:{budgetId}";
+        // The owner is part of the key: a key on the id alone would serve one owner's row to another
+        var cacheKey = $"budget:{ownerId}:{budgetId}";
         var cached = await _cache.GetStringAsync(cacheKey, ct);
 
         if (cached is not null)
@@ -1144,7 +1150,7 @@ public sealed class CachingBudgetServiceProxy : IBudgetService
             return JsonSerializer.Deserialize<Budget>(cached)!;
         }
 
-        var budget = await _realService.GetBudgetAsync(budgetId, ct);
+        var budget = await _realService.GetBudgetAsync(budgetId, ownerId, ct);
 
         await _cache.SetStringAsync(
             cacheKey,
@@ -1285,7 +1291,7 @@ public sealed class BudgetCacheInvalidationObserver : IBudgetObserver
 
     public async Task OnBudgetChangedAsync(Budget budget, CancellationToken ct)
     {
-        var cacheKey = $"budget:{budget.BudgetId}";
+        var cacheKey = $"budget:{budget.OwnerId}:{budget.BudgetId}";
         await _cache.RemoveAsync(cacheKey, ct);
     }
 }
@@ -1331,6 +1337,7 @@ public interface ICommandHandler<TCommand, TResponse>
 }
 
 public sealed record CreateBudgetCommand(
+    Guid OwnerId,
     string Name,
     decimal Amount,
     DateTimeOffset StartDate
@@ -1358,6 +1365,7 @@ public sealed class CreateBudgetCommandHandler : ICommandHandler<CreateBudgetCom
         var budget = new Budget
         {
             BudgetId = Guid.NewGuid(),
+            OwnerId = command.OwnerId,
             Name = command.Name,
             Amount = command.Amount,
             StartDate = command.StartDate,
@@ -1380,17 +1388,17 @@ public sealed class CreateBudgetCommandHandler : ICommandHandler<CreateBudgetCom
 // ✅ CORRECT - Template method pattern
 public abstract class ReportGenerator
 {
-    public async Task<byte[]> GenerateReportAsync(Guid budgetId, CancellationToken ct)
+    public async Task<byte[]> GenerateReportAsync(Guid budgetId, Guid ownerId, CancellationToken ct)
     {
         // Template method defining the algorithm
-        var data = await FetchDataAsync(budgetId, ct);
+        var data = await FetchDataAsync(budgetId, ownerId, ct);
         var processedData = ProcessData(data);
         ValidateData(processedData);
         var formatted = FormatData(processedData);
         return await RenderAsync(formatted, ct);
     }
 
-    protected abstract Task<BudgetData> FetchDataAsync(Guid budgetId, CancellationToken ct);
+    protected abstract Task<BudgetData> FetchDataAsync(Guid budgetId, Guid ownerId, CancellationToken ct);
     protected abstract ProcessedBudgetData ProcessData(BudgetData data);
     protected abstract string FormatData(ProcessedBudgetData data);
     protected abstract Task<byte[]> RenderAsync(string formatted, CancellationToken ct);
@@ -1412,9 +1420,10 @@ public sealed class PdfReportGenerator : ReportGenerator
         _dataContext = dataContext;
     }
 
-    protected override async Task<BudgetData> FetchDataAsync(Guid budgetId, CancellationToken ct)
+    protected override async Task<BudgetData> FetchDataAsync(Guid budgetId, Guid ownerId, CancellationToken ct)
     {
-        var budget = await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == budgetId, ct);
+        var budget = await _dataContext.Budgets.FirstOrDefaultAsync(e => e.BudgetId == budgetId && e.OwnerId == ownerId, ct)
+            ?? throw new InvalidOperationException($"Budget {budgetId} not found");
         return new BudgetData(budget.Name, budget.Amount);
     }
 
