@@ -1,7 +1,10 @@
 // File: I-Synergy.Framework.Services.{Domain}/Endpoints/v1/{Entity}Endpoints.cs
+// The route group requires an authenticated caller. Each handler method takes the owner from the validated token and
+// passes it into the command or query; the body, the query string and the route never supply it.
 
 namespace I-Synergy.Framework.Services.{Domain}.Endpoints.v1;
 
+using System.Security.Claims;
 using Asp.Versioning;
 using Asp.Versioning.Builder;
 using Microsoft.AspNetCore.Builder;
@@ -13,6 +16,10 @@ using Microsoft.AspNetCore.Routing;
 /// <summary>
 /// Defines endpoints for {Entity} operations.
 /// </summary>
+/// <remarks>
+/// Every route requires an authenticated caller and is scoped to that caller's owner. A row of another owner answers
+/// as a missing row (404).
+/// </remarks>
 public static class {Entity}Endpoints
 {
     /// <summary>
@@ -90,10 +97,12 @@ public static class {Entity}Endpoints
     /// </summary>
     public static async Task<Results<Created<Guid>, BadRequest>> Add{Entity}Async(
         [FromServices] ICommandHandler<Create{Entity}Command, Create{Entity}Response> handler,
+        ClaimsPrincipal user,
         [FromBody] {Entity} e,
         CancellationToken cancellationToken = default)
     {
         var command = new Create{Entity}Command(
+            CallerOwnerId(user),
             e.Property1,
             e.Property2,
             e.Property3);
@@ -104,14 +113,15 @@ public static class {Entity}Endpoints
     }
 
     /// <summary>
-    /// Retrieves a {entity} by its unique identifier.
+    /// Retrieves a {entity} by its unique identifier. Answers 404 when it does not exist or belongs to another owner.
     /// </summary>
     public static async Task<Results<Ok<{Entity}>, NotFound>> Get{Entity}ByIdAsync(
         [FromServices] IQueryHandler<Get{Entity}ByIdQuery, Get{Entity}ByIdResponse> handler,
+        ClaimsPrincipal user,
         [FromRoute] Guid id,
         CancellationToken cancellationToken = default)
     {
-        var query = new Get{Entity}ByIdQuery(id);
+        var query = new Get{Entity}ByIdQuery(id, CallerOwnerId(user));
         var result = await handler.HandleAsync(query, cancellationToken);
 
         if (result.{Entity} is not null)
@@ -125,11 +135,12 @@ public static class {Entity}Endpoints
     /// </summary>
     public static async Task<Ok<List<{Entity}>>> Get{Entity}ListAsync(
         [FromServices] IQueryHandler<Get{Entity}ListQuery, Get{Entity}ListResponse> handler,
+        ClaimsPrincipal user,
         [FromQuery] int pageIndex = 0,
         [FromQuery] int pageSize = GenericConstants.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
-        var query = new Get{Entity}ListQuery(pageIndex, pageSize);
+        var query = new Get{Entity}ListQuery(CallerOwnerId(user), pageIndex, pageSize);
         var result = await handler.HandleAsync(query, cancellationToken);
         return TypedResults.Ok(result.{Entities} ?? []);
     }
@@ -139,11 +150,13 @@ public static class {Entity}Endpoints
     /// </summary>
     public static async Task<Results<Ok<bool>, BadRequest>> Update{Entity}Async(
         [FromServices] ICommandHandler<Update{Entity}Command, Update{Entity}Response> handler,
+        ClaimsPrincipal user,
         [FromBody] {Entity} e,
         CancellationToken cancellationToken = default)
     {
         var command = new Update{Entity}Command(
             e.{Entity}Id,
+            CallerOwnerId(user),
             e.Property1,
             e.Property2);
 
@@ -157,14 +170,25 @@ public static class {Entity}Endpoints
     /// </summary>
     public static async Task<Results<NoContent, NotFound>> Remove{Entity}Async(
         [FromServices] ICommandHandler<Delete{Entity}Command, Delete{Entity}Response> handler,
+        ClaimsPrincipal user,
         [FromRoute] Guid id,
         CancellationToken cancellationToken = default)
     {
-        var command = new Delete{Entity}Command(id);
+        var command = new Delete{Entity}Command(id, CallerOwnerId(user));
         await handler.HandleAsync(command, cancellationToken);
 
         return TypedResults.NoContent();
     }
+
+    /// <summary>
+    /// Reads the caller's owner identifier from the validated token. The route group requires authentication, so the
+    /// claim is present for every route here; a request never supplies it. A scheme that keeps the JWT claim names
+    /// (OpenIddict validation) carries it as <c>sub</c>.
+    /// </summary>
+    private static Guid CallerOwnerId(ClaimsPrincipal user) =>
+        Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? user.FindFirstValue("sub")
+            ?? throw new InvalidOperationException("The authenticated caller has no identifier claim."));
 
     #endregion
 }

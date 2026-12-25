@@ -1,5 +1,7 @@
 // =============================================================================
 // GET BY ID QUERY
+// Owner scoping: OwnerId is an individual parameter. The endpoint sets it from the validated token, never from the request.
+// The filter is part of the lookup, so a row of another owner answers as missing (404).
 // =============================================================================
 
 // File: I-Synergy.Framework.Domain.{Domain}/Features/{Entity}/Queries/Get{Entity}ById/Get{Entity}ByIdQuery.cs
@@ -12,7 +14,8 @@ namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Queries.Get{Enti
 /// Query to retrieve a {entity} by its identifier.
 /// </summary>
 /// <param name="{Entity}Id">The identifier of the {entity} to retrieve.</param>
-public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id) : IQuery<Get{Entity}ByIdResponse>;
+/// <param name="OwnerId">The owner of the {entity}, set by the endpoint from the validated token.</param>
+public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id, Guid OwnerId) : IQuery<Get{Entity}ByIdResponse>;
 
 
 // File: I-Synergy.Framework.Domain.{Domain}/Features/{Entity}/Queries/Get{Entity}ById/Get{Entity}ByIdResponse.cs
@@ -24,7 +27,7 @@ namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Queries.Get{Enti
 /// <summary>
 /// Response containing the requested {entity}.
 /// </summary>
-/// <param name="{Entity}">The retrieved {entity}, or null if not found.</param>
+/// <param name="{Entity}">The retrieved {entity}, or null if not found or owned by another owner.</param>
 public sealed record Get{Entity}ByIdResponse({Entity}? {Entity});
 
 
@@ -55,7 +58,9 @@ public sealed class Get{Entity}ByIdQueryHandler(
     {
         logger.LogDebug("Retrieving {entityType} with id {entityId}", nameof({Entity}), query.{Entity}Id);
 
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == query.{Entity}Id, cancellationToken);
+        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+            e => e.{Entity}Id == query.{Entity}Id && e.OwnerId == query.OwnerId,
+            cancellationToken);
 
         if (entity is null)
         {
@@ -81,9 +86,10 @@ using ISynergy.Framework.CQRS.Queries;
 namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Queries.Get{Entities}List;
 
 /// <summary>
-/// Query to retrieve all {entities}.
+/// Query to retrieve all of the caller's {entities}.
 /// </summary>
-public sealed record Get{Entities}ListQuery() : IQuery<Get{Entities}ListResponse>;
+/// <param name="OwnerId">The owner of the {entities}, set by the endpoint from the validated token.</param>
+public sealed record Get{Entities}ListQuery(Guid OwnerId) : IQuery<Get{Entities}ListResponse>;
 
 
 // File: I-Synergy.Framework.Domain.{Domain}/Features/{Entity}/Queries/Get{Entities}List/Get{Entities}ListResponse.cs
@@ -127,6 +133,7 @@ public sealed class Get{Entities}ListQueryHandler(
         logger.LogDebug("Retrieving all {entities}");
 
         var models = await dataContext.{Entities}
+            .Where(e => e.OwnerId == query.OwnerId)
             .OrderBy(e => e.Description)
             .Select(e => /* map e to {Entity} model */)
             .ToListAsync(cancellationToken);

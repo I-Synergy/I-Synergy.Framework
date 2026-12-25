@@ -1,5 +1,7 @@
 // =============================================================================
 // CREATE COMMAND
+// Owner scoping: OwnerId is an individual parameter. The endpoint sets it from the validated token, never from the request.
+// The filter is part of the lookup, so a row of another owner answers as missing (404).
 // =============================================================================
 
 // File: I-Synergy.Framework.Domain.{Domain}/Features/{Entity}/Commands/Create{Entity}/Create{Entity}Command.cs
@@ -11,7 +13,9 @@ namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Commands.Create{
 /// <summary>
 /// Command to create a new {entity}.
 /// </summary>
+/// <param name="OwnerId">The owner of the {entity}, set by the endpoint from the validated token.</param>
 public sealed record Create{Entity}Command(
+    Guid OwnerId,
     string Description,
     DateTimeOffset StartingDate,
     DateTimeOffset EndingDate) : ICommand<Create{Entity}Response>;
@@ -53,6 +57,7 @@ public sealed class Create{Entity}CommandHandler(
         var entity = new Entities.{Domain}.{Entity}
         {
             {Entity}Id = Guid.NewGuid(),
+            OwnerId = command.OwnerId,
             Description = command.Description,
             StartingDate = command.StartingDate,
             EndingDate = command.EndingDate
@@ -86,8 +91,10 @@ namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Commands.Update{
 /// <summary>
 /// Command to update an existing {entity}.
 /// </summary>
+/// <param name="OwnerId">The owner of the {entity}, set by the endpoint from the validated token.</param>
 public sealed record Update{Entity}Command(
     Guid {Entity}Id,
+    Guid OwnerId,
     string Description,
     DateTimeOffset StartingDate,
     DateTimeOffset EndingDate) : ICommand<Update{Entity}Response>;
@@ -127,7 +134,9 @@ public sealed class Update{Entity}CommandHandler(
     {
         logger.LogInformation("Updating {entity} {Id}", command.{Entity}Id);
 
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+            e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+            cancellationToken);
 
         if (entity is null)
         {
@@ -167,7 +176,8 @@ namespace I-Synergy.Framework.Domain.{Domain}.Features.{Entity}.Commands.Delete{
 /// <summary>
 /// Command to delete an {entity}.
 /// </summary>
-public sealed record Delete{Entity}Command(Guid {Entity}Id) : ICommand<Delete{Entity}Response>;
+/// <param name="OwnerId">The owner of the {entity}, set by the endpoint from the validated token.</param>
+public sealed record Delete{Entity}Command(Guid {Entity}Id, Guid OwnerId) : ICommand<Delete{Entity}Response>;
 
 
 // File: I-Synergy.Framework.Domain.{Domain}/Features/{Entity}/Commands/Delete{Entity}/Delete{Entity}Response.cs
@@ -202,7 +212,9 @@ public sealed class Delete{Entity}CommandHandler(
         Delete{Entity}Command command,
         CancellationToken cancellationToken = default)
     {
-        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(e => e.{Entity}Id == command.{Entity}Id, cancellationToken);
+        var entity = await dataContext.{Entities}.FirstOrDefaultAsync(
+            e => e.{Entity}Id == command.{Entity}Id && e.OwnerId == command.OwnerId,
+            cancellationToken);
 
         if (entity is null)
         {
