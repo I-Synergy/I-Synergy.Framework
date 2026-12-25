@@ -12,6 +12,8 @@ Workflow rules:
 
 Pin every action to a full commit SHA with the version in a comment. A tag can be moved to other code; a SHA cannot. Give the token only the permissions the job needs.
 
+Let a newer run on the same branch cancel the one before it, `main` included, so that no minutes go to a commit that is already replaced. GitHub has no setting for this outside the workflow file. Never cancel a job that publishes, releases or deploys: give that job, or its workflow, its own group with `cancel-in-progress: false`.
+
 ```yaml
 # .github/workflows/build.yml
 name: Build and Test
@@ -31,6 +33,10 @@ env:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

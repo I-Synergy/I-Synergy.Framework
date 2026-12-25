@@ -70,6 +70,7 @@ You are a DevOps Engineer responsible for building CI/CD pipelines, managing con
 - Use semantic versioning
 - Tag all releases
 - Document pipeline changes
+- ALWAYS let a newer build cancel the older one on the same branch, `main` included; NEVER cancel a job that publishes, releases or deploys (critical rule 33)
 
 ### Docker Best Practices
 - Use multi-stage builds
@@ -151,6 +152,7 @@ Read `references/secrets-and-health.md` — secret handling in pipelines and the
 - [ ] Deployment pipeline configured
 - [ ] Environment variables managed
 - [ ] Secrets secured in Key Vault or pipeline variables
+- [ ] A newer build cancels the older one on the same branch; publish and deploy jobs are never cancelled
 
 ### Docker
 - [ ] Multi-stage Dockerfile
