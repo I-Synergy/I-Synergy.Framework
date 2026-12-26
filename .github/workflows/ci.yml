@@ -2,28 +2,30 @@
 # Replaces azure-pipelines.yml (Azure DevOps). See docs/MIGRATION_GUIDE.md, Part 11.
 name: CI
 
+# What starts a build: edit the list under "paths". Only a change to one of these files builds, tests and publishes a new
+# version of the packages. "**" crosses folders, and a line with "!" takes files out again. Everything else is skipped;
+# check-workflows.yml validates the workflows, their scripts and the consumer skills. I-Synergy.Orchestration reports a pull
+# request in which a project uses a file that is not in this list. Start CI by hand on a branch to try out a workflow.
 on:
   push:
     branches: [main]
-    # A push to main publishes packages. Instructions for AI assistants, workflows and the scripts they use are not part of
-    # any package, so changing only those makes no new version, and starts no updates in the projects that use the packages.
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.ai/**'
-      - '.claude/**'
-      - '.github/**'
-      - 'scripts/**'
+    paths: &what-starts-a-build
+      - 'src/**'
+      - 'tests/**'
+      - 'samples/**' # the tests use these projects, as they do the next two
+      - 'performance/**'
+      - 'tools/**'
+      - '*.slnx'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'nuget.config'
+      - 'icon.png' # in every package
+      - '!**/*.md'
   pull_request:
     branches: [main]
-    # The same list. check-workflows.yml validates a change to the workflows and scripts. Start CI by hand on the branch to try one out.
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - '.ai/**'
-      - '.claude/**'
-      - '.github/**'
-      - 'scripts/**'
+    paths: *what-starts-a-build
   workflow_dispatch:
 
 permissions:

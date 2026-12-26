@@ -1,11 +1,11 @@
-# Validates a change to the workflows and their scripts in less than a minute. CI skips such a change, because the packages stay the same.
+# Validates a change to the workflows, their scripts and the consumer skills in less than a minute. CI skips such a change, because the packages stay the same.
 # It finds mistakes in the syntax, not a pipeline that does the wrong thing.
 name: Check workflows
 
 on:
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/**', 'scripts/**']
+    paths: ['.github/workflows/**', 'scripts/**', 'skills/**']
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    name: Validate the workflows and scripts
+    name: Validate the workflows, scripts and skills
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
@@ -54,3 +54,7 @@ jobs:
           if ($failed) { throw 'A script does not parse.' }
           python3 -m compileall -q scripts
           if ($LASTEXITCODE -ne 0) { throw 'A Python script does not compile.' }
+
+      - name: Check the consumer skills
+        # CI runs this too, for a change to the examples in the tests.
+        run: python3 scripts/check-consumer-skills.py
