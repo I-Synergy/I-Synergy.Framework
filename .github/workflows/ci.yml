@@ -6,8 +6,7 @@ on:
   push:
     branches: [main]
     # A push to main publishes packages. Instructions for AI assistants and workflows are not part of any package, so
-    # changing only those publishes nothing, and starts no updates in the projects that use the packages. The pull
-    # request below still builds and tests them.
+    # changing only those publishes nothing, and starts no updates in the projects that use the packages.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -16,9 +15,12 @@ on:
       - '.github/**'
   pull_request:
     branches: [main]
+    # AI instructions are not built either. Changes to workflows and everything else still are.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+      - '.ai/**'
+      - '.claude/**'
   workflow_dispatch:
 
 permissions:
