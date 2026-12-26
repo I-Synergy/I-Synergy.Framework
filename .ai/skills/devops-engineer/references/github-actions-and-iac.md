@@ -14,6 +14,8 @@ Pin every action to a full commit SHA with the version in a comment. A tag can b
 
 Let a newer run on the same branch cancel the one before it, `main` included, so that no minutes go to a commit that is already replaced. GitHub has no setting for this outside the workflow file. Never cancel a job that publishes, releases or deploys: give that job, or its workflow, its own group with `cancel-in-progress: false`.
 
+List under `paths` what starts a build: the source, the tests, the central project files, and every other file that a project compiles, embeds or packs. Check the rest in a short workflow of its own: `actionlint` for workflows, `az bicep build` for templates. A required status check never reports when `paths` skips its workflow; in that case decide inside the workflow what to skip.
+
 ```yaml
 # .github/workflows/build.yml
 name: Build and Test
@@ -21,8 +23,18 @@ name: Build and Test
 on:
   push:
     branches: [ main, develop ]
+    paths: &what-starts-a-build
+      - 'src/**'
+      - 'tests/**'
+      - '*.slnx'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'nuget.config'
+      - '!**/*.md'
   pull_request:
     branches: [ main ]
+    paths: *what-starts-a-build
 
 permissions:
   contents: read
