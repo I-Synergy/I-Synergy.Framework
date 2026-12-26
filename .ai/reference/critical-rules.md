@@ -669,6 +669,18 @@ env:
   GOOGLE_PLAY_SA_JSON: '{ "type": "service_account", ... }'   # LEAK
 ```
 
+## 33. CI Builds: A Newer Run Cancels the Older One
+
+Every workflow that builds or tests on a push or pull request sets `concurrency`, so that a newer run cancels the older one on the same branch, `main` included. A job that publishes, releases or deploys is never cancelled: it has its own group with `cancel-in-progress: false`.
+
+```yaml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+```
+
+When one workflow both builds and publishes, set `concurrency` per job instead of on the workflow, and make sure that the next run publishes what the cancelled run left out.
+
 ## Quick Violation Checklist
 
 Before submitting code, verify you haven't violated these:
