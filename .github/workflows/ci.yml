@@ -713,6 +713,7 @@ jobs:
   # A signed -preview package for a pull request, published to NuGet.org only after a person approves.
   # The `acceptance` environment must have required reviewers: the job waits at that gate on every
   # run, and the environment's secrets, variables and OIDC trust are released only on approval.
+  # cancel-old-previews.yml looks for this job by its name and withdraws the request once it has no use anymore.
   # Review the PR diff, including changes to this file, before approving: the job runs the workflow
   # from the PR head. Fork PRs never run it. Unlike `release` it has no contents:write, no
   # RELEASE_TOKEN, no checkout, no tag and no GitHub release.

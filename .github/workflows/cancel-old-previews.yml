@@ -1,0 +1,49 @@
+# Takes away the request to approve "Publish preview packages" (ci.yml) once that preview has no use anymore: its pull
+# request is merged or closed, or has newer commits with a preview of their own. GitHub never does this by itself.
+#
+# It cancels the whole run of CI, so it also stops a build that nobody waits for. A run that is already publishing goes on.
+# Pull requests from forks have no preview.
+name: Cancel old previews
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed, synchronize]
+
+permissions: {}
+
+jobs:
+  cancel:
+    name: Cancel old previews
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: write # to cancel runs of this repository
+    steps:
+      - name: Cancel the runs of CI that are not publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Empty while the pull request is open. Later runs belong to a next pull request of the same branch.
+          CLOSED_AT: ${{ github.event.pull_request.closed_at }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          runs=$(gh api --method GET "$api/workflows/ci.yml/runs" -f event=pull_request -f branch="$BRANCH" -f per_page=100 --jq '
+            .workflow_runs[]
+            | select(.status != "completed" and .head_repository.full_name == env.GITHUB_REPOSITORY)
+            | select(if env.CLOSED_AT == "" then .head_sha != env.HEAD_SHA else .created_at <= env.CLOSED_AT end)
+            | .id')
+          for run in $runs; do
+            publishing=$(gh api "$api/runs/$run/jobs?per_page=100" --jq '
+              any(.jobs[]; .name == "Publish preview packages" and (.status == "in_progress" or .status == "queued"))')
+            if [ "$publishing" = true ]; then
+              echo "Run $run is publishing its preview and goes on."
+            elif gh api --method POST "$api/runs/$run/cancel" --silent; then
+              echo "Cancelled run $run."
+            else
+              echo "::warning::Run $run could not be cancelled. It may have finished just now."
+            fi
+          done
