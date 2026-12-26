@@ -1,0 +1,60 @@
+# Validates a change to the workflows, their scripts and the consumer skills in less than a minute. CI skips such a change, because the packages stay the same.
+# It finds mistakes in the syntax, not a pipeline that does the wrong thing.
+name: Check workflows
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/**', 'scripts/**', 'skills/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Validate the workflows, scripts and skills
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      SHELLCHECK_OPTS: --severity=warning
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+
+      - name: Parse the scripts
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem scripts -Filter *.ps1 -Recurse) {
+            $tokens = $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            foreach ($item in $errors) {
+              Write-Host "::error file=scripts/$($file.Name),line=$($item.Extent.StartLineNumber)::$($item.Message)"
+              $failed = $true
+            }
+          }
+          if ($failed) { throw 'A script does not parse.' }
+          python3 -m compileall -q scripts
+          if ($LASTEXITCODE -ne 0) { throw 'A Python script does not compile.' }
+
+      - name: Check the consumer skills
+        # CI runs this too, for a change to the examples in the tests.
+        run: python3 scripts/check-consumer-skills.py
