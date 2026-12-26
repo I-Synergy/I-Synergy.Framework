@@ -5,23 +5,25 @@ name: CI
 on:
   push:
     branches: [main]
-    # A push to main publishes packages. Instructions for AI assistants and workflows are not part of any package, so
-    # changing only those publishes nothing, and starts no updates in the projects that use the packages.
+    # A push to main publishes packages. Instructions for AI assistants, workflows and the scripts they use are not part of
+    # any package, so changing only those makes no new version, and starts no updates in the projects that use the packages.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
       - '.ai/**'
       - '.claude/**'
       - '.github/**'
+      - 'scripts/**'
   pull_request:
     branches: [main]
-    # The same list. check-workflows.yml validates a change to the workflows. Start CI by hand on the branch to try one out.
+    # The same list. check-workflows.yml validates a change to the workflows and scripts. Start CI by hand on the branch to try one out.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
       - '.ai/**'
       - '.claude/**'
       - '.github/**'
+      - 'scripts/**'
   workflow_dispatch:
 
 permissions:
