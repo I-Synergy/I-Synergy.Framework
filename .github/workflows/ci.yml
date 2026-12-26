@@ -15,12 +15,13 @@ on:
       - '.github/**'
   pull_request:
     branches: [main]
-    # AI instructions are not built either. Changes to workflows and everything else still are.
+    # The same list. check-workflows.yml validates a change to the workflows. Start CI by hand on the branch to try one out.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
       - '.ai/**'
       - '.claude/**'
+      - '.github/**'
   workflow_dispatch:
 
 permissions:
