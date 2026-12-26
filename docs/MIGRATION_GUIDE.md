@@ -422,7 +422,8 @@ The repository is built, tested, signed and published by `.github/workflows/ci.y
 
 ### Step 11.1: One-time GitHub setup
 1. Settings → Environments → `production`: required reviewers, restrict deployment branches to `main`.
-2. Settings → Environments → `acceptance`: no protection rules — PR builds publish automatically.
+2. Settings → Environments → `acceptance`: required reviewers. A preview of a pull request waits for approval;
+   `cancel-old-previews.yml` withdraws that request when the pull request closes or gets newer commits.
 3. Settings → Secrets and variables → Actions → secret `NUGET_USER` (the nuget.org account name).
 4. Settings → Secrets and variables → Actions → secret `SONAR_TOKEN`: a SonarCloud token with
    **Analyze** permission on `I-Synergy_I-Synergy.Framework`. The `build` job runs
