@@ -69,7 +69,7 @@
     },
     {
       "path": ".ai/scripts/sync-platforms.py",
-      "sha256": "655f69a022a9c4e587aa39f77cd85651d8875bfde2e80360f0fc903a5cfab30a",
+      "sha256": "f420d3527a77cbc2f14ca42e3726220471fb6f4875513dabc5965b0bb17bb6a5",
       "origin": "template"
     },
     {
@@ -144,7 +144,7 @@
     },
     {
       "path": ".ai/tests/test_sync_platforms.py",
-      "sha256": "c5eb5cf3cabf3118b873e84a6bdbb31fb6fd0ce171cd8b708f0d99221ccf89ea",
+      "sha256": "311b6c68f5087a480f67f58f973661aaab99c4c0289a1116ac2c8b46482bacda",
       "origin": "template"
     },
     {
@@ -228,5 +228,5 @@
       "origin": "template"
     }
   ],
-  "ref": "2026.11225.10224"
+  "ref": "2026.11225.11335"
 }

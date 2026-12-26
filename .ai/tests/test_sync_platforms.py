@@ -1,13 +1,18 @@
-"""Tests for the prompt-adapter rules in .ai/scripts/sync-platforms.py.
+"""Tests for the adapter rules in .ai/scripts/sync-platforms.py.
 
 Prompt adapters (.claude/commands, .github/prompts) are linked to .ai/prompts/
 only while that directory holds at least one file. Otherwise they are legacy:
 removed when they are links or empty directories, and real content is reported
-as CONFLICT and left in place. Every test works in a temporary directory; the
+as CONFLICT and left in place.
+
+A skills or agents adapter that holds the project's own files gets one link per
+item instead, and those files are never touched. Every test works in a temporary directory; the
 script's SCRIPT_DIR is redirected there, so the real repository is never touched.
 """
 
 import importlib.util
+import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -225,3 +230,129 @@ def test_link_round_trip_never_spawns_a_shell(root, monkeypatch):
     assert not _is_link(link)
     assert (source / "item.md").exists(), "removing the link must not delete its target"
     assert calls == [], "junction handling must not spawn a process"
+
+
+# ─── own skills and agents next to the template's ────────────────────────────
+
+OWN_SKILL = ".claude/skills/own-report/SKILL.md"
+
+
+def _write(root: Path, rel: str, text: str) -> None:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _read(root: Path, rel: str) -> str:
+    return (root / rel).read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def mixed(root) -> Path:
+    """A project with committed skills and agents of its own in the Claude folders."""
+    _write(root, ".ai/skills/architect/SKILL.md", "architect\n")
+    _write(root, ".ai/skills/review/SKILL.md", "review\n")
+    _write(root, ".ai/agents/lead.md", "lead\n")
+    _write(root, ".ai/agents/tester.md", "tester\n")
+    _write(root, OWN_SKILL, "mine\n")
+    _write(root, ".claude/agents/own.md", "own\n")
+    return root
+
+
+def _sync_claude(dry_run: bool = False) -> None:
+    assert sp.sync_all(dry_run=dry_run, tools=("claude",)) == 0
+
+
+def test_mixed_folder_gets_one_link_per_item(mixed):
+    _sync_claude()
+
+    assert not _is_link(mixed / ".claude/skills")
+    for rel in (".claude/skills/architect", ".claude/skills/review", ".claude/agents/lead.md"):
+        assert _is_link(mixed / rel), rel
+    assert _read(mixed, ".claude/skills/architect/SKILL.md") == "architect\n"
+    assert _read(mixed, ".claude/agents/lead.md") == "lead\n"
+    assert _read(mixed, OWN_SKILL) == "mine\n"
+    assert _read(mixed, ".claude/agents/own.md") == "own\n"
+
+
+def test_own_item_wins_and_only_that_item_is_a_conflict(mixed, capsys):
+    _write(mixed, ".claude/skills/review/SKILL.md", "my review\n")
+    _write(mixed, ".claude/agents/lead.md", "my lead\n")
+
+    _sync_claude()
+
+    out = capsys.readouterr().out
+    assert "CONFLICT .claude/skills/review " in out
+    assert "CONFLICT .claude/agents/lead.md " in out
+    assert "CONFLICT .claude/skills ->" not in out
+    assert "move its files" not in out
+    assert _read(mixed, ".claude/skills/review/SKILL.md") == "my review\n"
+    assert _read(mixed, ".claude/agents/lead.md") == "my lead\n"
+    assert _is_link(mixed / ".claude/skills/architect")
+
+
+def test_second_sync_of_a_mixed_folder_changes_nothing(mixed, capsys):
+    _sync_claude()
+    capsys.readouterr()
+
+    _sync_claude()
+
+    assert "\n0 item(s) changed." in capsys.readouterr().out
+
+
+def test_dry_run_of_a_mixed_folder_writes_nothing(mixed, capsys):
+    _sync_claude(dry_run=True)
+
+    out = capsys.readouterr().out
+    assert "WOULD CREATE .claude/skills/architect -> .ai/skills/architect" in out
+    assert "WOULD CREATE .claude/agents/lead.md -> .ai/agents/lead.md" in out
+    assert not (mixed / ".claude/skills/architect").exists()
+    assert not (mixed / ".claude/agents/lead.md").exists()
+    assert not (mixed / ".ai/tmp").exists()
+
+
+def test_removed_items_lose_their_link_and_own_links_stay(mixed):
+    _sync_claude()
+    _write(mixed, "elsewhere/SKILL.md", "elsewhere\n")
+    assert sp._create_link(mixed / ".claude/skills/own-link", mixed / "elsewhere")
+    assert sp._create_link(mixed / ".claude/skills/alias", mixed / ".ai/skills/architect")
+    shutil.rmtree(mixed / ".ai/skills/review")
+    (mixed / ".ai/agents/tester.md").unlink()
+
+    _sync_claude()
+
+    for rel in (".claude/skills/review", ".claude/agents/tester.md"):
+        assert not _is_link(mixed / rel) and not (mixed / rel).exists(), rel
+    for rel in (".claude/skills/own-link", ".claude/skills/alias", ".claude/skills/architect"):
+        assert _is_link(mixed / rel), rel
+
+
+def test_removed_source_folder_still_cleans_up_links(mixed):
+    _sync_claude()
+    shutil.rmtree(mixed / ".ai/skills")
+
+    _sync_claude()
+
+    assert not _is_link(mixed / ".claude/skills/architect")
+    assert _read(mixed, OWN_SKILL) == "mine\n"
+
+
+def test_copied_file_item_follows_its_source_until_edited(mixed, monkeypatch, capsys):
+    monkeypatch.setattr(sp, "_link_file", lambda target, source: shutil.copyfile(source, target))
+    _sync_claude()
+    assert ".claude/agents/lead.md" in json.loads(_read(mixed, sp.RECORD_FILE))["files"]
+
+    _write(mixed, ".ai/agents/lead.md", "lead v2\n")
+    _sync_claude()
+    assert _read(mixed, ".claude/agents/lead.md") == "lead v2\n"
+
+    _write(mixed, ".claude/agents/tester.md", "my tester\n")
+    capsys.readouterr()
+    _sync_claude()
+    assert "CONFLICT .claude/agents/tester.md " in capsys.readouterr().out
+
+    (mixed / ".ai/agents/lead.md").unlink()
+    (mixed / ".ai/agents/tester.md").unlink()
+    _sync_claude()
+    assert not (mixed / ".claude/agents/lead.md").exists()
+    assert _read(mixed, ".claude/agents/tester.md") == "my tester\n"

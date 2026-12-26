@@ -30,9 +30,24 @@ paths: frontmatter. The copies are gitignored and carry a generated-from marker.
 Hand-written files in .claude/rules/ are never read for writing, never
 overwritten and never removed.
 
+A project may keep its own committed skills or agents in a client folder. When a
+skills or agents adapter path is a real directory holding files, each item of the
+canonical source is linked into it instead, next to the project's own files:
+
+  - those files are never moved, overwritten or removed;
+  - on a name clash the project's item wins and only that item is a CONFLICT;
+  - only links this template made are removed when their source item is gone.
+
+An entry is the template's when it is a link to the .ai/ item of the same name, or
+a hardlink or copy (Windows without the symlink privilege) recorded in
+.ai/tmp/platform-links.json whose content is still what was placed there or what
+the source holds now. The AI Workspace Manager extension follows the same rules
+and reads the same record.
+
 Links are never committed, so they are recreated on clone. A real directory
-holding files at an adapter path is reported as CONFLICT and left untouched:
-that is a second copy of the canonical content, which this template forbids.
+holding files at any other adapter path is reported as CONFLICT and left
+untouched: that is a second copy of the canonical content, which this template
+forbids.
 
 Retired adapters (.claude/instructions/, and the prompt adapters while
 .ai/prompts/ is absent or empty) are removed when they are links or empty
@@ -49,8 +64,11 @@ Usage:
 """
 
 import argparse
+import hashlib
+import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -72,6 +90,11 @@ TOOL_TARGETS = {
     },
 }
 DEFAULT_TOOLS = tuple(TOOL_TARGETS)
+
+# Sources whose items are linked one by one when the client folder holds other files.
+ITEM_SOURCES = (".ai/skills", ".ai/agents")
+# Hardlinks and copies made by item linking, which cannot be told apart by looking.
+RECORD_FILE = ".ai/tmp/platform-links.json"
 
 # Prompt adapters. Linked only while PROMPTS_SOURCE holds at least one file
 # (prompts installed from a catalog); legacy otherwise. tool -> adapter paths.
@@ -214,6 +237,169 @@ def sync_junction(source_rel: str, target_rel: str, dry_run: bool) -> str:
             return "FAIL"
 
     return action
+
+
+# ─── Item links next to the project's own files ──────────────────────────────
+
+def _is_mixed(target: Path) -> bool:
+    """True for a real directory with content, which cannot become one folder link."""
+    return not _is_link(target) and target.is_dir() and any(target.iterdir())
+
+
+def _link_destination(link: Path) -> str | None:
+    """The absolute path a link names, without following further links."""
+    try:
+        destination = os.readlink(link)
+    except OSError:
+        return None
+    if destination.startswith("\\\\?\\"):
+        destination = destination[4:]
+    return os.path.normpath(os.path.join(os.path.abspath(link.parent), destination))
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _points_at(link: Path, source: str) -> bool:
+    destination = _link_destination(link)
+    return destination is not None and os.path.normcase(destination) == os.path.normcase(source)
+
+
+def _is_managed(source_rel: str, target_rel: str, name: str, records: dict) -> bool:
+    """True when the entry was placed by item linking. Everything else is the project's."""
+    target = SCRIPT_DIR / target_rel / name
+    source = os.path.abspath(SCRIPT_DIR / source_rel / name)
+    if _is_link(target):
+        if _points_at(target, source):
+            return True
+        # A broken link into this .ai/ folder, left behind when the repository was moved.
+        destination = _link_destination(target)
+        return (destination is not None
+                and not os.path.exists(destination)
+                and destination.endswith(os.sep + os.path.normpath(f"{source_rel}/{name}")))
+
+    recorded = records.get(f"{target_rel}/{name}")
+    if recorded is None or not target.is_file():
+        return False
+    current = _sha256(target)
+    return current == recorded or (os.path.isfile(source) and current == _sha256(Path(source)))
+
+
+def _is_current(target: Path, source: Path) -> bool:
+    if _is_link(target):
+        return source.exists() and _points_at(target, os.path.abspath(source))
+    return source.is_file() and _sha256(target) == _sha256(source)
+
+
+def _link_file(target: Path, source: Path) -> None:
+    """Link one file, such as an agent. Windows falls back to a hardlink, then a copy."""
+    if sys.platform != "win32":
+        target.symlink_to(os.path.relpath(source, os.path.abspath(target.parent)))
+        return
+    try:
+        os.symlink(source, target)
+    except OSError:
+        try:
+            os.link(source, target)
+        except OSError:
+            shutil.copyfile(source, target)
+
+
+def _load_records() -> dict:
+    try:
+        files = json.loads((SCRIPT_DIR / RECORD_FILE).read_text(encoding="utf-8-sig"))["files"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return dict(files) if isinstance(files, dict) else {}
+
+
+def _save_records(records: dict) -> None:
+    path = SCRIPT_DIR / RECORD_FILE
+    if records:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"files": records}, indent=2) + "\n", encoding="utf-8")
+    elif path.is_file():
+        path.unlink()
+
+
+def sync_items(source_rel: str, target_rel: str, dry_run: bool) -> tuple[int, list[str], int]:
+    """Link each source item into a client folder that holds the project's own files.
+
+    Returns (changed, conflicts, failures).
+    """
+    source = SCRIPT_DIR / source_rel
+    target = SCRIPT_DIR / target_rel
+    records = _load_records()
+    before = dict(records)
+    names = sorted(p.name for p in source.iterdir() if not p.name.startswith(".")) if source.is_dir() else []
+    changed = 0
+    conflicts: list[str] = []
+    failures = 0
+
+    for name in names:
+        rel = f"{target_rel}/{name}"
+        origin = f"{source_rel}/{name}"
+        item = Path(os.path.abspath(source / name))
+        link = target / name
+        action = "CREATE"
+        if link.exists() or _is_link(link):
+            if not _is_managed(source_rel, target_rel, name, records):
+                print(f"  CONFLICT {rel} (your own item has the same name as {origin}; left unchanged)")
+                conflicts.append(rel)
+                continue
+            if _is_current(link, item):
+                print(f"  OK       {rel} -> {origin}")
+                continue
+            action = "RECREATE"
+
+        if dry_run:
+            print(f"  WOULD {action} {rel} -> {origin}")
+            changed += 1
+            continue
+        if (link.exists() or _is_link(link)) and not _rmdir(link):
+            failures += 1
+            continue
+        try:
+            if item.is_dir():
+                ok = _create_link(link, item)
+            else:
+                _link_file(link, item)
+                ok = True
+        except OSError as exc:
+            _fail(f"{rel}: {exc}")
+            ok = False
+        if not ok:
+            failures += 1
+            continue
+        if link.is_file() and not _is_link(link):
+            records[rel] = _sha256(link)
+        else:
+            records.pop(rel, None)
+        print(f"  {action:<8} {rel} -> {origin}")
+        changed += 1
+
+    removed = 0
+    for entry in sorted(target.iterdir()):
+        if entry.name in names or not _is_managed(source_rel, target_rel, entry.name, records):
+            continue
+        rel = f"{target_rel}/{entry.name}"
+        print(f"  {'WOULD REMOVE' if dry_run else 'REMOVE':<12} {rel} (no longer in {source_rel}/)")
+        if not dry_run:
+            if not _rmdir(entry):
+                failures += 1
+                continue
+            records.pop(rel, None)
+        removed += 1
+
+    if not dry_run:
+        # Only reachable when the folder held nothing but the template's links.
+        if removed and not any(target.iterdir()):
+            _rmdir(target)
+        if records != before:
+            _save_records(records)
+
+    return changed + removed, conflicts, failures
 
 
 # ─── Claude Code rules (copy-only generator) ─────────────────────────────────
@@ -413,12 +599,20 @@ def sync_all(dry_run: bool = False, tools=DEFAULT_TOOLS) -> int:
     changed = 0
     failures = 0
     conflicts = []
+    item_conflicts: list[str] = []
     for tool in tools:
         sources = dict(TOOL_TARGETS[tool])
         if prompts_on and tool in PROMPT_TARGETS:
             sources[PROMPTS_SOURCE] = PROMPT_TARGETS[tool]
         for source_rel, targets in sources.items():
             for target_rel in targets:
+                if source_rel in ITEM_SOURCES and _is_mixed(SCRIPT_DIR / target_rel):
+                    items_changed, items_clashed, items_failed = sync_items(source_rel, target_rel, dry_run)
+                    changed += items_changed
+                    item_conflicts += items_clashed
+                    failures += items_failed
+                    continue
+
                 result = sync_junction(source_rel, target_rel, dry_run)
                 if result == "OK":
                     print(f"  OK       {target_rel} -> {source_rel}")
@@ -446,6 +640,9 @@ def sync_all(dry_run: bool = False, tools=DEFAULT_TOOLS) -> int:
     if conflicts:
         print("Merge each CONFLICT by hand: move its files into the canonical source, "
               "delete the directory, then re-run this script.")
+    if item_conflicts:
+        print("Your own items win: rename yours, or remove the .ai/ item with the same name, "
+              "if you want the .ai/ one.")
 
     removed, legacy_conflicts, legacy_failed = remove_legacy_targets(dry_run, prompts_on)
     if removed:

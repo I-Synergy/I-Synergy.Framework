@@ -53,8 +53,12 @@ retired path is reported as a CONFLICT and left in place.
    - `.claude/instructions` is absent
    - `.claude/commands` and `.github/prompts` are absent unless `.ai/prompts/` holds files, in which case they are links to `.ai/prompts/`
    - no `.reasonix/` junction remains (the platform is no longer supported)
-   - a CONFLICT means a real directory holds a copy: merge it into `.ai/`, delete it,
-     then re-run — never delete the files without merging them
+   - a skills or agents path that holds the project's own files has one link per `.ai/`
+     item next to them; that is correct
+   - a CONFLICT on a single item means the project has its own item with that name; the
+     project's one wins, so leave it unless the user asks to change it
+   - a CONFLICT on a whole folder means a real directory holds a copy: merge it into
+     `.ai/`, delete it, then re-run — never delete the files without merging them
 
 ## Output Format
 
