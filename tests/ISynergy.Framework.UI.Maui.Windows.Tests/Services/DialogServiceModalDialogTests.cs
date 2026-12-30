@@ -199,7 +199,7 @@ public partial class DialogServiceModalDialogTests
 
         var second = await ShowClosableDialogAsync();
 
-        CollectionAssert.AreEqual(new Page[] { first.Window, second.Window }, ModalStack(root));
+        Assert.AreSequenceEqual(new Page[] { first.Window, second.Window }, ModalStack(root));
         first.ViewModel.Verify(x => x.CloseAsync(), Times.Never);
         Assert.AreSame(first.ViewModel.Object, OnUiThread(() => first.Window.ViewModel));
     }
@@ -214,7 +214,7 @@ public partial class DialogServiceModalDialogTests
         WinUiTestHost.Run(() => _ = second.ViewModel.Object.CloseAsync());
 
         await WaitUntilAsync(() => ModalStack(root).Length < 2);
-        CollectionAssert.AreEqual(new Page[] { first.Window }, ModalStack(root));
+        Assert.AreSequenceEqual(new Page[] { first.Window }, ModalStack(root));
         first.ViewModel.Verify(x => x.CloseAsync(), Times.Never);
     }
 
@@ -229,7 +229,7 @@ public partial class DialogServiceModalDialogTests
         WinUiTestHost.Run(() => _ = root.Navigation.PopModalAsync(false));
 
         await WaitUntilAsync(() => second.ViewModel.Invocations.Any(i => i.Method.Name == nameof(IViewModel.CloseAsync)));
-        CollectionAssert.AreEqual(new Page[] { first.Window }, ModalStack(root));
+        Assert.AreSequenceEqual(new Page[] { first.Window }, ModalStack(root));
         first.ViewModel.Verify(x => x.CloseAsync(), Times.Never);
     }
 

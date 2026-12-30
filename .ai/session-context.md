@@ -19,7 +19,7 @@
 
 ## Recently Completed
 
-- **MAUI dialogs** (PR 218, not merged yet): the templates bind to the window's `BindingContext`, light dialogs use `TintedGray000` on a dimmed page, selected rows are visible, and `Controls.Window` disables its lists before it clears its binding context (a MAUI 11 / WinUI crash). A dialog on top of another closes only itself (`DialogService.WaitUntilOnTopAsync`); that last part was not run in the sample.
+- **MAUI dialogs** (PR 218, not merged yet): the templates bind to the window's `BindingContext`, light dialogs use `TintedGray000` on a dimmed page, selected rows are visible, and `Controls.Window` disables its lists before it clears its binding context (a MAUI 11 / WinUI crash). A dialog on top of another closes only itself (`DialogService.WaitUntilOnTopAsync`).
 - **Token storage removed** (breaking): `ITokenStorageService`, `TokenStorageService` and `SecureValueEnvelope` are gone from UI and the three heads; unused in the organization. Pull request from `development` to `main`.
 - **Security hardening** (on `development`, PR 199): secure-by-default changes across the libraries and CI, listed under `Security hardening` in `CHANGELOG.md`.
 - **MasterData** (PR 195, 196): new package `I-Synergy.Framework.MasterData` with ISO-keyed countries, currencies, continents and cultures, plus dynamic collections. `Country`, `Culture` and `Currency` are removed from Core. A country has a single `Name`; `NameDutch`, `GetName` and `DisplayLanguages` are gone. See `.ai/completed/master-data-service.md`; the application migration list is the appendix of `.ai/plans/master-data-merge-layer.md`.

@@ -24,7 +24,7 @@ public class SelectionWindowTests
 
         window.ViewModel = viewModel.Object;
 
-        CollectionAssert.AreEqual(new object[] { "A", "B" }, list.SelectedItems.ToArray());
+        Assert.AreSequenceEqual(new object[] { "A", "B" }, list.SelectedItems.ToArray());
         selection.Verify(x => x.SetSelectedItem(It.IsAny<IEnumerable<object>>()), Times.Never);
 
         list.SelectedItems.Add("C");
