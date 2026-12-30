@@ -55,7 +55,7 @@ Taken from the progress files and pull requests; check the current code before s
 
 ## Not Verified
 
-- MAUI close with an open dialog: compiled for Windows and tested on Linux without native windows; closing a real window on Windows was not run.
+- MAUI close with an open dialog: a real app was closed on Windows on 2026-12-30 (MAUI 11.0.10, arm64, Debug); `net10.0`, x64 and Release were not run.
 - Security hardening: the WPF signature check, the CI workflow changes and the CDN integrity hashes were not run on their real platforms.
 - PR 187: the iOS change was not run on a device or Mac.
 - PR 196: the MasterData generator was not re-run after the rename.
