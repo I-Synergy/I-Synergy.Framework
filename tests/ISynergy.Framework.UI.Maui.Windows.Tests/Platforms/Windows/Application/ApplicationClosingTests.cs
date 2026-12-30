@@ -150,7 +150,7 @@ public partial class ApplicationClosingTests
 
         while (!OnUiThread(condition))
         {
-            Assert.IsTrue(DateTime.UtcNow < deadline, $"Not within 10 seconds: {description}.");
+            Assert.IsLessThan(deadline, DateTime.UtcNow, $"Not within 10 seconds: {description}.");
             await Task.Delay(10);
         }
     }
@@ -160,7 +160,7 @@ public partial class ApplicationClosingTests
     private Task WaitForClosingsAsync(int count) => WaitUntilAsync(() => _closings.Count >= count, $"AppWindow.Closing is raised {count} time(s)");
 
     private void AssertClosings(params bool[] expected) =>
-        CollectionAssert.AreEqual(expected, OnUiThread(() => _closings.ToArray()));
+        Assert.AreSequenceEqual(expected, OnUiThread(() => _closings.ToArray()));
 
     [TestMethod]
     public async Task Closing_NoDialog_ClosesAtOnce()

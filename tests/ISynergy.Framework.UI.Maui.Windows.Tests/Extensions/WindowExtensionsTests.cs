@@ -139,7 +139,7 @@ public partial class WindowExtensionsTests
         Assert.IsTrue(await CloseModalPagesAsync());
 
         Assert.IsEmpty(GetModalPages());
-        CollectionAssert.AreEqual(new[] { dialog, page }, popped);
+        Assert.AreSequenceEqual([dialog, page], popped);
     }
 
     [TestMethod]

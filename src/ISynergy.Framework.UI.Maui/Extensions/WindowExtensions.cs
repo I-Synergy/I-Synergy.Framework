@@ -28,7 +28,7 @@ internal static class WindowExtensions
         // Dialogs whose view model failed to close; these are popped without asking the view model again.
         var failedDialogs = new HashSet<Page>();
 
-        while (window.Navigation.ModalStack.LastOrDefault() is { } page)
+        while (window.Navigation.ModalStack is [.., var page])
         {
             if (!failedDialogs.Contains(page) && page is Controls.Window { ViewModel: { IsDisposed: false } viewModel })
             {

@@ -267,7 +267,9 @@ public abstract partial class Application : Microsoft.Maui.Controls.Application,
         _mainWindow = new Microsoft.Maui.Controls.Window();
         _mainWindow.Destroying += OnMainWindowDestroying;
         _isMainWindowDestroyed = false;
+#if WINDOWS
         AttachWindowClosing(_mainWindow);
+#endif
 
         _mainWindow.ApplyFlowDirection(_language);
         _mainWindow.Page = CreateLoadingView();
@@ -304,8 +306,9 @@ public abstract partial class Application : Microsoft.Maui.Controls.Application,
         return _mainWindow;
     }
 
+#if WINDOWS
     /// <summary>
-    /// Starts watching the native window for a close request. Only implemented on Windows.
+    /// Starts watching the native window for a close request.
     /// </summary>
     partial void AttachWindowClosing(Microsoft.Maui.Controls.Window window);
 
@@ -313,6 +316,7 @@ public abstract partial class Application : Microsoft.Maui.Controls.Application,
     /// Undoes <see cref="AttachWindowClosing"/>.
     /// </summary>
     partial void DetachWindowClosing(Microsoft.Maui.Controls.Window window);
+#endif
 
     private void OnMainWindowDestroying(object? sender, EventArgs e) => _isMainWindowDestroyed = true;
 
@@ -322,7 +326,9 @@ public abstract partial class Application : Microsoft.Maui.Controls.Application,
             return;
 
         _mainWindow.Destroying -= OnMainWindowDestroying;
+#if WINDOWS
         DetachWindowClosing(_mainWindow);
+#endif
     }
 
     private void OnWindowTitleTick(object? sender, EventArgs e) => UpdateWindowTitle();
