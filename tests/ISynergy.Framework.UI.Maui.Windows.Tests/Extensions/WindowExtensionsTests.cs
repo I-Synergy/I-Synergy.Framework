@@ -167,6 +167,23 @@ public partial class WindowExtensionsTests
     }
 
     [TestMethod]
+    public async Task CloseModalPagesAsync_ModalPoppedIsNotRaised_LogsAWarningAndContinues()
+    {
+        // Replacing the page of the window empties the modal stack without raising ModalPopped.
+        await ShowDialogAsync(_ =>
+        {
+            _window.Page = new ContentPage();
+            return Task.CompletedTask;
+        });
+        var logger = new Mock<ILogger>();
+
+        Assert.IsTrue(await OnUiThreadAsync(() => _window.CloseModalPagesAsync(logger.Object, TimeSpan.FromMilliseconds(1))));
+
+        Assert.IsEmpty(GetModalPages());
+        Assert.AreEqual(LogLevel.Warning, logger.Invocations.Single(x => x.Method.Name == nameof(ILogger.Log)).Arguments[0]);
+    }
+
+    [TestMethod]
     public async Task CloseModalPagesAsync_PageWithoutViewModel_PopsIt()
     {
         await PushPageAsync();

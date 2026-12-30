@@ -15,6 +15,6 @@ Plan: `.ai/plans/maui-close-with-open-dialog.md`
 ## Notes
 
 - Compiled for `net10.0-windows` and `net11.0-windows` on Linux without errors or warnings. The new tests and the existing modal dialog tests (12) passed on Linux with the linked sources and a stub UI thread.
-- Not run on Windows: the cancel, close dialogs, `WM_CLOSE` sequence and the Windows test project.
+- `ApplicationClosingTests` runs the cancel, close dialogs, `WM_CLOSE` sequence against a real native window, without native dialog views. A real app with an open dialog was not closed on Windows yet.
 - An application's own `AppWindow.Closing` handler runs twice when dialogs were open. It should do nothing when `args.Cancel` is already set.
 - Found, not fixed: showing a second dialog while one is open closes both (`Controls.Window.OnNavigatedFrom`).
