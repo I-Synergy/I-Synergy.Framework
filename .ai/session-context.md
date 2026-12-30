@@ -2,7 +2,7 @@
 
 **Written By:** Claude Code
 **Next Session May Use:** Any
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-30
 
 ## How to Keep This File Useful
 
@@ -19,6 +19,7 @@
 
 ## Recently Completed
 
+- **MAUI dialog templates**: the four templates in `Generic.xaml` bind to the window's `BindingContext`, which notifies changes, instead of `ViewModel`. Tests in `DialogTemplateTests.cs`. On branch `claude/project-thread-ss9059`, not merged yet.
 - **Token storage removed** (breaking): `ITokenStorageService`, `TokenStorageService` and `SecureValueEnvelope` are gone from UI and the three heads; unused in the organization. Pull request from `development` to `main`.
 - **Security hardening** (on `development`, PR 199): secure-by-default changes across the libraries and CI, listed under `Security hardening` in `CHANGELOG.md`.
 - **MasterData** (PR 195, 196): new package `I-Synergy.Framework.MasterData` with ISO-keyed countries, currencies, continents and cultures, plus dynamic collections. `Country`, `Culture` and `Currency` are removed from Core. A country has a single `Name`; `NameDutch`, `GetName` and `DisplayLanguages` are gone. See `.ai/completed/master-data-service.md`; the application migration list is the appendix of `.ai/plans/master-data-merge-layer.md`.
@@ -52,6 +53,7 @@ Taken from the progress files and pull requests; check the current code before s
 
 ## Not Verified
 
+- MAUI dialog templates: the new tests passed on Linux against the same source files; the Windows test project and a real dialog on Windows were not run.
 - Security hardening: the WPF signature check, the CI workflow changes and the CDN integrity hashes were not run on their real platforms.
 - PR 187: the iOS change was not run on a device or Mac.
 - PR 196: the MasterData generator was not re-run after the rename.

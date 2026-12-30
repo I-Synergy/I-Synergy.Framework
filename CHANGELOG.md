@@ -208,6 +208,7 @@ Behaviour changes in this section are marked **[BREAKING]**.
 
 ### Fixed
 
+- **ISynergy.Framework.UI.Maui (dialog templates)**: `DefaultDialogTemplate`, `DefaultSingleSelectionDialogTemplate`, `DefaultSelectionDialogTemplate` and `DefaultCleanDialogTemplate` follow a view model that is set after the window is created, as `DialogService` does. Before, the title stayed empty and the buttons did nothing. An application that carries its own copy of a template as a workaround can remove it.
 - **ISynergy.Framework.EventSourcing.Storage (`EventArchiver`)**: a cancelled run throws `OperationCanceledException` instead of counting each stream as an error. A failed stream no longer leaves its staged snapshot or index row to be saved with the next stream. Only the leading run of old events is archived, so a recent event with a later version keeps the hot tier contiguous.
 - **ISynergy.Framework.EventSourcing.EntityFramework (`EventStore`)**: a failed save detaches the rejected records, so a later save on the same context does not resend them. `AppendEventAsync` documentation now states that a race at the unique index surfaces as `DbUpdateException`, as the code already did.
 - **ISynergy.Framework.EventSourcing.EntityFramework (`AggregateRepository`)**: an event whose type cannot be resolved is logged as a warning when it is skipped, as the remarks already stated.
