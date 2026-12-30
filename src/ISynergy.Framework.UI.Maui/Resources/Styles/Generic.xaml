@@ -52,11 +52,11 @@
 
     <ControlTemplate x:Key="DefaultDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource TintedGray000}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"
-            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
+            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=BindingContext}"
             HorizontalOptions="Center"
             VerticalOptions="Center">
             <controls:TemplatedParentSizedBorder.StrokeShape>
@@ -98,11 +98,11 @@
 
     <ControlTemplate x:Key="DefaultSingleSelectionDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource TintedGray000}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"
-            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
+            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=BindingContext}"
             HorizontalOptions="Center"
             VerticalOptions="Center">
             <controls:TemplatedParentSizedBorder.StrokeShape>
@@ -144,11 +144,11 @@
 
     <ControlTemplate x:Key="DefaultSelectionDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource TintedGray000}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"
-            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
+            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=BindingContext}"
             HorizontalOptions="Center"
             VerticalOptions="Center">
             <controls:TemplatedParentSizedBorder.StrokeShape>
@@ -190,11 +190,11 @@
 
     <ControlTemplate x:Key="DefaultCleanDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource TintedGray000}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"
-            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=ViewModel}"
+            BindingContext="{Binding Source={RelativeSource AncestorType={x:Type controls:Window}}, Path=BindingContext}"
             HorizontalOptions="Center"
             VerticalOptions="Center">
             <controls:TemplatedParentSizedBorder.StrokeShape>

@@ -67,7 +67,7 @@
 
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="x:Object">
-                        <Grid x:Name="ItemRoot" Padding="10" Background="Transparent">
+                        <Grid x:Name="ItemRoot" Padding="10" BackgroundColor="Transparent">
                             <Label
                                 Margin="10,0"
                                 Text="{Binding .}"
@@ -77,12 +77,12 @@
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal">
                                         <VisualState.Setters>
-                                            <Setter TargetName="ItemRoot" Property="Background" Value="Transparent" />
+                                            <Setter TargetName="ItemRoot" Property="BackgroundColor" Value="Transparent" />
                                         </VisualState.Setters>
                                     </VisualState>
                                     <VisualState x:Name="Selected">
                                         <VisualState.Setters>
-                                            <Setter TargetName="ItemRoot" Property="Background" Value="{AppThemeBinding Light=#D6E4FF, Dark=#33415C}" />
+                                            <Setter TargetName="ItemRoot" Property="BackgroundColor" Value="{AppThemeBinding Light=#D6E4FF, Dark=#33415C}" />
                                         </VisualState.Setters>
                                     </VisualState>
                                 </VisualStateGroup>

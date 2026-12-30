@@ -59,6 +59,27 @@ public class WindowTests
         Assert.IsNull(window.BindingContext);
     });
 
+    // Resetting a list can move the focus to one of its items, and the layout that follows ends the application. The
+    // test host cannot show a list, so this checks that the list cannot take the focus when the reset starts.
+    [TestMethod]
+    public void ViewModelClosed_Raised_DisablesTheListBeforeItLosesItsBindingContext() => WinUiTestHost.Run(() =>
+    {
+        var platformList = new Microsoft.UI.Xaml.Controls.ItemsView();
+        var handler = new Mock<IViewHandler>();
+        handler.SetupGet(x => x.PlatformView).Returns(platformList);
+        var list = new CollectionView { Handler = handler.Object };
+        var viewModel = CreateViewModel();
+        var window = new MauiWindow { Content = new Grid { Children = { list } }, ViewModel = viewModel.Object };
+        Assert.IsTrue(platformList.IsEnabled);
+        bool? isEnabledAtReset = null;
+        list.BindingContextChanged += (_, _) => isEnabledAtReset ??= platformList.IsEnabled;
+
+        viewModel.Raise(x => x.Closed += null, EventArgs.Empty);
+
+        Assert.IsNull(window.BindingContext);
+        Assert.IsFalse(isEnabledAtReset);
+    });
+
     [TestMethod]
     public void ViewModel_ReplacedByAnother_IgnoresTheClosedEventOfTheOldOne() => WinUiTestHost.Run(() =>
     {
