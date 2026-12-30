@@ -124,13 +124,14 @@ public class DialogTemplateTests
     [DataRow("DefaultSingleSelectionDialogTemplate")]
     [DataRow("DefaultSelectionDialogTemplate")]
     [DataRow("DefaultCleanDialogTemplate")]
-    public void DialogTemplate_LightTheme_ShowsAWhiteDialogOnADimmedPage(string templateKey) => WinUiTestHost.Run(() =>
+    public void DialogTemplate_LightTheme_ShowsTheLightestTintOnADimmedPage(string templateKey) => WinUiTestHost.Run(() =>
     {
         using var application = new TestMauiApplication(new ContentPage()) { UserAppTheme = AppTheme.Light };
+        var tinted = Color.FromArgb("#F5F5F5");
         var (window, host) = CreateWindow(templateKey);
-        window.Resources = new Generic();
+        window.Resources = new Generic { ["TintedGray000"] = tinted };
 
-        Assert.AreEqual(Colors.White, ((SolidColorBrush)FindAll<Border>(host)[0].Background).Color);
+        Assert.AreEqual(tinted, ((SolidColorBrush)FindAll<Border>(host)[0].Background).Color);
         Assert.AreEqual(0.2f, ((SolidColorBrush)window.Background).Color.Alpha, 0.01f);
     });
 
