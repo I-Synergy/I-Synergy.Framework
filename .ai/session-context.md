@@ -45,6 +45,7 @@
 
 Taken from the progress files and pull requests; check the current code before starting.
 
+- **MAUI sidebar selection** (PR 220): the selected-row triggers in `Sample.Maui` use the single-key `AppAccentSoft` token. Cause: in MAUI 11.0.20 an `AppThemeBinding` around `DynamicResource` in a setter keeps its resource subscription after the trigger or visual state is undone. `Style.xaml` in the sample and `NavigationItem.xaml` in UI.Maui still use that pattern in visual states. Checked in the running app on Windows (2026-12-30); not checked on Android, iOS or Mac.
 - `.ai/progress/enum-description-trim-annotation.md`: documentation step still unticked.
 - `.ai/progress/sonar-issues-cleanup.md`, `sonarcloud-backlog.md` and `sonarcloud-full-cleanup.md`: marked in progress; re-measure in SonarCloud first.
 - `.ai/progress/aot-samples-and-tests.md`: console samples and Mathematics tests under AOT are deferred.

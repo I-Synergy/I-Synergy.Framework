@@ -50,6 +50,9 @@
 
             <!-- Navigation rows: one for each shell page -->
             <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
+                <!-- The selected-row triggers use the single-key AppAccentSoft token. An AppThemeBinding around
+                     DynamicResource leaves its resource subscription behind when a trigger is undone, so a
+                     deselected row would be painted as selected again on the next theme or accent change. -->
                 <VerticalStackLayout x:Name="NavRows" Spacing="4">
                     <!-- Dashboard -->
                     <Border Style="{StaticResource AppSidebarRowBorder}" HeightRequest="52" StyleId="SidebarRow">
@@ -60,7 +63,7 @@
                         </Border.GestureRecognizers>
                         <Border.Triggers>
                             <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="dashboard">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                             </DataTrigger>
                         </Border.Triggers>
                         <Grid ColumnDefinitions="36,*" ColumnSpacing="12" VerticalOptions="Center">
@@ -70,7 +73,7 @@
                                     VerticalOptions="Center">
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="dashboard">
-                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <Label Text="&#xf481;"
@@ -97,7 +100,7 @@
                         </Border.GestureRecognizers>
                         <Border.Triggers>
                             <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="customcontrols">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                             </DataTrigger>
                         </Border.Triggers>
                         <Grid ColumnDefinitions="36,*" ColumnSpacing="12" VerticalOptions="Center">
@@ -107,7 +110,7 @@
                                     VerticalOptions="Center">
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="customcontrols">
-                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <Label Text="&#xee66;"
@@ -134,7 +137,7 @@
                         </Border.GestureRecognizers>
                         <Border.Triggers>
                             <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="mauicontrols">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                             </DataTrigger>
                         </Border.Triggers>
                         <Grid ColumnDefinitions="36,*" ColumnSpacing="12" VerticalOptions="Center">
@@ -144,7 +147,7 @@
                                     VerticalOptions="Center">
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="mauicontrols">
-                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <Label Text="&#xf138;"
@@ -171,7 +174,7 @@
                         </Border.GestureRecognizers>
                         <Border.Triggers>
                             <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="slideshow">
-                                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                             </DataTrigger>
                         </Border.Triggers>
                         <Grid ColumnDefinitions="36,*" ColumnSpacing="12" VerticalOptions="Center">
@@ -181,7 +184,7 @@
                                     VerticalOptions="Center">
                                 <Border.Triggers>
                                     <DataTrigger TargetType="Border" Binding="{Binding CurrentRoute}" Value="slideshow">
-                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource AppAccentSoftLight}, Dark={DynamicResource AppAccentSoftDark}}" />
+                                        <Setter Property="BackgroundColor" Value="{DynamicResource AppAccentSoft}" />
                                     </DataTrigger>
                                 </Border.Triggers>
                                 <Label Text="&#xf622;"

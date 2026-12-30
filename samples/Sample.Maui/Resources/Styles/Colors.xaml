@@ -82,6 +82,9 @@
     <Color x:Key="AppMuted">#000000</Color>
     <Color x:Key="AppInk">#000000</Color>
 
+    <!-- Soft accent fill for the current theme; updated via ShellAccentTokens -->
+    <Color x:Key="AppAccentSoft">#E1EEEA</Color>
+
     <!-- Accent colors: derived from Primary and updated dynamically when accent changes via ShellAccentTokens -->
     <!-- Accent brushes: always use framework Primary (updated by IThemeService.SetAccentColor) -->
     <SolidColorBrush x:Key="AppAccentBrush" Color="{DynamicResource Primary}" />
