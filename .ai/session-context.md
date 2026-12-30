@@ -19,6 +19,8 @@
 
 ## Recently Completed
 
+- **MAUI close with an open dialog** (Windows): `Application` closes the modal pages before the main window. See `.ai/completed/maui-close-with-open-dialog.md`. PR 219, not merged yet.
+- **MAUI dialogs** (PR 218): the templates bind to the window's `BindingContext`, light dialogs use `TintedGray000` on a dimmed page, selected rows are visible, and `Controls.Window` disables its lists before it clears its binding context (a MAUI 11 / WinUI crash). A dialog on top of another closes only itself (`DialogService.WaitUntilOnTopAsync`).
 - **Token storage removed** (breaking): `ITokenStorageService`, `TokenStorageService` and `SecureValueEnvelope` are gone from UI and the three heads; unused in the organization. Pull request from `development` to `main`.
 - **Security hardening** (on `development`, PR 199): secure-by-default changes across the libraries and CI, listed under `Security hardening` in `CHANGELOG.md`.
 - **MasterData** (PR 195, 196): new package `I-Synergy.Framework.MasterData` with ISO-keyed countries, currencies, continents and cultures, plus dynamic collections. `Country`, `Culture` and `Currency` are removed from Core. A country has a single `Name`; `NameDutch`, `GetName` and `DisplayLanguages` are gone. See `.ai/completed/master-data-service.md`; the application migration list is the appendix of `.ai/plans/master-data-merge-layer.md`.
@@ -49,10 +51,12 @@ Taken from the progress files and pull requests; check the current code before s
 - `.ai/progress/aot-samples-and-tests.md`: console samples and Mathematics tests under AOT are deferred.
 - Several other progress files are finished but still in `.ai/progress/`.
 - `todo.md` lists UI defects in the WPF, WinUI and Blazor samples; not checked against the current code.
+- MAUI: `Application.Windows.cs` can be removed once `net10.0` and `net11.0` both use a MAUI version with the fix for dotnet/maui issue 42215.
 - MasterData: Kosovo (`XK`) is deliberately not included and remains an open point.
 
 ## Not Verified
 
+- MAUI close with an open dialog: a real app was closed on Windows on 2026-12-30 (MAUI 11.0.10, arm64, Debug); `net10.0`, x64 and Release were not run.
 - Security hardening: the WPF signature check, the CI workflow changes and the CDN integrity hashes were not run on their real platforms.
 - PR 187: the iOS change was not run on a device or Mac.
 - PR 196: the MasterData generator was not re-run after the rename.

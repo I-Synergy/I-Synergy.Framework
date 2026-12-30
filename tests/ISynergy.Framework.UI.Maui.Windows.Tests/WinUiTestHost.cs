@@ -37,7 +37,11 @@ internal static class WinUiTestHost
 
                 Microsoft.UI.Xaml.Application.Start(_ =>
                 {
-                    s_application = new Microsoft.UI.Xaml.Application();
+                    s_application = new Microsoft.UI.Xaml.Application
+                    {
+                        // Tests open and close native windows. By default the message loop ends with the last one.
+                        DispatcherShutdownMode = Microsoft.UI.Xaml.DispatcherShutdownMode.OnExplicitShutdown
+                    };
                     s_dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
                     // Force the MAUI/Controls static initializers (Element, VisualElement,
