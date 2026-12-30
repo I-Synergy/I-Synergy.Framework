@@ -23,7 +23,7 @@ using System.Net.Sockets;
 
 namespace ISynergy.Framework.UI;
 
-public abstract class Application : Microsoft.Maui.Controls.Application, IDisposable
+public abstract partial class Application : Microsoft.Maui.Controls.Application, IDisposable
 {
     private const string ExceptionMessageTemplate = "{ExceptionMessage}";
     protected readonly IExceptionHandlerService _exceptionHandlerService;
@@ -44,6 +44,9 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
     private IDispatcherTimer? _windowTitleTimer;
     protected LoadingView? _loadingView;
     protected Microsoft.Maui.Controls.Window? _mainWindow;
+
+    // Read from the finalizer thread by TaskScheduler_UnobservedTaskException.
+    private volatile bool _isMainWindowDestroyed;
 
     /// <summary>
     /// Gets the icon to display in the title bar. Override to provide a custom icon.
@@ -259,7 +262,13 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
 
     protected override Microsoft.Maui.Controls.Window CreateWindow(IActivationState? activationState)
     {
+        DetachMainWindow();
+
         _mainWindow = new Microsoft.Maui.Controls.Window();
+        _mainWindow.Destroying += OnMainWindowDestroying;
+        _isMainWindowDestroyed = false;
+        AttachWindowClosing(_mainWindow);
+
         _mainWindow.ApplyFlowDirection(_language);
         _mainWindow.Page = CreateLoadingView();
 
@@ -293,6 +302,27 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
         _themeService.ApplyTheme();
 
         return _mainWindow;
+    }
+
+    /// <summary>
+    /// Starts watching the native window for a close request. Only implemented on Windows.
+    /// </summary>
+    partial void AttachWindowClosing(Microsoft.Maui.Controls.Window window);
+
+    /// <summary>
+    /// Undoes <see cref="AttachWindowClosing"/>.
+    /// </summary>
+    partial void DetachWindowClosing(Microsoft.Maui.Controls.Window window);
+
+    private void OnMainWindowDestroying(object? sender, EventArgs e) => _isMainWindowDestroyed = true;
+
+    private void DetachMainWindow()
+    {
+        if (_mainWindow is null)
+            return;
+
+        _mainWindow.Destroying -= OnMainWindowDestroying;
+        DetachWindowClosing(_mainWindow);
     }
 
     private void OnWindowTitleTick(object? sender, EventArgs e) => UpdateWindowTitle();
@@ -436,10 +466,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
     /// <param name="e"></param>
     public virtual void TaskScheduler_UnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
     {
-        if (_exceptionHandlerService is not null)
-            _exceptionHandlerService.HandleException(e.Exception);
-        else
-            _logger.LogCritical(e.Exception, ExceptionMessageTemplate, e.Exception.ToMessage(Environment.StackTrace));
+        HandleOrLogException(e.Exception);
 
         e.SetObserved();
     }
@@ -452,10 +479,19 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
     public virtual void CurrentDomain_UnhandledException(object? sender, UnhandledExceptionEventArgs e)
     {
         if (e.ExceptionObject is Exception exception)
-            if (_exceptionHandlerService is not null)
-                _exceptionHandlerService.HandleException(exception);
-            else
-                _logger.LogCritical(exception, ExceptionMessageTemplate, exception.ToMessage(Environment.StackTrace));
+            HandleOrLogException(exception);
+    }
+
+    /// <summary>
+    /// Passes the exception to the exception handler service, which shows a message. Without that service, or when the main
+    /// window is gone and nothing can be shown anymore, the exception is only logged.
+    /// </summary>
+    private void HandleOrLogException(Exception exception)
+    {
+        if (_isMainWindowDestroyed || _exceptionHandlerService is null)
+            _logger.LogCritical(exception, ExceptionMessageTemplate, exception.ToMessage(Environment.StackTrace));
+        else
+            _exceptionHandlerService.HandleException(exception);
     }
 
     /// <summary>
@@ -468,10 +504,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
     /// <param name="e"></param>
     public virtual void CommandExceptionDispatcher_UnhandledCommandException(object? sender, CommandExceptionEventArgs e)
     {
-        if (_exceptionHandlerService is not null)
-            _exceptionHandlerService.HandleException(e.Exception);
-        else
-            _logger.LogCritical(e.Exception, ExceptionMessageTemplate, e.Exception.ToMessage(Environment.StackTrace));
+        HandleOrLogException(e.Exception);
     }
 
     #region IDisposable
@@ -497,7 +530,7 @@ public abstract class Application : Microsoft.Maui.Controls.Application, IDispos
             _clockTimer?.Stop();
             _clockTimer = null;
 
-
+            DetachMainWindow();
 
             _messengerService.Unregister<ShowInformationMessage>(this);
             _messengerService.Unregister<ShowWarningMessage>(this);
