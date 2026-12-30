@@ -10,7 +10,7 @@
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Maui" Version="17.0.2-preview.1.26615.6" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.3" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.21.0" />
     <PackageVersion Include="Azure.Monitor.OpenTelemetry.Exporter" Version="1.10.0" />
@@ -55,13 +55,13 @@
     <PackageVersion Include="SendGrid" Version="9.29.3" />
     <PackageVersion Include="Sentry.OpenTelemetry" Version="7.1.1" />
     <PackageVersion Include="Sentry.OpenTelemetry.Exporter" Version="7.1.1" />
-    <PackageVersion Include="Syncfusion.Chart.WinUI" Version="36.1.30" />
-    <PackageVersion Include="Syncfusion.DocIORenderer.Net.Core" Version="36.1.30" />
-    <PackageVersion Include="Syncfusion.Editors.WinUI" Version="36.1.30" />
-    <PackageVersion Include="Syncfusion.Gauge.WinUI" Version="36.1.30" />
-    <PackageVersion Include="Syncfusion.Maui.Core" Version="36.1.30" />
-    <PackageVersion Include="Syncfusion.SfInput.WPF" Version="36.1.30" />
-    <PackageVersion Include="Syncfusion.XlsIO.Net.Core" Version="36.1.30" />
+    <PackageVersion Include="Syncfusion.Chart.WinUI" Version="36.1.32" />
+    <PackageVersion Include="Syncfusion.DocIORenderer.Net.Core" Version="36.1.32" />
+    <PackageVersion Include="Syncfusion.Editors.WinUI" Version="36.1.32" />
+    <PackageVersion Include="Syncfusion.Gauge.WinUI" Version="36.1.32" />
+    <PackageVersion Include="Syncfusion.Maui.Core" Version="36.1.32" />
+    <PackageVersion Include="Syncfusion.SfInput.WPF" Version="36.1.32" />
+    <PackageVersion Include="Syncfusion.XlsIO.Net.Core" Version="36.1.32" />
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageVersion Include="VaultSharp" Version="1.17.5.1" />
