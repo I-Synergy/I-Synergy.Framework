@@ -58,6 +58,36 @@ public partial class Window : ContentPage, IWindow
             new SolidColorBrush(Colors.Transparent));
     }
 
+    /// <inheritdoc />
+    protected override void OnBindingContextChanged()
+    {
+#if WINDOWS
+        if (BindingContext is null)
+            DisableLists();
+#endif
+        // The base passes the new binding context on to the content.
+        base.OnBindingContextChanged();
+    }
+
+#if WINDOWS
+    /// <summary>
+    /// Disables the lists of a closing dialog, so that none of their items gets the focus while they are reset.
+    /// </summary>
+    /// <remarks>
+    /// Clearing the binding context resets the items of a list. During that reset WinUI can give the focus to one of the
+    /// items, even when it was on a button, and MAUI scrolls to the focused item. That forces a layout in the middle of
+    /// the collection change, which WinUI answers with an exception that ends the application.
+    /// </remarks>
+    private void DisableLists()
+    {
+        foreach (var list in ((IVisualTreeElement)this).GetVisualTreeDescendants().OfType<ItemsView>())
+        {
+            if (list.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Control platformList)
+                platformList.IsEnabled = false;
+        }
+    }
+#endif
+
     /// <summary>
     /// When the dialog window appears, automatically inherits the <see cref="FlowDirection"/>
     /// from the application's main <see cref="Microsoft.Maui.Controls.Window"/>.
