@@ -196,4 +196,87 @@ public partial class DialogServiceModalDialogTests
 
         await WaitUntilAsync(() => cancelled == 1);
     }
+
+    // Shows a dialog whose view model closes like a real one: closing it raises Closed.
+    private async Task<(DialogProbeWindow Window, Mock<IViewModelDialog<Entity>> ViewModel)> ShowClosableDialogAsync()
+    {
+        var viewModel = new Mock<IViewModelDialog<Entity>>();
+        viewModel.Setup(x => x.CloseAsync()).Returns(() =>
+        {
+            viewModel.Raise(x => x.Closed += null, EventArgs.Empty);
+            return Task.CompletedTask;
+        });
+        DialogProbeWindow? window = null;
+        Task? shown = null;
+        WinUiTestHost.Run(() =>
+        {
+            window = new DialogProbeWindow();
+            shown = _service.ShowDialogAsync(window, viewModel.Object);
+        });
+        await shown!;
+        return (window!, viewModel);
+    }
+
+    private static Page[] ModalStack(Page root) => OnUiThread(() => root.Navigation.ModalStack.ToArray());
+
+    [TestMethod]
+    public async Task ShowDialogAsync_WhileAnotherDialogIsOpen_KeepsBothOpen()
+    {
+        using var application = CreateApplication(out var root);
+        var first = await ShowClosableDialogAsync();
+
+        var second = await ShowClosableDialogAsync();
+
+        Assert.AreSequenceEqual(new Page[] { first.Window, second.Window }, ModalStack(root));
+        first.ViewModel.Verify(x => x.CloseAsync(), Times.Never);
+        Assert.AreSame(first.ViewModel.Object, OnUiThread(() => first.Window.ViewModel));
+    }
+
+    [TestMethod]
+    public async Task ViewModelClosed_DialogOnTopOfAnother_ClosesOnlyThatDialog()
+    {
+        using var application = CreateApplication(out var root);
+        var first = await ShowClosableDialogAsync();
+        var second = await ShowClosableDialogAsync();
+
+        WinUiTestHost.Run(() => _ = second.ViewModel.Object.CloseAsync());
+
+        await WaitUntilAsync(() => ModalStack(root).Length < 2);
+        Assert.AreSequenceEqual(new Page[] { first.Window }, ModalStack(root));
+        first.ViewModel.Verify(x => x.CloseAsync(), Times.Never);
+    }
+
+    // The platform can dismiss a dialog itself, for example with a swipe. The view model then closes afterwards.
+    [TestMethod]
+    public async Task PopModalAsync_DialogOnTopOfAnother_ClosesOnlyThatDialog()
+    {
+        using var application = CreateApplication(out var root);
+        var first = await ShowClosableDialogAsync();
+        var second = await ShowClosableDialogAsync();
+
+        WinUiTestHost.Run(() => _ = root.Navigation.PopModalAsync(false));
+
+        await WaitUntilAsync(() => second.ViewModel.Invocations.Any(i => i.Method.Name == nameof(IViewModel.CloseAsync)));
+        Assert.AreSequenceEqual(new Page[] { first.Window }, ModalStack(root));
+        first.ViewModel.Verify(x => x.CloseAsync(), Times.Never);
+    }
+
+    // A dialog that opens the next one when it is submitted closes below that next one.
+    [TestMethod]
+    public async Task ViewModelClosed_DialogBelowAnother_IsRemovedOnceTheOtherCloses()
+    {
+        using var application = CreateApplication(out var root);
+        var first = await ShowClosableDialogAsync();
+        var second = await ShowClosableDialogAsync();
+
+        WinUiTestHost.Run(() => _ = first.ViewModel.Object.CloseAsync());
+
+        Assert.AreSame(second.Window, ModalStack(root)[^1]);
+        Assert.AreEqual(0d, OnUiThread(() => first.Window.Opacity));
+        second.ViewModel.Verify(x => x.CloseAsync(), Times.Never);
+
+        WinUiTestHost.Run(() => _ = second.ViewModel.Object.CloseAsync());
+
+        await WaitUntilAsync(() => ModalStack(root).Length == 0);
+    }
 }

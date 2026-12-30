@@ -50,8 +50,43 @@ public partial class Window : ContentPage, IWindow
 
     public Window()
     {
-        Background = new SolidColorBrush(Colors.Transparent);
+        // In the light theme the page behind the dialog is dimmed, so that the light dialog stands out. The brush is
+        // translucent on purpose: on Windows, MAUI keeps the page behind a modal only when the modal has a background.
+        this.SetAppTheme<Brush>(
+            BackgroundProperty,
+            new SolidColorBrush(Color.FromRgba(0f, 0f, 0f, 0.2f)),
+            new SolidColorBrush(Colors.Transparent));
     }
+
+    /// <inheritdoc />
+    protected override void OnBindingContextChanged()
+    {
+#if WINDOWS
+        if (BindingContext is null)
+            DisableLists();
+#endif
+        // The base passes the new binding context on to the content.
+        base.OnBindingContextChanged();
+    }
+
+#if WINDOWS
+    /// <summary>
+    /// Disables the lists of a closing dialog, so that none of their items gets the focus while they are reset.
+    /// </summary>
+    /// <remarks>
+    /// Clearing the binding context resets the items of a list. During that reset WinUI can give the focus to one of the
+    /// items, even when it was on a button, and MAUI scrolls to the focused item. That forces a layout in the middle of
+    /// the collection change, which WinUI answers with an exception that ends the application.
+    /// </remarks>
+    private void DisableLists()
+    {
+        foreach (var list in ((IVisualTreeElement)this).GetVisualTreeDescendants().OfType<ItemsView>())
+        {
+            if (list.Handler?.PlatformView is Microsoft.UI.Xaml.Controls.Control platformList)
+                platformList.IsEnabled = false;
+        }
+    }
+#endif
 
     /// <summary>
     /// When the dialog window appears, automatically inherits the <see cref="FlowDirection"/>
@@ -74,6 +109,11 @@ public partial class Window : ContentPage, IWindow
     protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
     {
         base.OnNavigatedFrom(args);
+
+        // Another dialog or modal page opened on top of this one; this dialog is still open below it.
+        if (Navigation.ModalStack.Contains(this))
+            return;
+
         if (!_isViewModelClosed && ViewModel is { IsDisposed: false } vm)
             _ = vm.CloseAsync();
 

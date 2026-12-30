@@ -922,6 +922,14 @@ public partial class DialogService : IDialogService, IDisposable
             _logger.LogError(ex, "Error unsubscribing from Closed handler");
         }
 
+        // Popping removes the modal on top, so this dialog has to be that modal. When the platform already dismissed the
+        // dialog, a pop would close another one.
+        if (window is not null && !await WaitUntilOnTopAsync(window))
+        {
+            DisposeDialogWindow(window);
+            return;
+        }
+
         // Pop the modal. Try without animation first to avoid MAUI rendering issues
         // (e.g. ShadowExtensions.GetAlphaMaskAsync ArgumentException on Windows).
         // Fall back to animated pop if the first attempt fails.
@@ -956,7 +964,63 @@ public partial class DialogService : IDialogService, IDisposable
         // Always clean up window resources, even if PopModalAsync failed.
         // The ViewModel lifecycle is managed by the DI scope (strongly-typed overloads)
         // or the caller (Type/IWindow overloads) — do NOT dispose it here.
+        DisposeDialogWindow(window);
+    }
 
+    /// <summary>
+    /// Waits until a closing dialog is the modal on top. MAUI cannot remove a modal below another one, so a dialog that
+    /// closes there is hidden until the modals above it are gone.
+    /// </summary>
+    /// <param name="window">Dialog that is closing.</param>
+    /// <returns><c>false</c> when the dialog is no longer on the modal stack.</returns>
+    private static async Task<bool> WaitUntilOnTopAsync(Window window)
+    {
+        while (true)
+        {
+            var modalStack = window.Navigation.ModalStack;
+
+            if (!modalStack.Contains(window))
+                return false;
+
+            if (ReferenceEquals(modalStack[^1], window))
+                return true;
+
+            window.Opacity = 0;
+            await WaitForNavigationAsync(window);
+        }
+    }
+
+    /// <summary>
+    /// Waits for the next navigation to or from the dialog.
+    /// </summary>
+    private static async Task WaitForNavigationAsync(Window window)
+    {
+        var navigated = new TaskCompletionSource();
+
+        // Dispatched, so that the navigation that raises the event finishes before the dialog is popped.
+        void Complete() => window.Dispatcher.Dispatch(() => navigated.TrySetResult());
+        void OnNavigatedTo(object? sender, NavigatedToEventArgs e) => Complete();
+        void OnNavigatedFrom(object? sender, NavigatedFromEventArgs e) => Complete();
+
+        window.NavigatedTo += OnNavigatedTo;
+        window.NavigatedFrom += OnNavigatedFrom;
+
+        try
+        {
+            await navigated.Task;
+        }
+        finally
+        {
+            window.NavigatedTo -= OnNavigatedTo;
+            window.NavigatedFrom -= OnNavigatedFrom;
+        }
+    }
+
+    /// <summary>
+    /// Disposes the window of a closed dialog and logs a failure.
+    /// </summary>
+    private void DisposeDialogWindow(Window? window)
+    {
         try
         {
             window?.Dispose();

@@ -143,6 +143,24 @@ public partial class WindowExtensionsTests
     }
 
     [TestMethod]
+    public async Task CloseModalPagesAsync_DialogOnTopOfADialog_ClosesEachThroughItsOwnViewModel()
+    {
+        var bottom = await ShowDialogAsync(RaiseClosed);
+        var top = await ShowDialogAsync(RaiseClosed);
+        var pages = GetModalPages();
+        Assert.HasCount(2, pages);
+        var popped = new List<Page>();
+        _window.ModalPopped += (_, e) => popped.Add(e.Modal);
+
+        Assert.IsTrue(await CloseModalPagesAsync());
+
+        Assert.IsEmpty(GetModalPages());
+        Assert.AreSequenceEqual([pages[1], pages[0]], popped);
+        top.Verify(x => x.CloseAsync(), Times.Once);
+        bottom.Verify(x => x.CloseAsync(), Times.Once);
+    }
+
+    [TestMethod]
     public async Task CloseModalPagesAsync_ViewModelDoesNotClose_ReturnsFalseAndKeepsThePagesOpen()
     {
         await PushPageAsync();

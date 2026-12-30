@@ -104,7 +104,7 @@ internal static class WindowExtensions
         try
         {
             // Controls.Window calls CloseAsync of its view model when it is popped. That call has already failed or the view
-            // model is disposed, and a late Closed event would make the dialog service pop the next page.
+            // model is disposed, so it must not run again.
             if (page is Controls.Window)
                 page.BindingContext = null;
 
