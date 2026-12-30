@@ -821,7 +821,7 @@ public partial class DialogService : IDialogService, IDisposable
     /// </summary>
     private static async Task PushDialogModalAsync(Window window)
     {
-        if (Application.Current?.Windows[0]?.Page?.Navigation is INavigation navigation)
+        if (Application.Current?.Windows is [{ Page.Navigation: INavigation navigation }, ..])
         {
             await navigation.PushModalAsync(window, true);
         }
@@ -933,7 +933,7 @@ public partial class DialogService : IDialogService, IDisposable
         // Pop the modal. Try without animation first to avoid MAUI rendering issues
         // (e.g. ShadowExtensions.GetAlphaMaskAsync ArgumentException on Windows).
         // Fall back to animated pop if the first attempt fails.
-        if (Application.Current?.Windows[0]?.Page?.Navigation is INavigation navigation)
+        if (Application.Current?.Windows is [{ Page.Navigation: INavigation navigation }, ..])
         {
             // First attempt: no animation (avoids layout-triggered shadow computation)
             try

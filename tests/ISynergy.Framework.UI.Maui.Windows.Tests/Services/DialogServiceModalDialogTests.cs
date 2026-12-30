@@ -21,6 +21,17 @@ public partial class DialogServiceModalDialogTests
 
     public sealed partial class DialogProbeWindow : ISynergy.Framework.UI.Controls.Window;
 
+    private sealed partial class DisposeProbeWindow : ISynergy.Framework.UI.Controls.Window
+    {
+        public bool IsDisposed { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            IsDisposed = true;
+            base.Dispose(disposing);
+        }
+    }
+
     private sealed partial class ScopeProbe : IDisposable
     {
         public bool IsDisposed { get; private set; }
@@ -133,6 +144,23 @@ public partial class DialogServiceModalDialogTests
         Assert.IsTrue(scopeProbe.IsDisposed);
         Assert.IsNull(OnUiThread(() => window.BindingContext));
         await WaitUntilAsync(() => closedCallbacks == 1);
+    }
+
+    [TestMethod]
+    public async Task ShowDialogAsync_ViewModelClosedAfterTheMainWindowIsGone_StillDisposesTheWindow()
+    {
+        using var application = CreateApplication(out _);
+        using var window = OnUiThread(() => new DisposeProbeWindow());
+        Task? shown = null;
+        WinUiTestHost.Run(() => shown = _service.ShowDialogAsync(window, _viewModel.Object));
+        await shown!;
+
+        WinUiTestHost.Run(() => ((Microsoft.Maui.IWindow)application.Windows[0]).Destroying());
+        Assert.AreEqual(0, OnUiThread(() => application.Windows.Count));
+
+        WinUiTestHost.Run(() => _viewModel.Raise(x => x.Closed += null, EventArgs.Empty));
+
+        await WaitUntilAsync(() => window.IsDisposed);
     }
 
     [TestMethod]
