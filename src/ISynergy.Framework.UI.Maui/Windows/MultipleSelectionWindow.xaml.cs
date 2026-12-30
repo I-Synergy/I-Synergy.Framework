@@ -22,7 +22,11 @@ public partial class MultipleSelectionWindow : IMultipleSelectionWindow
             && viewModel.SelectedItem is not null
             && viewModel.SelectedItem.Count > 0)
         {
+            // The view model already has these items. Writing them back would briefly clear its selection, and a Select
+            // button that is disabled before the window is shown keeps its disabled colors.
+            DataSummary.SelectionChanged -= DataSummary_SelectionChanged;
             DataSummary.SelectedItems = viewModel.SelectedItem.EnsureNotNull().ToList<object>();
+            DataSummary.SelectionChanged += DataSummary_SelectionChanged;
         }
     }
 
