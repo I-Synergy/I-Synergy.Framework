@@ -52,7 +52,7 @@
 
     <ControlTemplate x:Key="DefaultDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource White}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"
@@ -98,7 +98,7 @@
 
     <ControlTemplate x:Key="DefaultSingleSelectionDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource White}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"
@@ -144,7 +144,7 @@
 
     <ControlTemplate x:Key="DefaultSelectionDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource White}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"
@@ -190,7 +190,7 @@
 
     <ControlTemplate x:Key="DefaultCleanDialogTemplate">
         <controls:TemplatedParentSizedBorder
-            Background="{AppThemeBinding Light={DynamicResource TintedGray100}, Dark={DynamicResource TintedGray900}}"
+            Background="{AppThemeBinding Light={DynamicResource White}, Dark={DynamicResource TintedGray900}}"
             Stroke="{AppThemeBinding Light={DynamicResource TintedGray300}, Dark={DynamicResource TintedGray600}}"
             StrokeThickness="1"
             x:DataType="{x:Null}"

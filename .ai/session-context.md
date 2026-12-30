@@ -19,7 +19,7 @@
 
 ## Recently Completed
 
-- **MAUI dialog templates**: the four templates in `Generic.xaml` bind to the window's `BindingContext`, which notifies changes, instead of `ViewModel`. Tests in `DialogTemplateTests.cs`. On branch `claude/project-thread-ss9059`, not merged yet.
+- **MAUI dialog templates**: the four templates in `Generic.xaml` bind to the window's `BindingContext`, which notifies changes, instead of `ViewModel`. In the light theme the dialog is white on a dimmed page. Tests in `DialogTemplateTests.cs`. On branch `claude/project-thread-ss9059`, not merged yet.
 - **Token storage removed** (breaking): `ITokenStorageService`, `TokenStorageService` and `SecureValueEnvelope` are gone from UI and the three heads; unused in the organization. Pull request from `development` to `main`.
 - **Security hardening** (on `development`, PR 199): secure-by-default changes across the libraries and CI, listed under `Security hardening` in `CHANGELOG.md`.
 - **MasterData** (PR 195, 196): new package `I-Synergy.Framework.MasterData` with ISO-keyed countries, currencies, continents and cultures, plus dynamic collections. `Country`, `Culture` and `Currency` are removed from Core. A country has a single `Name`; `NameDutch`, `GetName` and `DisplayLanguages` are gone. See `.ai/completed/master-data-service.md`; the application migration list is the appendix of `.ai/plans/master-data-merge-layer.md`.

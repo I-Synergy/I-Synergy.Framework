@@ -50,7 +50,12 @@ public partial class Window : ContentPage, IWindow
 
     public Window()
     {
-        Background = new SolidColorBrush(Colors.Transparent);
+        // In the light theme the page behind the dialog is dimmed, so that the white dialog stands out. The brush is
+        // translucent on purpose: on Windows, MAUI keeps the page behind a modal only when the modal has a background.
+        this.SetAppTheme<Brush>(
+            BackgroundProperty,
+            new SolidColorBrush(Color.FromRgba(0f, 0f, 0f, 0.2f)),
+            new SolidColorBrush(Colors.Transparent));
     }
 
     /// <summary>

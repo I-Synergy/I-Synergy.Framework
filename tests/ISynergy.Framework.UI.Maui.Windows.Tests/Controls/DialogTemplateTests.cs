@@ -2,7 +2,9 @@ using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Commands;
 using ISynergy.Framework.UI.Resources.Styles;
 using Microsoft.Maui;
+using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Controls;
+using Microsoft.Maui.Graphics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using System.ComponentModel;
@@ -115,5 +117,32 @@ public class DialogTemplateTests
         viewModel.Raise(x => x.Closed += null, EventArgs.Empty);
 
         Assert.IsNull(root.BindingContext);
+    });
+
+    [TestMethod]
+    [DataRow("DefaultDialogTemplate")]
+    [DataRow("DefaultSingleSelectionDialogTemplate")]
+    [DataRow("DefaultSelectionDialogTemplate")]
+    [DataRow("DefaultCleanDialogTemplate")]
+    public void DialogTemplate_LightTheme_ShowsAWhiteDialogOnADimmedPage(string templateKey) => WinUiTestHost.Run(() =>
+    {
+        using var application = new TestMauiApplication(new ContentPage()) { UserAppTheme = AppTheme.Light };
+        var (window, host) = CreateWindow(templateKey);
+        window.Resources = new Generic();
+
+        Assert.AreEqual(Colors.White, ((SolidColorBrush)FindAll<Border>(host)[0].Background).Color);
+        Assert.AreEqual(0.2f, ((SolidColorBrush)window.Background).Color.Alpha, 0.01f);
+    });
+
+    [TestMethod]
+    public void DialogTemplate_DarkTheme_KeepsTheTintedDialogOnATransparentPage() => WinUiTestHost.Run(() =>
+    {
+        using var application = new TestMauiApplication(new ContentPage()) { UserAppTheme = AppTheme.Dark };
+        var tinted = Color.FromArgb("#212121");
+        var (window, host) = CreateWindow("DefaultDialogTemplate");
+        window.Resources = new Generic { ["TintedGray900"] = tinted };
+
+        Assert.AreEqual(tinted, ((SolidColorBrush)FindAll<Border>(host)[0].Background).Color);
+        Assert.AreEqual(Colors.Transparent, ((SolidColorBrush)window.Background).Color);
     });
 }
