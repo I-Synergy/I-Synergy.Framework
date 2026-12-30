@@ -5,7 +5,7 @@ namespace Sample.Services;
 
 /// <summary>
 /// Manages dynamic accent color tokens that derive from the chosen primary accent color.
-/// Updates AppAccentLight, AppAccentDark, AppAccentSoftLight, and AppAccentSoftDark
+/// Updates AppAccentLight, AppAccentDark, AppAccentSoftLight, AppAccentSoftDark, and AppAccentSoft
 /// whenever the theme or accent color changes.
 /// </summary>
 /// <remarks>
@@ -95,6 +95,11 @@ public partial class ShellAccentTokens : IDisposable
             UpdateResourceInOwningDictionary(app.Resources, "AppAccentDark", darkVariant);
             UpdateResourceInOwningDictionary(app.Resources, "AppAccentSoftLight", softLight);
             UpdateResourceInOwningDictionary(app.Resources, "AppAccentSoftDark", softDark);
+
+            // Single-key token for setters in triggers, which cannot safely use a theme binding
+            // around dynamic resources.
+            var softCurrent = app.RequestedTheme == AppTheme.Dark ? softDark : softLight;
+            UpdateResourceInOwningDictionary(app.Resources, "AppAccentSoft", softCurrent);
 
             _logger.LogInformation("Accent tokens updated successfully");
         }
