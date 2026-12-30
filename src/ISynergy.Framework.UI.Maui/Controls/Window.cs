@@ -109,6 +109,11 @@ public partial class Window : ContentPage, IWindow
     protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
     {
         base.OnNavigatedFrom(args);
+
+        // Another dialog or modal page opened on top of this one; this dialog is still open below it.
+        if (Navigation.ModalStack.Contains(this))
+            return;
+
         if (!_isViewModelClosed && ViewModel is { IsDisposed: false } vm)
             _ = vm.CloseAsync();
 
