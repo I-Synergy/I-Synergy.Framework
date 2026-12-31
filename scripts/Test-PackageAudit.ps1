@@ -8,7 +8,7 @@
     finding or reported error fails the script.
 
     The solution must be restored first. The script never restores by itself (`--no-restore`): it reports the packages the
-    build really uses, and ci.yml can run it next to the build without changing the files the build reads.
+    build really uses, and it never changes the files that other steps read.
 
 .EXAMPLE
     pwsh -NoProfile -File scripts/Test-PackageAudit.ps1

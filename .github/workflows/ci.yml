@@ -197,34 +197,20 @@ jobs:
       # Directory.Build.props pins AssemblyVersion/FileVersion to 0.0.0.0 and the Azure Pipelines
       # Assembly-Info-NetCore task used to overwrite them from the build number. Passing the
       # properties keeps the assemblies versioned exactly as before.
-      #
-      # The package audit runs next to the build: the last minutes of the build use only one or two of the four cores.
-      - name: Build and audit for vulnerable packages
+      - name: Build
         shell: pwsh
-        run: |
-          $audit = Start-ThreadJob -ScriptBlock {
-            Set-Location $using:PWD
-            ./scripts/Test-PackageAudit.ps1
-          }
-
-          dotnet build I-Synergy.Framework.slnx `
-            -c $env:BUILD_CONFIGURATION `
-            --no-restore `
-            -p:Version=${{ steps.version.outputs.VersionPackage }} `
-            -p:AssemblyVersion=${{ steps.version.outputs.VersionNumber }} `
-            -p:FileVersion=${{ steps.version.outputs.VersionNumber }} `
-            -p:InformationalVersion=${{ steps.version.outputs.VersionInformational }} `
-            -p:PackageVersion=${{ steps.version.outputs.VersionPackage }} `
-            -p:ContinuousIntegrationBuild=true `
-            -p:GeneratePackageOnBuild=false `
-            -nodeReuse:false
-          $buildExitCode = $LASTEXITCODE
-
-          Write-Host "Package audit:"
-          $audit | Wait-Job | Receive-Job -ErrorAction Continue
-          if ($buildExitCode -ne 0) { throw "Build failed with exit code $buildExitCode" }
-          if ($audit.State -ne 'Completed') { throw 'The package audit failed.' }
-          Write-Host "The audit took $([int]($audit.PSEndTime - $audit.PSBeginTime).TotalSeconds) seconds, next to the build."
+        run: >
+          dotnet build I-Synergy.Framework.slnx
+          -c $env:BUILD_CONFIGURATION
+          --no-restore
+          -p:Version=${{ steps.version.outputs.VersionPackage }}
+          -p:AssemblyVersion=${{ steps.version.outputs.VersionNumber }}
+          -p:FileVersion=${{ steps.version.outputs.VersionNumber }}
+          -p:InformationalVersion=${{ steps.version.outputs.VersionInformational }}
+          -p:PackageVersion=${{ steps.version.outputs.VersionPackage }}
+          -p:ContinuousIntegrationBuild=true
+          -p:GeneratePackageOnBuild=false
+          -nodeReuse:false
 
       # Checks the consumer skills under skills/ against the compiled examples in
       # tests/skills (the examples project is built by the solution build above).
@@ -377,14 +363,32 @@ jobs:
           & $binary.FullName
           if ($LASTEXITCODE -ne 0) { throw "Trim smoke test failed with exit code $LASTEXITCODE" }
 
-      # Runs on failure too, so the partial analysis is uploaded instead of leaving the
-      # project stuck in its previous state.
-      - name: End SonarCloud analysis
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
+      # Two checks that both mostly wait or use one core, so they run side by side. Both run after a failed step too: the
+      # partial analysis is uploaded instead of leaving the project stuck in its previous state, and the audit is reported.
+      # The publish jobs need this job, so a vulnerable package is never published.
+      - name: End SonarCloud analysis and audit for vulnerable packages
+        if: ${{ !cancelled() }}
         shell: pwsh
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: dotnet sonarscanner end /d:sonar.token=$env:SONAR_TOKEN
+          # The same condition as "Begin SonarCloud analysis".
+          ANALYZE: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
+        run: |
+          $audit = Start-ThreadJob -ScriptBlock {
+            Set-Location $using:PWD
+            ./scripts/Test-PackageAudit.ps1
+          }
+
+          $sonarExitCode = 0
+          if ($env:ANALYZE -eq 'true') {
+            dotnet sonarscanner end /d:sonar.token=$env:SONAR_TOKEN
+            $sonarExitCode = $LASTEXITCODE
+          }
+
+          Write-Host 'Package audit:'
+          $audit | Wait-Job | Receive-Job -ErrorAction Continue
+          if ($audit.State -ne 'Completed') { throw 'The package audit failed.' }
+          if ($sonarExitCode -ne 0) { throw "SonarCloud analysis failed with exit code $sonarExitCode" }
 
       - name: Upload test results
         if: always()
