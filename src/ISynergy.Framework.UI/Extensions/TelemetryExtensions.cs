@@ -1,4 +1,5 @@
 using ISynergy.Framework.Core.Abstractions.Services;
+using ISynergy.Framework.OpenTelemetry.Extensions;
 using ISynergy.Framework.OpenTelemetry.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -39,9 +40,7 @@ public static class TelemetryExtensions
             .ConfigureResource(resourceBuilder =>
             {
                 resourceBuilder
-                    .AddService(
-                        serviceName: infoService.ProductName,
-                        serviceVersion: infoService.ProductVersion.ToString())
+                    .AddClientApplication(infoService)
                     .AddTelemetrySdk()
                     .AddEnvironmentVariableDetector();
             });

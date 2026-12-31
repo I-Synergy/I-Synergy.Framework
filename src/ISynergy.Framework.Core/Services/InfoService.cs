@@ -42,6 +42,7 @@ public sealed class InfoService : ObservableClass, IInfoService
         ApplicationPath = string.Empty;
         CompanyName = string.Empty;
         ProductName = string.Empty;
+        ApplicationName = string.Empty;
         Copyrights = string.Empty;
     }
 
@@ -86,6 +87,16 @@ public sealed class InfoService : ObservableClass, IInfoService
     }
 
     /// <summary>
+    /// Gets the name of this application or service itself, which is the name of the loaded assembly.
+    /// </summary>
+    /// <value>The name of the application or service.</value>
+    public string ApplicationName
+    {
+        get { return GetValue<string>(); }
+        private set { SetValue(value); }
+    }
+
+    /// <summary>
     /// Gets the copy rights detail.
     /// </summary>
     /// <value>The copy rights detail.</value>
@@ -104,6 +115,7 @@ public sealed class InfoService : ObservableClass, IInfoService
         ApplicationPath = System.AppContext.BaseDirectory;
         CompanyName = assembly.GetCustomAttribute<AssemblyCompanyAttribute>()?.Company ?? string.Empty;
         ProductName = assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product ?? string.Empty;
+        ApplicationName = assembly.GetName().Name ?? string.Empty;
         Copyrights = assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? string.Empty;
 
         if (assembly.IsDefined(typeof(AssemblyInformationalVersionAttribute), false) &&

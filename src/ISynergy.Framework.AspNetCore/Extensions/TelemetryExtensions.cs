@@ -1,5 +1,7 @@
 using ISynergy.Framework.Core.Abstractions.Services;
+using ISynergy.Framework.OpenTelemetry.Extensions;
 using ISynergy.Framework.OpenTelemetry.Models;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -38,9 +40,7 @@ public static class TelemetryExtensions
             .ConfigureResource(resourceBuilder =>
             {
                 resourceBuilder
-                    .AddService(
-                        serviceName: infoService.ProductName,
-                        serviceVersion: infoService.ProductVersion.ToString())
+                    .AddApplication(infoService)
                     .AddTelemetrySdk()
                     .AddEnvironmentVariableDetector();
             });
@@ -60,8 +60,9 @@ public static class TelemetryExtensions
         telemetryBuilder.WithTracing(tracerProviderBuilder =>
         {
             // Add instrumentation for common libraries
+            // Probes ask for the health routes several times a minute, which would be most of the recorded requests.
             tracerProviderBuilder
-                .AddAspNetCoreInstrumentation()
+                .AddAspNetCoreInstrumentation(options => options.Filter = context => !IsHealthRequest(context.Request.Path))
                 .AddHttpClientInstrumentation();
 
             // Add default console exporter in development
@@ -93,4 +94,12 @@ public static class TelemetryExtensions
 
         return new TelemetryBuilder(telemetryBuilder, hostBuilderContext.Configuration, infoService);
     }
+
+    /// <summary>
+    /// Whether a request is for one of the routes of <see cref="WebApplicationExtensions.MapDefaultHealthEndpoints"/>.
+    /// </summary>
+    /// <param name="path">The path of the request.</param>
+    /// <returns><c>true</c> for a health route.</returns>
+    private static bool IsHealthRequest(PathString path) =>
+        path.StartsWithSegments("/health") || path.StartsWithSegments("/alive");
 }
