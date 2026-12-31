@@ -23,6 +23,12 @@ public interface IInfoService
     /// <value>The name of the product.</value>
     string ProductName { get; }
     /// <summary>
+    /// Gets the name of this application or service itself. Several of them can belong to one product, so
+    /// <see cref="ProductName"/> does not tell them apart. An implementation that does not set it gives the product name.
+    /// </summary>
+    /// <value>The name of the loaded assembly.</value>
+    string ApplicationName => ProductName;
+    /// <summary>
     /// Gets the copy rights.
     /// </summary>
     /// <value>The copy rights detail.</value>

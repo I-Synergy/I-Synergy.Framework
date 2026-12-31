@@ -6,6 +6,8 @@ using ISynergy.Framework.Core.Validation;
 using ISynergy.Framework.OpenTelemetry.Constants;
 using ISynergy.Framework.OpenTelemetry.Models;
 using Microsoft.Extensions.Configuration;
+using OpenTelemetry.Metrics;
+using System.Diagnostics.Metrics;
 
 namespace ISynergy.Framework.OpenTelemetry.ApplicationInsights.Extensions;
 /// <summary>
@@ -13,6 +15,40 @@ namespace ISynergy.Framework.OpenTelemetry.ApplicationInsights.Extensions;
 /// </summary>
 public static class ApplicationInsightsTelemetryExtensions
 {
+    /// <summary>
+    /// The setting, below <c>Telemetry</c>, that also sends the metrics of the runtime and the libraries.
+    /// </summary>
+    private const string EnableDetailedMetrics = nameof(EnableDetailedMetrics);
+
+    /// <summary>
+    /// Meters with measurements for performance research. Azure stores each of them every minute, also when nothing happens.
+    /// </summary>
+    private static readonly string[] _detailedMeters =
+    [
+        "System.Runtime",
+        "OpenTelemetry.Instrumentation.Runtime",
+        "Microsoft.AspNetCore.Components",
+        "Microsoft.AspNetCore.Components.Lifecycle",
+        "Microsoft.AspNetCore.Components.Server.Circuits",
+        "Microsoft.AspNetCore.MemoryPool",
+        "Microsoft.AspNetCore.RateLimiting",
+        "Microsoft.AspNetCore.Routing",
+        "Microsoft.AspNetCore.Server.Kestrel",
+        "Microsoft.EntityFrameworkCore"
+    ];
+
+    /// <summary>
+    /// Instruments of the same kind, in meters whose request durations are kept.
+    /// </summary>
+    private static readonly string[] _detailedInstruments =
+    [
+        "http.client.active_requests",
+        "http.client.connection.duration",
+        "http.client.open_connections",
+        "http.client.request.time_in_queue",
+        "http.server.active_requests"
+    ];
+
     /// <summary>
     /// Adds the Application Insights exporter to the telemetry pipeline.
     /// </summary>
@@ -31,6 +67,11 @@ public static class ApplicationInsightsTelemetryExtensions
     /// <c>[RequiresUnreferencedCode]</c>. Applications targeting
     /// <c>&lt;PublishAot&gt;true&lt;/PublishAot&gt;</c> should pass an explicit credential such as
     /// <see cref="ManagedIdentityCredential"/> or set <c>Telemetry:ManagedIdentityClientId</c>.
+    /// </para>
+    /// <para>
+    /// The metrics of the runtime and the libraries, such as garbage collection and open connections, are left out, because they
+    /// fill the daily limit of a workspace while nothing happens. Request durations and the metrics of the application stay.
+    /// <c>Telemetry:EnableDetailedMetrics</c> set to <c>true</c> sends all of them.
     /// </para>
     /// </remarks>
     /// <param name="telemetryBuilder">The telemetry builder.</param>
@@ -75,6 +116,12 @@ public static class ApplicationInsightsTelemetryExtensions
         if (string.IsNullOrWhiteSpace(options.ConnectionString))
             return telemetryBuilder;
 
+        if (!telemetrySection.GetParsable(EnableDetailedMetrics, false))
+        {
+            telemetryBuilder.OpenTelemetryBuilder.WithMetrics(builder => builder
+                .AddView(instrument => IsDetailed(instrument) ? MetricStreamConfiguration.Drop : null));
+        }
+
         // Configure all telemetry types with the same options
         telemetryBuilder
             .OpenTelemetryBuilder
@@ -87,6 +134,14 @@ public static class ApplicationInsightsTelemetryExtensions
 
         return telemetryBuilder;
     }
+
+    /// <summary>
+    /// Whether an instrument is only useful for performance research.
+    /// </summary>
+    /// <param name="instrument">The instrument.</param>
+    /// <returns><c>true</c> for an instrument that is left out by default.</returns>
+    internal static bool IsDetailed(Instrument instrument) =>
+        _detailedMeters.Contains(instrument.Meter.Name) || _detailedInstruments.Contains(instrument.Name);
 
     /// <summary>
     /// Creates an identity credential when <c>Telemetry:UseManagedIdentity</c> is enabled.
