@@ -223,34 +223,6 @@ jobs:
         shell: pwsh
         run: python scripts/check-consumer-skills.py
 
-      # `dotnet list package --vulnerable` exits 0 even when it reports packages, so the JSON report is
-      # inspected and any finding or reported error fails the build.
-      - name: Audit for vulnerable packages
-        shell: pwsh
-        run: |
-          $json = dotnet list I-Synergy.Framework.slnx package --vulnerable --include-transitive --format json | Out-String
-          if ($LASTEXITCODE -ne 0) { Write-Host $json; throw "Package audit failed with exit code $LASTEXITCODE" }
-          $report = $json | ConvertFrom-Json
-          if (@($report.projects).Count -eq 0) { throw 'Package audit returned no projects.' }
-
-          $errors = @($report.problems | Where-Object { $_.level -eq 'error' })
-          $findings = @(foreach ($project in $report.projects) {
-            foreach ($framework in $project.frameworks) {
-              foreach ($package in @($framework.topLevelPackages) + @($framework.transitivePackages)) {
-                foreach ($vulnerability in $package.vulnerabilities) {
-                  "$($package.id) $($package.resolvedVersion) ($($vulnerability.severity)) in $(Split-Path $project.path -Leaf) [$($framework.framework)]: $($vulnerability.advisoryurl)"
-                }
-              }
-            }
-          })
-
-          $errors | ForEach-Object { Write-Host "::error::$($_.text)" }
-          $findings | Sort-Object -Unique | ForEach-Object { Write-Host "::error::$_" }
-          if ($errors.Count -gt 0 -or $findings.Count -gt 0) {
-            throw "Package audit found $($findings.Count) vulnerable reference(s) and $($errors.Count) error(s)."
-          }
-          Write-Host "No vulnerable packages in $(@($report.projects).Count) project(s)."
-
       - name: Pack
         shell: pwsh
         run: >
@@ -324,27 +296,49 @@ jobs:
           & $installer --quiet
           if ($LASTEXITCODE -ne 0) { throw "Windows App SDK runtime install failed with exit code $LASTEXITCODE" }
 
+      # Four projects at a time, because most of them wait or use one core. A lane is a list of projects that run one after
+      # another: the three desktop projects show windows on the same desktop. The slowest lanes start first.
       - name: Test
         shell: pwsh
         run: |
-          $failed = @()
           # The trim smoke tests are console/WinUI apps, not MSTest projects: they are published trimmed and run
           # by their own steps, so `dotnet test` must not pick them up here. The skill examples are compiled by the
           # solution build only; they have no tests.
-          $projects = Get-ChildItem -Path 'tests' -Filter *.csproj -Recurse |
-            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj', 'ISynergy.Framework.AotCompatibility.csproj') -and $_.FullName -notmatch '[\\/]tests[\\/]skills[\\/]' }
-          foreach ($project in $projects) {
-            Write-Host "::group::$($project.Name)"
-            dotnet test $project.FullName `
-              -c $env:BUILD_CONFIGURATION `
-              --no-build `
-              --collect:"XPlat Code Coverage" `
-              --results-directory TestResults `
-              -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
-            if ($LASTEXITCODE -ne 0) { $failed += $project.Name }
+          $projects = @(Get-ChildItem -Path 'tests' -Filter *.csproj -Recurse |
+            Where-Object { $_.Name -notin @('ISynergy.Framework.UI.Maui.Mac.Tests.csproj', 'ISynergy.Framework.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.WinUI.TrimSmokeTests.csproj', 'ISynergy.Framework.UI.Maui.TrimSmokeTests.csproj', 'ISynergy.Framework.AotCompatibility.csproj') -and $_.FullName -notmatch '[\\/]tests[\\/]skills[\\/]' })
+
+          $desktop = @('ISynergy.Framework.UI.WinUI.Tests', 'ISynergy.Framework.UI.Maui.Windows.Tests', 'ISynergy.Framework.UI.WPF.Tests')
+          $slowest = @('Sample.Blazor.UI.Tests', 'ISynergy.Framework.Mathematics.Tests', 'ISynergy.Framework.MessageBus.Azure.Tests', 'ISynergy.Framework.Automations.Tests')
+          $lanes = @(
+            [pscustomobject]@{ Projects = @($projects | Where-Object BaseName -in $desktop) }
+            $projects | Where-Object BaseName -notin $desktop |
+              Sort-Object { $i = $slowest.IndexOf($_.BaseName); if ($i -lt 0) { $slowest.Count } else { $i } }, Name |
+              ForEach-Object { [pscustomobject]@{ Projects = @($_) } }
+          )
+
+          $results = @($lanes | ForEach-Object -ThrottleLimit 4 -Parallel {
+            foreach ($project in $_.Projects) {
+              $watch = [System.Diagnostics.Stopwatch]::StartNew()
+              $output = dotnet test $project.FullName `
+                -c $env:BUILD_CONFIGURATION `
+                --no-build `
+                --collect:"XPlat Code Coverage" `
+                --results-directory TestResults `
+                -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover 2>&1 | Out-String
+              [pscustomobject]@{ Name = $project.Name; ExitCode = $LASTEXITCODE; Seconds = [int]$watch.Elapsed.TotalSeconds; Output = $output }
+            }
+          } | ForEach-Object {
+            Write-Host "::group::$($_.Name) ($($_.Seconds) s, exit code $($_.ExitCode))"
+            Write-Host $_.Output
             Write-Host "::endgroup::"
-          }
+            $_
+          })
+
+          # A project without a result must not look like a success.
+          if ($projects.Count -eq 0 -or $results.Count -ne $projects.Count) { throw "Ran $($results.Count) of $($projects.Count) test projects." }
+          $failed = @($results | Where-Object ExitCode -ne 0 | ForEach-Object Name)
           if ($failed.Count -gt 0) { throw "Test failures in: $($failed -join ', ')" }
+          Write-Host "All $($results.Count) test projects passed."
 
       # Runs the certified libraries from a *trimmed* publish. `dotnet test` runs on the JIT and cannot
       # observe members that the trimmer removed, so reflection over them only fails here. A non-zero
@@ -369,14 +363,32 @@ jobs:
           & $binary.FullName
           if ($LASTEXITCODE -ne 0) { throw "Trim smoke test failed with exit code $LASTEXITCODE" }
 
-      # Runs on failure too, so the partial analysis is uploaded instead of leaving the
-      # project stuck in its previous state.
-      - name: End SonarCloud analysis
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
+      # Two checks that both mostly wait or use one core, so they run side by side. Both run after a failed step too: the
+      # partial analysis is uploaded instead of leaving the project stuck in its previous state, and the audit is reported.
+      # The publish jobs need this job, so a vulnerable package is never published.
+      - name: End SonarCloud analysis and audit for vulnerable packages
+        if: ${{ !cancelled() }}
         shell: pwsh
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: dotnet sonarscanner end /d:sonar.token=$env:SONAR_TOKEN
+          # The same condition as "Begin SonarCloud analysis".
+          ANALYZE: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]' }}
+        run: |
+          $audit = Start-ThreadJob -ScriptBlock {
+            Set-Location $using:PWD
+            ./scripts/Test-PackageAudit.ps1
+          }
+
+          $sonarExitCode = 0
+          if ($env:ANALYZE -eq 'true') {
+            dotnet sonarscanner end /d:sonar.token=$env:SONAR_TOKEN
+            $sonarExitCode = $LASTEXITCODE
+          }
+
+          Write-Host 'Package audit:'
+          $audit | Wait-Job | Receive-Job -ErrorAction Continue
+          if ($audit.State -ne 'Completed') { throw 'The package audit failed.' }
+          if ($sonarExitCode -ne 0) { throw "SonarCloud analysis failed with exit code $sonarExitCode" }
 
       - name: Upload test results
         if: always()
