@@ -41,6 +41,10 @@ public class ApplicationTests
 
         protected override Task InitializeApplicationAsync() => Task.CompletedTask;
 
+        public void RaiseUnobserved(UnobservedTaskExceptionEventArgs e) => TaskScheduler_UnobservedTaskException(this, e);
+
+        public void RaiseUnhandled(Exception exception) => CurrentDomain_UnhandledException(this, new UnhandledExceptionEventArgs(exception, false));
+
         private static ICommonServices CreateCommonServices()
         {
             var commonServices = new Mock<ICommonServices>();
@@ -124,6 +128,41 @@ public class ApplicationTests
         firstHandler.Verify(h => h.HandleException(thrown), Times.Once);
         firstHandler.Verify(h => h.HandleException(command), Times.AtLeastOnce);
         secondHandler.Verify(h => h.HandleException(It.IsAny<Exception>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task UnobservedAndUnhandledExceptions_OutsideTheCircuit_DoNotReachTheExceptionHandler()
+    {
+        var dispatcher = Dispatcher.CreateDefault();
+        var handler = new Mock<IExceptionHandlerService>();
+        using var application = await dispatcher.InvokeAsync(() => new TestApplication(Configuration(null), handler.Object));
+        var unobserved = new UnobservedTaskExceptionEventArgs(new AggregateException(new InvalidOperationException("unobserved")));
+
+        // The runtime raises these events on a thread without the synchronization context of the circuit.
+        await Task.Run(() =>
+        {
+            application.RaiseUnobserved(unobserved);
+            application.RaiseUnhandled(new InvalidOperationException("unhandled"));
+        });
+
+        Assert.IsTrue(unobserved.Observed);
+        handler.Verify(h => h.HandleException(It.IsAny<Exception>()), Times.Never);
+    }
+
+    [TestMethod]
+    public void UnobservedAndUnhandledExceptions_NoSynchronizationContext_ReachTheExceptionHandler()
+    {
+        var handler = new Mock<IExceptionHandlerService>();
+        using var application = new TestApplication(Configuration(null), handler.Object);
+        var unobserved = new UnobservedTaskExceptionEventArgs(new AggregateException(new InvalidOperationException("unobserved")));
+        var unhandled = new InvalidOperationException("unhandled");
+
+        application.RaiseUnobserved(unobserved);
+        application.RaiseUnhandled(unhandled);
+
+        Assert.IsTrue(unobserved.Observed);
+        handler.Verify(h => h.HandleException(unobserved.Exception), Times.Once);
+        handler.Verify(h => h.HandleException(unhandled), Times.Once);
     }
 
     [TestMethod]
