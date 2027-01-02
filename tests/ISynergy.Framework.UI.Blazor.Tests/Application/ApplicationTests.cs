@@ -19,6 +19,8 @@ namespace ISynergy.Framework.UI.Blazor.Tests.Application;
 [DoNotParallelize]
 public class ApplicationTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private const string EnvironmentVariable = "Environment";
 
     private sealed class TestApplication : ISynergy.Framework.UI.Application
@@ -143,7 +145,7 @@ public class ApplicationTests
         {
             application.RaiseUnobserved(unobserved);
             application.RaiseUnhandled(new InvalidOperationException("unhandled"));
-        });
+        }, TestContext.CancellationToken);
 
         Assert.IsTrue(unobserved.Observed);
         handler.Verify(h => h.HandleException(It.IsAny<Exception>()), Times.Never);
