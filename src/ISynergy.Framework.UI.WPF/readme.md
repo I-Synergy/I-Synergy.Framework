@@ -211,9 +211,10 @@ public class ProductViewModel : ViewModel
         var result = await CommonServices.DialogService.ShowMessageAsync(
             "Are you sure you want to delete this product?",
             "Confirm Delete",
-            MessageBoxButtons.YesNo);
+            MessageBoxButtons.YesNo,
+            defaultResult: MessageBoxResults.No);
 
-        if (result == MessageBoxResult.Yes)
+        if (result == MessageBoxResults.Yes)
         {
             try
             {
@@ -401,7 +402,7 @@ public class UpdateViewModel : ViewModel
                     "Update Available",
                     MessageBoxButtons.YesNo);
 
-                if (result == MessageBoxResult.Yes)
+                if (result == MessageBoxResults.Yes)
                 {
                     await InstallUpdateAsync();
                 }

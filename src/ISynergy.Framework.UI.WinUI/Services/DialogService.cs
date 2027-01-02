@@ -7,6 +7,7 @@ using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Enumerations;
 using ISynergy.Framework.Mvvm.Events;
+using ISynergy.Framework.Mvvm.Extensions;
 using ISynergy.Framework.UI.Services.Base;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -137,8 +138,13 @@ public partial class DialogService : BaseDialogService, IDialogService, IDisposa
     /// <param name="buttons">The buttons.</param>
     /// <param name="notificationTypes"></param>
     /// <returns>MessageBoxResults.</returns>
-    public async Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default)
+    public Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default) =>
+        ShowMessageAsync(message, title, buttons, MessageBoxResults.None, notificationTypes);
+
+    /// <inheritdoc />
+    public async Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons, MessageBoxResults defaultResult, NotificationTypes notificationTypes = NotificationTypes.Default)
     {
+        buttons.EnsureOffers(defaultResult);
         Argument.IsNotNullOrEmpty(message);
 
         try
@@ -166,6 +172,7 @@ public partial class DialogService : BaseDialogService, IDialogService, IDisposa
                 dialog.FlowDirection = FlowDirection.RightToLeft;
 
             ConfigureDialogButtons(dialog, buttons);
+            dialog.DefaultButton = GetDefaultButton(buttons, defaultResult);
 
             var result = await OpenDialogAsync(dialog);
             dialog.Dispose();
@@ -239,6 +246,19 @@ public partial class DialogService : BaseDialogService, IDialogService, IDisposa
             _logger.LogWarning(ex, ButtonStyleErrorMessage);
         }
     }
+
+    /// <summary>
+    /// Gets the content-dialog button that answers with <paramref name="defaultResult"/> for the given button set.
+    /// </summary>
+    private static ContentDialogButton GetDefaultButton(MessageBoxButtons buttons, MessageBoxResults defaultResult) =>
+        (buttons, defaultResult) switch
+        {
+            (_, MessageBoxResults.None) => ContentDialogButton.None,
+            (MessageBoxButtons.OKCancel, MessageBoxResults.OK) => ContentDialogButton.Primary,
+            (_, MessageBoxResults.Yes) => ContentDialogButton.Primary,
+            (MessageBoxButtons.YesNoCancel, MessageBoxResults.No) => ContentDialogButton.Secondary,
+            _ => ContentDialogButton.Close
+        };
 
     /// <summary>
     /// Maps a content-dialog result to the framework's message-box result for the given button set.

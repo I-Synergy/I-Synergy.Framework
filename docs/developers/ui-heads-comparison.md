@@ -50,7 +50,8 @@ ASP.NET Core, and its sample (`Sample.Blazor`) implements its own drawer/dialog 
   `System.Windows.MessageBox` in `BaseDialogService`.
 - **WinUI**: `ContentDialog` hosted on the window root (`dialog.XamlRoot = MainWindow.Content.XamlRoot`)
   for messages; modal `Window`s for entity dialogs.
-- **MAUI**: `Page.DisplayAlertAsync` for `OK`/`OKCancel`/`YesNo`, `PushModalAsync` for window/dialog pages.
+- **MAUI**: `Page.DisplayAlertAsync` for `OK`/`OKCancel`/`YesNo` (on Windows an own `AlertDialog` when
+  the caller passes a `defaultResult`; the other platforms ignore it), `PushModalAsync` for window/dialog pages.
 - Behaviour is equivalent for the contract (`ShowMessageAsync`, `ShowInformationAsync`,
   `ShowWarningAsync`, `ShowErrorAsync`, `ShowGreetingAsync` + typed dialogs), but the *presentation* is
   native per platform: WPF/WinUI dialogs live in their own HWND, MAUI pushes modal pages.

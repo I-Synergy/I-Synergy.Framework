@@ -128,9 +128,10 @@ else
         var confirmed = await DialogService.ShowMessageAsync(
             $"Are you sure you want to delete {product.Name}?",
             "Confirm Delete",
-            MessageBoxButtons.YesNo);
+            MessageBoxButtons.YesNo,
+            defaultResult: MessageBoxResults.No);
 
-        if (confirmed == MessageBoxResult.Yes)
+        if (confirmed == MessageBoxResults.Yes)
         {
             await ProductService.DeleteAsync(product.Id);
             products.Remove(product);

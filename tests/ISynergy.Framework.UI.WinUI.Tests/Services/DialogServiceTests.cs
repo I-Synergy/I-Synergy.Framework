@@ -372,6 +372,37 @@ public partial class DialogServiceTests
         Assert.AreEqual(expected, actual);
     }
 
+    [TestMethod]
+    [DataRow(MessageBoxButtons.YesNo, MessageBoxResults.None, ContentDialogButton.None)]
+    [DataRow(MessageBoxButtons.YesNo, MessageBoxResults.Yes, ContentDialogButton.Primary)]
+    [DataRow(MessageBoxButtons.YesNo, MessageBoxResults.No, ContentDialogButton.Close)]
+    [DataRow(MessageBoxButtons.YesNoCancel, MessageBoxResults.Yes, ContentDialogButton.Primary)]
+    [DataRow(MessageBoxButtons.YesNoCancel, MessageBoxResults.No, ContentDialogButton.Secondary)]
+    [DataRow(MessageBoxButtons.YesNoCancel, MessageBoxResults.Cancel, ContentDialogButton.Close)]
+    [DataRow(MessageBoxButtons.OKCancel, MessageBoxResults.OK, ContentDialogButton.Primary)]
+    [DataRow(MessageBoxButtons.OKCancel, MessageBoxResults.Cancel, ContentDialogButton.Close)]
+    [DataRow(MessageBoxButtons.OK, MessageBoxResults.OK, ContentDialogButton.Close)]
+    public void GetDefaultButton_SelectsTheButtonWithTheDefaultAnswer(
+        MessageBoxButtons buttons,
+        MessageBoxResults defaultResult,
+        ContentDialogButton expected)
+    {
+        var method = typeof(DialogService).GetMethod(
+            "GetDefaultButton",
+            BindingFlags.NonPublic | BindingFlags.Static);
+
+        Assert.IsNotNull(method, "GetDefaultButton must remain a private static helper");
+
+        Assert.AreEqual(expected, (ContentDialogButton)method.Invoke(null, [buttons, defaultResult])!);
+    }
+
+    [TestMethod]
+    public async Task ShowMessageAsync_WithDefaultThatHasNoButton_ThrowsArgumentException()
+    {
+        await Assert.ThrowsExactlyAsync<ArgumentException>(
+            () => _service.ShowMessageAsync("message", "title", MessageBoxButtons.OKCancel, MessageBoxResults.No));
+    }
+
     #endregion
 
     #region Callback wiring (AttachDialogCallbacks) and handlers

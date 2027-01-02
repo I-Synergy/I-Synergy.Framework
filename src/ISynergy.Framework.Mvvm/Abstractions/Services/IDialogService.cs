@@ -1,5 +1,6 @@
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Enumerations;
+using ISynergy.Framework.Mvvm.Extensions;
 
 namespace ISynergy.Framework.Mvvm.Abstractions.Services;
 
@@ -57,6 +58,29 @@ public interface IDialogService
     /// <param name="notificationTypes"></param>
     /// <returns>Task&lt;MessageBoxResults&gt;.</returns>
     Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default);
+
+    /// <summary>
+    /// Shows message box asynchronous, with the answer that is selected when the message box opens.
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <param name="title">The title.</param>
+    /// <param name="buttons">The buttons.</param>
+    /// <param name="defaultResult">
+    /// The answer that the Enter key gives, for example <see cref="MessageBoxResults.No"/> for a question about deleting.
+    /// <see cref="MessageBoxResults.None"/> leaves the choice to the platform.
+    /// </param>
+    /// <param name="notificationTypes">The notification types.</param>
+    /// <returns>Task&lt;MessageBoxResults&gt;.</returns>
+    /// <exception cref="ArgumentException"><paramref name="buttons"/> has no button for <paramref name="defaultResult"/>.</exception>
+    /// <remarks>
+    /// The WinUI, WPF and MAUI heads apply the default on Windows. MAUI on Android, iOS and Mac Catalyst shows the
+    /// platform's own alert, which ignores it. An implementation that does not override this method ignores it too.
+    /// </remarks>
+    Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons, MessageBoxResults defaultResult, NotificationTypes notificationTypes = NotificationTypes.Default)
+    {
+        buttons.EnsureOffers(defaultResult);
+        return ShowMessageAsync(message, title, buttons, notificationTypes);
+    }
 
     /// <summary>
     /// Shows a dialog with an initial entity and lifecycle callbacks.

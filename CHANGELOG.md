@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **ISynergy.Framework.Mvvm — default answer in questions**: `IDialogService.ShowMessageAsync` has an overload with `defaultResult`, the answer that the Enter key gives. Pass `MessageBoxResults.No` on a question about deleting, so that Enter does not delete. It works on Windows in the WinUI, WPF and MAUI heads; MAUI on Android, iOS and Mac Catalyst ignores it. An answer that has no button throws `ArgumentException`. Existing calls and own implementations of `IDialogService` keep working unchanged.
+
 ### Fixed
 
 - **ISynergy.Framework.AspNetCore.Monitoring**: `AddMonitorSignalR` registers `MonitorHub` as transient instead of singleton, the lifetime that SignalR expects of a hub. No change is needed in applications.
