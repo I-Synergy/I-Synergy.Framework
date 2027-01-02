@@ -39,7 +39,8 @@ public static class ServiceCollectionExtensions
                 hubOptions.EnableDetailedErrors = monitorOptions.Value.EnableDetailedErrors);
 
         services.TryAddSingleton<IHttpContextAccessor, HttpContextAccessor>();
-        services.TryAddSingleton<MonitorHub>();
+        // SignalR sets Context, Clients and Groups on the hub for every invocation, so each invocation needs its own instance.
+        services.TryAddTransient<MonitorHub>();
         services.TryAddSingleton<IMonitorService<TEntity>, MonitorService<TEntity>>();
 
         return services;

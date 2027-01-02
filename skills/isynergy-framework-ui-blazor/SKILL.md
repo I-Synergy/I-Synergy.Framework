@@ -18,6 +18,8 @@ Breaking change in `Unreleased`: `ConfigureServices` is a chain. The old overloa
 
 The `Application` constructor changed too: it takes seven parameters, with the four services grouped in `ApplicationServices` (see Application below).
 
+Breaking change in `Unreleased`: `IMessengerService`, `IBusyService`, `RequestCancellationService`, `ICommonServices` and `IExceptionHandlerService` are scoped instead of singleton. Migration: register your own services that take one of them as scoped, and resolve them from a scope, not from the root provider.
+
 ## Register
 
 `ConfigureServices<TResource>(configuration, infoService)` registers the framework services. The `Use*` calls register the application's own types. `RegisterTypes(action)` runs last. It is the trim- and AOT-safe overload: register views and view models inside `action`. A scanning overload with an assembly and a filter also exists; it is not trim-compatible.
@@ -27,7 +29,7 @@ The `Application` constructor changed too: it takes seven parameters, with the f
 services
     .ConfigureServices<ExampleResources>(configuration, infoService)
     .UseContext<ExampleContext>()               // scoped, as TContext and IContext
-    .UseCommonServices<ExampleCommonServices>() // singleton, as TCommonServices and ICommonServices
+    .UseCommonServices<ExampleCommonServices>() // scoped, as TCommonServices and ICommonServices
     .UseExceptionHandler<ExampleExceptionHandlerService>()
     .UseSettings<ExampleSettingsService>()      // scoped, as ISettingsService and ILocalSettings, IRoamingSettings, IGlobalSettings
     .RegisterTypes(s =>
@@ -37,6 +39,7 @@ services
 ```
 
 - `ConfigureServices` also registers the framework view models, `IThemeService`, `IFormFactorService`, `IStaticAssetService` (typed `HttpClient`), `IAntiforgeryHttpClientFactory` (transient), `IAuthenticationProvider`, and the authorization services.
+- The messenger, the busy service, the common services, the exception handler and `RequestCancellationService` are scoped. On Blazor Server a scope is one circuit, so a message reaches only the user who caused it. Do not inject them into a singleton.
 - `RegisterTypes(action)` registers the framework view models. The application must register its own views and view models in `action`.
 - Then call `ConfigureSupportedCultures(...)` on the service collection.
 
@@ -92,7 +95,8 @@ Behavior that surprises:
 
 - The framework never calls `InitializeApplicationAsync()` on this head. Call it yourself, for example from the root component's `OnInitializedAsync`.
 - Nothing on this head signals the lifecycle service, so `OnApplicationLoaded` does not run unless your code calls `SignalApplicationLoaded()`.
-- The first-chance exception handler passes every first-chance exception to `IExceptionHandlerService`, including exceptions your code catches. Keep the handler quiet for expected exceptions.
+- The first-chance exception handler passes every first-chance exception of its own circuit to `IExceptionHandlerService`, including exceptions your code catches. Keep the handler quiet for expected exceptions.
+- The exception events are process-wide. On Blazor Server the application handles first-chance and command exceptions only when they are raised on its own circuit's synchronization context; unobserved and unhandled exceptions are only logged. In a host with one application per process that does have a synchronization context, override `IsRaisedByThisApplication()` to return `true`.
 - Because the culture is set on every construction, a language chosen by one user applies to every circuit on Blazor Server. Use request localization on the server if circuits need different languages.
 
 ## View<TViewModel>

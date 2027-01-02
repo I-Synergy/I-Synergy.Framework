@@ -1,8 +1,10 @@
 using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
+using ISynergy.Framework.Mvvm.Commands;
 using ISynergy.Framework.UI.Abstractions.Services;
 using ISynergy.Framework.UI.Options;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -17,6 +19,8 @@ namespace ISynergy.Framework.UI.Blazor.Tests.Application;
 [DoNotParallelize]
 public class ApplicationTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private const string EnvironmentVariable = "Environment";
 
     private sealed class TestApplication : ISynergy.Framework.UI.Application
@@ -38,6 +42,10 @@ public class ApplicationTests
         }
 
         protected override Task InitializeApplicationAsync() => Task.CompletedTask;
+
+        public void RaiseUnobserved(UnobservedTaskExceptionEventArgs e) => TaskScheduler_UnobservedTaskException(this, e);
+
+        public void RaiseUnhandled(Exception exception) => CurrentDomain_UnhandledException(this, new UnhandledExceptionEventArgs(exception, false));
 
         private static ICommonServices CreateCommonServices()
         {
@@ -89,6 +97,95 @@ public class ApplicationTests
 
         // Assert
         lifecycleService.VerifyRemove(s => s.ApplicationLoaded -= It.IsAny<EventHandler<EventArgs>>(), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task Exceptions_TwoCircuits_ReachOnlyTheApplicationThatRaisedThem()
+    {
+        // Every circuit of Blazor Server has a dispatcher with a synchronization context of its own.
+        var firstDispatcher = Dispatcher.CreateDefault();
+        var secondDispatcher = Dispatcher.CreateDefault();
+        var firstHandler = new Mock<IExceptionHandlerService>();
+        var secondHandler = new Mock<IExceptionHandlerService>();
+        using var first = await firstDispatcher.InvokeAsync(() => new TestApplication(Configuration(null), firstHandler.Object));
+        using var second = await secondDispatcher.InvokeAsync(() => new TestApplication(Configuration(null), secondHandler.Object));
+
+        var thrown = new InvalidOperationException("thrown in the first circuit");
+        var command = new InvalidOperationException("thrown by a command in the first circuit");
+
+        await firstDispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                throw thrown;
+            }
+            catch (InvalidOperationException)
+            {
+                // The first-chance event has been raised.
+            }
+
+            new RelayCommand(() => throw command).Execute(null);
+        });
+
+        firstHandler.Verify(h => h.HandleException(thrown), Times.Once);
+        firstHandler.Verify(h => h.HandleException(command), Times.AtLeastOnce);
+        secondHandler.Verify(h => h.HandleException(It.IsAny<Exception>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task UnobservedAndUnhandledExceptions_OutsideTheCircuit_DoNotReachTheExceptionHandler()
+    {
+        var dispatcher = Dispatcher.CreateDefault();
+        var handler = new Mock<IExceptionHandlerService>();
+        using var application = await dispatcher.InvokeAsync(() => new TestApplication(Configuration(null), handler.Object));
+        var unobserved = new UnobservedTaskExceptionEventArgs(new AggregateException(new InvalidOperationException("unobserved")));
+
+        // The runtime raises these events on a thread without the synchronization context of the circuit.
+        await Task.Run(() =>
+        {
+            application.RaiseUnobserved(unobserved);
+            application.RaiseUnhandled(new InvalidOperationException("unhandled"));
+        }, TestContext.CancellationToken);
+
+        Assert.IsTrue(unobserved.Observed);
+        handler.Verify(h => h.HandleException(It.IsAny<Exception>()), Times.Never);
+    }
+
+    [TestMethod]
+    public void UnobservedAndUnhandledExceptions_NoSynchronizationContext_ReachTheExceptionHandler()
+    {
+        var handler = new Mock<IExceptionHandlerService>();
+        using var application = new TestApplication(Configuration(null), handler.Object);
+        var unobserved = new UnobservedTaskExceptionEventArgs(new AggregateException(new InvalidOperationException("unobserved")));
+        var unhandled = new InvalidOperationException("unhandled");
+
+        application.RaiseUnobserved(unobserved);
+        application.RaiseUnhandled(unhandled);
+
+        Assert.IsTrue(unobserved.Observed);
+        handler.Verify(h => h.HandleException(unobserved.Exception), Times.Once);
+        handler.Verify(h => h.HandleException(unhandled), Times.Once);
+    }
+
+    [TestMethod]
+    public void Exceptions_NoSynchronizationContext_ReachTheApplication()
+    {
+        // Blazor WebAssembly: one user, and no synchronization context.
+        Assert.IsNull(SynchronizationContext.Current);
+        var handler = new Mock<IExceptionHandlerService>();
+        using var application = new TestApplication(Configuration(null), handler.Object);
+        var thrown = new InvalidOperationException("thrown without a synchronization context");
+
+        try
+        {
+            throw thrown;
+        }
+        catch (InvalidOperationException)
+        {
+            // The first-chance event has been raised.
+        }
+
+        handler.Verify(h => h.HandleException(thrown), Times.Once);
     }
 
     [TestMethod]

@@ -32,7 +32,7 @@ public static class UiBlazorExamples
         services
             .ConfigureServices<ExampleResources>(configuration, infoService)
             .UseContext<ExampleContext>()               // scoped, as TContext and IContext
-            .UseCommonServices<ExampleCommonServices>() // singleton, as TCommonServices and ICommonServices
+            .UseCommonServices<ExampleCommonServices>() // scoped, as TCommonServices and ICommonServices
             .UseExceptionHandler<ExampleExceptionHandlerService>()
             .UseSettings<ExampleSettingsService>()      // scoped, as ISettingsService and ILocalSettings, IRoamingSettings, IGlobalSettings
             .RegisterTypes(s =>
