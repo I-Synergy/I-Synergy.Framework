@@ -68,7 +68,14 @@ public static class FrameworkElementExtensions
     {
         var requestedTheme = element.RequestedTheme;
 
-        element.RequestedTheme = element.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        element.RequestedTheme = element.ActualTheme.Opposite();
         element.RequestedTheme = requestedTheme;
     }
+
+    /// <summary>
+    /// Returns the other of the light and dark theme.
+    /// </summary>
+    /// <param name="theme">The theme that an element renders, which is never <see cref="ElementTheme.Default"/>.</param>
+    internal static ElementTheme Opposite(this ElementTheme theme) =>
+        theme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
 }
