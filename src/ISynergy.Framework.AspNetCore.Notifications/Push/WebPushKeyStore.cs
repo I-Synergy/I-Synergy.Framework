@@ -93,10 +93,10 @@ internal sealed class WebPushKeyStore<TContext>(
             key.ImportPkcs8PrivateKey(Convert.FromBase64String(_protector.Unprotect(value)), out _);
             return new WebPushKey(key);
         }
-        catch (CryptographicException)
+        catch (CryptographicException exception)
         {
             // The keys of the data protection are gone. Browsers subscribe again with the new key when they open the application.
-            logger.LogWarning("The key for notifications to browsers cannot be decrypted any more; a new one is made");
+            logger.LogWarning(exception, "The key for notifications to browsers cannot be decrypted any more; a new one is made");
             return null;
         }
     }

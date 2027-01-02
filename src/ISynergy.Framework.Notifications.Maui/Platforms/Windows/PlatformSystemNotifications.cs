@@ -24,6 +24,7 @@ internal sealed class PlatformSystemNotifications : ISystemNotifications
     /// <param name="options">The settings.</param>
     public static void Prepare(MauiNotificationOptions options)
     {
+        // Android and Apple prepare something here. Windows asks for its channel when the address is needed.
     }
 
     /// <inheritdoc />

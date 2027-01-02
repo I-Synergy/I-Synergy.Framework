@@ -20,8 +20,11 @@ internal sealed class PushSender(IHttpClientFactory factory, TimeProvider clock,
     /// <param name="cancellationToken">The cancellation token.</param>
     public async Task<HttpResponseMessage?> SendAsync(Func<HttpRequestMessage> createRequest, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; ; attempt++)
+        var attempt = 0;
+
+        while (true)
         {
+            attempt++;
             HttpResponseMessage? response = null;
 
             try
@@ -56,6 +59,6 @@ internal sealed class PushSender(IHttpClientFactory factory, TimeProvider clock,
             : null;
 
         var pause = asked ?? TimeSpan.FromSeconds(attempt * attempt);
-        return pause < TimeSpan.Zero ? TimeSpan.Zero : pause > LongestPause ? LongestPause : pause;
+        return TimeSpan.FromTicks(Math.Clamp(pause.Ticks, 0, LongestPause.Ticks));
     }
 }

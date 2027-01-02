@@ -33,7 +33,7 @@ internal static class PushTokenResponse
                 throw new HttpRequestException($"{service} answered without an access token.");
 
             // Some services send the number as text.
-            var lifetime = int.TryParse(answer?["expires_in"]?.ToString(), out var seconds) ? TimeSpan.FromSeconds(seconds) : DefaultLifetime;
+            var lifetime = int.TryParse(answer!["expires_in"]?.ToString(), out var seconds) ? TimeSpan.FromSeconds(seconds) : DefaultLifetime;
             return (token, lifetime > Margin * 2 ? lifetime - Margin : lifetime / 2);
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)

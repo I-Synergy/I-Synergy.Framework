@@ -211,6 +211,24 @@ public class NotificationPushTests
         Assert.AreEqual(0, await CountDevicesAsync(server));
     }
 
+    [TestMethod]
+    public async Task Google_GetsATokenThatTheServiceAccountSigned()
+    {
+        await using var server = await NotificationServer.StartAsync(configurePush: PushKeys.Configure);
+        await RegisterAsync(server, NotificationPushServices.Google);
+
+        await server.SendAsync(NotificationServer.CreateDraft(NotificationAudiences.Everyone));
+        await UntilAsync(() => Task.FromResult(server.PushServices.Notifications.Any()));
+
+        var body = server.PushServices.Requests.Single(request => request.Address.Host == "oauth2.googleapis.com").Text;
+        var token = Uri.UnescapeDataString(body.Split('&').Single(part => part.StartsWith("assertion=", StringComparison.Ordinal))["assertion=".Length..]);
+        var end = token.LastIndexOf('.');
+        var claims = JsonNode.Parse(Base64Url.DecodeFromChars(token.Split('.')[1]))!;
+
+        Assert.AreEqual("sender@test-project.iam.gserviceaccount.com", claims["iss"]!.GetValue<string>());
+        Assert.IsTrue(PushKeys.Google.VerifyData(Encoding.ASCII.GetBytes(token[..end]), Base64Url.DecodeFromChars(token.AsSpan(end + 1)), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+    }
+
     private static void CheckRequest(NotificationPushServices service, FakePushServices.Received request, Guid notificationId)
     {
         switch (service)

@@ -95,11 +95,11 @@ internal sealed class NotificationPusher<TContext>(
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.PushedAt, now), cancellationToken).ConfigureAwait(false);
 
             if (claimed == 1)
-                await SendAsync(notification, cancellationToken).ConfigureAwait(false);
+                await SendToDevicesAsync(notification, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task SendAsync(Notification notification, CancellationToken cancellationToken)
+    private async Task SendToDevicesAsync(Notification notification, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TContext>();
