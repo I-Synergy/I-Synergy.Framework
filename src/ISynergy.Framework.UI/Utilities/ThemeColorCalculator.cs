@@ -13,6 +13,16 @@ public static class ThemeColorCalculator
     private const float LightestL = 245f / 255f; // "000"
     private const float DarkestL  =  10f / 255f; // "950"
 
+    /// <summary>
+    /// The lowest WCAG contrast at which white text is used on an accent surface. 3:1 is the WCAG AA
+    /// minimum for large text and user interface components.
+    /// </summary>
+    private const float MinimumWhiteContrast = 3f;
+
+    // Steps of the accent shades, equal to the ones the WinUI head blends with.
+    private static readonly float[] LightShadeFactors = [0.12f, 0.24f, 0.36f];
+    private static readonly float[] DarkShadeFactors = [0.08f, 0.16f, 0.25f];
+
     public static (float Red, float Green, float Blue) WhiteBlend(float red, float green, float blue, float factor) =>
         (red + (1f - red) * factor, green + (1f - green) * factor, blue + (1f - blue) * factor);
 
@@ -24,9 +34,8 @@ public static class ThemeColorCalculator
     /// </summary>
     /// <remarks>
     /// The step is deliberately small. Secondary is used as a default button background and is paired
-    /// with the palette's <c>SecondaryForeground</c>; a 25% blend left the default teal at 4.2:1 with
-    /// white text (under the 4.5:1 AA threshold) and turned the foreground black, which read as an
-    /// inverted label next to the primary button.
+    /// with the palette's <c>SecondaryForeground</c>; a larger step makes more accents switch to black text
+    /// on Secondary while Primary keeps white, which reads as an inverted label next to the primary button.
     /// </remarks>
     public static (float Red, float Green, float Blue) CalculateSecondary(float red, float green, float blue) =>
         WhiteBlend(red, green, blue, 0.10f);
@@ -35,26 +44,56 @@ public static class ThemeColorCalculator
         BlackBlend(red, green, blue, 0.25f);
 
     /// <summary>
-    /// Chooses the WCAG-contrast-optimal foreground (black or white) for an accent background.
+    /// Calculates a lighter shade of the accent colour (<c>SystemAccentColorLight1</c> to <c>Light3</c>).
+    /// </summary>
+    /// <param name="red">Accent red channel, 0–1.</param>
+    /// <param name="green">Accent green channel, 0–1.</param>
+    /// <param name="blue">Accent blue channel, 0–1.</param>
+    /// <param name="step">The step, 1 (closest to the accent) to 3 (lightest).</param>
+    /// <returns>The lighter shade.</returns>
+    public static (float Red, float Green, float Blue) CalculateLightShade(float red, float green, float blue, int step) =>
+        WhiteBlend(red, green, blue, GetShadeFactor(LightShadeFactors, step));
+
+    /// <summary>
+    /// Calculates a darker shade of the accent colour (<c>SystemAccentColorDark1</c> to <c>Dark3</c>).
+    /// </summary>
+    /// <param name="red">Accent red channel, 0–1.</param>
+    /// <param name="green">Accent green channel, 0–1.</param>
+    /// <param name="blue">Accent blue channel, 0–1.</param>
+    /// <param name="step">The step, 1 (closest to the accent) to 3 (darkest).</param>
+    /// <returns>The darker shade.</returns>
+    public static (float Red, float Green, float Blue) CalculateDarkShade(float red, float green, float blue, int step) =>
+        BlackBlend(red, green, blue, GetShadeFactor(DarkShadeFactors, step));
+
+    private static float GetShadeFactor(float[] factors, int step)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(step, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(step, factors.Length);
+
+        return factors[step - 1];
+    }
+
+    /// <summary>
+    /// Chooses the foreground (black or white) for an accent background: white on dark colours, black on light ones.
     /// </summary>
     /// <remarks>
-    /// <c>Secondary</c> is the primary colour blended 25% towards white, so white text on it lands at
-    /// about 4.2:1 for the default teal — under the 4.5:1 AA threshold — and is far worse for light
-    /// accents such as orange. Picking the foreground per accent keeps every accent button legible.
+    /// White is used as soon as it reaches 3:1, also when black would contrast more. Picking the highest contrast
+    /// puts black text on colours that people see as dark, such as <c>#009726</c> (white 3.9:1, black 5.4:1).
+    /// Between 3:1 and 4.5:1 white is below the WCAG AA minimum for small text; this is a deliberate choice.
+    /// Pass the colour the text is really drawn on: where a theme uses another shade of the accent, the
+    /// foreground can differ between light and dark.
     /// </remarks>
     /// <param name="red">Background red channel, 0–1.</param>
     /// <param name="green">Background green channel, 0–1.</param>
     /// <param name="blue">Background blue channel, 0–1.</param>
-    /// <returns>Black or white, whichever contrasts more with the background.</returns>
+    /// <returns>White when it is readable on the background, otherwise black.</returns>
     public static (float Red, float Green, float Blue) CalculateOnColor(float red, float green, float blue)
     {
-        var luminance = RelativeLuminance(red, green, blue);
-        var contrastWithBlack = (luminance + 0.05f) / 0.05f;
-        var contrastWithWhite = 1.05f / (luminance + 0.05f);
+        var contrastWithWhite = 1.05f / (RelativeLuminance(red, green, blue) + 0.05f);
 
-        return contrastWithBlack >= contrastWithWhite
-            ? (0f, 0f, 0f)
-            : (1f, 1f, 1f);
+        return contrastWithWhite >= MinimumWhiteContrast
+            ? (1f, 1f, 1f)
+            : (0f, 0f, 0f);
     }
 
     private static float RelativeLuminance(float red, float green, float blue) =>

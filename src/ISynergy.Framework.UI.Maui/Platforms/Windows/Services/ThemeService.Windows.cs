@@ -21,19 +21,22 @@ public partial class ThemeService
         if (accent is null)
             return;
 
+        // MAUI resources, for XAML that uses these keys in a DynamicResource.
         UpdateOrAddResource(application, "SystemAccentColor", accent);
         UpdateOrAddResource(application, "SystemColorControlAccentColor", accent);
-        UpdateOrAddResource(application, "SystemAccentColorDark1", accent);
-        UpdateOrAddResource(application, "SystemAccentColorDark2", accent);
-        UpdateOrAddResource(application, "SystemAccentColorDark3", accent);
-        UpdateOrAddResource(application, "SystemAccentColorLight1", accent);
-        UpdateOrAddResource(application, "SystemAccentColorLight2", accent);
-        UpdateOrAddResource(application, "SystemAccentColorLight3", accent);
 
-        // Register WinUI text control focus border overrides.
+        for (var step = 1; step <= 3; step++)
+        {
+            UpdateOrAddResource(application, $"SystemAccentColorDark{step}", ToColor(ThemeColorCalculator.CalculateDarkShade(accent.Red, accent.Green, accent.Blue, step)));
+            UpdateOrAddResource(application, $"SystemAccentColorLight{step}", ToColor(ThemeColorCalculator.CalculateLightShade(accent.Red, accent.Green, accent.Blue, step)));
+        }
+
+        // Native WinUI resources, which the platform controls read.
         ISynergy.Framework.UI.Maui.Platforms.Windows.Extensions.ControlAccentStyler.Register();
 
         UpdateWindowsTitleBar();
+
+        static Color ToColor((float Red, float Green, float Blue) value) => Color.FromRgba(value.Red, value.Green, value.Blue, 1f);
     }
 
     /// <summary>

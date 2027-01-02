@@ -21,8 +21,6 @@ namespace ISynergy.Framework.UI.Services;
 public partial class ThemeService : BaseThemeService
 {
     private const string Primary = nameof(Primary);
-    private const string Secondary = nameof(Secondary);
-    private const string Tertiary = nameof(Tertiary);
     private const string TintedGray050 = nameof(TintedGray050);
     private const string TintedGray900 = nameof(TintedGray900);
 
@@ -96,18 +94,11 @@ public partial class ThemeService : BaseThemeService
     /// <inheritdoc />
     protected override void OnAccentColorApplied(string hexColor)
     {
-        // Ensure live updates for DynamicResource bindings by directly updating resource values
-        // in the owning dictionary (following the AccentPalette pattern).
+        // ApplyTheme has already published the new palette (Primary, its derived shades and their
+        // foregrounds). Only the accent key that is not part of the palette is left to update.
         if (Application.Current is { } application)
-        {
-            var newColor = Color.FromArgb(hexColor);
-            UpdateResourceInOwningDictionary(application.Resources, Primary, newColor);
-            UpdateResourceInOwningDictionary(application.Resources, Secondary, newColor);
-            UpdateResourceInOwningDictionary(application.Resources, Tertiary, newColor);
-            UpdateResourceInOwningDictionary(application.Resources, "AccentColor", newColor);
-        }
+            UpdateResourceInOwningDictionary(application.Resources, "AccentColor", Color.FromArgb(hexColor));
     }
-
 
     /// <summary>
     /// Updates platform-specific color resources.
