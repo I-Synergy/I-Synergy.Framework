@@ -14,7 +14,7 @@ namespace ISynergy.Framework.Notifications.Blazor.Tests.Components;
 [TestClass]
 public class NotificationHostTests
 {
-    public TestContext TestContext { get; set; } = null!;
+    public Microsoft.VisualStudio.TestTools.UnitTesting.TestContext TestContext { get; set; } = null!;
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
