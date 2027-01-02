@@ -156,9 +156,11 @@ public class ThemeServiceAccentTests
         Map<IEntry>(EntryHandler.Mapper, Mock.Of<IEntryHandler>(x => x.PlatformView == entry));
         Map<IEditor>(EditorHandler.Mapper, Mock.Of<IEditorHandler>(x => x.PlatformView == editor));
         Map<ISearchBar>(SearchBarHandler.Mapper, Mock.Of<ISearchBarHandler>(x => x.PlatformView == searchBox));
-        Map<IPicker>(PickerHandler.Mapper, Mock.Of<IPickerHandler>(x => x.PlatformView == comboBox));
         Map<IDatePicker>(DatePickerHandler.Mapper, Mock.Of<IDatePickerHandler>(x => x.PlatformView == datePicker));
         Map<ITimePicker>(TimePickerHandler.Mapper, Mock.Of<ITimePickerHandler>(x => x.PlatformView == timePicker));
+
+        // The picker mapper only accepts MAUI's own handler, and a time picker has no template outside a window.
+        ControlAccentStyler.ApplyComboBoxAccent(comboBox);
         ControlAccentStyler.ApplyInnerButtonAccent(template);
 
         service.SetAccentColor(Green);
