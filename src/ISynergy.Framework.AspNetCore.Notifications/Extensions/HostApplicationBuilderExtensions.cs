@@ -3,6 +3,7 @@ using ISynergy.Framework.AspNetCore.Monitoring.Extensions;
 using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.AspNetCore.Notifications.Abstractions;
 using ISynergy.Framework.AspNetCore.Notifications.Options;
+using ISynergy.Framework.AspNetCore.Notifications.Push;
 using ISynergy.Framework.AspNetCore.Notifications.Services;
 using ISynergy.Framework.Notifications.Messages;
 using Microsoft.AspNetCore.Builder;
@@ -75,6 +76,13 @@ public static class HostApplicationBuilderExtensions
         services.AddSingleton<NotificationScheduler<TContext>>();
         services.AddHostedService(provider => provider.GetRequiredService<NotificationScheduler<TContext>>());
         services.AddSingleton<INotificationManager, NotificationManager<TContext>>();
+
+        // These do nothing until AddPush adds the push services.
+        services.AddScoped<INotificationDevices, NotificationDevices<TContext>>();
+        services.AddSingleton<IWebPushKeyStore, WebPushKeyStore<TContext>>();
+        services.AddSingleton<NotificationPusher<TContext>>();
+        services.AddSingleton<INotificationPusher>(provider => provider.GetRequiredService<NotificationPusher<TContext>>());
+        services.AddHostedService(provider => provider.GetRequiredService<NotificationPusher<TContext>>());
 
         AddLiveConnection(services, options);
         AddRateLimit(services, options);

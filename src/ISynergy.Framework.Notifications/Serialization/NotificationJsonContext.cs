@@ -12,5 +12,7 @@ namespace ISynergy.Framework.Notifications.Serialization;
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(NotificationList))]
 [JsonSerializable(typeof(PersonalNotificationList))]
+[JsonSerializable(typeof(NotificationPushSettings))]
+[JsonSerializable(typeof(NotificationDeviceRegistration))]
 [JsonSerializable(typeof(NotificationSignal))]
 public sealed partial class NotificationJsonContext : JsonSerializerContext;

@@ -2,16 +2,19 @@ using ISynergy.Framework.AspNetCore.Monitoring.Extensions;
 using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.AspNetCore.Notifications.Abstractions;
 using ISynergy.Framework.AspNetCore.Notifications.Options;
+using ISynergy.Framework.AspNetCore.Notifications.Push;
 using ISynergy.Framework.Notifications;
 using ISynergy.Framework.Notifications.Models;
 using ISynergy.Framework.Notifications.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Security.Claims;
+using System.Text.Json;
 
 namespace ISynergy.Framework.AspNetCore.Notifications.Extensions;
 
@@ -20,8 +23,11 @@ namespace ISynergy.Framework.AspNetCore.Notifications.Extensions;
 /// </summary>
 public static class EndpointRouteBuilderExtensions
 {
+    /// <summary>The largest registration of a device, in bytes. Anyone can send one.</summary>
+    private const int LargestRegistration = 16 * 1024;
+
     /// <summary>
-    /// Maps the lists, the confirmation and the live connection (see <see cref="NotificationRoutes"/>). The live connection
+    /// Maps the lists, the confirmation, the devices and the live connection (see <see cref="NotificationRoutes"/>). The live connection
     /// is the monitor hub, so an application that uses this does not map that hub itself.
     /// </summary>
     /// <param name="endpoints">The endpoint route builder.</param>
@@ -60,6 +66,21 @@ public static class EndpointRouteBuilderExtensions
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);
+
+        group.MapGet(NotificationRoutes.Push, GetPushSettingsAsync)
+            .AllowAnonymous()
+            .WithName("GetNotificationPushSettings")
+            .WithSummary("Tells which push services reach an application while it is closed.")
+            .Produces<NotificationPushSettings>();
+
+        group.MapPost(NotificationRoutes.Devices, RegisterDeviceAsync)
+            .RequireAuthorization(anyone)
+            .WithName("RegisterNotificationDevice")
+            .WithSummary("Registers an installation of an application, for its user with an access token, to reach it while it is closed.")
+            .Accepts<NotificationDeviceRegistration>("application/json")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized);
 
         ApplyDefaults(endpoints.MapMonitorSignalR(), options);
 
@@ -121,11 +142,59 @@ public static class EndpointRouteBuilderExtensions
         var userId = user.GetNotificationUserId(options);
 
         // A token that is not accepted must not turn the confirmation of a user into an anonymous one.
-        if (userId is null && context.Request.Headers.ContainsKey("Authorization"))
+        if (IsRefused(context, userId))
             return Results.StatusCode(StatusCodes.Status401Unauthorized);
 
         return await reader.ConfirmAsync(notificationId, userId, cancellationToken)
             ? Results.NoContent()
             : Results.NotFound();
     }
+
+    private static async Task<IResult> GetPushSettingsAsync(
+        string? application,
+        HttpContext context,
+        INotificationDevices devices,
+        CancellationToken cancellationToken)
+    {
+        var settings = await devices.GetSettingsAsync(application, cancellationToken);
+        context.Response.Headers.CacheControl = "no-store";
+
+        return Results.Json(settings, NotificationJsonContext.Default.NotificationPushSettings);
+    }
+
+    private static async Task<IResult> RegisterDeviceAsync(
+        string? application,
+        HttpContext context,
+        ClaimsPrincipal user,
+        NotificationServerOptions options,
+        INotificationDevices devices,
+        CancellationToken cancellationToken)
+    {
+        var userId = user.GetNotificationUserId(options);
+
+        if (IsRefused(context, userId))
+            return Results.StatusCode(StatusCodes.Status401Unauthorized);
+
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+            size.MaxRequestBodySize = LargestRegistration;
+
+        NotificationDeviceRegistration? registration;
+
+        try
+        {
+            registration = await JsonSerializer.DeserializeAsync(context.Request.Body, NotificationJsonContext.Default.NotificationDeviceRegistration, cancellationToken);
+        }
+        catch (Exception exception) when (exception is JsonException or BadHttpRequestException)
+        {
+            return Results.BadRequest();
+        }
+
+        return registration is not null && await devices.RegisterAsync(application, registration, userId, cancellationToken)
+            ? Results.NoContent()
+            : Results.BadRequest();
+    }
+
+    /// <summary>Determines whether the request carries an access token that was not accepted.</summary>
+    private static bool IsRefused(HttpContext context, Guid? userId) =>
+        userId is null && context.Request.Headers.ContainsKey("Authorization");
 }

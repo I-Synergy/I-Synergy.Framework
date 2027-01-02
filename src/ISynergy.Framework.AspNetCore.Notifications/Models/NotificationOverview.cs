@@ -11,9 +11,11 @@ namespace ISynergy.Framework.AspNetCore.Notifications.Models;
 /// <param name="Status">The state at this moment.</param>
 /// <param name="ConfirmedByName">How many signed-in users confirmed it.</param>
 /// <param name="ConfirmedAnonymously">About how many others confirmed it.</param>
+/// <param name="PushedDevices">To how many devices it was sent as a notification of the system.</param>
 public sealed record NotificationOverview(
     NotificationMessage Message,
     string? Application,
     NotificationStatus Status,
     int ConfirmedByName,
-    int ConfirmedAnonymously);
+    int ConfirmedAnonymously,
+    int PushedDevices);

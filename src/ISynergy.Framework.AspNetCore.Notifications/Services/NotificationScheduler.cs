@@ -1,5 +1,6 @@
 using ISynergy.Framework.AspNetCore.Notifications.Entities;
 using ISynergy.Framework.AspNetCore.Notifications.Options;
+using ISynergy.Framework.AspNetCore.Notifications.Push;
 using ISynergy.Framework.Notifications.Enumerations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ namespace ISynergy.Framework.AspNetCore.Notifications.Services;
 internal sealed class NotificationScheduler<TContext>(
     IServiceScopeFactory scopes,
     NotificationBroadcaster broadcaster,
+    INotificationPusher pusher,
     NotificationServerOptions options,
     TimeProvider clock,
     ILogger<NotificationScheduler<TContext>> logger) : BackgroundService
@@ -55,6 +57,7 @@ internal sealed class NotificationScheduler<TContext>(
                 var now = clock.GetUtcNow();
                 wait = await SignalStartedAsync(signalledUntil, now, stoppingToken).ConfigureAwait(false);
                 signalledUntil = now;
+                pusher.Wake();
 
                 if (now >= nextCleanup)
                 {
@@ -97,15 +100,21 @@ internal sealed class NotificationScheduler<TContext>(
     }
 
     /// <summary>
-    /// Removes what ended or was withdrawn longer ago than the retention period, and notifications for a user who no longer
-    /// exists.
+    /// Removes what ended or was withdrawn longer ago than the retention period, notifications for a user who no longer
+    /// exists, and devices on which the application was not opened for that long.
     /// </summary>
     private async Task CleanUpAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var limit = now - options.RetentionPeriod;
 
-        var removed = await scope.ServiceProvider.GetRequiredService<TContext>().Set<Notification>()
+        var context = scope.ServiceProvider.GetRequiredService<TContext>();
+
+        await context.Set<NotificationDevice>()
+            .Where(device => device.SeenAt < limit)
+            .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+
+        var removed = await context.Set<Notification>()
             .Where(notification => notification.WithdrawnAt < limit
                 || notification.EndsAt < limit
                 || (notification.Audience == NotificationAudiences.User && !notification.Recipients.Any()))

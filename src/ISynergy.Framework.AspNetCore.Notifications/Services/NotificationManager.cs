@@ -3,6 +3,7 @@ using ISynergy.Framework.AspNetCore.Notifications.Entities;
 using ISynergy.Framework.AspNetCore.Notifications.Enumerations;
 using ISynergy.Framework.AspNetCore.Notifications.Extensions;
 using ISynergy.Framework.AspNetCore.Notifications.Models;
+using ISynergy.Framework.AspNetCore.Notifications.Push;
 using ISynergy.Framework.Notifications.Enumerations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,7 @@ internal sealed class NotificationManager<TContext>(
     PublicNotificationCache cache,
     NotificationBroadcaster broadcaster,
     NotificationScheduler<TContext> scheduler,
+    INotificationPusher pusher,
     TimeProvider clock) : INotificationManager
     where TContext : DbContext
 {
@@ -47,7 +49,8 @@ internal sealed class NotificationManager<TContext>(
                 row.Notification.Application,
                 row.Notification.GetStatus(now),
                 row.Confirmed,
-                row.Notification.AnonymousConfirmations))
+                row.Notification.AnonymousConfirmations,
+                row.Notification.PushedDevices))
         ];
     }
 
@@ -128,9 +131,14 @@ internal sealed class NotificationManager<TContext>(
 
         // The scheduler tells the applications about a notification that starts later.
         if (notification.StartsAt > clock.GetUtcNow())
+        {
             scheduler.Reschedule();
+        }
         else
+        {
             await broadcaster.SignalAsync(notification).ConfigureAwait(false);
+            pusher.Wake();
+        }
 
         return new NotificationSendResult(notification.NotificationId, []);
     }

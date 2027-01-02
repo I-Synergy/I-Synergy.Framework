@@ -17,6 +17,12 @@ public static class NotificationRoutes
     /// <summary>The end of the address that confirms a notification.</summary>
     public const string ConfirmSuffix = "/confirm";
 
+    /// <summary>Tells which push services reach a closed application. Needs no sign-in.</summary>
+    public const string Push = "/notifications/push";
+
+    /// <summary>Registers an installation of an application, to reach it while it is closed.</summary>
+    public const string Devices = "/notifications/devices";
+
     /// <summary>The live connection.</summary>
     public const string Hub = "/monitor";
 
@@ -35,7 +41,7 @@ public static class NotificationRoutes
     /// this to recognize them.
     /// </summary>
     /// <param name="path">The path of the request, without the query.</param>
-    /// <returns><see langword="true"/> for the paths of the lists, the confirmation and the live connection.</returns>
+    /// <returns><see langword="true"/> for the paths of the lists, the confirmation, the devices and the live connection.</returns>
     public static bool Contains(string? path)
     {
         if (path is null)
@@ -43,6 +49,8 @@ public static class NotificationRoutes
 
         return Is(path, Public)
             || Is(path, Personal)
+            || Is(path, Push)
+            || Is(path, Devices)
             || Is(path, Hub)
             || Is(path, Hub + "/negotiate")
             || (path.StartsWith(ConfirmPrefix, StringComparison.OrdinalIgnoreCase)

@@ -49,6 +49,15 @@ public class Notification
     /// </summary>
     public int AnonymousConfirmations { get; set; }
 
+    /// <summary>
+    /// Gets or sets when sending to closed applications began; <see langword="null"/> while that has not happened. The
+    /// server that sets it sends, so several servers never send the same notification twice.
+    /// </summary>
+    public DateTimeOffset? PushedAt { get; set; }
+
+    /// <summary>Gets or sets how many devices a push service accepted it for.</summary>
+    public int PushedDevices { get; set; }
+
     /// <summary>Gets the texts.</summary>
     public ICollection<NotificationTranslation> Translations { get; } = [];
 

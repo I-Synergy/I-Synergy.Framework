@@ -34,8 +34,8 @@ public class NotificationServerOptions
     public IReadOnlyList<string> AllowedLinkHosts { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets how long a notification and its confirmations are kept after it ended or was withdrawn. Defaults to
-    /// 180 days.
+    /// Gets or sets how long a notification and its confirmations are kept after it ended or was withdrawn, and how long a
+    /// device is kept after the application was opened on it. Defaults to 180 days.
     /// </summary>
     public TimeSpan RetentionPeriod { get; set; } = TimeSpan.FromDays(180);
 
