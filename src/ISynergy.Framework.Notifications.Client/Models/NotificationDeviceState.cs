@@ -6,4 +6,5 @@ namespace ISynergy.Framework.Notifications.Client.Models;
 /// <param name="Confirmed">Whether the user confirmed it here.</param>
 /// <param name="Reported">Whether the server knows that.</param>
 /// <param name="SnoozedUntil">Until when it stays hidden.</param>
-internal sealed record NotificationDeviceState(bool Confirmed, bool Reported, DateTimeOffset? SnoozedUntil);
+/// <param name="AnsweredAt">When the user answered, to forget it in the end.</param>
+internal sealed record NotificationDeviceState(bool Confirmed, bool Reported, DateTimeOffset? SnoozedUntil, DateTimeOffset AnsweredAt = default);

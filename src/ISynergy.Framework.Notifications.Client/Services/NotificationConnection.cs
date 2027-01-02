@@ -21,7 +21,7 @@ internal sealed class NotificationConnection(NotificationClientOptions options, 
     private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromMinutes(5);
 
     /// <inheritdoc />
-    public async Task RunAsync(Func<Task<string?>> accessToken, Action<string?> changed, CancellationToken cancellationToken)
+    public async Task RunAsync(Func<Task<string?>> accessToken, Action changed, CancellationToken cancellationToken)
     {
         var delay = FirstRetryDelay;
         var connectedBefore = false;
@@ -36,10 +36,10 @@ internal sealed class NotificationConnection(NotificationClientOptions options, 
                 {
                     await ConnectWithTokenProviderAsync(accessToken, connection =>
                     {
-                        connection.On<NotificationSignal>(NotificationSignal.EventName, signal => changed(signal.Version));
+                        connection.On<NotificationSignal>(NotificationSignal.EventName, _ => changed());
                         connection.Reconnected += _ =>
                         {
-                            changed(null);
+                            changed();
                             return Task.CompletedTask;
                         };
                         connection.Closed += _ =>
@@ -52,7 +52,7 @@ internal sealed class NotificationConnection(NotificationClientOptions options, 
                     delay = FirstRetryDelay;
 
                     if (connectedBefore)
-                        changed(null);
+                        changed();
 
                     connectedBefore = true;
 

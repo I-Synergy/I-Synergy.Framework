@@ -86,12 +86,14 @@
                                         <td>@GetPeriod(notification.Message)</td>
                                         <td><span class="notifications-console__status notifications-console__status--@(notification.Status.ToString().ToLowerInvariant())">@ConsoleTexts.Get($"Status_{notification.Status}")</span></td>
                                         <td>@GetCounts(notification)</td>
-                                        <td class="notifications-console__actions">
+                                        <td>
+                                            <div class="notifications-console__actions">
                                             <button type="button" class="notifications-console__button" aria-expanded="@(_opened == notification.Message.Id ? "true" : "false")" @onclick="() => ToggleDetailsAsync(notification)">@ConsoleTexts.Get(_opened == notification.Message.Id ? "Close" : "Details")</button>
                                             @if (notification.Status is NotificationStatus.Active or NotificationStatus.Scheduled)
                                             {
                                                 <button type="button" class="notifications-console__button" @onclick="() => _withdrawing = notification">@ConsoleTexts.Get("Withdraw")</button>
                                             }
+                                            </div>
                                         </td>
                                     </tr>
                                     @if (_opened == notification.Message.Id)

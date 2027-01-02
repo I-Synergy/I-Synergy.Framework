@@ -139,10 +139,9 @@
   background: var(--_surface);
 }
 
-.notifications-console__preview h4,
-.notifications-console__details h4 {
-  margin: 0;
-}
+.notifications-console__preview h4 { margin: 0; }
+.notifications-console__details h4 { margin: 1rem 0 .25rem; }
+.notifications-console__form > :is(h3, p) { margin: 0; }
 
 .notifications-console__language {
   color: var(--_muted);
@@ -191,8 +190,6 @@ ul.notifications-console__alert { padding-inline-start: 2rem; }
 .notifications-console__status--active { color: var(--_ok); font-weight: 600; }
 .notifications-console__status--withdrawn { color: var(--_danger); }
 .notifications-console__status--ended { color: var(--_muted); }
-
-.notifications-console__details > * + * { margin-block-start: .5rem; }
 
 @media (prefers-color-scheme: dark) {
   .notifications-console__alert--bad { color: var(--notifications-danger, #f2b8b5); }

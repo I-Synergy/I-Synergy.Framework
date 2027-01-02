@@ -22,7 +22,7 @@ internal sealed class NotificationBroadcaster(IMonitorService<NotificationSignal
         {
             try
             {
-                await monitor.PublishAsync(channel, NotificationSignal.EventName, new NotificationSignal(Guid.NewGuid().ToString("N"))).ConfigureAwait(false);
+                await monitor.PublishAsync(channel, NotificationSignal.EventName, new NotificationSignal()).ConfigureAwait(false);
             }
             catch (Exception exception)
             {

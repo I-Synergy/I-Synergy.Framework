@@ -31,9 +31,9 @@ internal sealed class NotificationService(
     /// <summary>How long after a failed request the lists are fetched again.</summary>
     internal static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(1);
 
-    private readonly Channel<Request> _requests = Channel.CreateUnbounded<Request>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<RequestKinds> _requests = Channel.CreateUnbounded<RequestKinds>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource _stopping = new();
-    private readonly NotificationDeviceStates _states = new(store);
+    private readonly NotificationDeviceStates _states = new(store, clock);
 
     private List<NotificationMessage> _messages = [];
     private PersonalNotificationList _personal = new([], []);
@@ -49,6 +49,7 @@ internal sealed class NotificationService(
     private enum RequestKinds
     {
         Refresh,
+        Signalled,
         Reopened
     }
 
@@ -68,10 +69,10 @@ internal sealed class NotificationService(
     }
 
     /// <inheritdoc />
-    public void Reopened() => _requests.Writer.TryWrite(new Request(RequestKinds.Reopened, null));
+    public void Reopened() => _requests.Writer.TryWrite(RequestKinds.Reopened);
 
     /// <inheritdoc />
-    public void Refresh() => _requests.Writer.TryWrite(new Request(RequestKinds.Refresh, null));
+    public void Refresh() => _requests.Writer.TryWrite(RequestKinds.Refresh);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -104,13 +105,12 @@ internal sealed class NotificationService(
         try
         {
             await _states.WakeAsync(cancellationToken).ConfigureAwait(false);
-            string? version = null;
 
             while (!cancellationToken.IsCancellationRequested)
             {
                 try
                 {
-                    await UpdateAsync(version, cancellationToken).ConfigureAwait(false);
+                    await UpdateAsync(cancellationToken).ConfigureAwait(false);
                     await ShowDueAsync(cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -120,7 +120,7 @@ internal sealed class NotificationService(
                     _nextFetch = clock.GetUtcNow() + RetryInterval;
                 }
 
-                version = await WaitAsync(cancellationToken).ConfigureAwait(false);
+                await WaitAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -134,7 +134,7 @@ internal sealed class NotificationService(
     }
 
     /// <summary>Fetches the lists when it is time, and follows signing in and out.</summary>
-    private async Task UpdateAsync(string? version, CancellationToken cancellationToken)
+    private async Task UpdateAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
 
@@ -160,7 +160,7 @@ internal sealed class NotificationService(
 
         try
         {
-            await FetchAsync(version, accessToken, cancellationToken).ConfigureAwait(false);
+            await FetchAsync(accessToken, cancellationToken).ConfigureAwait(false);
             _nextFetch = now + options.RefreshInterval;
         }
         catch (Exception exception) when (IsRequestFailure(exception, cancellationToken))
@@ -171,14 +171,14 @@ internal sealed class NotificationService(
         }
     }
 
-    private async Task FetchAsync(string? version, string? accessToken, CancellationToken cancellationToken)
+    private async Task FetchAsync(string? accessToken, CancellationToken cancellationToken)
     {
         await _states.LoadAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var notificationId in _states.Unreported)
             await TryReportAsync(notificationId, accessToken, cancellationToken).ConfigureAwait(false);
 
-        var list = await api.GetPublicAsync(version, cancellationToken).ConfigureAwait(false);
+        var list = await api.GetPublicAsync(cancellationToken).ConfigureAwait(false);
 
         if (accessToken is null)
             _personal = new PersonalNotificationList([], []);
@@ -356,7 +356,7 @@ internal sealed class NotificationService(
         {
             await connection.RunAsync(
                 () => GetAccessTokenAsync(cancellationToken),
-                version => _requests.Writer.TryWrite(new Request(RequestKinds.Refresh, version)),
+                () => _requests.Writer.TryWrite(RequestKinds.Signalled),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -377,8 +377,7 @@ internal sealed class NotificationService(
     }
 
     /// <summary>Waits for a request or for the next moment something has to happen.</summary>
-    /// <returns>The version of the signal that ended the wait, if it was one.</returns>
-    private async Task<string?> WaitAsync(CancellationToken cancellationToken)
+    private async Task WaitAsync(CancellationToken cancellationToken)
     {
         var wait = GetNextMoment() - clock.GetUtcNow();
 
@@ -397,24 +396,20 @@ internal sealed class NotificationService(
             }
         }
 
-        string? version = null;
         var signalled = false;
 
         while (_requests.Reader.TryRead(out var request))
         {
             _nextFetch = default;
-            version = request.Version ?? version;
-            signalled |= request.Version is not null;
+            signalled |= request == RequestKinds.Signalled;
 
-            if (request.Kind == RequestKinds.Reopened)
+            if (request == RequestKinds.Reopened)
                 await _states.WakeAsync(cancellationToken).ConfigureAwait(false);
         }
 
         // Everyone gets the signal at the same moment; spread the requests that follow.
         if (signalled)
             await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(0, 2000)), clock, cancellationToken).ConfigureAwait(false);
-
-        return version;
     }
 
     private DateTimeOffset GetNextMoment()
@@ -438,6 +433,4 @@ internal sealed class NotificationService(
         var soonest = now + TimeSpan.FromSeconds(2);
         return _messages.Any(message => IsDue(message, now)) && soonest < next ? soonest : next;
     }
-
-    private readonly record struct Request(RequestKinds Kind, string? Version);
 }

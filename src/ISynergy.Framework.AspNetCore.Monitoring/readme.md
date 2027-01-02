@@ -312,16 +312,41 @@ public class NotificationService
             data: notification);
     }
 
-    public async Task BroadcastAsync(NotificationEvent notification)
-    {
-        // Send to all connected users
-        await _monitorService.PublishAsync(
-            channel: "all",
-            eventname: "Notification",
-            data: notification);
-    }
 }
 ```
+
+### Groups of Your Own
+
+The hub joins every connection to the group of its user and, when there is one, its tenant. An `IMonitorGroupProvider` adds
+others, for example one per application, that `PublishAsync` can address:
+
+```csharp
+public sealed class EveryoneGroupProvider : IMonitorGroupProvider
+{
+    public ValueTask<IReadOnlyCollection<string>> GetGroupsAsync(HubCallerContext context, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<IReadOnlyCollection<string>>(["everyone"]);
+}
+
+services.AddSingleton<IMonitorGroupProvider, EveryoneGroupProvider>();
+```
+
+Decide the groups from the verified user. Anything else a client sends, such as a query parameter, may only lead to groups
+without private content.
+
+### Tokens Without a Tenant, and Visitors Without an Account
+
+These `MonitorSignalROptions` fit the hub to other tokens. The defaults keep the strict behavior: a verified user with a
+tenant.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `UserIdClaimType` | `user` | The claim with the identifier of the user, for example `sub` with OpenID Connect |
+| `UsernameClaimType` | `username` | The claim with the name that others in the tenant see |
+| `RequireTenant` | `true` | `false` also accepts a token without a tenant |
+| `AllowAnonymous` | `false` | `true` also accepts connections without a token; they only join the groups of the providers |
+| `AnnouncePresence` | `true` | `false` tells nobody in the tenant who connects and disconnects |
+
+`MapMonitorSignalR()` maps the hub and returns the convention builder, for example to add a rate limit or a CORS policy.
 
 ### Custom Event Types
 

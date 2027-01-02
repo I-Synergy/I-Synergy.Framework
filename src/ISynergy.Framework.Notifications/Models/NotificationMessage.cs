@@ -5,7 +5,7 @@ namespace ISynergy.Framework.Notifications.Models;
 
 /// <summary>
 /// A notification as an application receives it. It holds the text in every language, so the same answer suits every
-/// user and can be cached.
+/// user and can be kept in memory.
 /// </summary>
 public sealed record NotificationMessage
 {

@@ -8,7 +8,7 @@ namespace ISynergy.Framework.Notifications.Client.Abstractions;
 internal interface INotificationApi
 {
     /// <summary>Gets the list for everyone and for this application.</summary>
-    Task<NotificationList> GetPublicAsync(string? version, CancellationToken cancellationToken);
+    Task<NotificationList> GetPublicAsync(CancellationToken cancellationToken);
 
     /// <summary>Gets the list of the signed-in user.</summary>
     Task<PersonalNotificationList> GetPersonalAsync(string accessToken, CancellationToken cancellationToken);

@@ -109,16 +109,47 @@ public sealed class NotificationServiceTests : IAsyncDisposable
     }
 
     [TestMethod]
-    public async Task Signal_FetchesWithItsVersion()
+    public async Task Signal_FetchesRightAway()
     {
         Start();
         await UntilAsync(() => _api.Fetches == 1 && _connection.Signal is not null);
 
         Add();
-        _connection.Signal!("abc");
+        _connection.Signal!();
 
         await UntilAsync(() => _presenter.Shown.Count == 1, TimeSpan.FromSeconds(1));
-        Assert.AreEqual("abc", _api.LastVersion);
+    }
+
+    [TestMethod]
+    public async Task ListThatMissesAMessageOnce_DoesNotShowItAgain()
+    {
+        var message = Add();
+        _presenter.Answers.Enqueue(NotificationResults.Confirmed);
+        Start();
+        await UntilAsync(() => _api.Confirmations.Count == 1);
+
+        _api.Public.Clear();
+        await StartAgainAsync();
+        _api.Public.Add(message);
+        await StartAgainAsync();
+
+        Assert.HasCount(1, _presenter.Shown);
+    }
+
+    [TestMethod]
+    public async Task OldAnswers_AreForgotten()
+    {
+        var message = Add();
+        _presenter.Answers.Enqueue(NotificationResults.Confirmed);
+        Start();
+        await UntilAsync(() => _api.Confirmations.Count == 1);
+        await _services[0].DisposeAsync();
+
+        _api.Public.Clear();
+        _clock.Advance(TimeSpan.FromDays(181));
+        Start();
+
+        await UntilAsync(() => _store.Value?.Contains(message.Id.ToString(), StringComparison.Ordinal) == false);
     }
 
     [TestMethod]

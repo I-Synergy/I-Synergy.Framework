@@ -9,8 +9,11 @@ namespace ISynergy.Framework.Notifications.Client.Services;
 /// What this device remembers about the open notifications. It is read before every use, because another tab of a web
 /// application shares it.
 /// </summary>
-internal sealed class NotificationDeviceStates(INotificationStore store)
+internal sealed class NotificationDeviceStates(INotificationStore store, TimeProvider clock)
 {
+    /// <summary>Long enough to outlive every list that misses a notification by accident, for example without a network.</summary>
+    private static readonly TimeSpan RetentionPeriod = TimeSpan.FromDays(180);
+
     private static readonly NotificationDeviceState Unknown = new(false, false, null);
 
     private Dictionary<Guid, NotificationDeviceState> _states = [];
@@ -42,7 +45,7 @@ internal sealed class NotificationDeviceStates(INotificationStore store)
     public async Task SetAsync(Guid notificationId, NotificationDeviceState state, CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        _states[notificationId] = state;
+        _states[notificationId] = state with { AnsweredAt = clock.GetUtcNow() };
         await SaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -61,11 +64,12 @@ internal sealed class NotificationDeviceStates(INotificationStore store)
         await SaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Forgets notifications that are no longer open, except confirmations the server still has to hear.</summary>
+    /// <summary>Forgets notifications that are no longer open and were answered long ago.</summary>
     public async Task ForgetAllExceptAsync(IReadOnlySet<Guid> open, CancellationToken cancellationToken)
     {
+        var limit = clock.GetUtcNow() - RetentionPeriod;
         var gone = _states
-            .Where(state => !open.Contains(state.Key) && state.Value is not { Confirmed: true, Reported: false })
+            .Where(state => !open.Contains(state.Key) && state.Value.AnsweredAt < limit)
             .Select(state => state.Key)
             .ToList();
 

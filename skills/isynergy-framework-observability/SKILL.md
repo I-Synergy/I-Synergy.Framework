@@ -120,7 +120,10 @@ return monitor.PublishAsync(tenantId.ToString(), "OrderChanged", data, cancellat
 - The hub adds each connection to a group named by the tenant and a group named by the user (`Guid.ToString()`). Publish to the tenant's group by passing `tenantId.ToString()` as the channel. The channel is not checked: build it from trusted server data only.
 - On connect and disconnect, the hub sends `Connected` or `Disconnected` with the user name to the other connections in the tenant group.
 - The hub does not send server exception details to clients. Set `MonitorSignalROptions.EnableDetailedErrors` to `true` only while debugging.
-- `OnDisconnectedAsync` uses the tenant id where it should use the user id for the user group. SignalR removes a connection from its groups on disconnect, so the effect is small.
+- `MonitorSignalROptions.UserIdClaimType`, `UsernameClaimType` and `RequireTenant` fit the hub to tokens without these claims, `AllowAnonymous` accepts connections without a token, and `AnnouncePresence = false` stops the `Connected` and `Disconnected` messages.
+- An `IMonitorGroupProvider` in the services adds groups of your own to each connection. Anonymous connections only join those.
+- `MapMonitorSignalR()` maps the hub on an endpoint route builder and returns its convention builder.
+- To show messages to the users of an application, do not build on the hub yourself: use the `isynergy-framework-notifications` skill.
 
 ## Monitor client
 
@@ -152,6 +155,7 @@ return monitor.ConnectAsync(accessToken, connection => connection.On<OrderChange
 - Subclass `BaseClientMonitorService`. Its constructor must take `IOptions<ClientMonitorOptions>` and `ILogger<BaseClientMonitorService>`, and the two abstract methods receive the hub's `Connected` and `Disconnected` messages.
 - `ConnectAsync` creates a new `HubConnection` and disposes the previous one. `DisconnectAsync()` closes the connection. The service is usually a singleton; it implements both `IDisposable` and `IAsyncDisposable`, so the container can dispose it either way.
 - `ConnectAsync(string, ...)` sends the same token on every request of the connection, so after the token expires a reconnect fails. Use `ConnectWithTokenProviderAsync(tokenProvider, ...)` with a provider that returns the current token: SignalR calls it before each request, including reconnects. Override `ConfigureHttpConnection` to set transport options.
+- `ClientMonitorOptions.AutomaticReconnect` (default false) reconnects a lost connection and keeps trying. Override `ConfigureConnection` to change the connection builder, for example its JSON options.
 - Handlers registered in the `connectionAction` callback receive the events the server sends with the matching name; `Connected` and `Disconnected` are handled by the subclass.
 
 ## Behavior that surprises

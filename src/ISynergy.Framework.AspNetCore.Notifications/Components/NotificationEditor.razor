@@ -4,22 +4,17 @@
 
 @* Writing one message, with a preview before it is sent. Part of NotificationConsole. *@
 
-@if (_errors.Count > 0)
-{
-    <ul class="notifications-console__alert notifications-console__alert--bad" role="alert">
-        @foreach (var error in _errors)
-        {
-            <li>@ConsoleTexts.Get($"Error_{error}")</li>
-        }
-    </ul>
-}
-
 @if (_previewing)
 {
     <div class="notifications-console__form">
         <h3>@ConsoleTexts.Get("Preview")</h3>
         <p class="notifications-console__hint">@ConsoleTexts.Get("PreviewHint")</p>
         <p><strong>@ConsoleTexts.Get("Audience"):</strong> <bdi>@GetReceiver()</bdi></p>
+        <p><strong>@ConsoleTexts.Get("Period"):</strong> @GetPeriod()</p>
+        @if (_draft.Action != NotificationActions.None)
+        {
+            <p><strong>@ConsoleTexts.Get("Button"):</strong> @ConsoleTexts.Get($"Button{_draft.Action}") <bdi>@(_draft.Action == NotificationActions.Link ? _draft.ActionUrl : null)</bdi></p>
+        }
 
         @foreach (var language in Options.Languages.Where(language => !_draft.Texts[language].IsEmpty))
         {
@@ -153,6 +148,17 @@ else
                 </label>
             }
         </fieldset>
+
+        @* Next to the button, because the top of the form is out of sight there. *@
+        @if (_errors.Count > 0)
+        {
+            <ul class="notifications-console__alert notifications-console__alert--bad" role="alert">
+                @foreach (var error in _errors)
+                {
+                    <li>@ConsoleTexts.Get($"Error_{error}")</li>
+                }
+            </ul>
+        }
 
         <div class="notifications-console__actions">
             <button type="button" class="notifications-console__button" @onclick="OnCancel">@ConsoleTexts.Get("Cancel")</button>

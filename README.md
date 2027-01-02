@@ -98,6 +98,11 @@
 |:---|:---|
 | **I-Synergy.Framework.Monitoring** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Monitoring?label=) |
 | **I-Synergy.Framework.Monitoring.Client** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Monitoring.Client?label=) |
+| **I-Synergy.Framework.AspNetCore.Notifications** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.AspNetCore.Notifications?label=) |
+| **I-Synergy.Framework.Notifications** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Notifications?label=) |
+| **I-Synergy.Framework.Notifications.Blazor** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Notifications.Blazor?label=) |
+| **I-Synergy.Framework.Notifications.Client** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Notifications.Client?label=) |
+| **I-Synergy.Framework.Notifications.Maui** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.Notifications.Maui?label=) |
 | **I-Synergy.Framework.OpenTelemetry** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.OpenTelemetry?label=) |
 | **I-Synergy.Framework.OpenTelemetry.ApplicationInsights** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.OpenTelemetry.ApplicationInsights?label=) |
 | **I-Synergy.Framework.OpenTelemetry.Sentry** | ![Version](https://img.shields.io/nuget/vpre/I-Synergy.Framework.OpenTelemetry.Sentry?label=) |

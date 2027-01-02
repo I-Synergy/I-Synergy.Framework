@@ -86,8 +86,8 @@ public static class EndpointRouteBuilderExtensions
     {
         var list = await reader.GetPublicAsync(application, cancellationToken);
 
-        // The same for every caller. After a signal the applications ask with another query, so a cache never delays news.
-        context.Response.Headers.CacheControl = "public, max-age=60";
+        // An older list from a cache on the way would hide news until the next refresh. The server answers from memory.
+        context.Response.Headers.CacheControl = "no-store";
 
         return Results.Json(list, NotificationJsonContext.Default.NotificationList);
     }

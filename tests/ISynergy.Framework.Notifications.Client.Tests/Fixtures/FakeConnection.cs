@@ -6,9 +6,9 @@ internal sealed class FakeConnection : INotificationConnection
 {
     public int Runs { get; private set; }
 
-    public Action<string?>? Signal { get; private set; }
+    public Action? Signal { get; private set; }
 
-    public async Task RunAsync(Func<Task<string?>> accessToken, Action<string?> changed, CancellationToken cancellationToken)
+    public async Task RunAsync(Func<Task<string?>> accessToken, Action changed, CancellationToken cancellationToken)
     {
         Runs++;
         Signal = changed;

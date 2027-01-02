@@ -18,8 +18,6 @@ internal sealed class FakeApi : INotificationApi
 
     public int Fetches { get; private set; }
 
-    public string? LastVersion { get; private set; }
-
     public IReadOnlyList<(Guid Id, string? AccessToken)> Confirmations
     {
         get
@@ -29,10 +27,9 @@ internal sealed class FakeApi : INotificationApi
         }
     }
 
-    public Task<NotificationList> GetPublicAsync(string? version, CancellationToken cancellationToken)
+    public Task<NotificationList> GetPublicAsync(CancellationToken cancellationToken)
     {
         ThrowWhenOffline();
-        LastVersion = version;
         Fetches++;
         return Task.FromResult(new NotificationList([.. Public]));
     }

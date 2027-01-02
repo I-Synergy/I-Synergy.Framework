@@ -216,4 +216,10 @@
   <data name="Error_LinkNotAllowed" xml:space="preserve">
     <value>Gebruik een https-adres op een van de toegestane websites.</value>
   </data>
+  <data name="StartNow" xml:space="preserve">
+    <value>meteen</value>
+  </data>
+  <data name="EndOpen" xml:space="preserve">
+    <value>tot u het intrekt</value>
+  </data>
 </root>

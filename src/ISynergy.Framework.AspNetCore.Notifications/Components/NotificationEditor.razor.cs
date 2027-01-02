@@ -120,6 +120,14 @@ public sealed partial class NotificationEditor
         _ => ConsoleTexts.Get("Everyone")
     };
 
+    private string GetPeriod()
+    {
+        var start = _start?.ToString("g", CultureInfo.CurrentCulture) ?? ConsoleTexts.Get("StartNow");
+        var end = _end?.ToString("g", CultureInfo.CurrentCulture) ?? ConsoleTexts.Get("EndOpen");
+
+        return $"{start} – {end}";
+    }
+
     private static string GetLanguageName(string language)
     {
         try

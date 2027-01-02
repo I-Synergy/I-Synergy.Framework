@@ -216,4 +216,10 @@
   <data name="Error_LinkNotAllowed" xml:space="preserve">
     <value>Verwenden Sie eine https-Adresse auf einer der erlaubten Websites.</value>
   </data>
+  <data name="StartNow" xml:space="preserve">
+    <value>sofort</value>
+  </data>
+  <data name="EndOpen" xml:space="preserve">
+    <value>bis Sie sie zurückziehen</value>
+  </data>
 </root>

@@ -20,15 +20,8 @@ internal sealed class NotificationApi(IHttpClientFactory factory, NotificationCl
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     /// <inheritdoc />
-    public Task<NotificationList> GetPublicAsync(string? version, CancellationToken cancellationToken)
-    {
-        var address = CreateAddress(NotificationRoutes.Public);
-
-        if (version is not null)
-            address += $"&v={Uri.EscapeDataString(version)}";
-
-        return GetAsync(address, null, NotificationJsonContext.Default.NotificationList, cancellationToken);
-    }
+    public Task<NotificationList> GetPublicAsync(CancellationToken cancellationToken) =>
+        GetAsync(CreateAddress(NotificationRoutes.Public), null, NotificationJsonContext.Default.NotificationList, cancellationToken);
 
     /// <inheritdoc />
     public Task<PersonalNotificationList> GetPersonalAsync(string accessToken, CancellationToken cancellationToken) =>

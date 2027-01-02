@@ -36,7 +36,6 @@ internal sealed class NotificationManager<TContext>(
             .Select(notification => new
             {
                 Notification = notification,
-                notification.Translations,
                 Confirmed = notification.Recipients.Count(recipient => recipient.ConfirmedAt != null)
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);

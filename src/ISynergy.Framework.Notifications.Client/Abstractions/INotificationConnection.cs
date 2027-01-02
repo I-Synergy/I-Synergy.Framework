@@ -10,9 +10,8 @@ internal interface INotificationConnection
     /// </summary>
     /// <param name="accessToken">Supplies the access token of the signed-in user for each request.</param>
     /// <param name="changed">
-    /// Called with the version of the signal when the notifications changed, and with <see langword="null"/> when the
-    /// connection was restored and a signal may have been missed.
+    /// Called when the notifications changed, and when the connection was restored and a signal may have been missed.
     /// </param>
     /// <param name="cancellationToken">Closes the connection.</param>
-    Task RunAsync(Func<Task<string?>> accessToken, Action<string?> changed, CancellationToken cancellationToken);
+    Task RunAsync(Func<Task<string?>> accessToken, Action changed, CancellationToken cancellationToken);
 }
