@@ -52,6 +52,8 @@
 		<ProjectReference Include="..\..\src\ISynergy.Framework.Monitoring.Client\ISynergy.Framework.Monitoring.Client.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.Monitoring\ISynergy.Framework.Monitoring.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.Mvvm\ISynergy.Framework.Mvvm.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Notifications.Client\ISynergy.Framework.Notifications.Client.csproj" />
+		<ProjectReference Include="..\..\src\ISynergy.Framework.Notifications\ISynergy.Framework.Notifications.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.OpenTelemetry.ApplicationInsights\ISynergy.Framework.OpenTelemetry.ApplicationInsights.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.OpenTelemetry.Sentry\ISynergy.Framework.OpenTelemetry.Sentry.csproj" />
 		<ProjectReference Include="..\..\src\ISynergy.Framework.OpenTelemetry\ISynergy.Framework.OpenTelemetry.csproj" />
@@ -91,6 +93,8 @@
 		<TrimmerRootAssembly Include="ISynergy.Framework.Monitoring.Client" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.Monitoring" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.Mvvm" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Notifications.Client" />
+		<TrimmerRootAssembly Include="ISynergy.Framework.Notifications" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.OpenTelemetry.ApplicationInsights" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.OpenTelemetry.Sentry" />
 		<TrimmerRootAssembly Include="ISynergy.Framework.OpenTelemetry" />

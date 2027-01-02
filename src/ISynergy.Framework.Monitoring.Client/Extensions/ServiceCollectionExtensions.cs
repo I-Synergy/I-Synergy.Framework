@@ -34,5 +34,6 @@ public static class ServiceCollectionExtensions
     private static void BindOptions(ClientMonitorOptions o, IConfiguration s)
     {
         o.EndpointUrl = s.GetString(nameof(ClientMonitorOptions.EndpointUrl), o.EndpointUrl);
+        o.AutomaticReconnect = s.GetParsable(nameof(ClientMonitorOptions.AutomaticReconnect), o.AutomaticReconnect);
     }
 }

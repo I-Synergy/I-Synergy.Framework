@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+		<PackageId>I-Synergy.Framework.AspNetCore.Notifications</PackageId>
+		<Description>Sends messages to the users of applications: storage, lists, live delivery through SignalR, confirmations and the page to write them</Description>
+		<PackageTags>I-Synergy, Framework, Notifications, Messages, SignalR, AspNetCore, Blazor</PackageTags>
+		<GenerateLibraryLayout>true</GenerateLibraryLayout>
+		<AddRazorSupportForMvc>false</AddRazorSupportForMvc>
+		<EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\ISynergy.Framework.AspNetCore.Monitoring\ISynergy.Framework.AspNetCore.Monitoring.csproj" />
+		<ProjectReference Include="..\ISynergy.Framework.Notifications\ISynergy.Framework.Notifications.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="ISynergy.Framework.AspNetCore.Notifications.Tests" />
+	</ItemGroup>
+</Project>

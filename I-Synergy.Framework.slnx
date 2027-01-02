@@ -19,6 +19,7 @@
     <Project Path="src/ISynergy.Framework.AspNetCore.Globalization/ISynergy.Framework.AspNetCore.Globalization.csproj" />
     <Project Path="src/ISynergy.Framework.AspNetCore.Monitoring/ISynergy.Framework.AspNetCore.Monitoring.csproj" />
     <Project Path="src/ISynergy.Framework.AspNetCore.MultiTenancy/ISynergy.Framework.AspNetCore.MultiTenancy.csproj" />
+    <Project Path="src/ISynergy.Framework.AspNetCore.Notifications/ISynergy.Framework.AspNetCore.Notifications.csproj" />
     <Project Path="src/ISynergy.Framework.AspNetCore/ISynergy.Framework.AspNetCore.csproj" />
     <Project Path="src/ISynergy.Framework.Automations/ISynergy.Framework.Automations.csproj" />
     <Project Path="src/ISynergy.Framework.Core/ISynergy.Framework.Core.csproj" />
@@ -49,6 +50,10 @@
     <Project Path="src/ISynergy.Framework.Monitoring.Client/ISynergy.Framework.Monitoring.Client.csproj" />
     <Project Path="src/ISynergy.Framework.Monitoring/ISynergy.Framework.Monitoring.csproj" />
     <Project Path="src/ISynergy.Framework.Mvvm/ISynergy.Framework.Mvvm.csproj" />
+    <Project Path="src/ISynergy.Framework.Notifications.Blazor/ISynergy.Framework.Notifications.Blazor.csproj" />
+    <Project Path="src/ISynergy.Framework.Notifications.Client/ISynergy.Framework.Notifications.Client.csproj" />
+    <Project Path="src/ISynergy.Framework.Notifications.Maui/ISynergy.Framework.Notifications.Maui.csproj" />
+    <Project Path="src/ISynergy.Framework.Notifications/ISynergy.Framework.Notifications.csproj" />
     <Project Path="src/ISynergy.Framework.OpenTelemetry.ApplicationInsights/ISynergy.Framework.OpenTelemetry.ApplicationInsights.csproj" />
     <Project Path="src/ISynergy.Framework.OpenTelemetry.Sentry/ISynergy.Framework.OpenTelemetry.Sentry.csproj" />
     <Project Path="src/ISynergy.Framework.OpenTelemetry/ISynergy.Framework.OpenTelemetry.csproj" />
@@ -138,6 +143,7 @@
     <Project Path="tests/ISynergy.Framework.AspNetCore.Globalization.Tests/ISynergy.Framework.AspNetCore.Globalization.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.AspNetCore.Monitoring.Tests/ISynergy.Framework.AspNetCore.Monitoring.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.AspNetCore.MultiTenancy.Tests/ISynergy.Framework.AspNetCore.MultiTenancy.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.AspNetCore.Notifications.Tests/ISynergy.Framework.AspNetCore.Notifications.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.AspNetCore.Tests/ISynergy.Framework.AspNetCore.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Automations.Tests/ISynergy.Framework.Automations.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Core.Tests/ISynergy.Framework.Core.Tests.csproj" />
@@ -168,6 +174,9 @@
     <Project Path="tests/ISynergy.Framework.MessageBus.Tests/ISynergy.Framework.MessageBus.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Monitoring.Client.Tests/ISynergy.Framework.Monitoring.Client.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Mvvm.Tests/ISynergy.Framework.Mvvm.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Notifications.Blazor.Tests/ISynergy.Framework.Notifications.Blazor.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Notifications.Client.Tests/ISynergy.Framework.Notifications.Client.Tests.csproj" />
+    <Project Path="tests/ISynergy.Framework.Notifications.Maui.Tests/ISynergy.Framework.Notifications.Maui.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.OpenTelemetry.Tests/ISynergy.Framework.OpenTelemetry.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Physics.Tests/ISynergy.Framework.Physics.Tests.csproj" />
     <Project Path="tests/ISynergy.Framework.Storage.Azure.Tests/ISynergy.Framework.Storage.Azure.Tests.csproj" />
@@ -193,6 +202,7 @@
     <Project Path="tests/skills/ISynergy.Framework.Skills.Mail.Examples/ISynergy.Framework.Skills.Mail.Examples.csproj" />
     <Project Path="tests/skills/ISynergy.Framework.Skills.MessageBus.Examples/ISynergy.Framework.Skills.MessageBus.Examples.csproj" />
     <Project Path="tests/skills/ISynergy.Framework.Skills.Mvvm.Examples/ISynergy.Framework.Skills.Mvvm.Examples.csproj" />
+    <Project Path="tests/skills/ISynergy.Framework.Skills.Notifications.Examples/ISynergy.Framework.Skills.Notifications.Examples.csproj" />
     <Project Path="tests/skills/ISynergy.Framework.Skills.Observability.Examples/ISynergy.Framework.Skills.Observability.Examples.csproj" />
     <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Examples/ISynergy.Framework.Skills.Ui.Examples.csproj" />
     <Project Path="tests/skills/ISynergy.Framework.Skills.Ui.Maui.Examples/ISynergy.Framework.Skills.Ui.Maui.Examples.csproj" />

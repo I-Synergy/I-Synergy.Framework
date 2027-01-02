@@ -17,4 +17,8 @@
         <ProjectReference Include="..\ISynergy.Framework.Monitoring\ISynergy.Framework.Monitoring.csproj" />
         <ProjectReference Include="..\ISynergy.Framework.Mvvm\ISynergy.Framework.Mvvm.csproj" />
     </ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="ISynergy.Framework.Monitoring.Client.Tests" />
+	</ItemGroup>
 </Project>

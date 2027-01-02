@@ -74,13 +74,19 @@ public abstract class BaseClientMonitorService : IClientMonitorService, IDisposa
 
         var previous = _connection;
 
-        _connection = new HubConnectionBuilder()
+        var builder = new HubConnectionBuilder()
             .WithUrl(_clientMonitorOptions.EndpointUrl, options =>
             {
                 options.AccessTokenProvider = tokenProvider;
                 ConfigureHttpConnection(options);
-            })
-            .Build();
+            });
+
+        if (_clientMonitorOptions.AutomaticReconnect)
+            builder.WithAutomaticReconnect(new ContinuousRetryPolicy());
+
+        ConfigureConnection(builder);
+
+        _connection = builder.Build();
 
         if (previous is not null)
             await previous.DisposeAsync().ConfigureAwait(false);
@@ -101,6 +107,15 @@ public abstract class BaseClientMonitorService : IClientMonitorService, IDisposa
     /// </summary>
     /// <param name="options">The HTTP connection options of the hub connection.</param>
     protected virtual void ConfigureHttpConnection(HttpConnectionOptions options)
+    {
+    }
+
+    /// <summary>
+    /// Applies settings to the builder of a new hub connection, for example the JSON metadata of the messages it
+    /// receives. Called once per connection, before it is built. Does nothing by default.
+    /// </summary>
+    /// <param name="builder">The builder of the hub connection.</param>
+    protected virtual void ConfigureConnection(IHubConnectionBuilder builder)
     {
     }
 

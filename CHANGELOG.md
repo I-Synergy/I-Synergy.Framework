@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **ISynergy.Framework.AspNetCore.Notifications**: new package. Sends messages from a server to everyone, to one application or to one user, with a page for administrators (`NotificationConsole`), confirmations, planned messages and withdrawal. Registration: `ApplyNotifications`, `AddNotificationServer` and `MapNotifications`.
+- **ISynergy.Framework.Notifications.Maui** and **ISynergy.Framework.Notifications.Blazor**: new packages. Show these messages as a pop-up with OK and later, with `UseNotifications` in .NET MAUI, and with `AddWebNotifications` and `NotificationHost` in Blazor WebAssembly.
+- **Notifications while the application is closed**: `AddPush` sends the same messages as notifications of the system through Google (Android), Apple (iOS and Mac), Microsoft (Windows) and Web Push (browsers). The applications register their device by themselves and ask the user for permission.
+- **ISynergy.Framework.Notifications** and **ISynergy.Framework.Notifications.Client**: new packages with the contracts and the logic without a user interface. Both are Native AOT compatible.
+- **ISynergy.Framework.AspNetCore.Monitoring**: `MonitorSignalROptions` gets `UserIdClaimType`, `UsernameClaimType`, `RequireTenant`, `AllowAnonymous` and `AnnouncePresence`; `IMonitorGroupProvider` adds groups of your own; `MapMonitorSignalR` maps the hub and returns its convention builder. The defaults keep the existing behavior.
+- **ISynergy.Framework.Monitoring.Client**: `ClientMonitorOptions.AutomaticReconnect` reconnects a lost connection (off by default), and `BaseClientMonitorService.ConfigureConnection` changes the connection builder.
+
 ### Fixed
+
+- **ISynergy.Framework.AspNetCore.Monitoring**: the `Connected` and `Disconnected` messages carry their text, so `BaseClientMonitorService` can read them as `HubMessage`.
 
 - **ISynergy.Framework.AspNetCore.Monitoring**: `AddMonitorSignalR` registers `MonitorHub` as transient instead of singleton, the lifetime that SignalR expects of a hub. No change is needed in applications.
 - **ISynergy.Framework.UI.Maui — accent shades after `SetAccentColor`**: `Secondary` and `Tertiary` were set to the accent colour itself until the next `ApplyTheme`. They are now the calculated shades straight away, so calling `ApplyTheme` after `SetAccentColor` is no longer needed.

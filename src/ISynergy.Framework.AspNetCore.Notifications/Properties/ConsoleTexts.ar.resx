@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="New" xml:space="preserve">
+    <value>رسالة جديدة</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>لا توجد رسائل بعد.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>جارٍ التحميل…</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>حدث خطأ ما. يُرجى المحاولة مرة أخرى.</value>
+  </data>
+  <data name="NotAuthorized" xml:space="preserve">
+    <value>غير مسموح لك بالقيام بذلك.</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>الرسالة</value>
+  </data>
+  <data name="Audience" xml:space="preserve">
+    <value>إلى</value>
+  </data>
+  <data name="Period" xml:space="preserve">
+    <value>فترة العرض</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>الحالة</value>
+  </data>
+  <data name="Confirmed" xml:space="preserve">
+    <value>تم التأكيد</value>
+  </data>
+  <data name="PushedDevices" xml:space="preserve">
+    <value>أُرسلت أيضًا كإشعار من النظام: {0}</value>
+  </data>
+  <data name="ConfirmedCounts" xml:space="preserve">
+    <value>{0} بالاسم، وحوالي {1} بدون حساب</value>
+  </data>
+  <data name="Everyone" xml:space="preserve">
+    <value>الجميع</value>
+  </data>
+  <data name="OneApplication" xml:space="preserve">
+    <value>تطبيق واحد</value>
+  </data>
+  <data name="OneUser" xml:space="preserve">
+    <value>مستخدم واحد</value>
+  </data>
+  <data name="Application" xml:space="preserve">
+    <value>التطبيق</value>
+  </data>
+  <data name="AllApplications" xml:space="preserve">
+    <value>جميع تطبيقات هذا المستخدم</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>اختر…</value>
+  </data>
+  <data name="UserSearch" xml:space="preserve">
+    <value>البريد الإلكتروني للمستخدم</value>
+  </data>
+  <data name="Find" xml:space="preserve">
+    <value>بحث</value>
+  </data>
+  <data name="UserNotFound" xml:space="preserve">
+    <value>لم يتم العثور على مستخدم.</value>
+  </data>
+  <data name="Texts" xml:space="preserve">
+    <value>النص</value>
+  </data>
+  <data name="TextsHint" xml:space="preserve">
+    <value>اللغة الإنجليزية مطلوبة. تعرض اللغة التي لا نص لها النص الإنجليزي.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>العنوان</value>
+  </data>
+  <data name="Body" xml:space="preserve">
+    <value>نص الرسالة</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>العرض من</value>
+  </data>
+  <data name="StartHint" xml:space="preserve">
+    <value>فارغ: فورًا.</value>
+  </data>
+  <data name="End" xml:space="preserve">
+    <value>العرض حتى</value>
+  </data>
+  <data name="EndHint" xml:space="preserve">
+    <value>فارغ: حتى تسحبها.</value>
+  </data>
+  <data name="TimeZone" xml:space="preserve">
+    <value>الأوقات بتوقيت {0}.</value>
+  </data>
+  <data name="Platforms" xml:space="preserve">
+    <value>المنصات</value>
+  </data>
+  <data name="Web" xml:space="preserve">
+    <value>الويب</value>
+  </data>
+  <data name="OlderThan" xml:space="preserve">
+    <value>الإصدارات الأقدم من</value>
+  </data>
+  <data name="OlderThanHint" xml:space="preserve">
+    <value>مثلًا 3.2.0. تختفي الرسالة بمجرد تحديث التطبيق.</value>
+  </data>
+  <data name="Button" xml:space="preserve">
+    <value>زر إضافي</value>
+  </data>
+  <data name="ButtonNone" xml:space="preserve">
+    <value>بدون</value>
+  </data>
+  <data name="ButtonUpdate" xml:space="preserve">
+    <value>تحديث: يفتح المتجر</value>
+  </data>
+  <data name="ButtonLink" xml:space="preserve">
+    <value>فتح: يفتح صفحة ويب</value>
+  </data>
+  <data name="Link" xml:space="preserve">
+    <value>صفحة الويب</value>
+  </data>
+  <data name="LinkHint" xml:space="preserve">
+    <value>المواقع المسموح بها: {0}</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>معاينة</value>
+  </data>
+  <data name="PreviewHint" xml:space="preserve">
+    <value>هذا ما يراه المستخدمون. تحقق من كل لغة قبل الإرسال.</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>رجوع</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>إلغاء</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>إغلاق</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>إرسال</value>
+  </data>
+  <data name="Sent" xml:space="preserve">
+    <value>تم إرسال الرسالة.</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>التفاصيل</value>
+  </data>
+  <data name="Withdraw" xml:space="preserve">
+    <value>سحب</value>
+  </data>
+  <data name="WithdrawConfirm" xml:space="preserve">
+    <value>هل تريد سحب "{0}"؟ لن تظهر بعد ذلك لمن لم يرها بعد.</value>
+  </data>
+  <data name="Withdrawn" xml:space="preserve">
+    <value>تم سحب الرسالة.</value>
+  </data>
+  <data name="NoConfirmations" xml:space="preserve">
+    <value>لم يؤكدها أي مستخدم مسجّل بعد.</value>
+  </data>
+  <data name="NotConfirmed" xml:space="preserve">
+    <value>لم يتم التأكيد بعد</value>
+  </data>
+  <data name="UnknownUser" xml:space="preserve">
+    <value>مستخدم غير معروف</value>
+  </data>
+  <data name="Status_Scheduled" xml:space="preserve">
+    <value>مجدولة</value>
+  </data>
+  <data name="Status_Active" xml:space="preserve">
+    <value>نشطة</value>
+  </data>
+  <data name="Status_Ended" xml:space="preserve">
+    <value>منتهية</value>
+  </data>
+  <data name="Status_Withdrawn" xml:space="preserve">
+    <value>مسحوبة</value>
+  </data>
+  <data name="Error_EnglishRequired" xml:space="preserve">
+    <value>اكتب العنوان والنص بالإنجليزية.</value>
+  </data>
+  <data name="Error_TextIncomplete" xml:space="preserve">
+    <value>توجد لغة بعنوان فقط أو بنص فقط. املأ كليهما أو اتركهما فارغين.</value>
+  </data>
+  <data name="Error_TextTooLong" xml:space="preserve">
+    <value>الحد الأقصى للعنوان 100 حرف وللنص 1000 حرف.</value>
+  </data>
+  <data name="Error_LanguageUnknown" xml:space="preserve">
+    <value>هذه اللغة غير متاحة.</value>
+  </data>
+  <data name="Error_ApplicationUnknown" xml:space="preserve">
+    <value>اختر تطبيقًا.</value>
+  </data>
+  <data name="Error_UserUnknown" xml:space="preserve">
+    <value>ابحث عن المستخدم أولًا.</value>
+  </data>
+  <data name="Error_PlatformRequired" xml:space="preserve">
+    <value>اختر منصة واحدة على الأقل.</value>
+  </data>
+  <data name="Error_VersionInvalid" xml:space="preserve">
+    <value>اكتب الإصدار كأرقام مفصولة بنقاط، مثل 3.2.0.</value>
+  </data>
+  <data name="Error_VersionNeedsApplication" xml:space="preserve">
+    <value>اختر التطبيق الذي ينتمي إليه الإصدار.</value>
+  </data>
+  <data name="Error_PeriodInvalid" xml:space="preserve">
+    <value>يجب أن تكون النهاية في المستقبل وبعد البداية.</value>
+  </data>
+  <data name="Error_LinkNotAllowed" xml:space="preserve">
+    <value>استخدم عنوان https على أحد المواقع المسموح بها.</value>
+  </data>
+  <data name="StartNow" xml:space="preserve">
+    <value>فورًا</value>
+  </data>
+  <data name="EndOpen" xml:space="preserve">
+    <value>حتى تسحبها</value>
+  </data>
+</root>
