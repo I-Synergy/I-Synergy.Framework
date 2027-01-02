@@ -38,7 +38,7 @@ internal sealed class ApplePushChannel : INotificationPushChannel
         _logger = logger;
         _token = new PushToken(clock, CreateTokenAsync);
 
-        if (string.IsNullOrWhiteSpace(_options.PrivateKey))
+        if (!NotificationPushOptions.IsSet(_options.PrivateKey))
             return;
 
         try

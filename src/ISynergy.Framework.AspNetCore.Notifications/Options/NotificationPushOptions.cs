@@ -22,6 +22,6 @@ public class NotificationPushOptions
     /// Determines whether a secret has a value. Azure App Service passes the text of a reference on when it cannot read the
     /// secret behind it; that is not a value.
     /// </summary>
-    internal static bool IsSet(string? value) =>
+    internal static bool IsSet([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? value) =>
         !string.IsNullOrWhiteSpace(value) && !value.StartsWith("@Microsoft.KeyVault(", StringComparison.OrdinalIgnoreCase);
 }

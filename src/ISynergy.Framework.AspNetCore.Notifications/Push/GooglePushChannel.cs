@@ -40,7 +40,7 @@ internal sealed class GooglePushChannel : INotificationPushChannel
         _logger = logger;
         _token = new PushToken(clock, FetchTokenAsync);
 
-        if (string.IsNullOrWhiteSpace(options.Google.ServiceAccount))
+        if (!NotificationPushOptions.IsSet(options.Google.ServiceAccount))
             return;
 
         try
