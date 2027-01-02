@@ -96,6 +96,25 @@ public static class ThemeColorCalculator
             : (0f, 0f, 0f);
     }
 
+    /// <summary>
+    /// Calculates the background of selected text. WinUI always draws that text in white, so an accent on which
+    /// white is not readable is darkened until it is.
+    /// </summary>
+    /// <param name="red">Accent red channel, 0–1.</param>
+    /// <param name="green">Accent green channel, 0–1.</param>
+    /// <param name="blue">Accent blue channel, 0–1.</param>
+    /// <returns>The accent, or the lightest darker step on which white is readable.</returns>
+    public static (float Red, float Green, float Blue) CalculateSelectionBackground(float red, float green, float blue)
+    {
+        const int steps = 20;
+        var color = (Red: red, Green: green, Blue: blue);
+
+        for (var step = 1; step <= steps && CalculateOnColor(color.Red, color.Green, color.Blue).Red < 1f; step++)
+            color = BlackBlend(red, green, blue, step / (float)steps);
+
+        return color;
+    }
+
     private static float RelativeLuminance(float red, float green, float blue) =>
         (0.2126f * Linearize(red)) + (0.7152f * Linearize(green)) + (0.0722f * Linearize(blue));
 

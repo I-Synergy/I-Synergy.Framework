@@ -8,6 +8,44 @@ namespace ISynergy.Framework.UI.Styles;
 
 public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary, IThemeResourceDictionary
 {
+    /// <summary>
+    /// Text and glyphs that WinUI draws on an accent fill. It uses a fixed white in the light theme and a
+    /// fixed black in the dark theme, which is not readable on every accent.
+    /// </summary>
+    private static readonly string[] s_onAccentKeys =
+    [
+        "AccentButtonForeground",
+        "AccentButtonForegroundPointerOver",
+        "CheckBoxCheckGlyphForegroundChecked",
+        "CheckBoxCheckGlyphForegroundCheckedPointerOver",
+        "CheckBoxCheckGlyphForegroundIndeterminate",
+        "CheckBoxCheckGlyphForegroundIndeterminatePointerOver",
+        "RadioButtonCheckGlyphFill",
+        "RadioButtonCheckGlyphFillPointerOver",
+        "RadioButtonCheckGlyphFillPressed",
+        "ToggleSwitchKnobFillOn",
+        "ToggleSwitchKnobFillOnPointerOver",
+        "ToggleSwitchKnobFillOnPressed",
+        "ToggleButtonForegroundChecked",
+        "ToggleButtonForegroundCheckedPointerOver",
+        "CalendarViewTodayForeground",
+        "CalendarViewTodayBlackoutForeground",
+        "CalendarViewTodaySelectedInnerBorderBrush",
+        "SplitButtonForegroundChecked",
+        "SplitButtonForegroundCheckedPointerOver",
+        "AppBarToggleButtonForegroundChecked",
+        "AppBarToggleButtonForegroundCheckedPointerOver",
+        "AppBarToggleButtonCheckGlyphForegroundChecked",
+        "AppBarToggleButtonCheckGlyphForegroundCheckedPointerOver",
+        "CommandBarFlyoutAppBarButtonForegroundChecked",
+        "CommandBarFlyoutAppBarButtonForegroundCheckedPointerOver",
+        "GridViewItemCheckBrush",
+        "ListViewItemCheckBrush",
+        "InfoBadgeForeground",
+        "PersonPictureEllipseBadgeForegroundThemeBrush",
+        "SwipeItemPostThresholdExecuteForeground",
+    ];
+
     public DynamicThemeResourceDictionary(Color primary)
     {
         var (primaryRed, primaryGreen, primaryBlue) = ToFloats(primary);
@@ -15,12 +53,6 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
         var secondary = FromFloats(ThemeColorCalculator.CalculateSecondary(primaryRed, primaryGreen, primaryBlue));
         var tertiary = FromFloats(ThemeColorCalculator.CalculateTertiary(primaryRed, primaryGreen, primaryBlue));
         var grays = ThemeColorCalculator.CalculateTintedGrays(primaryRed, primaryGreen, primaryBlue);
-        var accentDark1 = FromFloats(ThemeColorCalculator.WhiteBlend(primaryRed, primaryGreen, primaryBlue, 0.12f));
-        var accentDark2 = FromFloats(ThemeColorCalculator.WhiteBlend(primaryRed, primaryGreen, primaryBlue, 0.24f));
-        var accentDark3 = FromFloats(ThemeColorCalculator.WhiteBlend(primaryRed, primaryGreen, primaryBlue, 0.36f));
-        var accentLight1 = FromFloats(ThemeColorCalculator.BlackBlend(primaryRed, primaryGreen, primaryBlue, 0.08f));
-        var accentLight2 = FromFloats(ThemeColorCalculator.BlackBlend(primaryRed, primaryGreen, primaryBlue, 0.16f));
-        var accentLight3 = FromFloats(ThemeColorCalculator.BlackBlend(primaryRed, primaryGreen, primaryBlue, 0.25f));
 
         // Root-level TintedGray colors and brushes (theme-invariant)
         foreach (var (key, (red, green, blue)) in grays)
@@ -39,9 +71,56 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
         this["SystemAccentBrush"] = new SolidColorBrush(primary);
 
         // ThemeDictionaries
-        ThemeDictionaries["Default"] = BuildDefaultTheme(primary, accentDark1, accentDark2, accentDark3, accentLight1, accentLight2, accentLight3, grays, isDark: true);
-        ThemeDictionaries["Light"] = BuildDefaultTheme(primary, accentLight1, accentLight2, accentLight3, accentDark1, accentDark2, accentDark3, grays, isDark: false);
+        ThemeDictionaries["Default"] = BuildDefaultTheme(primary, grays, isDark: true);
+        ThemeDictionaries["Light"] = BuildDefaultTheme(primary, grays, isDark: false);
         ThemeDictionaries["HighContrast"] = new ResourceDictionary();
+    }
+
+    /// <summary>
+    /// Creates the accent colour resources of a theme. <c>Dark1</c>–<c>Dark3</c> are darker than the accent and
+    /// <c>Light1</c>–<c>Light3</c> are lighter, in both themes: WinUI itself picks the shade that suits the theme.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, Color> CreateAccentColors(Color accent, bool isDark)
+    {
+        var (red, green, blue) = ToFloats(accent);
+        var colors = new Dictionary<string, Color> { ["SystemAccentColor"] = accent };
+
+        for (var step = 1; step <= 3; step++)
+        {
+            colors[$"SystemAccentColorDark{step}"] = FromFloats(ThemeColorCalculator.CalculateDarkShade(red, green, blue, step));
+            colors[$"SystemAccentColorLight{step}"] = FromFloats(ThemeColorCalculator.CalculateLightShade(red, green, blue, step));
+        }
+
+        // The selected row of the date and time flyouts takes a colour here, not a brush.
+        var onAccentFill = CalculateOnAccentFill(accent, isDark);
+        colors["DatePickerFlyoutPresenterHighlightForegroundColor"] = onAccentFill;
+        colors["TimePickerFlyoutPresenterHighlightForegroundColor"] = onAccentFill;
+
+        return colors;
+    }
+
+    /// <summary>
+    /// Chooses the text colour for a WinUI accent fill, which is <c>Light2</c> in the dark theme and <c>Dark1</c> in the light theme.
+    /// </summary>
+    internal static Color CalculateOnAccentFill(Color accent, bool isDark)
+    {
+        var (red, green, blue) = ToFloats(accent);
+
+        return CalculateOnColor(FromFloats(isDark
+            ? ThemeColorCalculator.CalculateLightShade(red, green, blue, 2)
+            : ThemeColorCalculator.CalculateDarkShade(red, green, blue, 1)));
+    }
+
+    private static Color CalculateOnColor(Color background)
+    {
+        var (red, green, blue) = ToFloats(background);
+        return FromFloats(ThemeColorCalculator.CalculateOnColor(red, green, blue));
+    }
+
+    private static Color CalculateSelectionBackground(Color accent)
+    {
+        var (red, green, blue) = ToFloats(accent);
+        return FromFloats(ThemeColorCalculator.CalculateSelectionBackground(red, green, blue));
     }
 
     private static Color FromFloats(float red, float green, float blue) =>
@@ -58,8 +137,6 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
 
     private static ResourceDictionary BuildDefaultTheme(
         Color accent,
-        Color variant1, Color variant2, Color variant3,
-        Color altVariant1, Color altVariant2, Color altVariant3,
         IReadOnlyDictionary<string, (float Red, float Green, float Blue)> grays,
         bool isDark)
     {
@@ -69,7 +146,7 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
             : CreateLightPalette(accent);
 
         // Inner ResourceDictionary with system accent color overrides and semantic brushes
-        var inner = BuildInnerThemeDictionary(accent, variant1, variant2, variant3, altVariant1, altVariant2, altVariant3, grays, isDark);
+        var inner = BuildInnerThemeDictionary(accent, grays, isDark);
 
         var theme = new ResourceDictionary();
         theme.MergedDictionaries.Add(palette);
@@ -82,21 +159,20 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
     /// </summary>
     private static ResourceDictionary BuildInnerThemeDictionary(
         Color accent,
-        Color variant1, Color variant2, Color variant3,
-        Color altVariant1, Color altVariant2, Color altVariant3,
         IReadOnlyDictionary<string, (float Red, float Green, float Blue)> grays,
         bool isDark)
     {
         Color GrayColor(string key) { var (red, green, blue) = grays[key]; return FromFloats(red, green, blue); }
 
         var inner = new ResourceDictionary();
-        inner["SystemAccentColor"] = accent;
-        inner["SystemAccentColorDark1"] = isDark ? variant1 : altVariant1;
-        inner["SystemAccentColorDark2"] = isDark ? variant2 : altVariant2;
-        inner["SystemAccentColorDark3"] = isDark ? variant3 : altVariant3;
-        inner["SystemAccentColorLight1"] = isDark ? altVariant1 : variant1;
-        inner["SystemAccentColorLight2"] = isDark ? altVariant2 : variant2;
-        inner["SystemAccentColorLight3"] = isDark ? altVariant3 : variant3;
+        foreach (var (key, color) in CreateAccentColors(accent, isDark))
+            inner[key] = color;
+
+        var onAccentBrush = new SolidColorBrush(CalculateOnAccentFill(accent, isDark));
+        foreach (var key in s_onAccentKeys)
+            inner[key] = onAccentBrush;
+
+        inner["TextControlSelectionHighlightColor"] = new SolidColorBrush(CalculateSelectionBackground(accent));
         inner["RegionColor"] = isDark ? Color.FromArgb(255, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255);
         inner["RegionBrush"] = new SolidColorBrush(isDark ? Color.FromArgb(255, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255));
         AddTintedBrushes(inner, isDark, GrayColor);
@@ -139,9 +215,7 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
             ? Color.FromArgb(255, 0x9C, 0xB0, 0xA8)
             : Color.FromArgb(255, 0x55, 0x66, 0x5F));
         inner["AppAccentBrush"] = new SolidColorBrush(accent);
-        inner["AppInkBrush"] = new SolidColorBrush(isDark
-            ? Color.FromArgb(255, 0x04, 0x23, 0x1A)
-            : Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
+        inner["AppInkBrush"] = new SolidColorBrush(CalculateOnColor(accent));
     }
 
     private static ColorPaletteResources CreateDarkPalette(Color accent) => new()

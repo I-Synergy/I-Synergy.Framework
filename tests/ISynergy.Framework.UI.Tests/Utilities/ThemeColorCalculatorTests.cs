@@ -353,6 +353,21 @@ public class ThemeColorCalculatorTests
             ThemeColorCalculator.CalculateOnColor(secondary.Red, secondary.Green, secondary.Blue));
     }
 
+    [TestMethod]
+    public void CalculateSelectionBackground_WhiteIsReadableOnEveryThemeColor()
+    {
+        foreach (var hex in ThemeColors.Colors)
+        {
+            var accent = ParseHex(hex);
+            var background = ThemeColorCalculator.CalculateSelectionBackground(accent.Red, accent.Green, accent.Blue);
+
+            Assert.AreEqual((1f, 1f, 1f), ThemeColorCalculator.CalculateOnColor(background.Red, background.Green, background.Blue), hex);
+
+            if (OnColor(hex) == "#FFFFFF")
+                Assert.AreEqual(accent, background, $"{hex} is dark enough to stay unchanged");
+        }
+    }
+
     private static string OnColor(string background)
     {
         var (red, green, blue) = ParseHex(background);
