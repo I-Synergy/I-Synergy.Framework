@@ -2,7 +2,7 @@
 
 **Written By:** Claude Code
 **Next Session May Use:** Any
-**Last Updated:** 2026-12-31
+**Last Updated:** 2027-01-02
 
 ## How to Keep This File Useful
 
@@ -19,6 +19,7 @@
 
 ## Recently Completed
 
+- **Service lifetimes** (breaking for UI.Blazor): the Blazor messenger, busy, common, exception handler and cancellation services are scoped, and `MonitorHub` is transient. See `Changed` and `Fixed` under `Unreleased` in `CHANGELOG.md`.
 - **Faster CI** (pipeline only): the build job runs four test projects at a time and the package audit next to the upload to SonarCloud (`scripts/Test-PackageAudit.ps1`). The desktop test projects (WinUI, MAUI, WPF) run one after another.
 - **MAUI close with an open dialog** (Windows): `Application` closes the modal pages before the main window. See `.ai/completed/maui-close-with-open-dialog.md`. PR 219, not merged yet.
 - **MAUI dialogs** (PR 218): the templates bind to the window's `BindingContext`, light dialogs use `TintedGray000` on a dimmed page, selected rows are visible, and `Controls.Window` disables its lists before it clears its binding context (a MAUI 11 / WinUI crash). A dialog on top of another closes only itself (`DialogService.WaitUntilOnTopAsync`).

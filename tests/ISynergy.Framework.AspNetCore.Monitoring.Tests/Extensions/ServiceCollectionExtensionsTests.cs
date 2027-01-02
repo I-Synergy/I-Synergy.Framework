@@ -28,6 +28,21 @@ public class ServiceCollectionExtensionsTests
     }
 
     [TestMethod()]
+    public void AddMonitorSignalR_Default_CreatesAHubForEveryInvocation()
+    {
+        // The hub activator of SignalR resolves the hub from a scope of its own for every invocation.
+        using var first = _serviceProvider.CreateScope();
+        using var second = _serviceProvider.CreateScope();
+
+        Assert.AreNotSame(
+            first.ServiceProvider.GetRequiredService<MonitorHub>(),
+            second.ServiceProvider.GetRequiredService<MonitorHub>());
+        Assert.AreNotSame(
+            first.ServiceProvider.GetRequiredService<MonitorHub>(),
+            first.ServiceProvider.GetRequiredService<MonitorHub>());
+    }
+
+    [TestMethod()]
     public void AddMonitorSignalR_Default_UsesTheOpenIddictScheme()
     {
         var options = _serviceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<MonitorSignalROptions>>().Value;

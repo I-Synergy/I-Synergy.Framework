@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **ISynergy.Framework.AspNetCore.Monitoring**: `AddMonitorSignalR` registers `MonitorHub` as transient instead of singleton, the lifetime that SignalR expects of a hub. No change is needed in applications.
+
+### Changed
+
+- **[BREAKING] ISynergy.Framework.UI.Blazor**: `IMessengerService`, `IBusyService`, `RequestCancellationService`, `ICommonServices` and `IExceptionHandlerService` are registered as scoped instead of singleton, and `Application` passes an exception to the exception handler only when it was raised on its own synchronization context. Migration: register services that take one of these as scoped and resolve them from a scope; in a host with one application per process, override `Application.IsRaisedByThisApplication()` to return `true`.
+
 ### Removed
 
 - **[BREAKING] ISynergy.Framework.UI**: `ITokenStorageService` and `TokenStorageService` are removed, and the MAUI, WinUI and WPF heads no longer register them. The platform-specific code was never compiled into the package, so tokens were not persisted. Migration: remove the references, or add your own service on the platform's secure store (for example MAUI `SecureStorage` or the Windows credential store).

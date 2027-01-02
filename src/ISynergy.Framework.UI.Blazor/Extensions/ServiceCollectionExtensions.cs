@@ -62,7 +62,7 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the common services as <typeparamref name="TCommonServices"/> and <see cref="ICommonServices"/>.
+    /// Registers the common services (scoped) as <typeparamref name="TCommonServices"/> and <see cref="ICommonServices"/>.
     /// </summary>
     /// <typeparam name="TCommonServices">The common services type.</typeparam>
     /// <param name="services">The service collection.</param>
@@ -70,13 +70,13 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection UseCommonServices<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCommonServices>(this IServiceCollection services)
         where TCommonServices : class, ICommonServices
     {
-        services.TryAddSingleton<TCommonServices>();
-        services.TryAddSingleton<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
+        services.TryAddScoped<TCommonServices>();
+        services.TryAddScoped<ICommonServices>(s => s.GetRequiredService<TCommonServices>());
         return services;
     }
 
     /// <summary>
-    /// Registers the exception handler service.
+    /// Registers the exception handler service (scoped).
     /// </summary>
     /// <typeparam name="TExceptionHandlerService">The exception handler service type.</typeparam>
     /// <param name="services">The service collection.</param>
@@ -84,7 +84,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection UseExceptionHandler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TExceptionHandlerService>(this IServiceCollection services)
         where TExceptionHandlerService : class, IExceptionHandlerService
     {
-        services.TryAddSingleton<IExceptionHandlerService, TExceptionHandlerService>();
+        services.TryAddScoped<IExceptionHandlerService, TExceptionHandlerService>();
         return services;
     }
 
@@ -178,8 +178,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<ILanguageService>(s => languageService);
         services.TryAddSingleton<ISupportedCulturesService>(s =>
             new SupportedCulturesService([CultureInfo.GetCultureInfo(GlobalizationConstants.DefaultCultureInfoName)]));
-        services.TryAddSingleton<IMessengerService, MessengerService>();
-        services.TryAddSingleton<IBusyService, BusyService>();
+        // Scoped: on Blazor Server a scope is one circuit, so messages and busy state stay with one user.
+        services.TryAddScoped<IMessengerService, MessengerService>();
+        services.TryAddScoped<IBusyService, BusyService>();
 
         services.TryAddScoped<IAuthenticationProvider, AuthenticationProvider>();
 
@@ -191,7 +192,7 @@ public static class ServiceCollectionExtensions
         services.TryAddTransient<IAntiforgeryHttpClientFactory, AntiforgeryHttpClientFactory>();
 
         services.TryAddSingleton<IFormFactorService, FormFactorService>();
-        services.TryAddSingleton<RequestCancellationService>();
+        services.TryAddScoped<RequestCancellationService>();
         services.TryAddScoped<IThemeService, ThemeService>();
 
         // The Blazor Application base class takes its four framework services as one ApplicationServices parameter.

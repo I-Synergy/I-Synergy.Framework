@@ -1,6 +1,8 @@
+using ISynergy.Framework.AspNetCore.Monitoring.Extensions;
 using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.Core.Constants;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -66,6 +68,60 @@ public class MonitorHubTests
                 "Connected",
                 It.Is<object[]>(o => o != null),
                 default), Times.Once);
+    }
+
+    [TestMethod()]
+    public async Task OnConnectedAsync_OverlappingConnections_JoinOnlyTheirOwnGroups()
+    {
+        var services = new ServiceCollection();
+        services.AddMonitorSignalR<object>();
+        using var provider = services.BuildServiceProvider();
+
+        var joined = new List<(string ConnectionId, string Group)>();
+        var firstJoin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mockGroupManager
+            .Setup(x => x.AddToGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string connection, string group, CancellationToken _) =>
+            {
+                joined.Add((connection, group));
+                return joined.Count == 1 ? firstJoin.Task : Task.CompletedTask;
+            });
+        _mockClients.Setup(x => x.OthersInGroup(It.IsAny<string>())).Returns(_mockClientProxy.Object);
+
+        // The first connection waits while it joins its user group, and the second one connects in the meantime.
+        var first = ConnectAsync(provider, "connection-a", "tenant-a", "user-a");
+        await ConnectAsync(provider, "connection-b", "tenant-b", "user-b");
+        firstJoin.SetResult();
+        await first;
+
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                ("connection-a", "user-a"), ("connection-a", TenantIds["tenant-a"].ToString()),
+                ("connection-b", "user-b"), ("connection-b", TenantIds["tenant-b"].ToString())
+            },
+            joined);
+    }
+
+    private static readonly Dictionary<string, Guid> TenantIds = new()
+    {
+        ["tenant-a"] = Guid.NewGuid(),
+        ["tenant-b"] = Guid.NewGuid()
+    };
+
+    // Does what SignalR does for a new connection: resolve the hub, set its context and invoke it.
+    private Task ConnectAsync(IServiceProvider provider, string connection, string tenant, string user)
+    {
+        var context = new Mock<HubCallerContext>();
+        context.Setup(x => x.ConnectionId).Returns(connection);
+        context.Setup(x => x.User).Returns(CreatePrincipal(Claims.TenantId, TenantIds[tenant].ToString(), user));
+
+        var hub = provider.GetRequiredService<MonitorHub>();
+        hub.Clients = _mockClients.Object;
+        hub.Context = context.Object;
+        hub.Groups = _mockGroupManager.Object;
+
+        return hub.OnConnectedAsync();
     }
 
     [TestMethod()]

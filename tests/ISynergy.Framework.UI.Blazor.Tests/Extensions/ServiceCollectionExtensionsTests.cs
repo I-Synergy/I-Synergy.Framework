@@ -2,6 +2,7 @@ using ISynergy.Framework.Core.Abstractions;
 using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Core.Options;
+using ISynergy.Framework.Core.Services;
 using ISynergy.Framework.Globalization.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.UI.Abstractions.Providers;
@@ -260,16 +261,39 @@ public class ServiceCollectionExtensionsTests
         var services = Configure(Configuration());
 
         Assert.AreEqual(typeof(TestCommonServices), services.Single(d => d.ServiceType == typeof(TestCommonServices)).ImplementationType);
-        Assert.AreEqual(ServiceLifetime.Singleton, Find<ICommonServices>(services)?.Lifetime);
-        Assert.AreEqual(ServiceLifetime.Singleton, Find<IExceptionHandlerService>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Scoped, Find<ICommonServices>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Scoped, Find<IExceptionHandlerService>(services)?.Lifetime);
         Assert.AreEqual(typeof(TestExceptionHandlerService), Find<IExceptionHandlerService>(services)?.ImplementationType);
         Assert.AreEqual(ServiceLifetime.Scoped, Find<ISettingsService>(services)?.Lifetime);
         Assert.AreEqual(typeof(TestSettingsService), Find<ISettingsService>(services)?.ImplementationType);
         Assert.AreEqual(ServiceLifetime.Scoped, Find<IContext>(services)?.Lifetime);
-        Assert.AreEqual(ServiceLifetime.Singleton, Find<IMessengerService>(services)?.Lifetime);
-        Assert.AreEqual(ServiceLifetime.Singleton, Find<IBusyService>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Scoped, Find<IMessengerService>(services)?.Lifetime);
+        Assert.AreEqual(ServiceLifetime.Scoped, Find<IBusyService>(services)?.Lifetime);
         Assert.AreEqual(ServiceLifetime.Singleton, Find<IFormFactorService>(services)?.Lifetime);
         Assert.AreEqual(ServiceLifetime.Scoped, Find<IThemeService>(services)?.Lifetime);
+    }
+
+    [TestMethod]
+    public void ConfigureServices_TwoScopes_DoNotShareMessagesOrState()
+    {
+        var services = Configure(Configuration());
+        services.AddLogging();
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+        var received = new List<string>();
+
+        first.ServiceProvider.GetRequiredService<IMessengerService>().Register<string>(this, received.Add);
+        second.ServiceProvider.GetRequiredService<IMessengerService>().Send("second");
+        first.ServiceProvider.GetRequiredService<IMessengerService>().Send("first");
+
+        CollectionAssert.AreEqual(new[] { "first" }, received);
+
+        foreach (var type in new[] { typeof(IBusyService), typeof(RequestCancellationService), typeof(ICommonServices), typeof(IExceptionHandlerService) })
+        {
+            Assert.AreNotSame(first.ServiceProvider.GetRequiredService(type), second.ServiceProvider.GetRequiredService(type), type.Name);
+            Assert.AreSame(first.ServiceProvider.GetRequiredService(type), first.ServiceProvider.GetRequiredService(type), type.Name);
+        }
     }
 
     [TestMethod]

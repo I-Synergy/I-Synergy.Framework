@@ -33,6 +33,9 @@ public abstract class Application : ComponentBase, IDisposable
 
     protected readonly ApplicationFeatures? _features;
 
+    // Blazor Server gives every circuit a synchronization context of its own. Blazor WebAssembly has none.
+    private readonly SynchronizationContext? _synchronizationContext = SynchronizationContext.Current;
+
     private int _lastErrorMessage = 0;
     private bool _isDisposing = false;
 
@@ -201,13 +204,25 @@ public abstract class Application : ComponentBase, IDisposable
     }
 
     /// <summary>
-    /// Handles the first chance exception event.
+    /// Tells whether the exception event that is being handled was raised by this application instance. The events are
+    /// process-wide, and on Blazor Server every circuit has an application instance in the same process.
+    /// </summary>
+    /// <returns>
+    /// <c>true</c> when the application has no synchronization context (Blazor WebAssembly), or when the event is raised
+    /// on the synchronization context on which the application was created; otherwise, <c>false</c>.
+    /// </returns>
+    /// <remarks>Override it to return <c>true</c> in a host that runs one application per process.</remarks>
+    protected virtual bool IsRaisedByThisApplication() =>
+        _synchronizationContext is null || ReferenceEquals(_synchronizationContext, SynchronizationContext.Current);
+
+    /// <summary>
+    /// Handles the first chance exception event. Exceptions of other application instances are ignored.
     /// </summary>
     /// <param name="sender"></param>
     /// <param name="e"></param>
     protected virtual void CurrentDomain_FirstChanceException(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
     {
-        if (_isDisposing)
+        if (_isDisposing || !IsRaisedByThisApplication())
             return;
 
         // Create a unique key for this exception to prevent duplicates
@@ -264,7 +279,8 @@ public abstract class Application : ComponentBase, IDisposable
             return;
         }
 
-        if (_exceptionHandlerService is not null)
+        // Without a known application instance the exception is only logged, not shown to a user.
+        if (_exceptionHandlerService is not null && IsRaisedByThisApplication())
         {
             try
             {
@@ -294,7 +310,8 @@ public abstract class Application : ComponentBase, IDisposable
 
         if (e.ExceptionObject is Exception exception)
         {
-            if (_exceptionHandlerService is not null)
+            // Without a known application instance the exception is only logged, not shown to a user.
+            if (_exceptionHandlerService is not null && IsRaisedByThisApplication())
             {
                 try
                 {
@@ -320,7 +337,7 @@ public abstract class Application : ComponentBase, IDisposable
     /// <param name="e"></param>
     protected virtual void CommandExceptionDispatcher_UnhandledCommandException(object? sender, CommandExceptionEventArgs e)
     {
-        if (_isDisposing)
+        if (_isDisposing || !IsRaisedByThisApplication())
             return;
 
         if (_exceptionHandlerService is not null)

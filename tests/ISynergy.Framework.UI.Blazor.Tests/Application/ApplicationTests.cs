@@ -1,8 +1,10 @@
 using ISynergy.Framework.Core.Abstractions.Base;
 using ISynergy.Framework.Core.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Abstractions.Services;
+using ISynergy.Framework.Mvvm.Commands;
 using ISynergy.Framework.UI.Abstractions.Services;
 using ISynergy.Framework.UI.Options;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -89,6 +91,60 @@ public class ApplicationTests
 
         // Assert
         lifecycleService.VerifyRemove(s => s.ApplicationLoaded -= It.IsAny<EventHandler<EventArgs>>(), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task Exceptions_TwoCircuits_ReachOnlyTheApplicationThatRaisedThem()
+    {
+        // Every circuit of Blazor Server has a dispatcher with a synchronization context of its own.
+        var firstDispatcher = Dispatcher.CreateDefault();
+        var secondDispatcher = Dispatcher.CreateDefault();
+        var firstHandler = new Mock<IExceptionHandlerService>();
+        var secondHandler = new Mock<IExceptionHandlerService>();
+        using var first = await firstDispatcher.InvokeAsync(() => new TestApplication(Configuration(null), firstHandler.Object));
+        using var second = await secondDispatcher.InvokeAsync(() => new TestApplication(Configuration(null), secondHandler.Object));
+
+        var thrown = new InvalidOperationException("thrown in the first circuit");
+        var command = new InvalidOperationException("thrown by a command in the first circuit");
+
+        await firstDispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                throw thrown;
+            }
+            catch (InvalidOperationException)
+            {
+                // The first-chance event has been raised.
+            }
+
+            new RelayCommand(() => throw command).Execute(null);
+        });
+
+        firstHandler.Verify(h => h.HandleException(thrown), Times.Once);
+        firstHandler.Verify(h => h.HandleException(command), Times.AtLeastOnce);
+        secondHandler.Verify(h => h.HandleException(It.IsAny<Exception>()), Times.Never);
+    }
+
+    [TestMethod]
+    public void Exceptions_NoSynchronizationContext_ReachTheApplication()
+    {
+        // Blazor WebAssembly: one user, and no synchronization context.
+        Assert.IsNull(SynchronizationContext.Current);
+        var handler = new Mock<IExceptionHandlerService>();
+        using var application = new TestApplication(Configuration(null), handler.Object);
+        var thrown = new InvalidOperationException("thrown without a synchronization context");
+
+        try
+        {
+            throw thrown;
+        }
+        catch (InvalidOperationException)
+        {
+            // The first-chance event has been raised.
+        }
+
+        handler.Verify(h => h.HandleException(thrown), Times.Once);
     }
 
     [TestMethod]
