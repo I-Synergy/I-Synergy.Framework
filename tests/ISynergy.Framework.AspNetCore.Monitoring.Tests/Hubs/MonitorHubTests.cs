@@ -94,13 +94,14 @@ public class MonitorHubTests
         firstJoin.SetResult();
         await first;
 
-        CollectionAssert.AreEquivalent(
+        Assert.AreSequenceEqual(
             new[]
             {
                 ("connection-a", "user-a"), ("connection-a", TenantIds["tenant-a"].ToString()),
                 ("connection-b", "user-b"), ("connection-b", TenantIds["tenant-b"].ToString())
             },
-            joined);
+            joined,
+            SequenceOrder.InAnyOrder);
     }
 
     private static readonly Dictionary<string, Guid> TenantIds = new()

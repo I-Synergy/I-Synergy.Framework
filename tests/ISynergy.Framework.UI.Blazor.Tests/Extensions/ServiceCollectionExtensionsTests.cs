@@ -287,7 +287,7 @@ public class ServiceCollectionExtensionsTests
         second.ServiceProvider.GetRequiredService<IMessengerService>().Send("second");
         first.ServiceProvider.GetRequiredService<IMessengerService>().Send("first");
 
-        CollectionAssert.AreEqual(new[] { "first" }, received);
+        Assert.AreEqual("first", Assert.ContainsSingle(received));
 
         foreach (var type in new[] { typeof(IBusyService), typeof(RequestCancellationService), typeof(ICommonServices), typeof(IExceptionHandlerService) })
         {
