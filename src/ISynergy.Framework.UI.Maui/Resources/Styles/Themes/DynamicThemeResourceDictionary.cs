@@ -21,8 +21,8 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
         this["Tertiary"]       = tertiary;
         this["TertiaryBrush"]  = new SolidColorBrush(tertiary);
 
-        // Foregrounds for text/icons drawn on the accent surfaces. A fixed white fails WCAG AA on
-        // the lighter accent steps (Secondary is 25% white), so the palette decides per accent.
+        // Foregrounds for text/icons drawn on the accent surfaces. A fixed white is unreadable
+        // on light accents, so the palette decides per surface: white on dark colours, black on light ones.
         this["PrimaryForeground"] = ToColor(ThemeColorCalculator.CalculateOnColor(primary.Red, primary.Green, primary.Blue));
         this["SecondaryForeground"] = ToColor(ThemeColorCalculator.CalculateOnColor(secondaryRed, secondaryGreen, secondaryBlue));
         this["TertiaryForeground"] = ToColor(ThemeColorCalculator.CalculateOnColor(tertiaryRed, tertiaryGreen, tertiaryBlue));
