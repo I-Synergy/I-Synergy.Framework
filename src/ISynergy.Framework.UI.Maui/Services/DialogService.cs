@@ -6,6 +6,7 @@ using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Enumerations;
 using ISynergy.Framework.Mvvm.Events;
+using ISynergy.Framework.Mvvm.Extensions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -131,8 +132,14 @@ public partial class DialogService : IDialogService, IDisposable
     /// <param name="buttons">The buttons.</param>
     /// <param name="notificationTypes"></param>
     /// <returns>MessageBoxResults.</returns>
-    public async Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default)
+    public Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default) =>
+        ShowMessageAsync(message, title, buttons, MessageBoxResults.None, notificationTypes);
+
+    /// <inheritdoc />
+    public async Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons, MessageBoxResults defaultResult, NotificationTypes notificationTypes = NotificationTypes.Default)
     {
+        buttons.EnsureOffers(defaultResult);
+
         // The MAUI head renders plain dialogs and has no notification channel, so the requested
         // notification types are recorded for diagnostics rather than changing the presentation.
         _logger.LogTrace("Showing dialog '{Title}' with notification types {NotificationTypes}", title, notificationTypes);
@@ -168,7 +175,8 @@ public partial class DialogService : IDialogService, IDisposable
             return await ShowMessageWithRetryAsync(
                 message,
                 title,
-                buttons);
+                buttons,
+                defaultResult);
         }
         finally
         {
@@ -176,7 +184,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
     }
 
-    private async Task<MessageBoxResults> ShowMessageWithRetryAsync(string message, string title, MessageBoxButtons buttons, int retryCount = 0)
+    private async Task<MessageBoxResults> ShowMessageWithRetryAsync(string message, string title, MessageBoxButtons buttons, MessageBoxResults defaultResult, int retryCount = 0)
     {
         const int maxRetries = 2;
 
@@ -186,11 +194,11 @@ public partial class DialogService : IDialogService, IDisposable
             if (!MainThread.IsMainThread)
             {
                 return await MainThread.InvokeOnMainThreadAsync(async () =>
-                    await ShowMessageInternalAsync(message, title, buttons));
+                    await ShowMessageInternalAsync(message, title, buttons, defaultResult));
             }
             else
             {
-                return await ShowMessageInternalAsync(message, title, buttons);
+                return await ShowMessageInternalAsync(message, title, buttons, defaultResult);
             }
         }
         catch (Exception ex) when (IsRecoverableDialogException(ex) && retryCount < maxRetries)
@@ -200,7 +208,7 @@ public partial class DialogService : IDialogService, IDisposable
             // Brief delay before retry
             await Task.Delay(TimeSpan.FromMilliseconds(100 * (retryCount + 1)));
 
-            return await ShowMessageWithRetryAsync(message, title, buttons, retryCount + 1);
+            return await ShowMessageWithRetryAsync(message, title, buttons, defaultResult, retryCount + 1);
         }
         catch (Exception ex) when (IsCriticalDialogException(ex))
         {
@@ -214,7 +222,7 @@ public partial class DialogService : IDialogService, IDisposable
         }
     }
 
-    private async Task<MessageBoxResults> ShowMessageInternalAsync(string message, string title, MessageBoxButtons buttons)
+    private async Task<MessageBoxResults> ShowMessageInternalAsync(string message, string title, MessageBoxButtons buttons, MessageBoxResults defaultResult)
     {
         // Additional safety check right before showing dialog
         if (Application.Current == null ||
@@ -233,20 +241,24 @@ public partial class DialogService : IDialogService, IDisposable
                 switch (buttons)
                 {
                     case MessageBoxButtons.OKCancel:
-                        var okCancelResult = await page.DisplayAlertAsync(
+                        var okCancelResult = await ShowQuestionAsync(
+                            page,
                             title,
                             message,
                             _languageService.GetString("Ok"),
-                            _languageService.GetString("Cancel"));
+                            _languageService.GetString("Cancel"),
+                            defaultResult);
 
                         return okCancelResult ? MessageBoxResults.OK : MessageBoxResults.Cancel;
 
                     case MessageBoxButtons.YesNo:
-                        var yesNoResult = await page.DisplayAlertAsync(
+                        var yesNoResult = await ShowQuestionAsync(
+                            page,
                             title,
                             message,
                             _languageService.GetString("Yes"),
-                            _languageService.GetString("No"));
+                            _languageService.GetString("No"),
+                            defaultResult);
 
                         return yesNoResult ? MessageBoxResults.Yes : MessageBoxResults.No;
 
@@ -267,6 +279,19 @@ public partial class DialogService : IDialogService, IDisposable
             _logger.LogWarning(ex, "Dialog operation timed out after 30 seconds");
             throw new TimeoutException("Dialog operation timed out");
         }
+    }
+
+    /// <summary>
+    /// Shows a question with two answers. MAUI's own alert cannot select an answer, so Windows shows its own dialog
+    /// when the caller asks for one; the other platforms have no such setting and ignore it.
+    /// </summary>
+    private static Task<bool> ShowQuestionAsync(Page page, string title, string message, string accept, string cancel, MessageBoxResults defaultResult)
+    {
+#if WINDOWS
+        if (defaultResult != MessageBoxResults.None)
+            return ShowPlatformQuestionAsync(page, title, message, accept, cancel, defaultResult);
+#endif
+        return page.DisplayAlertAsync(title, message, accept, cancel);
     }
 
     private static bool IsRecoverableDialogException(Exception exception)

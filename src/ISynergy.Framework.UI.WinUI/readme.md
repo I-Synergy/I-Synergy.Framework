@@ -246,9 +246,10 @@ public class ProductViewModel : ViewModel
         var result = await CommonServices.DialogService.ShowMessageAsync(
             "Are you sure you want to delete this product?",
             "Confirm Delete",
-            MessageBoxButtons.YesNo);
+            MessageBoxButtons.YesNo,
+            defaultResult: MessageBoxResults.No);
 
-        if (result == MessageBoxResult.Yes)
+        if (result == MessageBoxResults.Yes)
         {
             await _productService.DeleteAsync(Product.Id);
             await CommonServices.NavigationService.GoBackAsync();

@@ -445,13 +445,14 @@ public class MyViewModel : ViewModel
             new Exception("Something went wrong"),
             "Error");
 
-        // Show confirmation
+        // Show confirmation; Enter answers "No"
         var result = await CommonServices.DialogService.ShowMessageAsync(
             "Are you sure you want to delete this item?",
             "Confirm",
-            MessageBoxButtons.YesNo);
+            MessageBoxButtons.YesNo,
+            defaultResult: MessageBoxResults.No);
 
-        if (result == MessageBoxResult.Yes)
+        if (result == MessageBoxResults.Yes)
         {
             // Delete item
         }

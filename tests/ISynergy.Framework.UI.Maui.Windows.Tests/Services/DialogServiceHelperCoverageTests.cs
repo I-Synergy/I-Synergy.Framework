@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using ContentDialogButton = Microsoft.UI.Xaml.Controls.ContentDialogButton;
 
 namespace ISynergy.Framework.UI.Maui.Services;
 
@@ -119,6 +120,24 @@ public class DialogServiceHelperCoverageTests
     {
         var result = await _service.ShowMessageAsync(string.Empty, "title");
         Assert.AreEqual(MessageBoxResults.None, result);
+    }
+
+    [TestMethod]
+    public async Task ShowMessageAsync_WithDefaultThatHasNoButton_ThrowsArgumentException()
+    {
+        await Assert.ThrowsExactlyAsync<ArgumentException>(
+            () => _service.ShowMessageAsync("message", "title", MessageBoxButtons.YesNo, MessageBoxResults.Cancel));
+    }
+
+    [TestMethod]
+    [DataRow(MessageBoxResults.None, ContentDialogButton.None)]
+    [DataRow(MessageBoxResults.Yes, ContentDialogButton.Primary)]
+    [DataRow(MessageBoxResults.OK, ContentDialogButton.Primary)]
+    [DataRow(MessageBoxResults.No, ContentDialogButton.Secondary)]
+    [DataRow(MessageBoxResults.Cancel, ContentDialogButton.Secondary)]
+    public void GetDefaultButton_SelectsTheButtonWithTheDefaultAnswer(MessageBoxResults defaultResult, ContentDialogButton expected)
+    {
+        Assert.AreEqual(expected, DialogService.GetDefaultButton(defaultResult));
     }
 
     [TestMethod]

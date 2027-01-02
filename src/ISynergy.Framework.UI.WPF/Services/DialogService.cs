@@ -5,6 +5,7 @@ using ISynergy.Framework.Mvvm.Abstractions.Services;
 using ISynergy.Framework.Mvvm.Abstractions.ViewModels;
 using ISynergy.Framework.Mvvm.Enumerations;
 using ISynergy.Framework.Mvvm.Events;
+using ISynergy.Framework.Mvvm.Extensions;
 using ISynergy.Framework.UI.Services.Base;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -96,8 +97,14 @@ public class DialogService : BaseDialogService, IDialogService
     /// <param name="buttons">The buttons.</param>
     /// <param name="notificationTypes"></param>
     /// <returns>MessageBoxResults.</returns>
-    public Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default)
+    public Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons = MessageBoxButtons.OK, NotificationTypes notificationTypes = NotificationTypes.Default) =>
+        ShowMessageAsync(message, title, buttons, MessageBoxResults.None, notificationTypes);
+
+    /// <inheritdoc />
+    public Task<MessageBoxResults> ShowMessageAsync(string message, string title, MessageBoxButtons buttons, MessageBoxResults defaultResult, NotificationTypes notificationTypes = NotificationTypes.Default)
     {
+        buttons.EnsureOffers(defaultResult);
+
         var button = System.Windows.MessageBoxButton.OK;
 
         switch (buttons)
@@ -119,7 +126,7 @@ public class DialogService : BaseDialogService, IDialogService
             title,
             button,
             MessageBoxImage.Information,
-            System.Windows.MessageBoxResult.Cancel);
+            GetDefaultResult(defaultResult));
 
         var result = dialog switch
         {
@@ -133,6 +140,18 @@ public class DialogService : BaseDialogService, IDialogService
 
         return Task.FromResult(result);
     }
+
+    /// <summary>
+    /// Maps the default answer to WPF. Without one it stays <c>Cancel</c>, which WPF ignores when there is no such button.
+    /// </summary>
+    internal static System.Windows.MessageBoxResult GetDefaultResult(MessageBoxResults defaultResult) =>
+        defaultResult switch
+        {
+            MessageBoxResults.OK => System.Windows.MessageBoxResult.OK,
+            MessageBoxResults.Yes => System.Windows.MessageBoxResult.Yes,
+            MessageBoxResults.No => System.Windows.MessageBoxResult.No,
+            _ => System.Windows.MessageBoxResult.Cancel
+        };
 
     /// <summary>
     /// Shows the dialog asynchronous.

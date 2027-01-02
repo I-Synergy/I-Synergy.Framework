@@ -120,7 +120,7 @@ command.Cancel();
 
 These are interfaces in `ISynergy.Framework.Mvvm.Abstractions.Services`. A head implements them.
 
-- `IDialogService`: `ShowInformationAsync(message, title)`, `ShowWarningAsync`, `ShowErrorAsync(message or exception, title)`, `ShowMessageAsync(message, title, buttons, notification)` returning `MessageBoxResults`, and `ShowDialogAsync<TWindow, TViewModel, TEntity>` with submitted, cancelled and closed handlers.
+- `IDialogService`: `ShowInformationAsync(message, title)`, `ShowWarningAsync`, `ShowErrorAsync(message or exception, title)`, `ShowMessageAsync(message, title, buttons, notification)` returning `MessageBoxResults` (pass `defaultResult: MessageBoxResults.No` on a question about deleting, so that Enter does not delete; on Windows only, and an answer without a button throws `ArgumentException`), and `ShowDialogAsync<TWindow, TViewModel, TEntity>` with submitted, cancelled and closed handlers.
 - `INavigationService`: `NavigateAsync<TViewModel>(...)`, `NavigateAsync<TViewModel, TView>(...)`, `NavigateModalAsync<TViewModel>`, `GoBackAsync`, `CleanBackStackAsync`.
 - `IThemeService`: `ApplyTheme()`, `SetTheme(Themes)`, `SetAccentColor(string)`, plus the members listed under Version.
 - Also: `IBladeService`, `IFileService<T>`, `IDownloadFileService`, `IClipboardService`, `ICameraService`, `IUpdateService`, `IMigrationService`. Their signatures are not covered here; read the interface file.
