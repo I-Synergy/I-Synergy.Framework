@@ -123,8 +123,11 @@ public class ThemeServiceAccentTests
 
         Assert.AreEqual((byte)light, Glyph("Light"));
         Assert.AreEqual((byte)dark, Glyph("Default"));
+        Assert.AreEqual((byte)light, FlyoutRow("Light"));
+        Assert.AreEqual((byte)dark, FlyoutRow("Default"));
 
         static byte Glyph(string theme) => ((NativeSolidColorBrush)NativeTheme(theme)["CheckBoxCheckGlyphForegroundChecked"]).Color.R;
+        static byte FlyoutRow(string theme) => ((NativeColor)NativeTheme(theme)["TimePickerFlyoutPresenterHighlightForegroundColor"]).R;
     });
 
     [TestMethod]
@@ -167,12 +170,28 @@ public class ThemeServiceAccentTests
 
         var expected = ToNative(Color.FromArgb(Green));
         Assert.AreEqual(expected, BrushColor(entry.Resources["TextControlBorderBrushFocused"]));
+        Assert.AreEqual(expected, BrushColor(entry.SelectionHighlightColor));
         Assert.AreEqual(expected, BrushColor(editor.Resources["TextControlBorderBrushFocused"]));
         Assert.AreEqual(expected, BrushColor(searchBox.Resources["TextControlBorderBrushFocused"]));
         Assert.AreEqual(expected, BrushColor(comboBox.Resources["ComboBoxBackgroundBorderBrushFocused"]));
         Assert.AreEqual(expected, BrushColor(comboBox.Resources["ComboBoxItemPillFillBrush"]));
         Assert.AreEqual(expected, BrushColor(datePicker.FocusVisualPrimaryBrush));
         Assert.AreEqual(expected, BrushColor(button.FocusVisualPrimaryBrush));
+    });
+
+    [TestMethod]
+    public void SetAccentColor_KeepsSelectedTextReadable() => RunWithTheme((_, service) =>
+    {
+        var textBox = new NativeControls.TextBox();
+        ControlAccentStyler.ApplyTextControlAccent(textBox);
+
+        service.SetAccentColor(Yellow);
+
+        // WinUI draws selected text in white.
+        var selection = BrushColor(textBox.SelectionHighlightColor);
+        Assert.AreEqual((1f, 1f, 1f), ThemeColorCalculator.CalculateOnColor(selection.R / 255f, selection.G / 255f, selection.B / 255f));
+        Assert.AreEqual(selection, BrushColor(NativeTheme("Light")["TextControlSelectionHighlightColor"]));
+        Assert.AreEqual(selection, BrushColor(NativeTheme("Default")["TextControlSelectionHighlightColor"]));
     });
 
     [TestMethod]

@@ -30,6 +30,7 @@ public static class ControlAccentStyler
 
     private static bool _registered;
     private static NativeSolidColorBrush? _accentBrush;
+    private static NativeSolidColorBrush? _selectionBrush;
     private static NativeColor? _appliedAccent;
     private static NativeResourceDictionary? _accentResources;
 
@@ -75,6 +76,16 @@ public static class ControlAccentStyler
         "CalendarViewTodayForeground",
         "CalendarViewTodayBlackoutForeground",
         "CalendarViewTodaySelectedInnerBorderBrush",
+    ];
+
+    /// <summary>
+    /// The same text colour as <see cref="s_onAccentKeys"/>, for the selected row of the date and time flyouts.
+    /// Their template takes a colour here, not a brush.
+    /// </summary>
+    private static readonly string[] s_onAccentColorKeys =
+    [
+        "DatePickerFlyoutPresenterHighlightForegroundColor",
+        "TimePickerFlyoutPresenterHighlightForegroundColor",
     ];
 
     /// <summary>
@@ -137,6 +148,10 @@ public static class ControlAccentStyler
         element.Resources["TextControlBorderBrushFocused"] = _accentBrush;
         element.Resources["TextControlBorderThemeThicknessFocused"] =
             new Microsoft.UI.Xaml.Thickness(0, 0, 0, 2);
+
+        // MAUI's own text box does not read the theme resource, so it needs the brush itself.
+        if (element is TextBox textBox && _selectionBrush is not null)
+            textBox.SelectionHighlightColor = _selectionBrush;
     }
 
     /// <summary>
@@ -211,9 +226,11 @@ public static class ControlAccentStyler
 
         _accentBrush ??= new NativeSolidColorBrush();
         _accentBrush.Color = accent;
+        _selectionBrush ??= new NativeSolidColorBrush();
+        _selectionBrush.Color = CalculateSelectionColor(accent);
 
         // Added last, so it wins from the control resources and from the previous accent.
-        var resources = CreateAccentResources(accent, _accentBrush);
+        var resources = CreateAccentResources(accent, _accentBrush, _selectionBrush);
         application.Resources.MergedDictionaries.Add(resources);
 
         if (_accentResources is not null)
@@ -229,7 +246,10 @@ public static class ControlAccentStyler
     /// Builds the native accent resources. WinUI fills with <c>Dark1</c> in the light theme and with
     /// <c>Light2</c> in the dark theme, so the colour on top of the fill is chosen per theme.
     /// </summary>
-    internal static NativeResourceDictionary CreateAccentResources(NativeColor accent, NativeSolidColorBrush accentBrush)
+    private static NativeResourceDictionary CreateAccentResources(
+        NativeColor accent,
+        NativeSolidColorBrush accentBrush,
+        NativeSolidColorBrush selectionBrush)
     {
         var (red, green, blue) = (accent.R / 255f, accent.G / 255f, accent.B / 255f);
 
@@ -255,10 +275,16 @@ public static class ControlAccentStyler
             foreach (var key in s_accentKeys)
                 theme[key] = accentBrush;
 
-            var onAccentBrush = new NativeSolidColorBrush(ToNative(ThemeColorCalculator.CalculateOnColor(fill.Red, fill.Green, fill.Blue)));
+            theme["TextControlSelectionHighlightColor"] = selectionBrush;
+
+            var onAccentColor = ToNative(ThemeColorCalculator.CalculateOnColor(fill.Red, fill.Green, fill.Blue));
+            var onAccentBrush = new NativeSolidColorBrush(onAccentColor);
 
             foreach (var key in s_onAccentKeys)
                 theme[key] = onAccentBrush;
+
+            foreach (var key in s_onAccentColorKeys)
+                theme[key] = onAccentColor;
 
             return theme;
         }
@@ -286,6 +312,22 @@ public static class ControlAccentStyler
 
         root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
         root.RequestedTheme = requestedTheme;
+    }
+
+    /// <summary>
+    /// Calculates the background of selected text. WinUI always draws that text in white, so an accent on which
+    /// white is not readable is darkened until it is.
+    /// </summary>
+    private static NativeColor CalculateSelectionColor(NativeColor accent)
+    {
+        const int steps = 20;
+        var (red, green, blue) = (accent.R / 255f, accent.G / 255f, accent.B / 255f);
+        var color = (Red: red, Green: green, Blue: blue);
+
+        for (var step = 1; step <= steps && ThemeColorCalculator.CalculateOnColor(color.Red, color.Green, color.Blue).Red < 1f; step++)
+            color = ThemeColorCalculator.BlackBlend(red, green, blue, step / (float)steps);
+
+        return ToNative(color);
     }
 
     private static NativeColor ToNative((float Red, float Green, float Blue) color) =>
