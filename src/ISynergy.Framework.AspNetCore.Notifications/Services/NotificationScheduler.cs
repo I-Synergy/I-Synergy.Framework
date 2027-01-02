@@ -20,10 +20,10 @@ internal sealed class NotificationScheduler<TContext>(
     ILogger<NotificationScheduler<TContext>> logger) : BackgroundService
     where TContext : DbContext
 {
-    /// <summary>The longest time between two looks at the database.</summary>
-    private static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
+    /// <summary>The longest time between two looks at the database, in hours.</summary>
+    private const int LongestWaitHours = 1;
 
-    private static readonly TimeSpan CleanupInterval = TimeSpan.FromDays(1);
+    private const int CleanupIntervalDays = 1;
 
     private readonly SemaphoreSlim _rescheduled = new(0);
 
@@ -48,7 +48,7 @@ internal sealed class NotificationScheduler<TContext>(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            var wait = LongestWait;
+            var wait = TimeSpan.FromHours(LongestWaitHours);
 
             try
             {
@@ -59,7 +59,7 @@ internal sealed class NotificationScheduler<TContext>(
                 if (now >= nextCleanup)
                 {
                     await CleanUpAsync(now, stoppingToken).ConfigureAwait(false);
-                    nextCleanup = now + CleanupInterval;
+                    nextCleanup = now.AddDays(CleanupIntervalDays);
                 }
             }
             catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
@@ -93,7 +93,7 @@ internal sealed class NotificationScheduler<TContext>(
             .Select(notification => (DateTimeOffset?)notification.StartsAt)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
-        return next is { } start && start - now < LongestWait ? start - now : LongestWait;
+        return next is { } start && start - now < TimeSpan.FromHours(LongestWaitHours) ? start - now : TimeSpan.FromHours(LongestWaitHours);
     }
 
     /// <summary>

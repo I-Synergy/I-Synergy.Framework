@@ -14,6 +14,8 @@ namespace ISynergy.Framework.Notifications.Blazor.Tests.Components;
 [TestClass]
 public class NotificationHostTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
     [TestMethod]
@@ -24,7 +26,7 @@ public class NotificationHostTests
 
         await host.Find(".notification__button--primary").ClickAsync();
 
-        Assert.AreEqual(NotificationResults.Confirmed, await answer.WaitAsync(Patience));
+        Assert.AreEqual(NotificationResults.Confirmed, await answer.WaitAsync(Patience, TestContext.CancellationToken));
         await host.WaitForStateAsync(() => host.FindAll("dialog").Count == 0);
     }
 
@@ -40,7 +42,7 @@ public class NotificationHostTests
         Assert.IsFalse(answer.IsCompleted);
         await host.FindAll("button")[button].ClickAsync();
 
-        Assert.AreEqual(expected, await answer.WaitAsync(Patience));
+        Assert.AreEqual(expected, await answer.WaitAsync(Patience, TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -54,7 +56,7 @@ public class NotificationHostTests
         Assert.AreEqual("noopener noreferrer", link.GetAttribute("rel"));
         await link.ClickAsync();
 
-        Assert.AreEqual(NotificationResults.ActionOpened, await answer.WaitAsync(Patience));
+        Assert.AreEqual(NotificationResults.ActionOpened, await answer.WaitAsync(Patience, TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -65,7 +67,7 @@ public class NotificationHostTests
 
         await host.FindAll("button")[^1].ClickAsync();
 
-        Assert.AreEqual(NotificationResults.ActionOpened, await answer.WaitAsync(Patience));
+        Assert.AreEqual(NotificationResults.ActionOpened, await answer.WaitAsync(Patience, TestContext.CancellationToken));
         context.JSInterop.VerifyInvoke("reload");
     }
 
@@ -87,7 +89,7 @@ public class NotificationHostTests
 
         await context.DisposeComponentsAsync();
 
-        Assert.AreEqual(NotificationResults.None, await answer.WaitAsync(Patience));
+        Assert.AreEqual(NotificationResults.None, await answer.WaitAsync(Patience, TestContext.CancellationToken));
     }
 
     [TestMethod]

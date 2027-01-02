@@ -20,7 +20,7 @@ namespace ISynergy.Framework.Notifications.Maui.Pages;
 /// The pop-up with a notification. Its accent is the colour <c>Primary</c> of the application, with the text colour
 /// <c>PrimaryForeground</c> on it; an application without these colours gets neutral ones.
 /// </summary>
-internal sealed class NotificationPage : ContentPage
+internal sealed partial class NotificationPage : ContentPage
 {
     private const double CardWidth = 480;
     private const double TouchHeight = 44;

@@ -22,7 +22,7 @@ internal sealed class NotificationDeviceStates(INotificationStore store, TimePro
     public NotificationDeviceState this[Guid notificationId] => _states.GetValueOrDefault(notificationId, Unknown);
 
     /// <summary>Gets the notifications that were confirmed here while the server could not be told.</summary>
-    public IReadOnlyList<Guid> Unreported => [.. _states.Where(state => state.Value is { Confirmed: true, Reported: false }).Select(state => state.Key)];
+    public IReadOnlyList<Guid> GetUnreported() => [.. _states.Where(state => state.Value is { Confirmed: true, Reported: false }).Select(state => state.Key)];
 
     /// <summary>Reads the store. A damaged text counts as nothing stored.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)

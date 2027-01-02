@@ -69,6 +69,8 @@ internal sealed class NotificationServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // Disposing alone does not wait for the background work, which can still have the database open.
+        await _application.StopAsync();
         await _application.DisposeAsync();
         File.Delete(_database);
     }

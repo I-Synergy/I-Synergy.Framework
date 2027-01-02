@@ -14,7 +14,7 @@ namespace ISynergy.Framework.Notifications.Client.Services;
 /// <summary>
 /// The live connection, on the monitor hub of the framework.
 /// </summary>
-internal sealed class NotificationConnection(NotificationClientOptions options, ILogger<BaseClientMonitorService> logger)
+internal sealed class NotificationConnection(NotificationClientOptions options, ILogger<NotificationConnection> logger)
     : BaseClientMonitorService(CreateMonitorOptions(options), logger), INotificationConnection
 {
     private static readonly TimeSpan FirstRetryDelay = TimeSpan.FromSeconds(5);

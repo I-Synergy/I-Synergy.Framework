@@ -175,7 +175,7 @@ internal sealed class NotificationService(
     {
         await _states.LoadAsync(cancellationToken).ConfigureAwait(false);
 
-        foreach (var notificationId in _states.Unreported)
+        foreach (var notificationId in _states.GetUnreported())
             await TryReportAsync(notificationId, accessToken, cancellationToken).ConfigureAwait(false);
 
         var list = await api.GetPublicAsync(cancellationToken).ConfigureAwait(false);
@@ -298,8 +298,8 @@ internal sealed class NotificationService(
     {
         switch (message.Action)
         {
-            case NotificationActions.Update when Uri.TryCreate(options.StoreUrl, UriKind.Absolute, out var store):
-                return (NotificationActions.Update, store);
+            case NotificationActions.Update when Uri.TryCreate(options.StoreUrl, UriKind.Absolute, out var storeUrl):
+                return (NotificationActions.Update, storeUrl);
 
             case NotificationActions.Update when options.Platform == NotificationPlatforms.Web:
                 return (NotificationActions.Update, null);
