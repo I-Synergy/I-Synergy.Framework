@@ -220,6 +220,7 @@ Behaviour changes in this section are marked **[BREAKING]**.
 
 ### Fixed
 
+- **ISynergy.Framework.UI.Maui (`LoadingView`)**: an Android, iOS or Mac application without an image called `splashscreen.png` no longer logs an error at every start ("Glide failed to load image", "Unable to load image file"). The loading page looks the same.
 - **ISynergy.Framework.UI.Maui (Windows)**: closing the main window while a dialog is open no longer crashes the application. The dialogs are closed first through their view models; a dialog that does not close keeps the window open. Exceptions after the main window is gone are logged and no longer shown.
 - **ISynergy.Framework.UI.Maui (dialog templates)**: `DefaultDialogTemplate`, `DefaultSingleSelectionDialogTemplate`, `DefaultSelectionDialogTemplate` and `DefaultCleanDialogTemplate` follow a view model that is set after the window is created, as `DialogService` does. Before, the title stayed empty and the buttons did nothing. An application that carries its own copy of a template as a workaround can remove it.
 - **ISynergy.Framework.UI.Maui (dialog colors)**: in the light theme a dialog has the lightest theme tint (`TintedGray000`) on a dimmed page, so that white input fields stand out. Before, the dialog was darker than the undimmed page. The dark theme is unchanged. `Controls.Window` sets this page background itself; set `Background` on the window to override it.
