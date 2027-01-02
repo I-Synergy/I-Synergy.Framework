@@ -29,6 +29,8 @@ public class ThemeServiceAccentTests
     private const string Green = "#009726";
     private const string Yellow = "#FDE047";
 
+    private static readonly string[] s_themes = ["Light", "Default"];
+
     private static void RunWithTheme(Action<Microsoft.Maui.Controls.Application, ThemeService> test) =>
         WinUiTestHost.Run(() =>
         {
@@ -73,7 +75,7 @@ public class ThemeServiceAccentTests
         service.ApplyTheme();
         var afterApply = keys.Select(key => Find(application, key).ToArgbHex()).ToArray();
 
-        CollectionAssert.AreEqual(afterApply, afterChange);
+        Assert.AreSequenceEqual(afterApply, afterChange);
         Assert.AreEqual(Green, afterChange[0]);
         Assert.AreNotEqual(afterChange[0], afterChange[1], "Secondary is a shade of the accent");
         Assert.AreNotEqual(afterChange[0], afterChange[2], "Tertiary is a shade of the accent");
@@ -97,7 +99,7 @@ public class ThemeServiceAccentTests
         for (var i = 1; i < luminosities.Length; i++)
             Assert.IsGreaterThan(luminosities[i - 1], luminosities[i], $"{keys[i]} should be lighter than {keys[i - 1]}");
 
-        foreach (var theme in new[] { "Light", "Default" })
+        foreach (var theme in s_themes)
         {
             var native = NativeTheme(theme);
 
