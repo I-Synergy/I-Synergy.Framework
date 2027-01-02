@@ -58,4 +58,17 @@ public static class FrameworkElementExtensions
 
         return element;
     }
+
+    /// <summary>
+    /// Makes the element and everything in it read the theme resources again. WinUI only does that when the
+    /// theme changes, so the theme is switched and put back before the next frame is drawn.
+    /// </summary>
+    /// <param name="element">The root of the elements to refresh.</param>
+    internal static void RefreshThemeResources(this FrameworkElement element)
+    {
+        var requestedTheme = element.RequestedTheme;
+
+        element.RequestedTheme = element.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        element.RequestedTheme = requestedTheme;
+    }
 }

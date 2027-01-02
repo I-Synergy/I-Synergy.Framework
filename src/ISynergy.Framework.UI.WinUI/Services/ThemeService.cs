@@ -111,18 +111,9 @@ public partial class ThemeService : BaseThemeService
 
         if (Application.MainWindow.Content is FrameworkElement frameworkElement)
         {
-            switch (SelectedTheme)
-            {
-                case Themes.Light:
-                    frameworkElement.RequestedTheme = ElementTheme.Light;
-                    break;
-                case Themes.Dark:
-                    frameworkElement.RequestedTheme = ElementTheme.Dark;
-                    break;
-                default:
-                    frameworkElement.RequestedTheme = ElementTheme.Default;
-                    break;
-            }
+            // The refresh passes through the other theme, which is not a change of the system theme.
+            DetachSystemThemeSubscription();
+            frameworkElement.ApplyRequestedTheme(SelectedTheme).RefreshThemeResources();
 
             // Remember the theme the root is actually rendering, so Theme reports the resolved
             // system theme before the first ActualThemeChanged event arrives.

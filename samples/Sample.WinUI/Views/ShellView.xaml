@@ -97,7 +97,7 @@
                         <Path
                             Width="20"
                             Height="20"
-                            Fill="White"
+                            Fill="{ThemeResource AppInkBrush}"
                             Stretch="Uniform"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"

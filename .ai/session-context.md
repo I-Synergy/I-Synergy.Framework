@@ -48,7 +48,7 @@
 Taken from the progress files and pull requests; check the current code before starting.
 
 - **MAUI accent colours**: PR 227 merged 2027-01-02. White or black text on accents by a 3:1 limit, calculated shades, native Windows controls follow the accent (`ControlAccentStyler`). Not checked: high contrast, a real Tab key, `net10.0`.
-- **WinUI accent shades** (branch `claude/project-thread-4lsszt`): `Dark1`–`Dark3` and `Light1`–`Light3` were swapped; fixed, with the same text rule on accent fills. The resources are checked by the WinUI trim smoke tests.
+- **WinUI accent shades** (branch `claude/project-thread-4lsszt`): `Dark1`–`Dark3` and `Light1`–`Light3` were swapped; fixed, with the same text rule on accent fills, and a live accent change now refreshes the controls on screen. The resources are checked by the WinUI trim smoke tests.
 - **MAUI sidebar selection** (PR 220): the selected-row triggers in `Sample.Maui` use the single-key `AppAccentSoft` token. Cause: in MAUI 11.0.20 an `AppThemeBinding` around `DynamicResource` in a setter keeps its resource subscription after the trigger or visual state is undone. `Style.xaml` in the sample and `NavigationItem.xaml` in UI.Maui still use that pattern in visual states. Checked in the running app on Windows (2026-12-30); not checked on Android, iOS or Mac.
 - `.ai/progress/enum-description-trim-annotation.md`: documentation step still unticked.
 - `.ai/progress/sonar-issues-cleanup.md`, `sonarcloud-backlog.md` and `sonarcloud-full-cleanup.md`: marked in progress; re-measure in SonarCloud first.
