@@ -28,6 +28,7 @@ These rules apply in every project. Only the user, or an exception written in th
 - **Local first:** Create and edit files locally, and only then push them to GitHub. Never create or edit files directly on GitHub.
 - **Pushing:** Never push to GitHub automatically. Push only when the user says so.
 - **Branches:** Never work directly on `main`, in any repository. Changes reach `main` only through a pull request.
+- **Clean up:** On the user's computer, remove the worktrees, clones and test folders you made as soon as their work is merged or dropped, without being asked. Never remove uncommitted or unpushed work, or a folder that the user or another session made. Put trial builds in a temporary folder outside the project folders. Details: `.ai/reference/operational-rules.md`, Cleaning Up.
 
 ## Task Execution Protocol
 
@@ -187,7 +188,7 @@ The `Stop` hook runs `dotnet build --nologo --verbosity minimal` once at the end
 - `.ai/` is the single source of truth for patterns, skills, agents, reference, and project context
 - Agent definitions live in `.ai/agents/`; tool-specific config (hooks, directories, settings) is tool-scoped
 - Do not place project-specific config in global dotfile directories
-- Scratch/temporary files go in `.ai/tmp/` (gitignored), never `/tmp` — some runtimes refuse reads outside the workspace root
+- Small scratch files go in `.ai/tmp/` (gitignored), not `/tmp` — some runtimes refuse reads outside the workspace root. Delete your own when the task is done. Clones, worktrees and trial builds never go there (see **Working Agreement**)
 
 ## Consumer Skills
 
