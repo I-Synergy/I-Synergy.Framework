@@ -290,6 +290,8 @@ public partial class DialogService : IDialogService, IDisposable
 #if WINDOWS
         if (defaultResult != MessageBoxResults.None)
             return ShowPlatformQuestionAsync(page, title, message, accept, cancel, defaultResult);
+#else
+        _ = defaultResult;
 #endif
         return page.DisplayAlertAsync(title, message, accept, cancel);
     }

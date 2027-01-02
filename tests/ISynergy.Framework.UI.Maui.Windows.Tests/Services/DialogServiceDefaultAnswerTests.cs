@@ -21,6 +21,8 @@ namespace ISynergy.Framework.UI.Maui.Services;
 [OSCondition(OperatingSystems.Windows)]
 public class DialogServiceDefaultAnswerTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private SynchronizationContext? _previousContext;
     private TestMauiApplication _application = null!;
     private Microsoft.UI.Xaml.Window? _nativeWindow;
@@ -87,7 +89,7 @@ public class DialogServiceDefaultAnswerTests
             new ButtonAutomationPeer(FindButton($"{expectedButton}Button")).Invoke();
         });
 
-        Assert.AreEqual(defaultResult, await answer!.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.AreEqual(defaultResult, await answer!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken));
     }
 
     [TestMethod]
@@ -96,7 +98,7 @@ public class DialogServiceDefaultAnswerTests
         Task<MessageBoxResults>? answer = null;
         WinUiTestHost.Run(() => answer = _service.ShowMessageAsync("message", "title", MessageBoxButtons.YesNo, MessageBoxResults.No));
 
-        Assert.AreEqual(MessageBoxResults.None, await answer!.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.AreEqual(MessageBoxResults.None, await answer!.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken));
     }
 
     private NativeDialog? FindDialog() =>
@@ -117,7 +119,7 @@ public class DialogServiceDefaultAnswerTests
         }
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
+    private async Task WaitUntilAsync(Func<bool> condition)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
         var met = false;
@@ -127,7 +129,7 @@ public class DialogServiceDefaultAnswerTests
             WinUiTestHost.Run(() => met = condition());
 
             if (!met)
-                await Task.Delay(20);
+                await Task.Delay(20, TestContext.CancellationToken);
         }
 
         Assert.IsTrue(met, "The condition was not met within 10 seconds.");
