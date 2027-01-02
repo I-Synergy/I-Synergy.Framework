@@ -172,11 +172,17 @@ public static class ControlAccentStyler
         timePicker.Loaded += OnTimePickerLoaded;
 
         if (timePicker.IsLoaded)
-            ApplyFocusVisualAccent(FindFirstDescendant<Microsoft.UI.Xaml.Controls.Button>(timePicker));
+            ApplyInnerButtonAccent(timePicker);
     }
 
     private static void OnTimePickerLoaded(object sender, RoutedEventArgs e) =>
-        ApplyFocusVisualAccent(FindFirstDescendant<Microsoft.UI.Xaml.Controls.Button>((DependencyObject)sender));
+        ApplyInnerButtonAccent((DependencyObject)sender);
+
+    /// <summary>
+    /// Gives the first button inside an element the accent colour as its system focus outline.
+    /// </summary>
+    internal static void ApplyInnerButtonAccent(DependencyObject parent) =>
+        ApplyFocusVisualAccent(FindFirstDescendant<Microsoft.UI.Xaml.Controls.Button>(parent));
 
     private static T? FindFirstDescendant<T>(DependencyObject parent) where T : DependencyObject
     {

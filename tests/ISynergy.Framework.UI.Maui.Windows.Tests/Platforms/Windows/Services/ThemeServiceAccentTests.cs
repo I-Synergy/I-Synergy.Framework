@@ -6,6 +6,7 @@ using ISynergy.Framework.UI.Options;
 using ISynergy.Framework.UI.Services;
 using ISynergy.Framework.UI.Utilities;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Maui.Handlers;
 using Moq;
 using NativeApplication = Microsoft.UI.Xaml.Application;
 using NativeColor = Windows.UI.Color;
@@ -33,7 +34,8 @@ public class ThemeServiceAccentTests
         {
             var previousAccent = Microsoft.Maui.Controls.Application.AccentColor;
 
-            using var application = new TestMauiApplication(new ContentPage());
+            // The service only themes the framework's own application class.
+            using var fixture = new FrameworkApplicationFixture();
 
             try
             {
@@ -49,7 +51,7 @@ public class ThemeServiceAccentTests
                     NullLogger<ThemeService>.Instance);
 
                 service.ApplyTheme();
-                test(application, service);
+                test(fixture.Application, service);
             }
             finally
             {
@@ -141,25 +143,56 @@ public class ThemeServiceAccentTests
     [TestMethod]
     public void SetAccentColor_RecolorsExistingFields() => RunWithTheme((_, service) =>
     {
-        var textBox = new NativeControls.TextBox();
+        var entry = new NativeControls.TextBox();
+        var editor = new NativeControls.TextBox();
         var searchBox = new NativeControls.AutoSuggestBox();
         var comboBox = new NativeControls.ComboBox();
         var datePicker = new NativeControls.CalendarDatePicker();
+        var timePicker = new NativeControls.TimePicker();
+        var button = new NativeControls.Button();
+        var template = new NativeControls.StackPanel { Children = { new NativeControls.StackPanel { Children = { button } } } };
 
-        ControlAccentStyler.ApplyTextControlAccent(textBox);
-        ControlAccentStyler.ApplyTextControlAccent(searchBox);
-        ControlAccentStyler.ApplyComboBoxAccent(comboBox);
-        ControlAccentStyler.ApplyFocusVisualAccent(datePicker);
+        // Runs the registered mappings, as MAUI does when it creates a field.
+        Map<IEntry>(EntryHandler.Mapper, Mock.Of<IEntryHandler>(x => x.PlatformView == entry));
+        Map<IEditor>(EditorHandler.Mapper, Mock.Of<IEditorHandler>(x => x.PlatformView == editor));
+        Map<ISearchBar>(SearchBarHandler.Mapper, Mock.Of<ISearchBarHandler>(x => x.PlatformView == searchBox));
+        Map<IPicker>(PickerHandler.Mapper, Mock.Of<IPickerHandler>(x => x.PlatformView == comboBox));
+        Map<IDatePicker>(DatePickerHandler.Mapper, Mock.Of<IDatePickerHandler>(x => x.PlatformView == datePicker));
+        Map<ITimePicker>(TimePickerHandler.Mapper, Mock.Of<ITimePickerHandler>(x => x.PlatformView == timePicker));
+        ControlAccentStyler.ApplyInnerButtonAccent(template);
 
         service.SetAccentColor(Green);
 
         var expected = ToNative(Color.FromArgb(Green));
-        Assert.AreEqual(expected, BrushColor(textBox.Resources["TextControlBorderBrushFocused"]));
+        Assert.AreEqual(expected, BrushColor(entry.Resources["TextControlBorderBrushFocused"]));
+        Assert.AreEqual(expected, BrushColor(editor.Resources["TextControlBorderBrushFocused"]));
         Assert.AreEqual(expected, BrushColor(searchBox.Resources["TextControlBorderBrushFocused"]));
         Assert.AreEqual(expected, BrushColor(comboBox.Resources["ComboBoxBackgroundBorderBrushFocused"]));
         Assert.AreEqual(expected, BrushColor(comboBox.Resources["ComboBoxItemPillFillBrush"]));
         Assert.AreEqual(expected, BrushColor(datePicker.FocusVisualPrimaryBrush));
+        Assert.AreEqual(expected, BrushColor(button.FocusVisualPrimaryBrush));
     });
+
+    [TestMethod]
+    public void RefreshThemeResources_PutsTheRequestedThemeBack() => WinUiTestHost.Run(() =>
+    {
+        foreach (var theme in Enum.GetValues<Microsoft.UI.Xaml.ElementTheme>())
+        {
+            var root = new NativeControls.StackPanel { RequestedTheme = theme };
+
+            ControlAccentStyler.RefreshThemeResources(root);
+
+            Assert.AreEqual(theme, root.RequestedTheme);
+        }
+    });
+
+    private static void Map<TView>(IPropertyMapper mapper, IElementHandler handler)
+        where TView : class, IElement
+    {
+        var mapping = mapper.GetProperty("AccentStyler");
+        Assert.IsNotNull(mapping, $"{typeof(TView).Name} has no accent mapping.");
+        mapping(handler, Mock.Of<TView>());
+    }
 
     private static Color Find(Microsoft.Maui.Controls.Application application, string key) =>
         application.Resources.TryGetValue(key, out var value) && value is Color color
