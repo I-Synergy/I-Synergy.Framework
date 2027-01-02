@@ -16,6 +16,10 @@ builder.Services.AddWebNotifications(options =>
 });
 ```
 
+The function is called about once a minute and returns `null` when nobody is signed in. `RequestAccessToken` of Blazor's own
+`IAccessTokenProvider` then starts a silent sign-in at the identity server on every call, so look at the authentication state
+first and only ask for a token when there is an account.
+
 Place the host once in the layout. That also starts receiving:
 
 ```razor
