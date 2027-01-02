@@ -45,6 +45,8 @@ public static class ServiceCollectionExtensions
         services.TryAdd(ServiceDescriptor.Describe(typeof(INotificationStore), typeof(TStore), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(INotificationApi), typeof(NotificationApi), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(INotificationConnection), typeof(NotificationConnection), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(NotificationAccess), typeof(NotificationAccess), lifetime));
+        services.TryAdd(ServiceDescriptor.Describe(typeof(NotificationRegistrar), typeof(NotificationRegistrar), lifetime));
         services.TryAdd(ServiceDescriptor.Describe(typeof(INotificationService), typeof(NotificationService), lifetime));
 
         return services;

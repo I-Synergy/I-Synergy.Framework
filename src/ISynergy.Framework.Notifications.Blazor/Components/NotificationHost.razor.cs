@@ -12,7 +12,7 @@ namespace ISynergy.Framework.Notifications.Blazor.Components;
 public sealed partial class NotificationHost
 {
     private ElementReference _dialog;
-    private IJSObjectReference? _module;
+    private DotNetObjectReference<NotificationHost>? _reference;
     private NotificationPrompt? _prompt;
     private Guid? _opened;
     private bool _choosing;
@@ -22,17 +22,28 @@ public sealed partial class NotificationHost
     {
         Presenter.Detach(OnChangedAsync);
 
-        if (_module is null)
-            return;
-
         try
         {
-            await _module.DisposeAsync();
+            if (_reference is not null)
+                await Script.InvokeVoidAsync("unlisten");
         }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException)
         {
             // The page is already gone.
         }
+
+        _reference?.Dispose();
+    }
+
+    /// <summary>Called by the script when a notification of the browser arrived or was clicked.</summary>
+    /// <param name="opened">Whether the user clicked it, which counts as opening the application.</param>
+    [JSInvokable]
+    public void OnNotified(bool opened)
+    {
+        if (opened)
+            Notifications.Reopened();
+        else
+            Notifications.Refresh();
     }
 
     /// <inheritdoc />
@@ -42,15 +53,17 @@ public sealed partial class NotificationHost
         {
             if (firstRender)
             {
-                _module = await Script.InvokeAsync<IJSObjectReference>("import", "./_content/I-Synergy.Framework.Notifications.Blazor/notifications.js");
                 Presenter.Attach(OnChangedAsync);
                 Notifications.Start();
+
+                _reference = DotNetObjectReference.Create(this);
+                await Script.InvokeVoidAsync("listen", _reference);
             }
 
-            if (_module is not null && _prompt is not null && _opened != _prompt.Id)
+            if (_prompt is not null && _opened != _prompt.Id)
             {
                 _opened = _prompt.Id;
-                await _module.InvokeVoidAsync("open", _dialog);
+                await Script.InvokeVoidAsync("open", _dialog);
             }
         }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException)
@@ -79,8 +92,7 @@ public sealed partial class NotificationHost
 
         try
         {
-            if (_module is not null)
-                await _module.InvokeVoidAsync("reload");
+            await Script.InvokeVoidAsync("reload");
         }
         catch (Exception exception) when (exception is JSException or JSDisconnectedException)
         {

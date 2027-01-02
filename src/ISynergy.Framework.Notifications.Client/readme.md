@@ -4,10 +4,13 @@ Receives messages for the users of an application, decides when to show them, an
 interface. .NET MAUI and Blazor WebAssembly have their own package with the pop-up; use this one for another kind of
 application.
 
-Supply two things:
+Supply:
 
 - `INotificationPresenter` shows one message and returns what the user did. It opens the page of the extra button itself.
-- `INotificationStore` keeps one text on the device.
+- `INotificationStore` keeps a few small texts on the device.
+
+Register an `ISystemNotifications` as well to reach the user while the application is closed. It returns where a push service
+reaches this installation; the package registers that with the server and keeps it right.
 
 ```csharp
 services.AddNotificationClient<MyPresenter, MyStore>(new NotificationClientOptions

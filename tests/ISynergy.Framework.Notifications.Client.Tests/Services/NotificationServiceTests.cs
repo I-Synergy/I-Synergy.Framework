@@ -20,6 +20,7 @@ public sealed class NotificationServiceTests : IAsyncDisposable
     private readonly FakeConnection _connection = new();
     private readonly FakePresenter _presenter = new();
     private readonly MemoryStore _store = new();
+    private readonly FakeSystemNotifications _system = new();
     private readonly List<NotificationService> _services = [];
     private readonly NotificationClientOptions _options = new()
     {
@@ -327,17 +328,133 @@ public sealed class NotificationServiceTests : IAsyncDisposable
         await UntilAsync(() => _presenter.Shown.Count == 1);
     }
 
+    [TestMethod]
+    public async Task Device_IsRegisteredOnceWithWhatTheServerNeeds()
+    {
+        Start();
+        await UntilAsync(() => _api.Registrations.Count == 1);
+        await StartAgainAsync();
+
+        var (registration, accessToken) = _api.Registrations.Single();
+        Assert.IsNull(accessToken);
+        Assert.AreNotEqual(Guid.Empty, registration.DeviceId);
+        Assert.AreEqual(new NotificationAddress(NotificationPushServices.Google, "address-1"), registration.Address);
+        Assert.AreEqual(NotificationPlatforms.Android, registration.Platform);
+        Assert.AreEqual("2.0.0", registration.Version);
+    }
+
+    [TestMethod]
+    public async Task Device_IsRegisteredAgainAfterADay()
+    {
+        Start();
+        await UntilAsync(() => _api.Registrations.Count == 1);
+
+        await AdvanceAsync(TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1));
+        await UntilAsync(() => _api.Registrations.Count == 2, TimeSpan.FromMinutes(1));
+
+        Assert.AreEqual(_api.Registrations[0].Registration.DeviceId, _api.Registrations[1].Registration.DeviceId);
+    }
+
+    [TestMethod]
+    public async Task Device_FollowsTheAccount()
+    {
+        Start();
+        await UntilAsync(() => _api.Registrations.Count == 1);
+
+        _accessToken = "token";
+        await UntilAsync(() => _api.Registrations.Count == 2, TimeSpan.FromSeconds(30));
+        _accessToken = null;
+        await UntilAsync(() => _api.Registrations.Count == 3, TimeSpan.FromSeconds(30));
+
+        Assert.AreSequenceEqual(new[] { null, "token", null }, _api.Registrations.Select(registration => registration.AccessToken).ToArray());
+        Assert.AreEqual(1, _api.Registrations.Select(registration => registration.Registration.DeviceId).Distinct().Count());
+    }
+
+    [TestMethod]
+    public async Task Device_NewAddressIsRegisteredWhenTheUserReturns()
+    {
+        var service = Start();
+        await UntilAsync(() => _api.Registrations.Count == 1);
+
+        _system.Address = "address-2";
+        service.Refresh();
+
+        await UntilAsync(() => _api.Registrations.Count == 2);
+        Assert.AreEqual("address-2", _api.Registrations[1].Registration.Address.Value);
+
+        // The address of another device, after a backup was put back there. The first device keeps its own registration.
+        Assert.AreNotEqual(_api.Registrations[0].Registration.DeviceId, _api.Registrations[1].Registration.DeviceId);
+    }
+
+    [TestMethod]
+    public async Task Device_ServerWithoutThePushService_NeverAsksTheUser()
+    {
+        _api.PushServices = [NotificationPushServices.Apple];
+        Start();
+        await UntilAsync(() => _api.Fetches == 1);
+        await AdvanceAsync(TimeSpan.FromMinutes(30));
+
+        Assert.AreEqual(0, _system.Asked);
+        Assert.IsEmpty(_api.Registrations);
+    }
+
+    [TestMethod]
+    public async Task Device_SwitchedOffByTheApplication_NeverAsksTheUser()
+    {
+        _options.SystemNotifications = false;
+        Start();
+        await UntilAsync(() => _api.Fetches == 1);
+        await AdvanceAsync(TimeSpan.FromMinutes(30));
+
+        Assert.AreEqual(0, _system.Asked);
+    }
+
+    [TestMethod]
+    public async Task Device_WithoutPermission_IsNotRegistered()
+    {
+        _system.Address = null;
+        Start();
+        await UntilAsync(() => _system.Asked > 0 && _api.Fetches == 1);
+        await AdvanceAsync(TimeSpan.FromMinutes(1));
+
+        Assert.IsEmpty(_api.Registrations);
+    }
+
+    [TestMethod]
+    public async Task Device_FailureIsTriedAgainAndLeavesThePopUpAlone()
+    {
+        _system.Fails = true;
+        Add();
+        Start();
+        await UntilAsync(() => _presenter.Shown.Count == 1 && _system.Asked > 0);
+
+        _system.Fails = false;
+        await UntilAsync(() => _api.Registrations.Count == 1, TimeSpan.FromMinutes(1));
+    }
+
+    [TestMethod]
+    public async Task Shown_RemovesTheNotificationOfTheSystem()
+    {
+        var message = Add();
+        Start();
+        await UntilAsync(() => _presenter.Shown.Count == 1);
+
+        Assert.AreSequenceEqual(new[] { message.Id }, _system.Removed.ToArray());
+    }
+
     private NotificationService Start()
     {
         _options.UseAccessToken((_, _) => Task.FromResult(_accessToken));
 
+        var access = new NotificationAccess(_options, new ServiceCollection().BuildServiceProvider(), NullLogger<NotificationAccess>.Instance);
         var service = new NotificationService(
             _options,
             _api,
             _connection,
             _store,
             _presenter,
-            new ServiceCollection().BuildServiceProvider(),
+            access,
+            new NotificationRegistrar(_options, _api, _store, [_system], access, _clock, NullLogger<NotificationRegistrar>.Instance),
             _clock,
             NullLogger<NotificationService>.Instance);
 

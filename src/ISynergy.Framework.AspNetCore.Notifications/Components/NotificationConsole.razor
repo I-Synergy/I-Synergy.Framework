@@ -85,7 +85,14 @@
                                         <td>@GetAudience(notification)</td>
                                         <td>@GetPeriod(notification.Message)</td>
                                         <td><span class="notifications-console__status notifications-console__status--@(notification.Status.ToString().ToLowerInvariant())">@ConsoleTexts.Get($"Status_{notification.Status}")</span></td>
-                                        <td>@GetCounts(notification)</td>
+                                        <td>
+                                            @GetCounts(notification)
+                                            @if (notification.PushedDevices > 0)
+                                            {
+                                                <br />
+                                                <small>@ConsoleTexts.Format("PushedDevices", notification.PushedDevices)</small>
+                                            }
+                                        </td>
                                         <td>
                                             <div class="notifications-console__actions">
                                             <button type="button" class="notifications-console__button" aria-expanded="@(_opened == notification.Message.Id ? "true" : "false")" @onclick="() => ToggleDetailsAsync(notification)">@ConsoleTexts.Get(_opened == notification.Message.Id ? "Close" : "Details")</button>

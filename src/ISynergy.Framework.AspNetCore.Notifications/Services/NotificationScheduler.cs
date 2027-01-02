@@ -70,6 +70,11 @@ internal sealed class NotificationScheduler<TContext>(
                 // The database can be away for a while, for example during a release. Applications refresh by themselves.
                 logger.LogWarning(exception, "The scheduled notifications could not be read; trying again in an hour or after the next change");
             }
+            catch (OperationCanceledException)
+            {
+                // The application stops. An exception here would count as a failed stop of the host.
+                return;
+            }
 
             await WaitAsync(wait, stoppingToken).ConfigureAwait(false);
         }

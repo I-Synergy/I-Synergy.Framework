@@ -31,6 +31,48 @@ entity in the same database, call `ApplyNotifications()`.
 
 `UseAudiences` names your `INotificationAudienceProvider`: which applications there are, and how to find a user.
 
+## Notifications while the application is closed
+
+The system of the device or the browser shows a message when the application is closed. It takes one more line, with the
+settings of the services you want to use:
+
+```csharp
+builder.AddNotificationServer<DataContext>(options => { /* as above */ })
+    .AddPush(builder.Configuration.GetSection("Notifications:Push"));
+```
+
+```json
+"Notifications": {
+  "Push": {
+    "Google": { "ServiceAccount": "the JSON of the service account" },
+    "Apple": {
+      "TeamId": "ABCDE12345",
+      "KeyId": "FGHIJ67890",
+      "PrivateKey": "the text of the .p8 file",
+      "BundleIds": { "my-app": "com.example.app" }
+    },
+    "Windows": {
+      "Applications": { "my-app": { "PackageSid": "ms-app://s-1-15-2-...", "ClientSecret": "the secret of the application" } }
+    },
+    "Web": { "Contact": "https://example.com" }
+  }
+}
+```
+
+- Keep `ServiceAccount`, `PrivateKey` and `ClientSecret` in a secret store. Nothing of them reaches an application or the log.
+- A service without settings is simply off, and an application then never asks its user for permission.
+- Google: a service account of the Firebase project with permission to send messages.
+- Apple: a key for the Apple Push Notification service. `UseSandbox` is for builds that are signed for development.
+- Windows: the Package SID and the secret of the application in Partner Center. It needs an application with a package
+  identity (MSIX).
+- Web: no account is needed. The server makes its own key and keeps it in the table `notification_keys`, protected with the data
+  protection of ASP.NET Core; share those keys between instances. `Contact` is an address where the makers of the browsers
+  reach you.
+- The applications register their device by themselves. The table `notification_devices` holds the address, the application, the
+  platform, the version and the language, and the user when somebody is signed in. A device that was not seen for
+  `RetentionPeriod`, or that the service no longer knows, is removed.
+- The page shows to how many devices a message was sent. A service does not tell whether the device showed it.
+
 ## The page
 
 Place the component on a page with interactive server rendering:

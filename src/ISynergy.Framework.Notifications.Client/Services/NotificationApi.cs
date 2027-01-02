@@ -41,15 +41,41 @@ internal sealed class NotificationApi(IHttpClientFactory factory, NotificationCl
             response.EnsureSuccessStatusCode();
     }
 
+    /// <inheritdoc />
+    public async Task<NotificationPushSettings> GetPushSettingsAsync(CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Get, CreateAddress(NotificationRoutes.Push), null);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+
+        // A server that does not send to closed applications.
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return new NotificationPushSettings([], null);
+
+        response.EnsureSuccessStatusCode();
+        return await ReadAsync(response, NotificationJsonContext.Default.NotificationPushSettings, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task RegisterAsync(NotificationDeviceRegistration registration, string? accessToken, CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Post, CreateAddress(NotificationRoutes.Devices), accessToken);
+        request.Content = JsonContent.Create(registration, NotificationJsonContext.Default.NotificationDeviceRegistration);
+        using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+    }
+
     private async Task<T> GetAsync<T>(string address, string? accessToken, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
         using var request = CreateRequest(HttpMethod.Get, address, accessToken);
         using var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
-        return await response.Content.ReadFromJsonAsync(typeInfo, cancellationToken).ConfigureAwait(false)
-            ?? throw new HttpRequestException("The notification server answered without a list.");
+        return await ReadAsync(response, typeInfo, cancellationToken).ConfigureAwait(false);
     }
+
+    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken) =>
+        await response.Content.ReadFromJsonAsync(typeInfo, cancellationToken).ConfigureAwait(false)
+            ?? throw new HttpRequestException("The notification server answered without content.");
 
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

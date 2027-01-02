@@ -42,6 +42,9 @@
   <data name="Confirmed" xml:space="preserve">
     <value>تم التأكيد</value>
   </data>
+  <data name="PushedDevices" xml:space="preserve">
+    <value>أُرسلت أيضًا كإشعار من النظام: {0}</value>
+  </data>
   <data name="ConfirmedCounts" xml:space="preserve">
     <value>{0} بالاسم، وحوالي {1} بدون حساب</value>
   </data>

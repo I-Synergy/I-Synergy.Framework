@@ -2,6 +2,7 @@ using ISynergy.Framework.AspNetCore.Notifications.Entities;
 using ISynergy.Framework.AspNetCore.Notifications.Options;
 using ISynergy.Framework.Notifications.Enumerations;
 using ISynergy.Framework.Notifications.Models;
+using ISynergy.Framework.Notifications;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -84,7 +85,7 @@ internal sealed class WindowsPushChannel(NotificationPushOptions options, PushSe
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("X-WNS-Type", "wns/toast");
-        request.Headers.Add("X-WNS-Tag", content.Tag);
+        request.Headers.Add("X-WNS-Tag", NotificationTags.ForWindows(content.NotificationId));
         request.Headers.Add("X-WNS-TTL", ((long)content.TimeToLive.TotalSeconds).ToString(CultureInfo.InvariantCulture));
         return request;
     }

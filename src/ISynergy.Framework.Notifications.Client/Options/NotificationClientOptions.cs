@@ -49,6 +49,13 @@ public class NotificationClientOptions
     public TimeSpan ReopenedAfter { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
+    /// Gets or sets a value indicating whether the operating system or the browser also shows a notification while the
+    /// application is closed. It works when the server can send to this platform and the user allows it. Defaults to
+    /// <see langword="true"/>.
+    /// </summary>
+    public bool SystemNotifications { get; set; } = true;
+
+    /// <summary>
     /// Gets the function that supplies the access token of the signed-in user, or <see langword="null"/> when the
     /// application has no accounts.
     /// </summary>

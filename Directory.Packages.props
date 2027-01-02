@@ -67,6 +67,8 @@
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
     <PackageVersion Include="VaultSharp" Version="1.17.5.1" />
+    <!-- Newer versions want newer AndroidX packages than .NET MAUI brings along (NU1608). Update them together. -->
+    <PackageVersion Include="Xamarin.Firebase.Messaging" Version="125.0.0" />
     <!-- Referenced directly by the sample hosts to lift the older version that NSwag and Aspire bring in. -->
     <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>

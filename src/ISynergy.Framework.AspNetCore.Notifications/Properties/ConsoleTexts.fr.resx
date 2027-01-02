@@ -42,6 +42,9 @@
   <data name="Confirmed" xml:space="preserve">
     <value>Confirmé</value>
   </data>
+  <data name="PushedDevices" xml:space="preserve">
+    <value>Aussi envoyé comme notification système : {0}</value>
+  </data>
   <data name="ConfirmedCounts" xml:space="preserve">
     <value>{0} nominatifs, environ {1} sans compte</value>
   </data>

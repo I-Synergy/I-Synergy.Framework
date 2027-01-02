@@ -15,4 +15,10 @@ internal interface INotificationApi
 
     /// <summary>Confirms a notification, by name when there is an access token.</summary>
     Task ConfirmAsync(Guid notificationId, string? accessToken, CancellationToken cancellationToken);
+
+    /// <summary>Gets what the server can send to a closed application.</summary>
+    Task<NotificationPushSettings> GetPushSettingsAsync(CancellationToken cancellationToken);
+
+    /// <summary>Registers this installation, for the signed-in user when there is an access token.</summary>
+    Task RegisterAsync(NotificationDeviceRegistration registration, string? accessToken, CancellationToken cancellationToken);
 }

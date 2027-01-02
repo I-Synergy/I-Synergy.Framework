@@ -2,6 +2,7 @@ using ISynergy.Framework.AspNetCore.Notifications.Entities;
 using ISynergy.Framework.AspNetCore.Notifications.Options;
 using ISynergy.Framework.Notifications.Enumerations;
 using ISynergy.Framework.Notifications.Models;
+using ISynergy.Framework.Notifications;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Net;
@@ -78,7 +79,7 @@ internal sealed class ApplePushChannel : INotificationPushChannel
                 ["alert"] = new JsonObject { ["title"] = content.Title, ["body"] = content.Body },
                 ["sound"] = "default"
             },
-            ["notificationId"] = content.NotificationId.ToString("D")
+            [NotificationTags.IdentifierField] = content.NotificationId.ToString("D")
         }.ToJsonString();
 
         while (true)

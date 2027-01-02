@@ -49,16 +49,26 @@ internal sealed class NotificationPusher<TContext>(
         if (_channels.Count == 0)
             return;
 
-        await foreach (var _ in _wakes.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+        try
         {
-            try
-            {
-                await SendDueAsync(stoppingToken).ConfigureAwait(false);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                logger.LogWarning(exception, "Sending notifications to closed applications failed");
-            }
+            await foreach (var _ in _wakes.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+                await TrySendDueAsync(stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The application stops. An exception here would count as a failed stop of the host.
+        }
+    }
+
+    private async Task TrySendDueAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SendDueAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Sending notifications to closed applications failed");
         }
     }
 

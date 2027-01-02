@@ -1,16 +1,24 @@
 using ISynergy.Framework.Notifications.Client.Abstractions;
+using System.Collections.Concurrent;
 
 namespace ISynergy.Framework.Notifications.Client.Tests.Fixtures;
 
 internal sealed class MemoryStore : INotificationStore
 {
-    public string? Value { get; set; }
+    public ConcurrentDictionary<string, string> Texts { get; } = [];
 
-    public ValueTask<string?> ReadAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Value);
-
-    public ValueTask WriteAsync(string value, CancellationToken cancellationToken = default)
+    /// <summary>What the user answered.</summary>
+    public string? Value
     {
-        Value = value;
+        get => Texts.GetValueOrDefault("answers");
+        set => Texts["answers"] = value!;
+    }
+
+    public ValueTask<string?> ReadAsync(string key, CancellationToken cancellationToken = default) => ValueTask.FromResult(Texts.GetValueOrDefault(key));
+
+    public ValueTask WriteAsync(string key, string value, CancellationToken cancellationToken = default)
+    {
+        Texts[key] = value;
         return ValueTask.CompletedTask;
     }
 }

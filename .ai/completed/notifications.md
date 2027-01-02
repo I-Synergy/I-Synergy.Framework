@@ -1,6 +1,6 @@
 # Notifications to application users
 
-**Status:** completed (steps 1 and 2); notifications of the operating system are a later step
+**Status:** completed
 **Date:** 2027-01-02
 
 ## Goal
@@ -23,7 +23,19 @@ Applications only register and configure; all logic is in the framework.
 - The MAUI package also targets plain `net10.0` and `net11.0`, so that it can be tested without a device. Apple target
   frameworks are left out on Linux, where their workloads do not exist.
 
+- Notifications of the system go straight from the server to FCM, APNs, WNS and Web Push, without a paid hub in between. An
+  application first asks which of them the server can use, so the user is never asked in vain.
+- Windows uses the push API of Windows itself with the secret of Partner Center. The push API of the Windows App SDK needs a
+  package that self-contained applications do not have.
+- `Xamarin.Firebase.Messaging` stays at 125.0.0: newer versions want newer AndroidX packages than .NET MAUI brings along.
+- Apple gives the address only to the `AppDelegate`, which is why an application derives it from `NotificationAppDelegate`.
+- The service worker has its own narrow scope, so that it never competes with one of the application.
+
 ## Verified
+
+- Encryption of Web Push against the example in RFC 8291; the four services with fakes, including refused tokens, removed
+  devices and retries.
+- The service worker in Chromium: shown with the page closed, not with the page open, and a click opens the page.
 
 - Unit and integration tests, with a real server on a local port and SQLite.
 - A trimmed Blazor WebAssembly application on another origin in Chromium: live delivery, postpone, show again after a reload,
@@ -32,4 +44,5 @@ Applications only register and configure; all logic is in the framework.
 
 ## Not verified
 
+- Notifications through the real services: they need the accounts and keys of the user.
 - The MAUI pop-up on a device or on Windows.

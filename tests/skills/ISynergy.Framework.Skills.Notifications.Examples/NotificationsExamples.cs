@@ -7,6 +7,7 @@ using ISynergy.Framework.Notifications.Enumerations;
 using ISynergy.Framework.Notifications.Maui.Extensions;
 #endregion
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Maui.Hosting;
 
@@ -27,6 +28,17 @@ internal static class NotificationsExamples
             options.AllowedLinkHosts = ["example.com"];
             options.UseAudiences<AppAudiences>();
         });
+#endregion
+    }
+
+    public static void RegisterPush(WebApplicationBuilder builder)
+    {
+#region notifications.server.push
+        builder.AddNotificationServer<AppDbContext>(options =>
+        {
+            options.AdministratorPolicy = "Administrator";
+            options.UseAudiences<AppAudiences>();
+        }).AddPush(builder.Configuration.GetSection("Notifications:Push"));
 #endregion
     }
 

@@ -1,3 +1,4 @@
+using ISynergy.Framework.Notifications;
 using System.Text;
 
 namespace ISynergy.Framework.AspNetCore.Notifications.Push;
@@ -18,7 +19,7 @@ internal sealed record PushContent(Guid NotificationId, string Title, string Bod
     public const int LongestBody = 400;
 
     /// <summary>Gets the identifier without punctuation, for services that limit its length.</summary>
-    public string Tag => NotificationId.ToString("N");
+    public string Tag => NotificationTags.For(NotificationId);
 
     /// <summary>Shortens a text, without cutting a character in two.</summary>
     public static string Shorten(string text)

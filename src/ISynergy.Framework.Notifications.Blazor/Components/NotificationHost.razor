@@ -2,7 +2,7 @@
 @implements IAsyncDisposable
 @inject BrowserNotificationPresenter Presenter
 @inject INotificationService Notifications
-@inject IJSRuntime Script
+@inject NotificationScript Script
 @inject ILogger<NotificationHost> Logger
 
 @* Shows the messages of the application. Place it once in the layout, and register it with AddWebNotifications.
@@ -39,5 +39,7 @@
                 <button type="button" class="notification__button notification__button--primary" @onclick="ReloadAsync">@prompt.Labels.ForAction(prompt.Action)</button>
             }
         </div>
+
+        <NotificationOptIn Class="notification__opt-in" />
     </dialog>
 }

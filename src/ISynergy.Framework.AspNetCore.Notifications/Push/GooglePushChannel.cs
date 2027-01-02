@@ -2,6 +2,7 @@ using ISynergy.Framework.AspNetCore.Notifications.Entities;
 using ISynergy.Framework.AspNetCore.Notifications.Options;
 using ISynergy.Framework.Notifications.Enumerations;
 using ISynergy.Framework.Notifications.Models;
+using ISynergy.Framework.Notifications;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Net;
@@ -18,9 +19,6 @@ namespace ISynergy.Framework.AspNetCore.Notifications.Push;
 /// </summary>
 internal sealed class GooglePushChannel : INotificationPushChannel
 {
-    /// <summary>The channel that the application makes on Android, and the name of the small picture in its package.</summary>
-    private const string AndroidName = "isynergy_notifications";
-
     private const string TokenAddress = "https://oauth2.googleapis.com/token";
     private const string Scope = "https://www.googleapis.com/auth/firebase.messaging";
 
@@ -108,12 +106,12 @@ internal sealed class GooglePushChannel : INotificationPushChannel
         {
             ["token"] = address,
             ["notification"] = new JsonObject { ["title"] = content.Title, ["body"] = content.Body },
-            ["data"] = new JsonObject { ["notificationId"] = content.NotificationId.ToString("D") },
+            ["data"] = new JsonObject { [NotificationTags.IdentifierField] = content.NotificationId.ToString("D") },
             ["android"] = new JsonObject
             {
                 ["priority"] = "HIGH",
                 ["ttl"] = string.Create(CultureInfo.InvariantCulture, $"{(long)content.TimeToLive.TotalSeconds}s"),
-                ["notification"] = new JsonObject { ["channel_id"] = AndroidName, ["icon"] = AndroidName, ["tag"] = content.Tag }
+                ["notification"] = new JsonObject { ["channel_id"] = NotificationTags.AndroidChannel, ["icon"] = NotificationTags.AndroidChannel, ["tag"] = content.Tag }
             }
         }
     };

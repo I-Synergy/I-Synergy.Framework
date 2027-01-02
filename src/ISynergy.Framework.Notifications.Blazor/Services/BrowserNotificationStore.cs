@@ -14,38 +14,38 @@ internal sealed class BrowserNotificationStore(
     NotificationClientOptions options,
     ILogger<BrowserNotificationStore> logger) : INotificationStore
 {
-    private readonly string _key = $"isynergy.notifications.{options.Application}";
-    private string? _fallback;
+    private readonly string _prefix = $"isynergy.notifications.{options.Application}.";
+    private readonly Dictionary<string, string> _fallback = [];
     private bool _blocked;
 
     /// <inheritdoc />
-    public async ValueTask<string?> ReadAsync(CancellationToken cancellationToken = default)
+    public async ValueTask<string?> ReadAsync(string key, CancellationToken cancellationToken = default)
     {
         if (_blocked)
-            return _fallback;
+            return _fallback.GetValueOrDefault(key);
 
         try
         {
-            return await script.InvokeAsync<string?>("localStorage.getItem", cancellationToken, _key).ConfigureAwait(false);
+            return await script.InvokeAsync<string?>("localStorage.getItem", cancellationToken, _prefix + key).ConfigureAwait(false);
         }
         catch (JSException exception)
         {
             Block(exception);
-            return _fallback;
+            return _fallback.GetValueOrDefault(key);
         }
     }
 
     /// <inheritdoc />
-    public async ValueTask WriteAsync(string value, CancellationToken cancellationToken = default)
+    public async ValueTask WriteAsync(string key, string value, CancellationToken cancellationToken = default)
     {
-        _fallback = value;
+        _fallback[key] = value;
 
         if (_blocked)
             return;
 
         try
         {
-            await script.InvokeVoidAsync("localStorage.setItem", cancellationToken, _key, value).ConfigureAwait(false);
+            await script.InvokeVoidAsync("localStorage.setItem", cancellationToken, _prefix + key, value).ConfigureAwait(false);
         }
         catch (JSException exception)
         {

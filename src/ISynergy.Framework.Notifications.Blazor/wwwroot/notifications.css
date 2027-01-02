@@ -68,3 +68,27 @@
   outline: 2px solid var(--notification-accent, #2f5bd7);
   outline-offset: 2px;
 }
+
+/* Also usable outside the pop-up, for example on the page with the settings of the application. */
+.notification-opt-in {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: .5rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+
+.notification-opt-in:focus-visible {
+  outline: 2px solid var(--notification-accent, #2f5bd7);
+  outline-offset: 2px;
+}
+
+.notification__opt-in {
+  margin-top: .75rem;
+}

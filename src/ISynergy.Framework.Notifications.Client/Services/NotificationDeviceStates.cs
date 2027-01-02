@@ -11,6 +11,9 @@ namespace ISynergy.Framework.Notifications.Client.Services;
 /// </summary>
 internal sealed class NotificationDeviceStates(INotificationStore store, TimeProvider clock)
 {
+    /// <summary>The name of the stored text.</summary>
+    internal const string StoreKey = "answers";
+
     /// <summary>Long enough to outlive every list that misses a notification by accident, for example without a network.</summary>
     private static readonly TimeSpan RetentionPeriod = TimeSpan.FromDays(180);
 
@@ -27,7 +30,7 @@ internal sealed class NotificationDeviceStates(INotificationStore store, TimePro
     /// <summary>Reads the store. A damaged text counts as nothing stored.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
-        var json = await store.ReadAsync(cancellationToken).ConfigureAwait(false);
+        var json = await store.ReadAsync(StoreKey, cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -83,5 +86,5 @@ internal sealed class NotificationDeviceStates(INotificationStore store, TimePro
     }
 
     private ValueTask SaveAsync(CancellationToken cancellationToken) =>
-        store.WriteAsync(JsonSerializer.Serialize(_states, NotificationStateJsonContext.Default.DictionaryGuidNotificationDeviceState), cancellationToken);
+        store.WriteAsync(StoreKey, JsonSerializer.Serialize(_states, NotificationStateJsonContext.Default.DictionaryGuidNotificationDeviceState), cancellationToken);
 }

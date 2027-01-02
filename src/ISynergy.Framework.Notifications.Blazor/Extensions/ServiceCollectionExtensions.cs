@@ -1,8 +1,10 @@
 using ISynergy.Framework.Notifications.Blazor.Services;
+using ISynergy.Framework.Notifications.Client.Abstractions;
 using ISynergy.Framework.Notifications.Client.Extensions;
 using ISynergy.Framework.Notifications.Client.Options;
 using ISynergy.Framework.Notifications.Enumerations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ISynergy.Framework.Notifications.Blazor.Extensions;
 
@@ -27,6 +29,10 @@ public static class ServiceCollectionExtensions
         configure(options);
 
         // Scoped, because the script runtime is.
+        services.TryAddScoped<NotificationScript>();
+        services.TryAddScoped<BrowserSystemNotifications>();
+        services.TryAddScoped<ISystemNotifications>(provider => provider.GetRequiredService<BrowserSystemNotifications>());
+
         return services.AddNotificationClient<BrowserNotificationPresenter, BrowserNotificationStore>(options, ServiceLifetime.Scoped);
     }
 }

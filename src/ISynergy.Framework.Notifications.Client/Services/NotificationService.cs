@@ -21,7 +21,8 @@ internal sealed class NotificationService(
     INotificationConnection connection,
     INotificationStore store,
     INotificationPresenter presenter,
-    IServiceProvider services,
+    NotificationAccess access,
+    NotificationRegistrar registrar,
     TimeProvider clock,
     ILogger<NotificationService> logger) : INotificationService, IAsyncDisposable, IDisposable
 {
@@ -102,6 +103,8 @@ internal sealed class NotificationService(
         // The caller is the start of the application; give it back its thread first.
         await Task.Yield();
 
+        var registration = registrar.RunAsync(cancellationToken);
+
         try
         {
             await _states.WakeAsync(cancellationToken).ConfigureAwait(false);
@@ -130,6 +133,7 @@ internal sealed class NotificationService(
         finally
         {
             await StopConnectionAsync().ConfigureAwait(false);
+            await registration.ConfigureAwait(false);
         }
     }
 
@@ -141,7 +145,7 @@ internal sealed class NotificationService(
         if (now < _nextFetch && now < _nextAccountCheck)
             return;
 
-        var accessToken = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
+        var accessToken = await access.GetTokenAsync(cancellationToken).ConfigureAwait(false);
         var account = AccessTokenAccount.Read(accessToken);
         _nextAccountCheck = now + AccountCheckInterval;
 
@@ -150,7 +154,10 @@ internal sealed class NotificationService(
 
         // What the previous account received is not for the next one.
         if (accountChanged)
+        {
             _personal = new PersonalNotificationList([], []);
+            registrar.Request();
+        }
 
         if (accountChanged || _connectionStopping is null)
             await RestartConnectionAsync(cancellationToken).ConfigureAwait(false);
@@ -216,6 +223,8 @@ internal sealed class NotificationService(
             if (!IsDue(message, clock.GetUtcNow()) || CreatePrompt(message) is not { } prompt)
                 continue;
 
+            await registrar.RemoveAsync(message.Id, cancellationToken).ConfigureAwait(false);
+
             var result = await presenter.ShowAsync(prompt, cancellationToken).ConfigureAwait(false);
             await AnswerAsync(message, result, cancellationToken).ConfigureAwait(false);
         }
@@ -241,7 +250,7 @@ internal sealed class NotificationService(
         {
             case NotificationResults.Confirmed:
                 await _states.SetAsync(message.Id, new NotificationDeviceState(true, false, null), cancellationToken).ConfigureAwait(false);
-                await TryReportAsync(message.Id, await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+                await TryReportAsync(message.Id, await access.GetTokenAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
                 break;
 
             case NotificationResults.SnoozedForAnHour:
@@ -324,24 +333,6 @@ internal sealed class NotificationService(
         }
     }
 
-    private async Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken)
-    {
-        if (options.AccessTokenProvider is null)
-            return null;
-
-        try
-        {
-            var accessToken = await options.AccessTokenProvider(services, cancellationToken).ConfigureAwait(false);
-            return string.IsNullOrWhiteSpace(accessToken) ? null : accessToken;
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            // The code of the application failed. Notifications that need no sign-in still arrive.
-            logger.LogWarning(exception, "The access token for the notifications could not be obtained");
-            return null;
-        }
-    }
-
     private async Task RestartConnectionAsync(CancellationToken cancellationToken)
     {
         await StopConnectionAsync().ConfigureAwait(false);
@@ -355,7 +346,7 @@ internal sealed class NotificationService(
         try
         {
             await connection.RunAsync(
-                () => GetAccessTokenAsync(cancellationToken),
+                () => access.GetTokenAsync(cancellationToken),
                 () => _requests.Writer.TryWrite(RequestKinds.Signalled),
                 cancellationToken).ConfigureAwait(false);
         }
@@ -401,6 +392,11 @@ internal sealed class NotificationService(
         while (_requests.Reader.TryRead(out var request))
         {
             _nextFetch = default;
+
+            // The permission, the address or the language can be different now.
+            if (request != RequestKinds.Signalled)
+                registrar.Request();
+
             signalled |= request == RequestKinds.Signalled;
 
             if (request == RequestKinds.Reopened)

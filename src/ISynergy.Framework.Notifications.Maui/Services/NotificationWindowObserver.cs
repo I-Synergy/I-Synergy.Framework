@@ -11,6 +11,10 @@ internal sealed class NotificationWindowObserver(INotificationService notificati
 {
     private readonly HashSet<Guid> _windows = [];
     private DateTimeOffset? _stoppedAt;
+    private Guid? _active;
+
+    /// <summary>Gets a value indicating whether the user works in one of the windows now.</summary>
+    public bool IsActive => _active is not null;
 
     /// <summary>Follows a window. A window that is already followed is left alone.</summary>
     /// <param name="window">The window.</param>
@@ -21,9 +25,22 @@ internal sealed class NotificationWindowObserver(INotificationService notificati
 
         window.Stopped += (_, _) => _stoppedAt = clock.GetUtcNow();
         window.Resumed += (_, _) => OnResumed();
-        window.Destroying += (_, _) => _windows.Remove(window.Id);
+        window.Activated += (_, _) => _active = window.Id;
+        window.Deactivated += (_, _) => OnInactive(window);
+        window.Destroying += (_, _) =>
+        {
+            _windows.Remove(window.Id);
+            OnInactive(window);
+        };
 
         notifications.Start();
+    }
+
+    private void OnInactive(Window window)
+    {
+        // Another window can have become active first.
+        if (_active == window.Id)
+            _active = null;
     }
 
     private void OnResumed()

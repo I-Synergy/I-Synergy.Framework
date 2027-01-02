@@ -1,0 +1,14 @@
+@namespace ISynergy.Framework.Notifications.Blazor.Components
+@implements IDisposable
+@inject BrowserSystemNotifications SystemNotifications
+@inject INotificationService Notifications
+@inject ILogger<NotificationOptIn> Logger
+
+@* Offers notifications of the browser while the page is closed. A browser only asks the user after a click. It shows nothing
+   when the server or the browser cannot do it, or when the user already answered. The pop-up contains it; an application can
+   also place it on a page with settings. *@
+
+@if (SystemNotifications.CanAsk)
+{
+    <button type="button" class="notification-opt-in @Class" @onclick="AskAsync">@Labels.WhenClosed</button>
+}

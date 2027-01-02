@@ -19,7 +19,7 @@
 
 ## Recently Completed
 
-- **Notifications** (branch `claude/project-thread-997d0u`): five new packages that send messages from a server to application users (`AspNetCore.Notifications`, `Notifications`, `.Client`, `.Blazor`, `.Maui`), plus options and group providers on the monitor hub. See `.ai/completed/notifications.md`.
+- **Notifications** (branch `claude/project-thread-997d0u`): five new packages that send messages from a server to application users, also through FCM, APNs, WNS and Web Push (`AspNetCore.Notifications`, `Notifications`, `.Client`, `.Blazor`, `.Maui`), plus options and group providers on the monitor hub. See `.ai/completed/notifications.md`.
 - **Service lifetimes** (breaking for UI.Blazor): the Blazor messenger, busy, common, exception handler and cancellation services are scoped, and `MonitorHub` is transient. See `Changed` and `Fixed` under `Unreleased` in `CHANGELOG.md`.
 - **Faster CI** (pipeline only): the build job runs four test projects at a time and the package audit next to the upload to SonarCloud (`scripts/Test-PackageAudit.ps1`). The desktop test projects (WinUI, MAUI, WPF) run one after another.
 - **MAUI close with an open dialog** (Windows): `Application` closes the modal pages before the main window. See `.ai/completed/maui-close-with-open-dialog.md`. PR 219, not merged yet.
@@ -48,7 +48,7 @@
 
 Taken from the progress files and pull requests; check the current code before starting.
 
-- **Notifications, next step**: notifications of the operating system for a closed application (FCM, APNs, WNS, Web Push). They need keys from the user first.
+- **Notifications, next step**: try the notifications of the system (FCM, APNs, WNS, Web Push) on real devices, once the user supplied the keys.
 - **MAUI sidebar selection** (PR 220): the selected-row triggers in `Sample.Maui` use the single-key `AppAccentSoft` token. Cause: in MAUI 11.0.20 an `AppThemeBinding` around `DynamicResource` in a setter keeps its resource subscription after the trigger or visual state is undone. `Style.xaml` in the sample and `NavigationItem.xaml` in UI.Maui still use that pattern in visual states. Checked in the running app on Windows (2026-12-30); not checked on Android, iOS or Mac.
 - `.ai/progress/enum-description-trim-annotation.md`: documentation step still unticked.
 - `.ai/progress/sonar-issues-cleanup.md`, `sonarcloud-backlog.md` and `sonarcloud-full-cleanup.md`: marked in progress; re-measure in SonarCloud first.
