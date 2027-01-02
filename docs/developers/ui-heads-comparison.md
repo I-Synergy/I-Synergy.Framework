@@ -83,7 +83,9 @@ ASP.NET Core, and its sample (`Sample.Blazor`) implements its own drawer/dialog 
   `[JSInvokable]` method.
 
 All four compute the accent palette in `ISynergy.Framework.UI.Utilities.ThemeColorCalculator`, so
-`Primary`/`Secondary`/`Tertiary`, the grey ramp and the contrast-safe `*Foreground` tokens are identical.
+`Primary`/`Secondary`/`Tertiary` and the grey ramp are identical. MAUI also publishes `PrimaryForeground`,
+`SecondaryForeground` and `TertiaryForeground`: white text when its contrast with the surface is at least
+3:1, black otherwise.
 
 ### Files, clipboard, camera
 - **WPF**: `Microsoft.Win32.OpenFileDialog`/`SaveFileDialog`; clipboard through

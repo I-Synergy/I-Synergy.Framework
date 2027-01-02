@@ -10,9 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **ISynergy.Framework.AspNetCore.Monitoring**: `AddMonitorSignalR` registers `MonitorHub` as transient instead of singleton, the lifetime that SignalR expects of a hub. No change is needed in applications.
+- **ISynergy.Framework.UI.Maui — accent shades after `SetAccentColor`**: `Secondary` and `Tertiary` were set to the accent colour itself until the next `ApplyTheme`. They are now the calculated shades straight away, so calling `ApplyTheme` after `SetAccentColor` is no longer needed.
+- **ISynergy.Framework.UI.Maui (Windows) — input fields follow the accent**: fields that are already on screen take over a new accent colour. The drop-down list shows the accent in its focus outline; it used a resource key that WinUI does not read. Date and time fields show the accent in their keyboard focus outline.
+- **ISynergy.Framework.UI.Maui (Windows) — accent shades**: `SystemAccentColorDark1`–`Dark3` and `SystemAccentColorLight1`–`Light3` are real darker and lighter shades instead of six times the accent. They are also set in the native WinUI theme dictionaries, so platform controls such as check boxes, switches and the calendar use the application's accent instead of the one from Windows. High contrast keeps the system colours.
 
 ### Changed
 
+- **ISynergy.Framework.UI (MAUI palette) — text on accent colours**: `ThemeColorCalculator.CalculateOnColor`, and with it `PrimaryForeground`, `SecondaryForeground` and `TertiaryForeground`, returns white as soon as white has a contrast of at least 3:1, and black otherwise. It used to return the colour with the highest contrast, which put black text on dark colours such as `#009726`. Of the 42 theme colours, five change from black to white on `Primary`: `#ef4444`, `#ea580c`, `#16a34a`, `#3b82f6` and `#8b5cf6`. Between 3:1 and 4.5:1 white is below the WCAG AA minimum for small text. An application that needs that minimum can set its own text colour.
 - **[BREAKING] ISynergy.Framework.UI.Blazor**: `IMessengerService`, `IBusyService`, `RequestCancellationService`, `ICommonServices` and `IExceptionHandlerService` are registered as scoped instead of singleton, and `Application` passes an exception to the exception handler only when it was raised on its own synchronization context. Migration: register services that take one of these as scoped and resolve them from a scope; in a host with one application per process, override `Application.IsRaisedByThisApplication()` to return `true`.
 
 ### Removed

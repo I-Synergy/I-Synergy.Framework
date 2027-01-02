@@ -97,8 +97,7 @@
     </Style>
 
     <Style x:Key="DefaultButtonStyle" TargetType="Button">
-        <!-- Secondary is the accent blended 25% towards white, so white text is not always legible
-             (teal lands at 4.2:1, orange far lower); the palette supplies the matching foreground. -->
+        <!-- White text is not legible on every accent; the palette supplies the matching foreground. -->
         <Setter Property="TextColor" Value="{DynamicResource SecondaryForeground}" />
         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={DynamicResource Secondary}, Dark={DynamicResource Secondary}}" />
         <Setter Property="FontSize" Value="{DynamicResource DefaultFontSize}" />

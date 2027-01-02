@@ -1,20 +1,40 @@
+using ISynergy.Framework.UI.Utilities;
 using Microsoft.Maui.Handlers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using NativeColor = Windows.UI.Color;
+using NativeResourceDictionary = Microsoft.UI.Xaml.ResourceDictionary;
+using NativeSolidColorBrush = Microsoft.UI.Xaml.Media.SolidColorBrush;
 
 namespace ISynergy.Framework.UI.Maui.Platforms.Windows.Extensions;
 
 /// <summary>
-/// Overrides the WinUI system accent on native controls so focus borders and
-/// selection indicators use MAUI's <c>Application.AccentColor</c>.
+/// Overrides the WinUI system accent on native controls so focus borders, selection indicators and
+/// accent fills use MAUI's <c>Application.AccentColor</c>.
 /// </summary>
+/// <remarks>
+/// Two mechanisms keep controls that are already on screen in sync with a new accent:
+/// <list type="bullet">
+/// <item>Focus borders and selection indicators share one brush, whose colour is changed in place.</item>
+/// <item>The accent shades live in native theme dictionaries; WinUI reads them again after a theme refresh of the windows.</item>
+/// </list>
+/// The high contrast theme keeps the system colours for the accent shades.
+/// </remarks>
 public static class ControlAccentStyler
 {
     private const string AccentStylerCategory = "AccentStyler";
-    private static bool _registered;
+    private const string LightTheme = "Light";
+    private const string DarkTheme = "Default";
+    private const string HighContrastTheme = "HighContrast";
 
-    private static readonly string[] GlobalAccentKeys =
+    private static bool _registered;
+    private static NativeSolidColorBrush? _accentBrush;
+    private static NativeColor? _appliedAccent;
+    private static NativeResourceDictionary? _accentResources;
+
+    /// <summary>Selection indicators, drawn in the accent colour itself.</summary>
+    private static readonly string[] s_accentKeys =
     [
         // CollectionView selection indicators
         "ListViewItemSelectionIndicatorBrush",
@@ -34,82 +54,129 @@ public static class ControlAccentStyler
         "NavigationViewSelectionIndicatorForeground",
     ];
 
+    /// <summary>
+    /// Text and glyphs that WinUI draws on an accent fill. It uses a fixed white in the light theme and a
+    /// fixed black in the dark theme, which is not readable on every accent.
+    /// </summary>
+    private static readonly string[] s_onAccentKeys =
+    [
+        "AccentButtonForeground",
+        "AccentButtonForegroundPointerOver",
+        "CheckBoxCheckGlyphForegroundChecked",
+        "CheckBoxCheckGlyphForegroundCheckedPointerOver",
+        "CheckBoxCheckGlyphForegroundIndeterminate",
+        "CheckBoxCheckGlyphForegroundIndeterminatePointerOver",
+        "RadioButtonCheckGlyphFill",
+        "RadioButtonCheckGlyphFillPointerOver",
+        "RadioButtonCheckGlyphFillPressed",
+        "ToggleSwitchKnobFillOn",
+        "ToggleSwitchKnobFillOnPointerOver",
+        "ToggleSwitchKnobFillOnPressed",
+        "CalendarViewTodayForeground",
+        "CalendarViewTodayBlackoutForeground",
+        "CalendarViewTodaySelectedInnerBorderBrush",
+    ];
+
+    /// <summary>
+    /// Applies the current <c>Application.AccentColor</c> to the native controls, those on screen included.
+    /// The first call also registers the handler mappings. Call it on the UI thread after every accent change.
+    /// </summary>
     public static void Register()
+    {
+        if (Microsoft.Maui.Controls.Application.AccentColor is not { } accent)
+            return;
+
+        UpdateAccent(ToNative(accent.Red, accent.Green, accent.Blue));
+        RegisterMappings();
+    }
+
+    private static void RegisterMappings()
     {
         if (_registered)
             return;
 
         _registered = true;
 
-        ApplyToWinUIApplicationResources();
-
         // Entry / Editor → TextBox
         EntryHandler.Mapper.AppendToMapping(
             AccentStylerCategory,
-            (handler, view) => ApplyTextBoxAccent(handler.PlatformView));
+            (handler, view) => ApplyTextControlAccent(handler.PlatformView));
         EditorHandler.Mapper.AppendToMapping(
             AccentStylerCategory,
-            (handler, view) => ApplyTextBoxAccent(handler.PlatformView));
+            (handler, view) => ApplyTextControlAccent(handler.PlatformView));
+
+        // SearchBar → AutoSuggestBox. Its inner TextBox finds the resources through its parent.
+        SearchBarHandler.Mapper.AppendToMapping(
+            AccentStylerCategory,
+            (handler, view) => ApplyTextControlAccent(handler.PlatformView));
 
         // Picker → ComboBox
         PickerHandler.Mapper.AppendToMapping(
             AccentStylerCategory,
             (handler, view) => ApplyComboBoxAccent(handler.PlatformView));
 
-        // SearchBar → AutoSuggestBox
-        SearchBarHandler.Mapper.AppendToMapping(
+        // DatePicker → CalendarDatePicker
+        DatePickerHandler.Mapper.AppendToMapping(
             AccentStylerCategory,
-            (handler, view) => ApplyAutoSuggestBoxAccent(handler.PlatformView));
+            (handler, view) => ApplyFocusVisualAccent(handler.PlatformView));
 
+        // TimePicker → TimePicker, in which a button inside the template takes the focus
+        TimePickerHandler.Mapper.AppendToMapping(
+            AccentStylerCategory,
+            (handler, view) => ApplyTimePickerAccent(handler.PlatformView));
     }
 
-    private static void ApplyTextBoxAccent(object? platformView)
+    /// <summary>
+    /// Gives a text control the accent colour as its focus underline.
+    /// </summary>
+    internal static void ApplyTextControlAccent(FrameworkElement? element)
     {
-        if (platformView is not TextBox textBox)
+        if (element is null || _accentBrush is null)
             return;
 
-        if (Microsoft.Maui.Controls.Application.AccentColor is not { } accent)
-            return;
-
-        textBox.Resources["TextControlBorderBrushFocused"] = ToBrush(accent);
-        textBox.Resources["TextControlBorderThemeThicknessFocused"] =
+        element.Resources["TextControlBorderBrushFocused"] = _accentBrush;
+        element.Resources["TextControlBorderThemeThicknessFocused"] =
             new Microsoft.UI.Xaml.Thickness(0, 0, 0, 2);
     }
 
-    private static void ApplyComboBoxAccent(object? platformView)
+    /// <summary>
+    /// Gives a drop-down list the accent colour as its focus outline and selection pill.
+    /// </summary>
+    internal static void ApplyComboBoxAccent(ComboBox? comboBox)
     {
-        if (platformView is not ComboBox comboBox)
+        if (comboBox is null || _accentBrush is null)
             return;
 
-        if (Microsoft.Maui.Controls.Application.AccentColor is not { } accent)
-            return;
-
-        var brush = ToBrush(accent);
-        comboBox.Resources["ComboBoxBorderBrushFocused"] = brush;
-        comboBox.Resources["ComboBoxBorderThemeThicknessFocused"] =
-            new Microsoft.UI.Xaml.Thickness(0, 0, 0, 2);
-        comboBox.Resources["ComboBoxItemPillFillBrush"] = brush;
+        comboBox.Resources["ComboBoxBackgroundBorderBrushFocused"] = _accentBrush;
+        comboBox.Resources["ComboBoxItemPillFillBrush"] = _accentBrush;
     }
 
-    private static void ApplyAutoSuggestBoxAccent(object? platformView)
+    /// <summary>
+    /// Gives a control without a focus border of its own the accent colour as its system focus outline.
+    /// </summary>
+    internal static void ApplyFocusVisualAccent(FrameworkElement? element)
     {
-        if (platformView is not AutoSuggestBox suggestBox)
+        if (element is null || _accentBrush is null)
             return;
 
-        if (Microsoft.Maui.Controls.Application.AccentColor is not { } accent)
-            return;
-
-        suggestBox.Loaded += (_, _) =>
-        {
-            var innerTextBox = FindFirstDescendant<TextBox>(suggestBox);
-            if (innerTextBox is not null)
-            {
-                innerTextBox.Resources["TextControlBorderBrushFocused"] = ToBrush(accent);
-                innerTextBox.Resources["TextControlBorderThemeThicknessFocused"] =
-                    new Microsoft.UI.Xaml.Thickness(0, 0, 0, 2);
-            }
-        };
+        element.FocusVisualPrimaryBrush = _accentBrush;
     }
+
+    private static void ApplyTimePickerAccent(Microsoft.UI.Xaml.Controls.TimePicker? timePicker)
+    {
+        if (timePicker is null)
+            return;
+
+        // The mapping runs more than once per control, so never subscribe twice.
+        timePicker.Loaded -= OnTimePickerLoaded;
+        timePicker.Loaded += OnTimePickerLoaded;
+
+        if (timePicker.IsLoaded)
+            ApplyFocusVisualAccent(FindFirstDescendant<Microsoft.UI.Xaml.Controls.Button>(timePicker));
+    }
+
+    private static void OnTimePickerLoaded(object sender, RoutedEventArgs e) =>
+        ApplyFocusVisualAccent(FindFirstDescendant<Microsoft.UI.Xaml.Controls.Button>((DependencyObject)sender));
 
     private static T? FindFirstDescendant<T>(DependencyObject parent) where T : DependencyObject
     {
@@ -127,27 +194,101 @@ public static class ControlAccentStyler
         return null;
     }
 
-    private static void ApplyToWinUIApplicationResources()
+    private static void UpdateAccent(NativeColor accent)
     {
-        if (Microsoft.UI.Xaml.Application.Current is not { } winUIApp)
+        // ApplyTheme also runs for a light/dark switch. Both themes are in the dictionary already.
+        if (accent.Equals(_appliedAccent))
             return;
 
-        var accent = Microsoft.Maui.Controls.Application.AccentColor;
-        if (accent is null)
+        if (Microsoft.UI.Xaml.Application.Current is not { } application)
             return;
 
-        var brush = ToBrush(accent);
-        var dict = new Microsoft.UI.Xaml.ResourceDictionary();
-        foreach (var key in GlobalAccentKeys)
-            dict[key] = brush;
+        _accentBrush ??= new NativeSolidColorBrush();
+        _accentBrush.Color = accent;
 
-        winUIApp.Resources.MergedDictionaries.Add(dict);
+        // Added last, so it wins from the control resources and from the previous accent.
+        var resources = CreateAccentResources(accent, _accentBrush);
+        application.Resources.MergedDictionaries.Add(resources);
+
+        if (_accentResources is not null)
+            application.Resources.MergedDictionaries.Remove(_accentResources);
+
+        _accentResources = resources;
+        _appliedAccent = accent;
+
+        RefreshWindows();
     }
 
-    private static Microsoft.UI.Xaml.Media.SolidColorBrush ToBrush(Microsoft.Maui.Graphics.Color c) =>
-        new(global::Windows.UI.Color.FromArgb(
-            (byte)(c.Alpha * 255),
-            (byte)(c.Red * 255),
-            (byte)(c.Green * 255),
-            (byte)(c.Blue * 255)));
+    /// <summary>
+    /// Builds the native accent resources. WinUI fills with <c>Dark1</c> in the light theme and with
+    /// <c>Light2</c> in the dark theme, so the colour on top of the fill is chosen per theme.
+    /// </summary>
+    internal static NativeResourceDictionary CreateAccentResources(NativeColor accent, NativeSolidColorBrush accentBrush)
+    {
+        var (red, green, blue) = (accent.R / 255f, accent.G / 255f, accent.B / 255f);
+
+        var resources = new NativeResourceDictionary();
+        resources.ThemeDictionaries[LightTheme] = CreateTheme(ThemeColorCalculator.CalculateDarkShade(red, green, blue, 1));
+        resources.ThemeDictionaries[DarkTheme] = CreateTheme(ThemeColorCalculator.CalculateLightShade(red, green, blue, 2));
+
+        // Without an entry of its own, high contrast would fall back to the "Default" dictionary.
+        resources.ThemeDictionaries[HighContrastTheme] = new NativeResourceDictionary();
+
+        return resources;
+
+        NativeResourceDictionary CreateTheme((float Red, float Green, float Blue) fill)
+        {
+            var theme = new NativeResourceDictionary { ["SystemAccentColor"] = accent };
+
+            for (var step = 1; step <= 3; step++)
+            {
+                theme[$"SystemAccentColorDark{step}"] = ToNative(ThemeColorCalculator.CalculateDarkShade(red, green, blue, step));
+                theme[$"SystemAccentColorLight{step}"] = ToNative(ThemeColorCalculator.CalculateLightShade(red, green, blue, step));
+            }
+
+            foreach (var key in s_accentKeys)
+                theme[key] = accentBrush;
+
+            var onAccentBrush = new NativeSolidColorBrush(ToNative(ThemeColorCalculator.CalculateOnColor(fill.Red, fill.Green, fill.Blue)));
+
+            foreach (var key in s_onAccentKeys)
+                theme[key] = onAccentBrush;
+
+            return theme;
+        }
+    }
+
+    /// <summary>
+    /// Makes the controls in the open windows read their theme resources again. WinUI only does that when
+    /// the theme changes, so the theme is switched and put back before the next frame is drawn.
+    /// </summary>
+    private static void RefreshWindows()
+    {
+        if (Microsoft.Maui.Controls.Application.Current is not { } application)
+            return;
+
+        foreach (var window in application.Windows)
+        {
+            if (window.Handler?.PlatformView is Microsoft.UI.Xaml.Window { Content: FrameworkElement root })
+                RefreshThemeResources(root);
+        }
+    }
+
+    internal static void RefreshThemeResources(FrameworkElement root)
+    {
+        var requestedTheme = root.RequestedTheme;
+
+        root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        root.RequestedTheme = requestedTheme;
+    }
+
+    private static NativeColor ToNative((float Red, float Green, float Blue) color) =>
+        ToNative(color.Red, color.Green, color.Blue);
+
+    private static NativeColor ToNative(float red, float green, float blue) =>
+        NativeColor.FromArgb(
+            255,
+            (byte)MathF.Round(red * 255f),
+            (byte)MathF.Round(green * 255f),
+            (byte)MathF.Round(blue * 255f));
 }

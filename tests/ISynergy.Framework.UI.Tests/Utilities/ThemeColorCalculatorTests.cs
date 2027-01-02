@@ -309,6 +309,93 @@ public class ThemeColorCalculatorTests
         Assert.IsGreaterThan(Luminosity(tertiaryRed, tertiaryGreen, tertiaryBlue), Luminosity(secondaryRed, secondaryGreen, secondaryBlue));
     }
 
+    // ── CalculateOnColor ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The number of leading (light) colours with black text per row of seven in <see cref="ThemeColors.Colors"/>.
+    /// </summary>
+    [TestMethod]
+    [DataRow(0, 2, DisplayName = "Red")]
+    [DataRow(1, 3, DisplayName = "Orange")]
+    [DataRow(2, 4, DisplayName = "Yellow")]
+    [DataRow(3, 3, DisplayName = "Green")]
+    [DataRow(4, 2, DisplayName = "Blue")]
+    [DataRow(5, 2, DisplayName = "Violet")]
+    public void CalculateOnColor_ThemeColors_BlackOnLightAndWhiteOnDark(int row, int blackCount)
+    {
+        const int rowSize = 7;
+
+        for (var i = 0; i < rowSize; i++)
+        {
+            var hex = ThemeColors.Colors[(row * rowSize) + i];
+
+            Assert.AreEqual(i < blackCount ? "#000000" : "#FFFFFF", OnColor(hex), hex);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("#009726", "#FFFFFF", DisplayName = "Dark green on which black has the higher contrast")]
+    [DataRow("#0078D7", "#FFFFFF", DisplayName = "Windows blue")]
+    [DataRow("#FFB900", "#000000", DisplayName = "Light yellow")]
+    [DataRow("#000000", "#FFFFFF", DisplayName = "Black")]
+    [DataRow("#FFFFFF", "#000000", DisplayName = "White")]
+    public void CalculateOnColor_ReturnsReadableForeground(string background, string expected) =>
+        Assert.AreEqual(expected, OnColor(background));
+
+    [TestMethod]
+    public void CalculateOnColor_DefaultThemeColor_SameOnPrimaryAndSecondary()
+    {
+        var (red, green, blue) = ParseHex(ThemeColors.Default);
+        var secondary = ThemeColorCalculator.CalculateSecondary(red, green, blue);
+
+        Assert.AreEqual(
+            ThemeColorCalculator.CalculateOnColor(red, green, blue),
+            ThemeColorCalculator.CalculateOnColor(secondary.Red, secondary.Green, secondary.Blue));
+    }
+
+    private static string OnColor(string background)
+    {
+        var (red, green, blue) = ParseHex(background);
+        var foreground = ThemeColorCalculator.CalculateOnColor(red, green, blue);
+
+        return RgbToHex(foreground.Red, foreground.Green, foreground.Blue).ToUpperInvariant();
+    }
+
+    // ── CalculateLightShade / CalculateDarkShade ─────────────────────────────
+
+    [TestMethod]
+    public void Shades_RunFromDarkestToLightest()
+    {
+        float[] luminosities =
+        [
+            Shade(ThemeColorCalculator.CalculateDarkShade, 3),
+            Shade(ThemeColorCalculator.CalculateDarkShade, 2),
+            Shade(ThemeColorCalculator.CalculateDarkShade, 1),
+            Luminosity(WindowsBlueRed, WindowsBlueGreen, WindowsBlueBlue),
+            Shade(ThemeColorCalculator.CalculateLightShade, 1),
+            Shade(ThemeColorCalculator.CalculateLightShade, 2),
+            Shade(ThemeColorCalculator.CalculateLightShade, 3)
+        ];
+
+        for (var i = 1; i < luminosities.Length; i++)
+            Assert.IsGreaterThan(luminosities[i - 1], luminosities[i], $"Shade {i} should be lighter than the one before");
+
+        static float Shade(Func<float, float, float, int, (float Red, float Green, float Blue)> calculate, int step)
+        {
+            var (red, green, blue) = calculate(WindowsBlueRed, WindowsBlueGreen, WindowsBlueBlue, step);
+            return Luminosity(red, green, blue);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(4)]
+    public void Shades_UnknownStep_Throws(int step)
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ThemeColorCalculator.CalculateLightShade(0f, 0f, 0f, step));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ThemeColorCalculator.CalculateDarkShade(0f, 0f, 0f, step));
+    }
+
     // ── CalculateTintedGrays ─────────────────────────────────────────────────
 
     [TestMethod]
