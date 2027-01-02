@@ -77,6 +77,8 @@ ASP.NET Core, and its sample (`Sample.Blazor`) implements its own drawer/dialog 
   `HKCU\…\Themes\Personalize` + `SystemEvents.UserPreferenceChanged`.
 - **WinUI**: sets `Application.MainWindow.Content.RequestedTheme` (`ElementTheme.Light/Dark/Default`);
   WinUI re-resolves the whole window tree. System following via `ActualThemeChanged`.
+  `SystemAccentColorDark1`–`Dark3` are darker and `Light1`–`Light3` lighter in both themes; WinUI fills with
+  `Dark1` in the light theme and `Light2` in the dark theme, and the text on that fill is chosen per accent.
 - **MAUI**: `Application.UserAppTheme` (Unspecified = follow platform) + `SetApplicationColor` (accent
   dictionary) + native title-bar colours; system following via `Application.RequestedThemeChanged`.
 - **Blazor**: JS module `applyTheme` + `matchMedia('(prefers-color-scheme: dark)')`, callback through a

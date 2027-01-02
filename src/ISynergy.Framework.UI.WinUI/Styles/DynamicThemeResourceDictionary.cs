@@ -15,12 +15,6 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
         var secondary = FromFloats(ThemeColorCalculator.CalculateSecondary(primaryRed, primaryGreen, primaryBlue));
         var tertiary = FromFloats(ThemeColorCalculator.CalculateTertiary(primaryRed, primaryGreen, primaryBlue));
         var grays = ThemeColorCalculator.CalculateTintedGrays(primaryRed, primaryGreen, primaryBlue);
-        var accentDark1 = FromFloats(ThemeColorCalculator.WhiteBlend(primaryRed, primaryGreen, primaryBlue, 0.12f));
-        var accentDark2 = FromFloats(ThemeColorCalculator.WhiteBlend(primaryRed, primaryGreen, primaryBlue, 0.24f));
-        var accentDark3 = FromFloats(ThemeColorCalculator.WhiteBlend(primaryRed, primaryGreen, primaryBlue, 0.36f));
-        var accentLight1 = FromFloats(ThemeColorCalculator.BlackBlend(primaryRed, primaryGreen, primaryBlue, 0.08f));
-        var accentLight2 = FromFloats(ThemeColorCalculator.BlackBlend(primaryRed, primaryGreen, primaryBlue, 0.16f));
-        var accentLight3 = FromFloats(ThemeColorCalculator.BlackBlend(primaryRed, primaryGreen, primaryBlue, 0.25f));
 
         // Root-level TintedGray colors and brushes (theme-invariant)
         foreach (var (key, (red, green, blue)) in grays)
@@ -39,8 +33,8 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
         this["SystemAccentBrush"] = new SolidColorBrush(primary);
 
         // ThemeDictionaries
-        ThemeDictionaries["Default"] = BuildDefaultTheme(primary, accentDark1, accentDark2, accentDark3, accentLight1, accentLight2, accentLight3, grays, isDark: true);
-        ThemeDictionaries["Light"] = BuildDefaultTheme(primary, accentLight1, accentLight2, accentLight3, accentDark1, accentDark2, accentDark3, grays, isDark: false);
+        ThemeDictionaries["Default"] = BuildDefaultTheme(primary, grays, isDark: true);
+        ThemeDictionaries["Light"] = BuildDefaultTheme(primary, grays, isDark: false);
         ThemeDictionaries["HighContrast"] = new ResourceDictionary();
     }
 
@@ -58,8 +52,6 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
 
     private static ResourceDictionary BuildDefaultTheme(
         Color accent,
-        Color variant1, Color variant2, Color variant3,
-        Color altVariant1, Color altVariant2, Color altVariant3,
         IReadOnlyDictionary<string, (float Red, float Green, float Blue)> grays,
         bool isDark)
     {
@@ -69,7 +61,7 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
             : CreateLightPalette(accent);
 
         // Inner ResourceDictionary with system accent color overrides and semantic brushes
-        var inner = BuildInnerThemeDictionary(accent, variant1, variant2, variant3, altVariant1, altVariant2, altVariant3, grays, isDark);
+        var inner = BuildInnerThemeDictionary(accent, grays, isDark);
 
         var theme = new ResourceDictionary();
         theme.MergedDictionaries.Add(palette);
@@ -82,21 +74,17 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
     /// </summary>
     private static ResourceDictionary BuildInnerThemeDictionary(
         Color accent,
-        Color variant1, Color variant2, Color variant3,
-        Color altVariant1, Color altVariant2, Color altVariant3,
         IReadOnlyDictionary<string, (float Red, float Green, float Blue)> grays,
         bool isDark)
     {
         Color GrayColor(string key) { var (red, green, blue) = grays[key]; return FromFloats(red, green, blue); }
 
         var inner = new ResourceDictionary();
-        inner["SystemAccentColor"] = accent;
-        inner["SystemAccentColorDark1"] = isDark ? variant1 : altVariant1;
-        inner["SystemAccentColorDark2"] = isDark ? variant2 : altVariant2;
-        inner["SystemAccentColorDark3"] = isDark ? variant3 : altVariant3;
-        inner["SystemAccentColorLight1"] = isDark ? altVariant1 : variant1;
-        inner["SystemAccentColorLight2"] = isDark ? altVariant2 : variant2;
-        inner["SystemAccentColorLight3"] = isDark ? altVariant3 : variant3;
+        foreach (var (key, color) in AccentResources.CreateColors(accent, isDark))
+            inner[key] = color;
+        foreach (var (key, color) in AccentResources.CreateBrushColors(accent, isDark))
+            inner[key] = new SolidColorBrush(color);
+
         inner["RegionColor"] = isDark ? Color.FromArgb(255, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255);
         inner["RegionBrush"] = new SolidColorBrush(isDark ? Color.FromArgb(255, 0, 0, 0) : Color.FromArgb(255, 255, 255, 255));
         AddTintedBrushes(inner, isDark, GrayColor);
@@ -139,9 +127,6 @@ public sealed partial class DynamicThemeResourceDictionary : ResourceDictionary,
             ? Color.FromArgb(255, 0x9C, 0xB0, 0xA8)
             : Color.FromArgb(255, 0x55, 0x66, 0x5F));
         inner["AppAccentBrush"] = new SolidColorBrush(accent);
-        inner["AppInkBrush"] = new SolidColorBrush(isDark
-            ? Color.FromArgb(255, 0x04, 0x23, 0x1A)
-            : Color.FromArgb(255, 0xFF, 0xFF, 0xFF));
     }
 
     private static ColorPaletteResources CreateDarkPalette(Color accent) => new()

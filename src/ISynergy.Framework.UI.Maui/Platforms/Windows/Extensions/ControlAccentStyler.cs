@@ -227,7 +227,7 @@ public static class ControlAccentStyler
         _accentBrush ??= new NativeSolidColorBrush();
         _accentBrush.Color = accent;
         _selectionBrush ??= new NativeSolidColorBrush();
-        _selectionBrush.Color = CalculateSelectionColor(accent);
+        _selectionBrush.Color = ToNative(ThemeColorCalculator.CalculateSelectionBackground(accent.R / 255f, accent.G / 255f, accent.B / 255f));
 
         // Added last, so it wins from the control resources and from the previous accent.
         var resources = CreateAccentResources(accent, _accentBrush, _selectionBrush);
@@ -312,22 +312,6 @@ public static class ControlAccentStyler
 
         root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
         root.RequestedTheme = requestedTheme;
-    }
-
-    /// <summary>
-    /// Calculates the background of selected text. WinUI always draws that text in white, so an accent on which
-    /// white is not readable is darkened until it is.
-    /// </summary>
-    private static NativeColor CalculateSelectionColor(NativeColor accent)
-    {
-        const int steps = 20;
-        var (red, green, blue) = (accent.R / 255f, accent.G / 255f, accent.B / 255f);
-        var color = (Red: red, Green: green, Blue: blue);
-
-        for (var step = 1; step <= steps && ThemeColorCalculator.CalculateOnColor(color.Red, color.Green, color.Blue).Red < 1f; step++)
-            color = ThemeColorCalculator.BlackBlend(red, green, blue, step / (float)steps);
-
-        return ToNative(color);
     }
 
     private static NativeColor ToNative((float Red, float Green, float Blue) color) =>

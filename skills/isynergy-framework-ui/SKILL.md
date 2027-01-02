@@ -51,6 +51,7 @@ builder
 - The MAUI chain also has `UseMauiAppForCurrentHead<TApplication>()`, `UseFonts(...)`, `UseThemeColors(...)`, `ConfigureSupportedCultures(...)`, and `ConfigureLogging(...)`.
 - `RegisterTypes` has an overload that scans assemblies (`RegisterTypes(action, assembly, filter)`). It carries `RequiresUnreferencedCode`. Use the overload without a scan when the app is trimmed or AOT.
 - Text on an accent surface in MAUI: use `{DynamicResource PrimaryForeground}`, `SecondaryForeground` or `TertiaryForeground` with the matching `Primary`, `Secondary` or `Tertiary` background. They are white on dark colours and black on light ones (white from a contrast of 3:1), and follow `SetAccentColor` without another `ApplyTheme`.
+- Text on an accent surface in WinUI: the native controls (`AccentButtonStyle`, `CheckBox`, `ToggleSwitch`) choose white or black themselves. On your own `AppAccentBrush` background, use `{ThemeResource AppInkBrush}`.
 - MAUI registers `UseContext` and `UseCommonServices` as singletons.
 - On Windows, `ConfigureServices` also applies the shell chrome styling.
 
