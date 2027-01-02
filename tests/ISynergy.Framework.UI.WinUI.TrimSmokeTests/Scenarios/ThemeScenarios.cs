@@ -52,39 +52,56 @@ public static class ThemeScenarios
         return Task.FromResult("checked a dark and a light accent in both themes");
     }
 
-    private static Task<string> LiveAccentChangeAsync()
+    private static async Task<string> LiveAccentChangeAsync()
     {
         var green = Color.FromArgb(255, 0x00, 0x97, 0x26);
         var yellow = Color.FromArgb(255, 0xFD, 0xE0, 0x47);
 
+        // A template reads its theme resources from the application, not from the root.
+        var resources = Microsoft.UI.Xaml.Application.Current.Resources.MergedDictionaries;
+        var theme = new DynamicThemeResourceDictionary(yellow);
+        resources.Add(theme);
+
         var root = new Grid { RequestedTheme = ElementTheme.Light };
-        root.Resources.MergedDictionaries.Add(new DynamicThemeResourceDictionary(yellow));
+        var loaded = new TaskCompletionSource();
+        root.Loaded += (_, _) => loaded.TrySetResult();
         var window = new Microsoft.UI.Xaml.Window { Content = root };
-        window.Activate();
 
-        // The element is parsed inside the tree, so that its theme resources resolve from the root.
-        root.Children.Add((UIElement)XamlReader.Load(
-            """
-            <ContentControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-                <ContentControl.ContentTemplate>
-                    <DataTemplate>
-                        <Border Background="{ThemeResource AppAccentBrush}" />
-                    </DataTemplate>
-                </ContentControl.ContentTemplate>
-            </ContentControl>
-            """));
-        root.UpdateLayout();
-        SmokeAssert.Equal(yellow, BackgroundColor(), "first accent");
+        try
+        {
+            window.Activate();
 
-        root.Resources.MergedDictionaries.Clear();
-        root.Resources.MergedDictionaries.Add(new DynamicThemeResourceDictionary(green));
-        root.RefreshThemeResources();
-        root.UpdateLayout();
-        SmokeAssert.Equal(green, BackgroundColor(), "second accent");
-        SmokeAssert.Equal(ElementTheme.Light, root.RequestedTheme, "theme after the refresh");
+            // Templates are only built once the window has loaded.
+            await loaded.Task;
 
-        window.Close();
-        return Task.FromResult("the accent on screen changed from yellow to green");
+            root.Children.Add((UIElement)XamlReader.Load(
+                """
+                <ContentControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate>
+                            <Border Background="{ThemeResource AppAccentBrush}" />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+                """));
+            root.UpdateLayout();
+            SmokeAssert.Equal(yellow, BackgroundColor(), "first accent");
+
+            resources.Remove(theme);
+            theme = new DynamicThemeResourceDictionary(green);
+            resources.Add(theme);
+            root.RefreshThemeResources();
+            root.UpdateLayout();
+            SmokeAssert.Equal(green, BackgroundColor(), "second accent");
+            SmokeAssert.Equal(ElementTheme.Light, root.RequestedTheme, "theme after the refresh");
+
+            return "the accent on screen changed from yellow to green";
+        }
+        finally
+        {
+            window.Close();
+            resources.Remove(theme);
+        }
 
         Color BackgroundColor() =>
             ((SolidColorBrush)SmokeAssert.NotNull(FindBorder(root), "border on screen").Background).Color;
