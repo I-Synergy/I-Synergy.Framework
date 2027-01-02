@@ -72,8 +72,9 @@ internal static class WebPushEncryption
             using var key = ECDiffieHellman.Create(CreateParameters(value));
             return true;
         }
-        catch (CryptographicException)
+        catch (Exception exception) when (exception is CryptographicException or PlatformNotSupportedException)
         {
+            // Windows reports a point that is not on the curve as a curve that it does not support.
             return false;
         }
     }
