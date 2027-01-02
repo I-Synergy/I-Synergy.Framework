@@ -17,7 +17,10 @@ internal static class JsonWebToken
 
     /// <summary>Signs with an RSA key (RS256).</summary>
     public static string Create(RSA key, JsonObject claims, string? keyId = null) =>
+        // This is a signature and encrypts nothing, and Google accepts no other algorithm for a service account than RS256.
+#pragma warning disable S5542
         Create("RS256", keyId, claims, data => key.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
+#pragma warning restore S5542
 
     private static string Create(string algorithm, string? keyId, JsonObject claims, Func<byte[], byte[]> sign)
     {
