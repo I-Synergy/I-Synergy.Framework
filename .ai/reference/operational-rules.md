@@ -14,6 +14,17 @@
 - Never autonomously delete documentation files, progress tracking files, or session context files unless the user explicitly asks for deletion. Always ask before removing any non-code artifacts.
 - Check the environment section for platform-specific shell syntax constraints before running commands.
 
+## Cleaning Up
+
+The session that makes a folder on the user's computer also removes it. The user does not have to ask.
+
+- Put clones, worktrees and trial builds in a temporary folder outside the project folders, never in `.ai/tmp/` or elsewhere inside a repository. If a tool makes its worktrees inside the repository itself, such as in `.claude/worktrees/`, clean those up the same way.
+- Remove them as soon as the work is merged or dropped. Without a merge, such as for a trial build, remove them before the final reply.
+- First check `git status` and the unpushed commits. Keep a folder with uncommitted or unpushed work until the user says it may go, and name it in the final reply.
+- Use `git worktree remove` without `--force`, so git refuses when changes would be lost.
+- Never remove a folder that the user or another session made. If you cannot tell who made it, leave it and ask.
+- In `.ai/tmp/`, delete only your own files. The template's scripts keep `hook-probe.log`, `lastbuild-success` and `platform-links.json` there.
+
 ## Workflow Preferences
 
 - When asked to 'build' or 'check the build', ONLY run the build command and report results. Do not autonomously investigate or fix errors unless explicitly asked to do so.
