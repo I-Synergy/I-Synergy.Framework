@@ -6,6 +6,9 @@ using ISynergy.Framework.Core.Enumerations;
 using ISynergy.Framework.UI.Abstractions.Services;
 using ISynergy.Framework.UI.Enumerations;
 using ISynergy.Framework.UI.Options;
+#if ANDROID
+using Microsoft.Maui.Platform;
+#endif
 
 namespace ISynergy.Framework.UI.Controls;
 
@@ -18,6 +21,8 @@ namespace ISynergy.Framework.UI.Controls;
 [Lifetime(Lifetimes.Singleton)]
 public partial class LoadingView : ContentPage
 {
+    private const string DefaultSplashImage = "splashscreen.png";
+
     private readonly IApplicationLifecycleService _applicationLifecycleService;
     private MediaElement? _backgroundMediaElement;
     private Image? _backgroundImage;
@@ -46,9 +51,9 @@ public partial class LoadingView : ContentPage
         Loaded += OnSignalUIReady;
 
         // Configure background based on splash screen type
-        // Always set the default splash as the background image
-        if (_backgroundImage is not null)
-            _backgroundImage.Source = ImageSource.FromFile("splashscreen.png");
+        // Use the default splash as the background image when the app has one
+        if (_backgroundImage is not null && HasDefaultSplashImage())
+            _backgroundImage.Source = ImageSource.FromFile(DefaultSplashImage);
 
         // Override with custom image if explicitly specified
         if (!string.IsNullOrEmpty(splashScreenOptions.Resource) && splashScreenOptions.SplashScreenType == SplashScreenTypes.Image)
@@ -133,6 +138,22 @@ public partial class LoadingView : ContentPage
         _loadingCompleted = true;
         _applicationLifecycleService.SignalApplicationLoaded();
         LoadingCompleted?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Whether the app ships the default splash image. MAUI throws and logs an error for an image that does not exist.
+    /// </summary>
+    private static bool HasDefaultSplashImage()
+    {
+#if ANDROID
+        return global::Android.App.Application.Context.GetDrawableId(DefaultSplashImage) > 0;
+#elif IOS || MACCATALYST
+        // The same lookups, in the same order, as the image service of MAUI.
+        return (UIKit.UIImage.FromBundle(Path.GetFileNameWithoutExtension(DefaultSplashImage))
+            ?? UIKit.UIImage.FromFile(DefaultSplashImage)) is not null;
+#else
+        return true;
+#endif
     }
 
     /// <summary>
