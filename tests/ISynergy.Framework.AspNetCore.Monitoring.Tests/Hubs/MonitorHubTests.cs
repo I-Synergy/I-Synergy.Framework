@@ -1,3 +1,4 @@
+using ISynergy.Framework.AspNetCore.Monitoring.Abstractions;
 using ISynergy.Framework.AspNetCore.Monitoring.Extensions;
 using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.Core.Constants;
@@ -197,5 +198,75 @@ public class MonitorHubTests
         await hub.OnDisconnectedAsync(null);
 
         _mockGroupManager.Verify(x => x.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private static ClaimsPrincipal CreateOpenIdPrincipal(string subject) =>
+        new(new ClaimsIdentity([new Claim("sub", subject), new Claim("name", "Test")], "OAuth"));
+
+    private (MonitorHub Hub, Mock<HubCallerContext> Context) CreateHubWithProviders(ClaimsPrincipal user, MonitorSignalROptions options, params IMonitorGroupProvider[] providers)
+    {
+        var context = new Mock<HubCallerContext>();
+        context.Setup(x => x.ConnectionId).Returns(connectionId);
+        context.Setup(x => x.User).Returns(user);
+        _mockClients.Setup(x => x.OthersInGroup(It.IsAny<string>())).Returns(_mockClientProxy.Object);
+
+        var hub = new MonitorHub(NullLogger<MonitorHub>.Instance, Microsoft.Extensions.Options.Options.Create(options), providers)
+        {
+            Clients = _mockClients.Object,
+            Context = context.Object,
+            Groups = _mockGroupManager.Object
+        };
+
+        return (hub, context);
+    }
+
+    [TestMethod()]
+    public async Task OnConnectedAsync_OpenIdTokenWithoutTenant_JoinsOnlyTheUserGroup()
+    {
+        var options = new MonitorSignalROptions { UserIdClaimType = "sub", UsernameClaimType = "name", RequireTenant = false };
+        var (hub, _) = CreateHubWithProviders(CreateOpenIdPrincipal("42"), options);
+
+        await hub.OnConnectedAsync();
+
+        _mockGroupManager.Verify(x => x.AddToGroupAsync(connectionId, "42", It.IsAny<CancellationToken>()), Times.Once);
+        _mockGroupManager.VerifyNoOtherCalls();
+        _mockClients.Verify(x => x.OthersInGroup(It.IsAny<string>()), Times.Never);
+    }
+
+    [TestMethod()]
+    public async Task OnConnectedAsync_AnonymousAllowed_JoinsTheGroupsOfTheProviders()
+    {
+        var provider = new Mock<IMonitorGroupProvider>();
+        provider.Setup(x => x.GetGroupsAsync(It.IsAny<HubCallerContext>(), It.IsAny<CancellationToken>())).ReturnsAsync(["application"]);
+        var (hub, context) = CreateHubWithProviders(new ClaimsPrincipal(new ClaimsIdentity()), new MonitorSignalROptions { AllowAnonymous = true, RequireTenant = false }, provider.Object);
+
+        await hub.OnConnectedAsync();
+        await hub.OnDisconnectedAsync(null);
+
+        context.Verify(x => x.Abort(), Times.Never);
+        _mockGroupManager.Verify(x => x.AddToGroupAsync(connectionId, "application", It.IsAny<CancellationToken>()), Times.Once);
+        _mockGroupManager.VerifyNoOtherCalls();
+    }
+
+    [TestMethod()]
+    public async Task OnConnectedAsync_AnonymousNotAllowed_DoesNotAskTheProviders()
+    {
+        var provider = new Mock<IMonitorGroupProvider>(MockBehavior.Strict);
+        var (hub, context) = CreateHubWithProviders(new ClaimsPrincipal(new ClaimsIdentity()), new MonitorSignalROptions(), provider.Object);
+
+        await hub.OnConnectedAsync();
+
+        context.Verify(x => x.Abort(), Times.Once);
+    }
+
+    [TestMethod()]
+    public async Task OnConnectedAsync_PresenceOff_TellsNobody()
+    {
+        var principal = CreatePrincipal(Claims.TenantId, groupName.ToString(), userId.ToString());
+        var (hub, _) = CreateHubWithProviders(principal, new MonitorSignalROptions { AnnouncePresence = false });
+
+        await hub.OnConnectedAsync();
+
+        _mockClients.Verify(x => x.OthersInGroup(It.IsAny<string>()), Times.Never);
     }
 }

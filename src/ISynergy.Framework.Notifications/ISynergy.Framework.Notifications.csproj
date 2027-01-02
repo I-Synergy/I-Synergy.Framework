@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+		<PackageId>I-Synergy.Framework.Notifications</PackageId>
+		<Description>Messages to the users of applications: the contracts shared by the server and the clients</Description>
+		<PackageTags>I-Synergy, Framework, Notifications, Messages</PackageTags>
+		<IsAotCompatible>true</IsAotCompatible>
+		<GenerateLibraryLayout>true</GenerateLibraryLayout>
+	</PropertyGroup>
+</Project>

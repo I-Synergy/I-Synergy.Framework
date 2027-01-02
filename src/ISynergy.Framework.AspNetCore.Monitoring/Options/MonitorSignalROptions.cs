@@ -35,6 +35,38 @@ public sealed class MonitorSignalROptions
     public string TenantIdClaimType { get; set; } = Claims.TenantId;
 
     /// <summary>
+    /// Gets or sets the claim type that carries the identifier of a connected user. Identity servers that follow
+    /// OpenID Connect use <see cref="Claims.Subject"/>. Defaults to <see cref="Claims.UserId"/> (<c>"user"</c>).
+    /// </summary>
+    public string UserIdClaimType { get; set; } = Claims.UserId;
+
+    /// <summary>
+    /// Gets or sets the claim type that carries the name of a connected user, which the presence events announce.
+    /// Defaults to <see cref="Claims.Username"/> (<c>"username"</c>).
+    /// </summary>
+    public string UsernameClaimType { get; set; } = Claims.Username;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a user must belong to a tenant. When <see langword="true"/> (the
+    /// default), a token without the user, tenant or name claim is refused. When <see langword="false"/>, the
+    /// connection joins the groups it has a claim for.
+    /// </summary>
+    public bool RequireTenant { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether connections without a signed-in user are accepted. Such a connection
+    /// never joins a user or tenant group; it only joins the groups of the registered
+    /// <see cref="Abstractions.IMonitorGroupProvider"/> services. Defaults to <see langword="false"/>.
+    /// </summary>
+    public bool AllowAnonymous { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the other connections of a tenant are told when a user connects or
+    /// disconnects. Defaults to <see langword="true"/>.
+    /// </summary>
+    public bool AnnouncePresence { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets a value indicating whether the hub sends server exception details to clients.
     /// Defaults to <see langword="false"/>; enable it only while debugging.
     /// </summary>

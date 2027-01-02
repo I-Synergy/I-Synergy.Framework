@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="New" xml:space="preserve">
+    <value>Nieuw bericht</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>Nog geen berichten.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Laden…</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Er ging iets mis. Probeer het opnieuw.</value>
+  </data>
+  <data name="NotAuthorized" xml:space="preserve">
+    <value>U mag dit niet doen.</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>Bericht</value>
+  </data>
+  <data name="Audience" xml:space="preserve">
+    <value>Voor</value>
+  </data>
+  <data name="Period" xml:space="preserve">
+    <value>Getoond</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Confirmed" xml:space="preserve">
+    <value>Bevestigd</value>
+  </data>
+  <data name="ConfirmedCounts" xml:space="preserve">
+    <value>{0} op naam, ongeveer {1} zonder account</value>
+  </data>
+  <data name="Everyone" xml:space="preserve">
+    <value>Iedereen</value>
+  </data>
+  <data name="OneApplication" xml:space="preserve">
+    <value>Eén applicatie</value>
+  </data>
+  <data name="OneUser" xml:space="preserve">
+    <value>Eén gebruiker</value>
+  </data>
+  <data name="Application" xml:space="preserve">
+    <value>Applicatie</value>
+  </data>
+  <data name="AllApplications" xml:space="preserve">
+    <value>Alle applicaties van deze gebruiker</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>Kies…</value>
+  </data>
+  <data name="UserSearch" xml:space="preserve">
+    <value>E-mailadres van de gebruiker</value>
+  </data>
+  <data name="Find" xml:space="preserve">
+    <value>Zoeken</value>
+  </data>
+  <data name="UserNotFound" xml:space="preserve">
+    <value>Geen gebruiker gevonden.</value>
+  </data>
+  <data name="Texts" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="TextsHint" xml:space="preserve">
+    <value>Engels is verplicht. Een taal zonder tekst toont de Engelse tekst.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Titel</value>
+  </data>
+  <data name="Body" xml:space="preserve">
+    <value>Berichttekst</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Tonen vanaf</value>
+  </data>
+  <data name="StartHint" xml:space="preserve">
+    <value>Leeg: meteen.</value>
+  </data>
+  <data name="End" xml:space="preserve">
+    <value>Tonen tot</value>
+  </data>
+  <data name="EndHint" xml:space="preserve">
+    <value>Leeg: tot u het intrekt.</value>
+  </data>
+  <data name="TimeZone" xml:space="preserve">
+    <value>Tijden zijn in {0}.</value>
+  </data>
+  <data name="Platforms" xml:space="preserve">
+    <value>Platformen</value>
+  </data>
+  <data name="Web" xml:space="preserve">
+    <value>Web</value>
+  </data>
+  <data name="OlderThan" xml:space="preserve">
+    <value>Alleen versies ouder dan</value>
+  </data>
+  <data name="OlderThanHint" xml:space="preserve">
+    <value>Bijvoorbeeld 3.2.0. Het bericht verdwijnt zodra de app is bijgewerkt.</value>
+  </data>
+  <data name="Button" xml:space="preserve">
+    <value>Extra knop</value>
+  </data>
+  <data name="ButtonNone" xml:space="preserve">
+    <value>Geen</value>
+  </data>
+  <data name="ButtonUpdate" xml:space="preserve">
+    <value>Bijwerken: opent de store</value>
+  </data>
+  <data name="ButtonLink" xml:space="preserve">
+    <value>Openen: opent een webpagina</value>
+  </data>
+  <data name="Link" xml:space="preserve">
+    <value>Webpagina</value>
+  </data>
+  <data name="LinkHint" xml:space="preserve">
+    <value>Toegestane websites: {0}</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Voorbeeld</value>
+  </data>
+  <data name="PreviewHint" xml:space="preserve">
+    <value>Dit zien gebruikers. Controleer elke taal voordat u verzendt.</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Terug</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Annuleren</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Sluiten</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>Verzenden</value>
+  </data>
+  <data name="Sent" xml:space="preserve">
+    <value>Het bericht is verzonden.</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Withdraw" xml:space="preserve">
+    <value>Intrekken</value>
+  </data>
+  <data name="WithdrawConfirm" xml:space="preserve">
+    <value>“{0}” intrekken? Wie het nog niet heeft gezien, krijgt het dan niet meer.</value>
+  </data>
+  <data name="Withdrawn" xml:space="preserve">
+    <value>Het bericht is ingetrokken.</value>
+  </data>
+  <data name="NoConfirmations" xml:space="preserve">
+    <value>Nog geen aangemelde gebruiker heeft het bevestigd.</value>
+  </data>
+  <data name="NotConfirmed" xml:space="preserve">
+    <value>Nog niet bevestigd</value>
+  </data>
+  <data name="UnknownUser" xml:space="preserve">
+    <value>Onbekende gebruiker</value>
+  </data>
+  <data name="Status_Scheduled" xml:space="preserve">
+    <value>Gepland</value>
+  </data>
+  <data name="Status_Active" xml:space="preserve">
+    <value>Actief</value>
+  </data>
+  <data name="Status_Ended" xml:space="preserve">
+    <value>Afgelopen</value>
+  </data>
+  <data name="Status_Withdrawn" xml:space="preserve">
+    <value>Ingetrokken</value>
+  </data>
+  <data name="Error_EnglishRequired" xml:space="preserve">
+    <value>Schrijf de titel en de tekst in het Engels.</value>
+  </data>
+  <data name="Error_TextIncomplete" xml:space="preserve">
+    <value>Een taal heeft alleen een titel of alleen een tekst. Vul beide in, of laat beide leeg.</value>
+  </data>
+  <data name="Error_TextTooLong" xml:space="preserve">
+    <value>Een titel mag 100 tekens hebben en een tekst 1.000.</value>
+  </data>
+  <data name="Error_LanguageUnknown" xml:space="preserve">
+    <value>Deze taal is niet beschikbaar.</value>
+  </data>
+  <data name="Error_ApplicationUnknown" xml:space="preserve">
+    <value>Kies een applicatie.</value>
+  </data>
+  <data name="Error_UserUnknown" xml:space="preserve">
+    <value>Zoek eerst de gebruiker.</value>
+  </data>
+  <data name="Error_PlatformRequired" xml:space="preserve">
+    <value>Kies minstens één platform.</value>
+  </data>
+  <data name="Error_VersionInvalid" xml:space="preserve">
+    <value>Schrijf de versie als getallen met punten, bijvoorbeeld 3.2.0.</value>
+  </data>
+  <data name="Error_VersionNeedsApplication" xml:space="preserve">
+    <value>Kies de applicatie waar de versie bij hoort.</value>
+  </data>
+  <data name="Error_PeriodInvalid" xml:space="preserve">
+    <value>Het einde moet in de toekomst en na het begin liggen.</value>
+  </data>
+  <data name="Error_LinkNotAllowed" xml:space="preserve">
+    <value>Gebruik een https-adres op een van de toegestane websites.</value>
+  </data>
+</root>

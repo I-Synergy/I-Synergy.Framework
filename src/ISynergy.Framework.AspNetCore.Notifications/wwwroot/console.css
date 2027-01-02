@@ -1,0 +1,200 @@
+/* The page to write and follow messages. An application gives it its own look by setting these properties on an element
+   around it; each one falls back to a neutral value that follows the light or dark scheme of the browser:
+   --notifications-accent, --notifications-on-accent, --notifications-surface, --notifications-text, --notifications-muted,
+   --notifications-line, --notifications-danger, --notifications-ok, --notifications-radius */
+.notifications-console {
+  --_accent: var(--notifications-accent, #2f5bd7);
+  --_on-accent: var(--notifications-on-accent, #fff);
+  --_surface: var(--notifications-surface, Canvas);
+  --_text: var(--notifications-text, CanvasText);
+  --_muted: var(--notifications-muted, color-mix(in srgb, CanvasText 70%, Canvas));
+  --_line: var(--notifications-line, color-mix(in srgb, CanvasText 20%, Canvas));
+  --_danger: var(--notifications-danger, #b3261e);
+  --_ok: var(--notifications-ok, #14683c);
+  --_radius: var(--notifications-radius, 12px);
+  color: var(--_text);
+  display: grid;
+  gap: 1rem;
+}
+
+.notifications-console__toolbar,
+.notifications-console__actions,
+.notifications-console__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.notifications-console__toolbar,
+.notifications-console__form > .notifications-console__actions {
+  justify-content: flex-end;
+}
+
+.notifications-console__button,
+.notifications-console__tab {
+  min-height: 44px;
+  padding: .5rem 1rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--_surface);
+  color: var(--_text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.notifications-console__button--primary,
+.notifications-console__tab[aria-pressed="true"] {
+  border-color: var(--_accent);
+  background: var(--_accent);
+  color: var(--_on-accent);
+}
+
+.notifications-console__button--danger {
+  border-color: var(--_danger);
+  color: var(--_danger);
+}
+
+.notifications-console__button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.notifications-console__button:focus-visible,
+.notifications-console__tab:focus-visible,
+.notifications-console__field :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 2px;
+}
+
+.notifications-console__form {
+  display: grid;
+  gap: 1rem;
+  max-width: 46rem;
+}
+
+.notifications-console__form fieldset {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--_surface);
+}
+
+.notifications-console__form legend {
+  padding-inline: .35rem;
+  font-weight: 600;
+}
+
+.notifications-console__field {
+  display: grid;
+  gap: .25rem;
+}
+
+.notifications-console__field :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--_surface);
+  color: var(--_text);
+  font: inherit;
+}
+
+.notifications-console__field small,
+.notifications-console__hint {
+  margin: 0;
+  color: var(--_muted);
+}
+
+.notifications-console__inline {
+  display: flex;
+  gap: .5rem;
+}
+
+.notifications-console__choice {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 32px;
+}
+
+.notifications-console__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: .75rem;
+}
+
+.notifications-console__preview {
+  display: grid;
+  gap: .25rem;
+  padding: 1rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--_surface);
+}
+
+.notifications-console__preview h4,
+.notifications-console__details h4 {
+  margin: 0;
+}
+
+.notifications-console__language {
+  color: var(--_muted);
+  font-size: .85em;
+}
+
+.notifications-console__body {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.notifications-console__alert {
+  margin: 0;
+  padding: .75rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: var(--notifications-radius, 12px);
+}
+
+.notifications-console__alert--bad { color: var(--notifications-danger, #b3261e); }
+.notifications-console__alert--ok { color: var(--notifications-ok, #14683c); }
+
+ul.notifications-console__alert { padding-inline-start: 2rem; }
+
+.notifications-console__scroll { overflow-x: auto; }
+
+.notifications-console__table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--_surface);
+}
+
+.notifications-console__table :is(th, td) {
+  padding: .75rem;
+  border-block-end: 1px solid var(--_line);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.notifications-console__table th {
+  color: var(--_muted);
+  font-weight: 600;
+}
+
+.notifications-console__status { white-space: nowrap; }
+.notifications-console__status--active { color: var(--_ok); font-weight: 600; }
+.notifications-console__status--withdrawn { color: var(--_danger); }
+.notifications-console__status--ended { color: var(--_muted); }
+
+.notifications-console__details > * + * { margin-block-start: .5rem; }
+
+@media (prefers-color-scheme: dark) {
+  .notifications-console__alert--bad { color: var(--notifications-danger, #f2b8b5); }
+  .notifications-console__alert--ok { color: var(--notifications-ok, #6fd6a0); }
+}

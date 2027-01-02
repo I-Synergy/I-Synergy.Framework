@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+		<PackageId>I-Synergy.Framework.Notifications.Blazor</PackageId>
+		<Description>Shows messages to the users of a Blazor WebAssembly application as a pop-up</Description>
+		<PackageTags>I-Synergy, Framework, Notifications, Messages, Blazor, WebAssembly</PackageTags>
+		<GenerateLibraryLayout>true</GenerateLibraryLayout>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<SupportedPlatform Include="browser" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\ISynergy.Framework.Notifications.Client\ISynergy.Framework.Notifications.Client.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="ISynergy.Framework.Notifications.Blazor.Tests" />
+	</ItemGroup>
+</Project>

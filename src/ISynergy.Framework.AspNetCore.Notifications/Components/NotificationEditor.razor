@@ -1,0 +1,162 @@
+@namespace ISynergy.Framework.AspNetCore.Notifications.Components
+@inject INotificationManager Manager
+@inject NotificationServerOptions Options
+
+@* Writing one message, with a preview before it is sent. Part of NotificationConsole. *@
+
+@if (_errors.Count > 0)
+{
+    <ul class="notifications-console__alert notifications-console__alert--bad" role="alert">
+        @foreach (var error in _errors)
+        {
+            <li>@ConsoleTexts.Get($"Error_{error}")</li>
+        }
+    </ul>
+}
+
+@if (_previewing)
+{
+    <div class="notifications-console__form">
+        <h3>@ConsoleTexts.Get("Preview")</h3>
+        <p class="notifications-console__hint">@ConsoleTexts.Get("PreviewHint")</p>
+        <p><strong>@ConsoleTexts.Get("Audience"):</strong> <bdi>@GetReceiver()</bdi></p>
+
+        @foreach (var language in Options.Languages.Where(language => !_draft.Texts[language].IsEmpty))
+        {
+            <article class="notifications-console__preview" lang="@language" dir="auto">
+                <span class="notifications-console__language">@GetLanguageName(language)</span>
+                <h4>@_draft.Texts[language].Title</h4>
+                <p class="notifications-console__body">@_draft.Texts[language].Body</p>
+            </article>
+        }
+
+        <div class="notifications-console__actions">
+            <button type="button" class="notifications-console__button" disabled="@_sending" @onclick="() => _previewing = false">@ConsoleTexts.Get("Back")</button>
+            <button type="button" class="notifications-console__button notifications-console__button--primary" disabled="@_sending" @onclick="SendAsync">@ConsoleTexts.Get("Send")</button>
+        </div>
+    </div>
+}
+else
+{
+    <form class="notifications-console__form" @onsubmit="PreviewAsync">
+        <fieldset>
+            <legend>@ConsoleTexts.Get("Audience")</legend>
+            <InputRadioGroup @bind-Value="_draft.Audience" Name="notifications-audience">
+                <label class="notifications-console__choice"><InputRadio Value="NotificationAudiences.Everyone" /> @ConsoleTexts.Get("Everyone")</label>
+                <label class="notifications-console__choice"><InputRadio Value="NotificationAudiences.Application" /> @ConsoleTexts.Get("OneApplication")</label>
+                <label class="notifications-console__choice"><InputRadio Value="NotificationAudiences.User" /> @ConsoleTexts.Get("OneUser")</label>
+            </InputRadioGroup>
+
+            @if (_draft.Audience == NotificationAudiences.User)
+            {
+                <label class="notifications-console__field">
+                    <span>@ConsoleTexts.Get("UserSearch")</span>
+                    <span class="notifications-console__inline">
+                        <input type="email" autocomplete="off" dir="ltr" @bind="_userSearch" @bind:event="oninput" />
+                        <button type="button" class="notifications-console__button" @onclick="FindUserAsync">@ConsoleTexts.Get("Find")</button>
+                    </span>
+                </label>
+                @if (_userSearched)
+                {
+                    <p role="status" class="notifications-console__hint"><bdi>@(_user?.Name ?? ConsoleTexts.Get("UserNotFound"))</bdi></p>
+                }
+            }
+
+            @if (_draft.Audience != NotificationAudiences.Everyone)
+            {
+                <label class="notifications-console__field">
+                    <span>@ConsoleTexts.Get("Application")</span>
+                    <select @bind="_draft.Application">
+                        <option value="">@ConsoleTexts.Get(_draft.Audience == NotificationAudiences.User ? "AllApplications" : "Choose")</option>
+                        @foreach (var application in Applications)
+                        {
+                            <option value="@application.Code">@application.Name</option>
+                        }
+                    </select>
+                </label>
+            }
+        </fieldset>
+
+        <fieldset>
+            <legend>@ConsoleTexts.Get("Texts")</legend>
+            <p class="notifications-console__hint">@ConsoleTexts.Get("TextsHint")</p>
+            <div class="notifications-console__tabs">
+                @foreach (var language in Options.Languages)
+                {
+                    <button type="button" class="notifications-console__tab" aria-pressed="@(language == _language ? "true" : "false")" @onclick="() => _language = language">@GetLanguageName(language)@(_draft.Texts[language].IsEmpty ? string.Empty : " ✓")</button>
+                }
+            </div>
+            <label class="notifications-console__field" @key="@($"title-{_language}")">
+                <span>@ConsoleTexts.Get("Title")</span>
+                <input type="text" maxlength="100" lang="@_language" dir="auto" @bind="_draft.Texts[_language].Title" />
+            </label>
+            <label class="notifications-console__field" @key="@($"body-{_language}")">
+                <span>@ConsoleTexts.Get("Body")</span>
+                <textarea rows="5" maxlength="1000" lang="@_language" dir="auto" @bind="_draft.Texts[_language].Body"></textarea>
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend>@ConsoleTexts.Get("Period")</legend>
+            <div class="notifications-console__columns">
+                <label class="notifications-console__field">
+                    <span>@ConsoleTexts.Get("Start")</span>
+                    <input type="datetime-local" @bind="_start" />
+                    <small>@ConsoleTexts.Get("StartHint")</small>
+                </label>
+                <label class="notifications-console__field">
+                    <span>@ConsoleTexts.Get("End")</span>
+                    <input type="datetime-local" @bind="_end" />
+                    <small>@ConsoleTexts.Get("EndHint")</small>
+                </label>
+            </div>
+            <p class="notifications-console__hint">@ConsoleTexts.Format("TimeZone", TimeZone.Id)</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>@ConsoleTexts.Get("Platforms")</legend>
+            @foreach (var (platform, name) in PlatformNames)
+            {
+                <label class="notifications-console__choice">
+                    <input type="checkbox" checked="@_draft.Platforms.HasFlag(platform)" @onchange="change => SetPlatform(platform, change.Value is true)" />
+                    @(name ?? ConsoleTexts.Get("Web"))
+                </label>
+            }
+
+            @if (_draft.Audience != NotificationAudiences.Everyone)
+            {
+                <label class="notifications-console__field">
+                    <span>@ConsoleTexts.Get("OlderThan")</span>
+                    <input type="text" maxlength="43" dir="ltr" autocomplete="off" @bind="_draft.OlderThanVersion" />
+                    <small>@ConsoleTexts.Get("OlderThanHint")</small>
+                </label>
+            }
+        </fieldset>
+
+        <fieldset>
+            <legend>@ConsoleTexts.Get("Button")</legend>
+            <InputRadioGroup @bind-Value="_draft.Action" Name="notifications-action">
+                <label class="notifications-console__choice"><InputRadio Value="NotificationActions.None" /> @ConsoleTexts.Get("ButtonNone")</label>
+                <label class="notifications-console__choice"><InputRadio Value="NotificationActions.Update" /> @ConsoleTexts.Get("ButtonUpdate")</label>
+                @if (Options.AllowedLinkHosts.Count > 0)
+                {
+                    <label class="notifications-console__choice"><InputRadio Value="NotificationActions.Link" /> @ConsoleTexts.Get("ButtonLink")</label>
+                }
+            </InputRadioGroup>
+
+            @if (_draft.Action == NotificationActions.Link)
+            {
+                <label class="notifications-console__field">
+                    <span>@ConsoleTexts.Get("Link")</span>
+                    <input type="url" dir="ltr" placeholder="https://" maxlength="1024" @bind="_draft.ActionUrl" />
+                    <small>@ConsoleTexts.Format("LinkHint", string.Join(", ", Options.AllowedLinkHosts))</small>
+                </label>
+            }
+        </fieldset>
+
+        <div class="notifications-console__actions">
+            <button type="button" class="notifications-console__button" @onclick="OnCancel">@ConsoleTexts.Get("Cancel")</button>
+            <button type="submit" class="notifications-console__button notifications-console__button--primary">@ConsoleTexts.Get("Preview")</button>
+        </div>
+    </form>
+}

@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="New" xml:space="preserve">
+    <value>New message</value>
+  </data>
+  <data name="Empty" xml:space="preserve">
+    <value>No messages yet.</value>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>Something went wrong. Please try again.</value>
+  </data>
+  <data name="NotAuthorized" xml:space="preserve">
+    <value>You are not allowed to do this.</value>
+  </data>
+  <data name="Message" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="Audience" xml:space="preserve">
+    <value>For</value>
+  </data>
+  <data name="Period" xml:space="preserve">
+    <value>Shown</value>
+  </data>
+  <data name="Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Confirmed" xml:space="preserve">
+    <value>Confirmed</value>
+  </data>
+  <data name="ConfirmedCounts" xml:space="preserve">
+    <value>{0} by name, about {1} without an account</value>
+  </data>
+  <data name="Everyone" xml:space="preserve">
+    <value>Everyone</value>
+  </data>
+  <data name="OneApplication" xml:space="preserve">
+    <value>One application</value>
+  </data>
+  <data name="OneUser" xml:space="preserve">
+    <value>One user</value>
+  </data>
+  <data name="Application" xml:space="preserve">
+    <value>Application</value>
+  </data>
+  <data name="AllApplications" xml:space="preserve">
+    <value>All applications of this user</value>
+  </data>
+  <data name="Choose" xml:space="preserve">
+    <value>Choose…</value>
+  </data>
+  <data name="UserSearch" xml:space="preserve">
+    <value>E-mail address of the user</value>
+  </data>
+  <data name="Find" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="UserNotFound" xml:space="preserve">
+    <value>No user found.</value>
+  </data>
+  <data name="Texts" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="TextsHint" xml:space="preserve">
+    <value>English is required. A language without a text shows the English one.</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Body" xml:space="preserve">
+    <value>Message text</value>
+  </data>
+  <data name="Start" xml:space="preserve">
+    <value>Show from</value>
+  </data>
+  <data name="StartHint" xml:space="preserve">
+    <value>Empty: right away.</value>
+  </data>
+  <data name="End" xml:space="preserve">
+    <value>Show until</value>
+  </data>
+  <data name="EndHint" xml:space="preserve">
+    <value>Empty: until you withdraw it.</value>
+  </data>
+  <data name="TimeZone" xml:space="preserve">
+    <value>Times are in {0}.</value>
+  </data>
+  <data name="Platforms" xml:space="preserve">
+    <value>Platforms</value>
+  </data>
+  <data name="Web" xml:space="preserve">
+    <value>Web</value>
+  </data>
+  <data name="OlderThan" xml:space="preserve">
+    <value>Only versions older than</value>
+  </data>
+  <data name="OlderThanHint" xml:space="preserve">
+    <value>For example 3.2.0. The message disappears once the app is updated.</value>
+  </data>
+  <data name="Button" xml:space="preserve">
+    <value>Extra button</value>
+  </data>
+  <data name="ButtonNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="ButtonUpdate" xml:space="preserve">
+    <value>Update: opens the store</value>
+  </data>
+  <data name="ButtonLink" xml:space="preserve">
+    <value>Open: opens a web page</value>
+  </data>
+  <data name="Link" xml:space="preserve">
+    <value>Web page</value>
+  </data>
+  <data name="LinkHint" xml:space="preserve">
+    <value>Allowed websites: {0}</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="PreviewHint" xml:space="preserve">
+    <value>This is what users see. Check every language before you send.</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Send" xml:space="preserve">
+    <value>Send</value>
+  </data>
+  <data name="Sent" xml:space="preserve">
+    <value>The message was sent.</value>
+  </data>
+  <data name="Details" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Withdraw" xml:space="preserve">
+    <value>Withdraw</value>
+  </data>
+  <data name="WithdrawConfirm" xml:space="preserve">
+    <value>Withdraw “{0}”? It is no longer shown to anyone who has not seen it yet.</value>
+  </data>
+  <data name="Withdrawn" xml:space="preserve">
+    <value>The message was withdrawn.</value>
+  </data>
+  <data name="NoConfirmations" xml:space="preserve">
+    <value>No signed-in user has confirmed it yet.</value>
+  </data>
+  <data name="NotConfirmed" xml:space="preserve">
+    <value>Not confirmed yet</value>
+  </data>
+  <data name="UnknownUser" xml:space="preserve">
+    <value>Unknown user</value>
+  </data>
+  <data name="Status_Scheduled" xml:space="preserve">
+    <value>Scheduled</value>
+  </data>
+  <data name="Status_Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Status_Ended" xml:space="preserve">
+    <value>Ended</value>
+  </data>
+  <data name="Status_Withdrawn" xml:space="preserve">
+    <value>Withdrawn</value>
+  </data>
+  <data name="Error_EnglishRequired" xml:space="preserve">
+    <value>Write the title and the text in English.</value>
+  </data>
+  <data name="Error_TextIncomplete" xml:space="preserve">
+    <value>A language has only a title or only a text. Fill in both, or leave both empty.</value>
+  </data>
+  <data name="Error_TextTooLong" xml:space="preserve">
+    <value>A title can have 100 characters and a text 1,000.</value>
+  </data>
+  <data name="Error_LanguageUnknown" xml:space="preserve">
+    <value>This language is not available.</value>
+  </data>
+  <data name="Error_ApplicationUnknown" xml:space="preserve">
+    <value>Choose an application.</value>
+  </data>
+  <data name="Error_UserUnknown" xml:space="preserve">
+    <value>Find the user first.</value>
+  </data>
+  <data name="Error_PlatformRequired" xml:space="preserve">
+    <value>Choose at least one platform.</value>
+  </data>
+  <data name="Error_VersionInvalid" xml:space="preserve">
+    <value>Write the version as numbers with dots, for example 3.2.0.</value>
+  </data>
+  <data name="Error_VersionNeedsApplication" xml:space="preserve">
+    <value>Choose the application the version belongs to.</value>
+  </data>
+  <data name="Error_PeriodInvalid" xml:space="preserve">
+    <value>The end must be in the future and after the start.</value>
+  </data>
+  <data name="Error_LinkNotAllowed" xml:space="preserve">
+    <value>Use an https address on one of the allowed websites.</value>
+  </data>
+</root>

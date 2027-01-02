@@ -1,10 +1,6 @@
-using ISynergy.Framework.AspNetCore.Monitoring.Hubs;
 using ISynergy.Framework.AspNetCore.Monitoring.Options;
 using ISynergy.Framework.Core.Validation;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace ISynergy.Framework.AspNetCore.Monitoring.Extensions;
 
@@ -20,18 +16,6 @@ public static class ApplicationBuilderExtensions
     {
         Argument.IsNotNull(app);
 
-        var options = app.ApplicationServices.GetRequiredService<IOptions<MonitorSignalROptions>>().Value;
-
-        return app.UseEndpoints(endpoints =>
-        {
-            var hub = endpoints.MapHub<MonitorHub>(
-                "/monitor",
-                dispatcher => dispatcher.CloseOnAuthenticationExpiration = options.CloseOnAuthenticationExpiration);
-
-            if (string.IsNullOrEmpty(options.AuthenticationScheme))
-                hub.RequireAuthorization();
-            else
-                hub.RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = options.AuthenticationScheme });
-        });
+        return app.UseEndpoints(endpoints => endpoints.MapMonitorSignalR());
     }
 }

@@ -1,0 +1,43 @@
+@namespace ISynergy.Framework.Notifications.Blazor.Components
+@implements IAsyncDisposable
+@inject BrowserNotificationPresenter Presenter
+@inject INotificationService Notifications
+@inject IJSRuntime Script
+@inject ILogger<NotificationHost> Logger
+
+@* Shows the messages of the application. Place it once in the layout, and register it with AddWebNotifications.
+   It is a modal dialog of the browser itself, which keeps the keyboard focus inside and the page behind it out of reach.
+   The look is set with CSS custom properties; see wwwroot/notifications.css. *@
+
+<link rel="stylesheet" href="_content/I-Synergy.Framework.Notifications.Blazor/notifications.css" />
+
+@if (_prompt is { } prompt)
+{
+    <dialog class="notification" @key="prompt.Id" @ref="_dialog" aria-labelledby="notification-title" aria-describedby="notification-body">
+        <h2 id="notification-title" class="notification__title" lang="@prompt.Language" dir="@Direction(prompt)">@prompt.Title</h2>
+        <p id="notification-body" class="notification__body" lang="@prompt.Language" dir="@Direction(prompt)">@prompt.Body</p>
+
+        <div class="notification__buttons">
+            @if (_choosing)
+            {
+                <button type="button" class="notification__button" @onclick="() => Answer(NotificationResults.SnoozedForAnHour)">@prompt.Labels.InAnHour</button>
+                <button type="button" class="notification__button" @onclick="() => Answer(NotificationResults.SnoozedForADay)">@prompt.Labels.InADay</button>
+            }
+            else
+            {
+                <button type="button" class="notification__button" @onclick="() => _choosing = true">@prompt.Labels.Later</button>
+            }
+
+            <button type="button" class="notification__button @(prompt.Action == NotificationActions.None ? "notification__button--primary" : null)" @onclick="() => Answer(NotificationResults.Confirmed)">@prompt.Labels.Confirm</button>
+
+            @if (prompt.ActionUrl is { } url)
+            {
+                <a class="notification__button notification__button--primary" href="@url.AbsoluteUri" target="_blank" rel="noopener noreferrer" @onclick="() => Answer(NotificationResults.ActionOpened)">@prompt.Labels.ForAction(prompt.Action)</a>
+            }
+            else if (prompt.Action == NotificationActions.Update)
+            {
+                <button type="button" class="notification__button notification__button--primary" @onclick="ReloadAsync">@prompt.Labels.ForAction(prompt.Action)</button>
+            }
+        </div>
+    </dialog>
+}

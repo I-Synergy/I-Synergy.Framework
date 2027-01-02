@@ -1,0 +1,133 @@
+@namespace ISynergy.Framework.AspNetCore.Notifications.Components
+@implements IAsyncDisposable
+@inject INotificationManager Manager
+@inject NotificationServerOptions Options
+@inject IAuthorizationService Authorization
+@inject IJSRuntime Script
+@inject ILogger<NotificationConsole> Logger
+
+@* The page to write, send, follow and withdraw messages. Place it on an interactive server page for administrators:
+
+       <NotificationConsole />
+
+   It only shows something to a user who meets NotificationServerOptions.AdministratorPolicy, and checks that again before
+   every change. The colours and shapes are CSS custom properties with the prefix "notifications", so the page takes the
+   look of the application; see wwwroot/console.css. *@
+
+<link rel="stylesheet" href="_content/I-Synergy.Framework.AspNetCore.Notifications/console.css" />
+
+<AuthorizeView Policy="@Options.AdministratorPolicy" Context="authorization">
+    <NotAuthorized>
+        <p class="notifications-console__alert notifications-console__alert--bad" role="alert">@ConsoleTexts.Get("NotAuthorized")</p>
+    </NotAuthorized>
+    <Authorized>
+        <section class="notifications-console">
+            @if (_error is not null)
+            {
+                <p class="notifications-console__alert notifications-console__alert--bad" role="alert">@_error</p>
+            }
+            @if (_success is not null)
+            {
+                <p class="notifications-console__alert notifications-console__alert--ok" role="status">@_success</p>
+            }
+
+            @if (_editing)
+            {
+                <NotificationEditor Applications="_applications"
+                                    TimeZone="_timeZone"
+                                    OnSend="SendAsync"
+                                    OnCancel="CloseEditor" />
+            }
+            else
+            {
+                <div class="notifications-console__toolbar">
+                    <button type="button" class="notifications-console__button notifications-console__button--primary" @onclick="OpenEditor">@ConsoleTexts.Get("New")</button>
+                </div>
+
+                @if (_withdrawing is { } withdrawing)
+                {
+                    <div class="notifications-console__alert notifications-console__alert--bad" role="alertdialog" aria-labelledby="notifications-withdraw">
+                        <p id="notifications-withdraw">@ConsoleTexts.Format("WithdrawConfirm", GetTitle(withdrawing))</p>
+                        <div class="notifications-console__actions">
+                            <button type="button" class="notifications-console__button" disabled="@_busy" @onclick="() => _withdrawing = null">@ConsoleTexts.Get("Cancel")</button>
+                            <button type="button" class="notifications-console__button notifications-console__button--danger" disabled="@_busy" @onclick="WithdrawAsync">@ConsoleTexts.Get("Withdraw")</button>
+                        </div>
+                    </div>
+                }
+
+                @if (_notifications is null)
+                {
+                    <p class="notifications-console__hint">@ConsoleTexts.Get("Loading")</p>
+                }
+                else if (_notifications.Count == 0)
+                {
+                    <p class="notifications-console__hint">@ConsoleTexts.Get("Empty")</p>
+                }
+                else
+                {
+                    <div class="notifications-console__scroll">
+                        <table class="notifications-console__table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">@ConsoleTexts.Get("Message")</th>
+                                    <th scope="col">@ConsoleTexts.Get("Audience")</th>
+                                    <th scope="col">@ConsoleTexts.Get("Period")</th>
+                                    <th scope="col">@ConsoleTexts.Get("Status")</th>
+                                    <th scope="col">@ConsoleTexts.Get("Confirmed")</th>
+                                    <th scope="col"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var notification in _notifications)
+                                {
+                                    <tr @key="notification.Message.Id">
+                                        <td><strong dir="auto">@GetTitle(notification)</strong></td>
+                                        <td>@GetAudience(notification)</td>
+                                        <td>@GetPeriod(notification.Message)</td>
+                                        <td><span class="notifications-console__status notifications-console__status--@(notification.Status.ToString().ToLowerInvariant())">@ConsoleTexts.Get($"Status_{notification.Status}")</span></td>
+                                        <td>@GetCounts(notification)</td>
+                                        <td class="notifications-console__actions">
+                                            <button type="button" class="notifications-console__button" aria-expanded="@(_opened == notification.Message.Id ? "true" : "false")" @onclick="() => ToggleDetailsAsync(notification)">@ConsoleTexts.Get(_opened == notification.Message.Id ? "Close" : "Details")</button>
+                                            @if (notification.Status is NotificationStatus.Active or NotificationStatus.Scheduled)
+                                            {
+                                                <button type="button" class="notifications-console__button" @onclick="() => _withdrawing = notification">@ConsoleTexts.Get("Withdraw")</button>
+                                            }
+                                        </td>
+                                    </tr>
+                                    @if (_opened == notification.Message.Id)
+                                    {
+                                        <tr>
+                                            <td colspan="6" class="notifications-console__details">
+                                                @foreach (var (language, text) in notification.Message.Texts.OrderBy(text => text.Key != NotificationMessage.FallbackLanguage))
+                                                {
+                                                    <h4 dir="auto"><abbr>@language</abbr> @text.Title</h4>
+                                                    <p class="notifications-console__body" lang="@language" dir="auto">@text.Body</p>
+                                                }
+
+                                                <h4>@ConsoleTexts.Get("Confirmed")</h4>
+                                                @if (_confirmations.Count == 0)
+                                                {
+                                                    <p class="notifications-console__hint">@ConsoleTexts.Get("NoConfirmations")</p>
+                                                }
+                                                else
+                                                {
+                                                    <ul>
+                                                        @foreach (var confirmation in _confirmations)
+                                                        {
+                                                            <li @key="confirmation.UserId"><bdi>@(confirmation.Name ?? ConsoleTexts.Get("UnknownUser"))</bdi>: @(confirmation.ConfirmedAt is { } confirmedAt ? Show(confirmedAt) : ConsoleTexts.Get("NotConfirmed"))</li>
+                                                        }
+                                                    </ul>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="notifications-console__hint">@ConsoleTexts.Format("TimeZone", _timeZone.Id)</p>
+                }
+            }
+        </section>
+    </Authorized>
+</AuthorizeView>
